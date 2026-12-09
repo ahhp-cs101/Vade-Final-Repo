@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import {
+  MAX_TOC_NESTING_DEPTH,
   anchorGuidePrintedTocEntries,
   buildTopicTreeFromDraftRows,
   buildTopicsFromParsedToc,
@@ -443,5 +444,56 @@ test('buildTopicTreeFromDraftRows builds collapsible parent-child hierarchy with
   assert.equal(topics[3].parentId, part.id);
   assert.equal(coreStartPage, 15);
   assert.equal(coreEndPage, 45);
+});
+
+test('printedTocParser preserves 4+ levels of nested TOC hierarchy beyond depth 2', () => {
+  assert.ok(MAX_TOC_NESTING_DEPTH >= 5);
+
+  const plain = parsePlainTextToc(
+    [
+      'Part I: Foundations ........ 1',
+      '  Chapter 1: Monitoring ........ 1',
+      '    1.1 Hemodynamics ........ 3',
+      '      1.1.1 Arterial Line ........ 5',
+      '        1.1.1.1 Radial Cannulation ........ 7',
+    ].join('\n')
+  );
+  assert.equal(plain.length, 5);
+  assert.deepEqual(
+    plain.map((e) => e.depth),
+    [0, 1, 2, 3, 4]
+  );
+
+  const positioned = parsePrintedTocFromPositionedLines([
+    { text: 'Part I: Foundations ........ 1', x: 40 },
+    { text: 'Chapter 1: Monitoring ........ 1', x: 60 },
+    { text: '1.1 Hemodynamics ........ 3', x: 80 },
+    { text: '1.1.1 Arterial Line ........ 5', x: 100 },
+    { text: '1.1.1.1 Radial Cannulation ........ 7', x: 120 },
+  ]);
+  assert.deepEqual(
+    positioned.map((e) => e.depth),
+    [0, 1, 2, 3, 4]
+  );
+
+  const built = buildTopicTreeFromDraftRows(
+    'deep_draft',
+    positioned.map((p, idx) => ({
+      id: `d_${idx}`,
+      title: p.title,
+      startPage: p.printedPage,
+      endPage: idx === 4 ? 12 : p.printedPage + 1,
+      depth: p.depth,
+      excluded: false,
+    })),
+    50
+  );
+  assert.deepEqual(
+    built.topics.map((t) => t.depth),
+    [0, 1, 2, 3, 4]
+  );
+  assert.equal(built.topics[4].parentId, built.topics[3].id);
+  assert.equal(built.topics[3].parentId, built.topics[2].id);
+  assert.equal(built.topics[2].parentId, built.topics[1].id);
 });
 

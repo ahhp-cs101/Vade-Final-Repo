@@ -5,6 +5,8 @@ import {
   AudioLines,
   BookOpen,
   Check,
+  ChevronDown,
+  ChevronRight,
   Database,
   FilePlus2,
   FolderSearch,
@@ -19,7 +21,6 @@ import {
   SearchCheck,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Square,
   Trash2,
   X,
@@ -31,9 +32,15 @@ import {
   formatFileSize,
   formatQuarantineReason,
   hasTopicReadingActivity,
+  isActiveStudyTopic,
   markAllTopicsUnreadInBook,
   markTopicUnreadInBook,
 } from '../lib/topicEngine';
+import {
+  buildTocTreeIndex,
+  computeInitialExpandedParentIds,
+  computeVisibleTocRows,
+} from '../lib/tocTree';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
@@ -42,7 +49,6 @@ interface LibraryViewProps {
   books: TextbookMeta[];
   importingStatus: string | null;
   storageInfo: { persisted: boolean; usageBytes?: number; quotaBytes?: number };
-  scanBusyBookId: string | null;
   libraryStatusMessage: string | null;
   missingPdfBookIds: Set<string>;
   savedTextbookFolderName: string | null;
@@ -50,10 +56,8 @@ interface LibraryViewProps {
   indexingBookId: string | null;
   indexingProgressLabel: string | null;
   onEditBookInfo: (bookId: string) => void;
-  onOpenTocEditor?: (bookId: string) => void;
-  onOpenBookEnrichment?: (bookId: string) => void;
+  onOpenTocEditor: (bookId: string) => void;
   onOpenBookAbbreviations?: (bookId: string) => void;
-  onDeepScanStructure: (bookId: string) => void;
   onRelinkPdf: (bookId: string) => void;
   onAutoRelinkMissingPdfs: (mode?: 'saved_or_pick' | 'pick_new') => void;
   onIndexBookOffline: (
@@ -76,7 +80,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   books,
   importingStatus,
   storageInfo,
-  scanBusyBookId,
   libraryStatusMessage,
   missingPdfBookIds,
   savedTextbookFolderName,
@@ -85,9 +88,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   indexingProgressLabel,
   onEditBookInfo,
   onOpenTocEditor,
-  onOpenBookEnrichment,
   onOpenBookAbbreviations,
-  onDeepScanStructure,
   onRelinkPdf,
   onAutoRelinkMissingPdfs,
   onIndexBookOffline,
@@ -111,6 +112,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [actionSheetBookId, setActionSheetBookId] = useState<string | null>(null);
   const [rangeStart, setRangeStart] = useState(1);
   const [rangeEnd, setRangeEnd] = useState(1);
+  const [inspectorExpandedParentIds, setInspectorExpandedParentIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   useEffect(() => {
     setVisibleBookLimit(LIBRARY_PAGE_STEP);
@@ -233,27 +237,67 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const inspectingTopicBuckets = useMemo(() => {
     if (!inspectingBook) {
       return {
-        active: [] as TextbookMeta['topics'],
+        activeTreeTopics: [] as TextbookMeta['topics'],
+        activeLeafCount: 0,
         excluded: [] as TextbookMeta['topics'],
         hasAnyActivity: false,
       };
     }
-    const active: TextbookMeta['topics'] = [];
+    const activeTreeTopics: TextbookMeta['topics'] = [];
     const excluded: TextbookMeta['topics'] = [];
+    let activeLeafCount = 0;
     let hasAnyActivity = false;
     for (const topic of inspectingBook.topics) {
-      if (topic.isContainerNode) continue;
       if (topic.excluded) {
-        excluded.push(topic);
+        if (!topic.isContainerNode) {
+          excluded.push(topic);
+        }
       } else {
-        active.push(topic);
-        if (!hasAnyActivity && hasTopicReadingActivity(topic, inspectingBook.visitedPages)) {
+        activeTreeTopics.push(topic);
+        if (isActiveStudyTopic(topic)) {
+          activeLeafCount += 1;
+        }
+        if (!topic.isContainerNode && !hasAnyActivity && hasTopicReadingActivity(topic, inspectingBook.visitedPages)) {
           hasAnyActivity = true;
         }
       }
     }
-    return { active, excluded, hasAnyActivity };
+    return { activeTreeTopics, activeLeafCount, excluded, hasAnyActivity };
   }, [inspectingBook]);
+
+  const inspectingTocIndex = useMemo(
+    () => buildTocTreeIndex(inspectingTopicBuckets.activeTreeTopics),
+    [inspectingTopicBuckets.activeTreeTopics]
+  );
+
+  const inspectingTreeSignature = inspectingBook
+    ? `${inspectingBook.id}:${inspectingTopicBuckets.activeTreeTopics.length}:${inspectingTocIndex.anyHasChildren}`
+    : '';
+  const prevInspectingTreeSigRef = useRef<string>('');
+  useEffect(() => {
+    if (!inspectingTreeSignature) {
+      prevInspectingTreeSigRef.current = '';
+      return;
+    }
+    if (prevInspectingTreeSigRef.current !== inspectingTreeSignature) {
+      prevInspectingTreeSigRef.current = inspectingTreeSignature;
+      setInspectorExpandedParentIds(computeInitialExpandedParentIds(inspectingTocIndex));
+    }
+  }, [inspectingTreeSignature, inspectingTocIndex]);
+
+  const inspectingVisibleRows = useMemo(
+    () => computeVisibleTocRows(inspectingTocIndex, inspectorExpandedParentIds, ''),
+    [inspectingTocIndex, inspectorExpandedParentIds]
+  );
+
+  const toggleInspectorBranch = (parentId: string) => {
+    setInspectorExpandedParentIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(parentId)) next.delete(parentId);
+      else next.add(parentId);
+      return next;
+    });
+  };
 
   return (
     <div className="vade-landscape-compact mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-5 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12">
@@ -745,7 +789,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       {/* Book Actions Sheet */}
       {actionSheetBook && (() => {
-        const isScanBusy = scanBusyBookId === actionSheetBook.id;
         const isMissingPdf = missingPdfBookIds.has(actionSheetBook.id);
         const indexedPages = Math.min(
           actionSheetBook.totalPages,
@@ -818,37 +861,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <span className="truncate">Edit Book Info &amp; Export Fixed PDF</span>
                 </button>
 
-                {onOpenTocEditor && (
-                  <button
-                    type="button"
-                    data-testid={`sheet-edit-toc-${actionSheetBook.id}`}
-                    onClick={() => {
-                      const id = actionSheetBook.id;
-                      closeSheet();
-                      onOpenTocEditor(id);
-                    }}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
-                  >
-                    <ListTree className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
-                    <span className="truncate">Fix &amp; Edit Table of Contents</span>
-                  </button>
-                )}
-
-                {onOpenBookEnrichment && (
-                  <button
-                    type="button"
-                    data-testid={`sheet-enrich-book-${actionSheetBook.id}`}
-                    onClick={() => {
-                      const id = actionSheetBook.id;
-                      closeSheet();
-                      onOpenBookEnrichment(id);
-                    }}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
-                  >
-                    <Sparkles className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
-                    <span className="truncate">AI Prompt &amp; Template Enrichment</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  data-testid={`sheet-edit-toc-${actionSheetBook.id}`}
+                  onClick={() => {
+                    const id = actionSheetBook.id;
+                    closeSheet();
+                    onOpenTocEditor(id);
+                  }}
+                  className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                >
+                  <ListTree className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                  <span className="truncate">Detect / Edit Table of Contents</span>
+                </button>
 
                 {onOpenBookAbbreviations && (
                   <button
@@ -905,21 +930,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       <span className="font-mono-num text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
                         {indexedPct}%
                       </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isScanBusy}
-                      data-testid={`sheet-deep-scan-${actionSheetBook.id}`}
-                      onClick={() => {
-                        const id = actionSheetBook.id;
-                        closeSheet();
-                        onDeepScanStructure(id);
-                      }}
-                      className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] disabled:opacity-50"
-                    >
-                      <ScanText className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
-                      <span className="truncate">Deep Scan Structure (Offline TOC)</span>
                     </button>
                   </>
                 )}
@@ -1008,63 +1018,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 data-vade-scroll-container="true"
                 className="min-h-0 flex-1 p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5"
               >
-              {/* Deep Scan & LLM Enrichment Bar */}
-              <div className="rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+              {/* Unified Table of Contents Detection & Editor Card */}
+              <div className="rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
-                    Offline Deep Scan Structure
+                    Table of Contents
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300">
-                    Parses printed Table of Contents and chapter headings for PDFs without bookmarks.
+                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300 leading-relaxed">
+                    Detects embedded PDF bookmarks, printed Contents, or chapter headings, and lets you customize the outline.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {onOpenTocEditor && (
-                    <button
-                      type="button"
-                      data-testid="inspector-edit-toc-btn"
-                      onClick={() => {
-                        const id = inspectingBook.id;
-                        setInspectingBookId(null);
-                        onOpenTocEditor(id);
-                      }}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] whitespace-nowrap"
-                    >
-                      <ListTree className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Fix / Edit TOC</span>
-                    </button>
-                  )}
-                  {onOpenBookEnrichment && (
-                    <button
-                      type="button"
-                      data-testid="inspector-enrich-btn"
-                      onClick={() => {
-                        const id = inspectingBook.id;
-                        setInspectingBookId(null);
-                        onOpenBookEnrichment(id);
-                      }}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] whitespace-nowrap"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>AI Template</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={scanBusyBookId === inspectingBook.id}
-                    data-testid="deep-scan-structure-btn"
-                    onClick={() => onDeepScanStructure(inspectingBook.id)}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap"
-                  >
-                    <ScanText
-                      className={`w-3.5 h-3.5 ${scanBusyBookId === inspectingBook.id ? 'animate-pulse' : ''}`}
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {scanBusyBookId === inspectingBook.id ? 'Scanning…' : 'Deep Scan Structure'}
-                    </span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  data-testid="inspector-edit-toc-btn"
+                  onClick={() => {
+                    const id = inspectingBook.id;
+                    setInspectingBookId(null);
+                    onOpenTocEditor(id);
+                  }}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors shrink-0"
+                >
+                  <ListTree className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Detect / Edit TOC</span>
+                </button>
               </div>
 
               {/* Core Page Range Override */}
@@ -1119,11 +1095,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
               </form>
 
-              {/* Active Topics */}
+              {/* Active Topics (Collapsible Nested Outline Tree) */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
-                    Active Topics ({inspectingTopicBuckets.active.length})
+                    Active Topics ({inspectingTopicBuckets.activeLeafCount})
                   </h3>
                   {inspectingTopicBuckets.hasAnyActivity && (
                     <button
@@ -1138,41 +1114,95 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   )}
                 </div>
                 <div className="mt-2 divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-2xl overflow-hidden">
-                  {inspectingTopicBuckets.active.map((topic) => {
-                      const hasActivity = hasTopicReadingActivity(topic, inspectingBook.visitedPages);
-                      const isDone = (topic.status as string) === 'completed';
+                  {inspectingVisibleRows.map((row) => {
+                      const topic = row.topic;
+                      const leafTarget = row.singleLeaf ?? (!topic.isContainerNode ? topic : null);
+                      const isContainer = Boolean(topic.isContainerNode && !row.singleLeaf);
+                      const hasActivity = leafTarget
+                        ? hasTopicReadingActivity(leafTarget, inspectingBook.visitedPages)
+                        : row.completedLeafCount > 0;
+                      const isDone = leafTarget
+                        ? (leafTarget.status as string) === 'completed'
+                        : row.leafCount > 0 && row.completedLeafCount === row.leafCount;
+                      const indentPx = inspectingTocIndex.anyHasChildren
+                        ? Math.min(row.depth, 4) * 12
+                        : 0;
+
                       return (
-                        <div key={topic.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                        <div
+                          key={topic.id}
+                          data-testid={`inspector-topic-row-${topic.id}`}
+                          data-depth={row.depth}
+                          style={{ paddingLeft: `${10 + indentPx}px` }}
+                          className="pr-3 py-2 flex items-center justify-between gap-1.5 min-w-0"
+                        >
+                          {inspectingTocIndex.anyHasChildren &&
+                            (row.hasChildren ? (
+                              <button
+                                type="button"
+                                data-testid={`inspector-branch-toggle-${topic.id}`}
+                                aria-label={row.isExpanded ? `Collapse ${topic.title}` : `Expand ${topic.title}`}
+                                aria-expanded={row.isExpanded}
+                                onClick={() => toggleInspectorBranch(topic.id)}
+                                className="min-h-[44px] min-w-[36px] shrink-0 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                              >
+                                {row.isExpanded ? (
+                                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                                ) : (
+                                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                                )}
+                              </button>
+                            ) : row.depth > 0 ? (
+                              <span
+                                aria-hidden="true"
+                                className="w-3 self-stretch border-l border-slate-200 dark:border-[#26303B] eink:border-black/35 eink-dark:border-white/35 ml-1 shrink-0"
+                              />
+                            ) : (
+                              <span aria-hidden="true" className="w-1.5 shrink-0" />
+                            ))}
+
                           <button
                             type="button"
                             onClick={() => {
+                              const target = row.singleLeaf ?? topic;
                               setInspectingBookId(null);
-                              onOpenBook(inspectingBook.id, topic.startPage, topic.id);
+                              onOpenBook(inspectingBook.id, target.startPage, target.id);
                             }}
-                            className="min-w-0 flex-1 text-left group"
+                            className="min-w-0 flex-1 text-left group py-1"
                           >
-                            <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] truncate">
+                            <p
+                              className={`text-xs sm:text-sm truncate group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] ${
+                                isContainer
+                                  ? 'font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white'
+                                  : 'font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
+                              }`}
+                            >
                               {topic.title}
                             </p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 font-mono-num truncate">
                               pp. {topic.startPage}–{topic.endPage} ({topic.pageCount}p)
+                              {isContainer
+                                ? ` · ${row.leafCount} ${row.leafCount === 1 ? 'topic' : 'topics'}${
+                                    row.completedLeafCount > 0 ? ` · ${row.completedLeafCount} done` : ''
+                                  }`
+                                : ''}
                               {topic.subject ? ` · ${topic.subject}` : ''}
-                              {topic.subSections && topic.subSections.length > 0
+                              {!isContainer && topic.subSections && topic.subSections.length > 0
                                 ? ` · ${topic.subSections.length} subtopics`
                                 : ''}
-                              {isDone
-                                ? ` · Done${topic.confidence ? ` (${topic.confidence})` : ''}`
-                                : hasActivity
+                              {!isContainer && isDone
+                                ? ` · Done${leafTarget?.confidence ? ` (${leafTarget.confidence})` : ''}`
+                                : !isContainer && hasActivity
                                 ? ' · In progress'
                                 : ''}
                             </p>
                           </button>
                           <div className="flex items-center gap-1 shrink-0">
-                            {hasActivity && (
+                            {hasActivity && leafTarget && (
                               <button
                                 type="button"
-                                data-testid={`inspector-unread-${topic.id}`}
-                                onClick={() => onUpdateBook(markTopicUnreadInBook(inspectingBook, topic.id))}
+                                data-testid={`inspector-unread-${leafTarget.id}`}
+                                onClick={() => onUpdateBook(markTopicUnreadInBook(inspectingBook, leafTarget.id))}
                                 className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
                               >
                                 <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -1182,7 +1212,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleToggleTopicExcluded(inspectingBook, topic.id)}
-                              className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
                             >
                               Hide
                             </button>

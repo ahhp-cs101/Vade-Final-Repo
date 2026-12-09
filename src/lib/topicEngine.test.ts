@@ -10,9 +10,12 @@ import {
   computeBookProgress,
   computeTopicProgress,
   detectTopicTransition,
+  extractProminentHeadingFromPageSample,
   findTopicForPage,
   hasTopicReadingActivity,
   isActiveStudyTopic,
+  isFrontMatterRomanStubTitle,
+  isUnlabeledNumericOrRomanTitle,
   markAllTopicsUnreadInBook,
   markTopicUnread,
   markTopicUnreadInBook,
@@ -853,6 +856,66 @@ test('pickBalancedRandomTopics supports single, multi, and all-library scopes wi
   });
   assert.equal(queryRes.picks.length, 6);
   assert.ok(queryRes.picks.every((p) => p.book.id === 'smallA'));
+});
+
+test('buildTopicsFromOutline enriches flat bare-numbered chapters via pageSamples and quarantines Roman stubs', () => {
+  assert.equal(isUnlabeledNumericOrRomanTitle('iii'), true);
+  assert.equal(isUnlabeledNumericOrRomanTitle('14'), true);
+  assert.equal(isUnlabeledNumericOrRomanTitle('A'), false); // Single uppercase A-Z glossary letter is kept distinct
+  assert.equal(isFrontMatterRomanStubTitle('iii', 1, 569), true);
+  assert.equal(isFrontMatterRomanStubTitle('xv', 38, 569), true);
+  assert.equal(isFrontMatterRomanStubTitle('iii', 420, 569), false);
+
+  const pageSamples = new Map<number, PageTextSample>([
+    [
+      36,
+      {
+        pageNumber: 36,
+        text: '1\nAcidosis, Lactic\nCLINICAL FEATURES\nElevated serum lactate occurs during tissue hypoperfusion.',
+        wordCount: 14,
+      },
+    ],
+    [
+      37,
+      {
+        pageNumber: 37,
+        text: 'Chapter 2\nAcute Kidney Injury\nDiagnosis relies on KDIGO serum creatinine and urine output criteria.',
+        wordCount: 15,
+      },
+    ],
+  ]);
+
+  assert.equal(
+    extractProminentHeadingFromPageSample(pageSamples.get(36), '1'),
+    'Acidosis, Lactic'
+  );
+  assert.equal(
+    extractProminentHeadingFromPageSample(pageSamples.get(37), '2'),
+    'Acute Kidney Injury'
+  );
+
+  const { topics } = buildTopicsFromOutline(
+    'anesthesia_essence',
+    [
+      { title: 'iii', pageNumber: 1, children: [] },
+      { title: 'iv', pageNumber: 2, children: [] },
+      { title: '1', pageNumber: 36, children: [] },
+      { title: '2', pageNumber: 37, children: [] },
+    ],
+    569,
+    pageSamples
+  );
+
+  const quarantined = topics.filter((t) => t.excluded);
+  const active = topics.filter(isActiveStudyTopic);
+  assert.deepEqual(
+    quarantined.map((t) => t.title),
+    ['iii', 'iv']
+  );
+  assert.deepEqual(
+    active.map((t) => t.title),
+    ['1 · Acidosis, Lactic', '2 · Acute Kidney Injury']
+  );
 });
 
 

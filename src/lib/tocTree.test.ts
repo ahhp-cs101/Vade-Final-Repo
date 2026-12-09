@@ -79,3 +79,63 @@ test('tocTree auto-expands concise top-level Part containers (<= 8 roots)', () =
   assert.equal(visible[1].topic.title, 'Airway Physiology');
   assert.equal(visible[1].depth, 1);
 });
+
+test('tocTree expands, collapses, and filters 4-level nested outline trees cleanly', () => {
+  const { topics } = buildTopicsFromOutline(
+    'deep_book',
+    [
+      {
+        title: 'Part I: Critical Care',
+        pageNumber: 10,
+        children: [
+          {
+            title: 'Section A: Shock',
+            pageNumber: 10,
+            children: [
+              {
+                title: '1. Septic Shock',
+                pageNumber: 10,
+                children: [
+                  { title: '1.1 Vasopressor Selection', pageNumber: 12, children: [] },
+                  { title: '1.2 Fluid Resuscitation', pageNumber: 16, children: [] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    50
+  );
+
+  const leaf = topics.find((t) => !t.isContainerNode && t.title === '1.2 Fluid Resuscitation');
+  assert.ok(leaf);
+  assert.equal(leaf.depth, 3);
+
+  const index = buildTocTreeIndex(topics);
+  // Active deep leaf auto-expands all 3 ancestor levels
+  const expanded = computeInitialExpandedParentIds(index, leaf.id);
+  const visible = computeVisibleTocRows(index, expanded, '');
+  assert.deepEqual(
+    visible.map((r) => [r.topic.title, r.depth]),
+    [
+      ['Part I: Critical Care', 0],
+      ['Section A: Shock', 1],
+      ['1. Septic Shock', 2],
+      ['1.1 Vasopressor Selection', 3],
+      ['1.2 Fluid Resuscitation', 3],
+    ]
+  );
+
+  // Searching for a depth-3 leaf reveals the complete 4-level ancestor trail
+  const searchRows = computeVisibleTocRows(index, new Set<string>(), 'Vasopressor');
+  assert.deepEqual(
+    searchRows.map((r) => [r.topic.title, r.depth]),
+    [
+      ['Part I: Critical Care', 0],
+      ['Section A: Shock', 1],
+      ['1. Septic Shock', 2],
+      ['1.1 Vasopressor Selection', 3],
+    ]
+  );
+});

@@ -8,6 +8,8 @@ import {
   buildTopicsFromOutline,
   classifyBoilerplateTitle,
   isActiveStudyTopic,
+  isFrontMatterRomanStubTitle,
+  isUnlabeledNumericOrRomanTitle,
   sanitizeOutlineTitle,
 } from './topicEngine';
 
@@ -85,6 +87,7 @@ export interface ColumnLayoutExtractionResult {
 }
 
 const MAX_TOC_ENTRY_COUNT = 1200;
+export const MAX_TOC_NESTING_DEPTH = 6;
 
 /**
  * Evaluates whether an extracted embedded PDF outline actually gives usable
@@ -511,13 +514,12 @@ function inferNumberedDepth(cleanTitle: string, baseDepth: number): number {
   if (/^chapter\s+\d+\b/i.test(cleanTitle)) {
     return Math.min(1, baseDepth);
   }
-  if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(cleanTitle)) {
-    return Math.max(baseDepth, 2);
+  const dottedMatch = cleanTitle.match(/^(\d{1,3}(?:\.\d{1,3})+)\b/);
+  if (dottedMatch) {
+    const dotCount = dottedMatch[1].split('.').length - 1;
+    return Math.min(MAX_TOC_NESTING_DEPTH, Math.max(baseDepth, dotCount));
   }
-  if (/^\d{1,3}\.\d{1,3}\b/.test(cleanTitle)) {
-    return Math.max(baseDepth, 1);
-  }
-  return baseDepth;
+  return Math.min(MAX_TOC_NESTING_DEPTH, baseDepth);
 }
 
 function parseSingleTocLineParts(line: string): {
@@ -722,7 +724,10 @@ export function parsePrintedTocFromPositionedLines(
       pendingFontBoost = false;
     }
 
-    let baseDepth = Math.min(2, xIndent > 0 ? Math.min(2, xIndent) : currentContainerDepth);
+    let baseDepth = Math.min(
+      MAX_TOC_NESTING_DEPTH,
+      xIndent > 0 ? Math.min(MAX_TOC_NESTING_DEPTH, xIndent) : currentContainerDepth
+    );
     if (isTypographicGroup && xIndent === 0 && currentContainerDepth === 0) {
       baseDepth = 0;
     } else if (!isTypographicGroup && xIndent === 0 && currentContainerDepth === 0 && entries.some((e) => e.depth === 0)) {
@@ -733,7 +738,7 @@ export function parsePrintedTocFromPositionedLines(
       }
     }
 
-    const depth = Math.min(2, inferNumberedDepth(title, baseDepth));
+    const depth = Math.min(MAX_TOC_NESTING_DEPTH, inferNumberedDepth(title, baseDepth));
     const clampedDepth =
       entries.length > 0 ? Math.min(depth, entries[entries.length - 1].depth + 1) : 0;
 
@@ -813,7 +818,7 @@ export function parsePlainTextToc(rawText: string): ParsedTocEntry[] {
       pendingHeading = '';
     }
 
-    const inferred = inferNumberedDepth(title, Math.min(2, relIndent));
+    const inferred = inferNumberedDepth(title, Math.min(MAX_TOC_NESTING_DEPTH, relIndent));
     const clampedDepth =
       entries.length > 0 ? Math.min(inferred, entries[entries.length - 1].depth + 1) : 0;
 
@@ -1030,7 +1035,7 @@ export function buildTopicTreeFromDraftRows(
       const title = sanitizeOutlineTitle(row.title);
       const startPage = Math.max(1, Math.min(maxPage, Math.round(row.startPage || 1)));
       const endPage = Math.max(startPage, Math.min(maxPage, Math.round(row.endPage || startPage)));
-      const depth = Math.max(0, Math.min(2, Math.round(row.depth || 0)));
+      const depth = Math.max(0, Math.min(MAX_TOC_NESTING_DEPTH, Math.round(row.depth || 0)));
       return {
         originalId: row.id || `draft_${idx + 1}`,
         title,
@@ -1068,7 +1073,11 @@ export function buildTopicTreeFromDraftRows(
       ? [...(parentEntry.contextBreadcrumb ?? []), parentEntry.title]
       : undefined;
 
-    const boilerplateReason = classifyBoilerplateTitle(item.title);
+    const boilerplateReason =
+      classifyBoilerplateTitle(item.title) ??
+      (isFrontMatterRomanStubTitle(item.title, item.startPage, maxPage)
+        ? ('front_matter_title' as QuarantineReason)
+        : null);
     const excluded = item.excluded || Boolean(boilerplateReason);
     const quarantineReason: QuarantineReason | undefined = item.excluded
       ? 'user_excluded'
@@ -1514,7 +1523,12 @@ export async function extractAnchorGuidedBodyHeadings(params: {
 
   for (const pg of pages) {
     const eligible = pg.lines.filter(
-      (l) => !isRunningHeader(l.text, l.yNorm) && !/^\d{1,4}$/.test(l.text)
+      (l) =>
+        !isRunningHeader(l.text, l.yNorm) &&
+        (!isUnlabeledNumericOrRomanTitle(l.text) ||
+          /^(?:chapter|ch\.?|section|part|unit|module|appendix|volume)\s+[ivxlcdm\d]+[.:]?$/i.test(
+            l.text
+          ))
     );
     if (eligible.length === 0) continue;
 
@@ -1568,8 +1582,9 @@ export async function extractAnchorGuidedBodyHeadings(params: {
           }
         }
 
-        // Ignore generic boilerplate titles mid-book that repeat trivially
+        // Ignore generic boilerplate or bare unlabeled badges ("Chapter 1" without subtitle)
         if (
+          !isUnlabeledNumericOrRomanTitle(fullTitle) &&
           !/^(?:figure|table|box|key\s+points?|summary|case\s+study)\s+\d+/i.test(fullTitle)
         ) {
           detected.push({

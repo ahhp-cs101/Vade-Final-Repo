@@ -250,7 +250,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                   ? `${baseStatusLabel} · ${statusSuffix}`
                   : baseStatusLabel;
 
-                const indentPx = tocIndex.anyHasChildren ? Math.min(row.depth, 3) * 16 : 0;
+                const indentPx = tocIndex.anyHasChildren ? Math.min(row.depth, 5) * 12 : 0;
 
                 return (
                   <div

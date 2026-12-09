@@ -243,6 +243,8 @@ export interface BookBookmark {
   label: string;
   category: BookBookmarkCategory;
   createdAt: number;
+  parentId?: string;
+  isFolder?: boolean;
 }
 
 export interface TextbookMeta {

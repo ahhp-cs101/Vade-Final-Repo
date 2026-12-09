@@ -336,6 +336,72 @@ export function isBareNumberedWrapperTitle(cleanTitle: string): boolean {
   );
 }
 
+export function isUnlabeledNumericOrRomanTitle(rawTitle: string): boolean {
+  const cleanTitle = sanitizeOutlineTitle(rawTitle).replace(/\.+$/, '').trim();
+  if (!cleanTitle) return true;
+  if (ROMAN_NUMERAL_RX.test(cleanTitle)) {
+    // Allow single uppercase letter A-Z only if not a lowercase Roman numeral or multi-char Roman numeral
+    if (cleanTitle.length === 1 && cleanTitle === cleanTitle.toUpperCase()) {
+      return false;
+    }
+    return true;
+  }
+  return /^(?:(?:chapter|section|part|unit|module|appendix|volume)\s+)?[ivxlcdm\d]{1,4}[.:]?$/i.test(
+    cleanTitle
+  );
+}
+
+export function extractProminentHeadingFromPageSample(
+  sample: PageTextSample | undefined,
+  bareTitle?: string
+): string | null {
+  if (!sample?.text) return null;
+  const bareNormalized = bareTitle ? sanitizeOutlineTitle(bareTitle).toLowerCase().replace(/[.:]+$/, '').trim() : '';
+  const lines = sample.text
+    .split(/\r?\n/)
+    .map((l) => sanitizeOutlineTitle(l))
+    .filter((l) => l.length > 0)
+    .slice(0, 12);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length < 3 || line.length > 100) continue;
+    if (/^\d{1,4}[.:]?$/.test(line)) continue;
+    if (ROMAN_NUMERAL_RX.test(line.replace(/\.+$/, ''))) continue;
+    if (!/[A-Za-z]{2,}/.test(line)) continue;
+    if (bareNormalized && line.toLowerCase().replace(/[.:]+$/, '').trim() === bareNormalized) {
+      continue;
+    }
+    if (classifyBoilerplateTitle(line)) continue;
+    if (/\b(?:copyright|all rights reserved|isbn|chapter\s+\d+\s+continued)\b/i.test(line)) {
+      continue;
+    }
+    // Skip sentence-like body prose lines that end in punctuation and are long
+    if (line.length > 68 && /[.!?]$/.test(line)) continue;
+
+    // If line is just "Chapter 4" or "CHAPTER 4", pair with next line if available
+    if (
+      /^(?:chapter|section|part|unit|module|appendix)\s+[ivxlcdm\d]+[.:]?$/i.test(line) &&
+      i + 1 < lines.length
+    ) {
+      const next = lines[i + 1];
+      if (
+        next.length >= 3 &&
+        next.length <= 95 &&
+        /[A-Za-z]{2,}/.test(next) &&
+        !classifyBoilerplateTitle(next)
+      ) {
+        return next;
+      }
+      continue;
+    }
+
+    return line;
+  }
+
+  return null;
+}
+
 export function formatBareNumberedParentTitle(parentTitle: string, childTitle: string): string {
   const cleanParent = sanitizeOutlineTitle(parentTitle).replace(/[.:]+$/, '').trim();
   const cleanChild = sanitizeOutlineTitle(childTitle);
@@ -352,10 +418,11 @@ export function isFrontMatterRomanStubTitle(
   pageNumber: number,
   totalPages: number
 ): boolean {
-  if (!cleanTitle || !ROMAN_NUMERAL_RX.test(cleanTitle)) return false;
+  const normalized = cleanTitle.replace(/\.+$/, '').trim();
+  if (!normalized || !ROMAN_NUMERAL_RX.test(normalized)) return false;
   // Single lowercase Roman numeral or multi-character Roman numeral in front matter
-  if (cleanTitle.length === 1 && cleanTitle === cleanTitle.toUpperCase()) return false;
-  const frontLimit = Math.max(25, Math.ceil(totalPages * 0.12));
+  if (normalized.length === 1 && normalized === normalized.toUpperCase()) return false;
+  const frontLimit = Math.max(45, Math.ceil(totalPages * 0.18));
   return pageNumber >= 1 && pageNumber <= frontLimit;
 }
 
@@ -482,7 +549,16 @@ export function buildTopicsFromOutline(
         titleReason = undefined;
       }
 
-      if (!titleReason && !hasChildren && isFrontMatterRomanStubTitle(cleanTitle, startPage, totalPages)) {
+      const hasDescriptiveChild = hasChildren && Boolean(
+        findFirstDescriptiveChildTitle(node.children) &&
+        !isUnlabeledNumericOrRomanTitle(findFirstDescriptiveChildTitle(node.children))
+      );
+
+      if (
+        !titleReason &&
+        isFrontMatterRomanStubTitle(cleanTitle, startPage, totalPages) &&
+        !hasDescriptiveChild
+      ) {
         titleReason = 'front_matter_title';
       }
 
@@ -492,6 +568,11 @@ export function buildTopicsFromOutline(
         const descriptiveChild = findFirstDescriptiveChildTitle(node.children);
         if (descriptiveChild) {
           displayTitle = formatBareNumberedParentTitle(cleanTitle, descriptiveChild);
+        }
+      } else if (!shouldEmitChildren && !titleReason && isBareNumberedWrapperTitle(cleanTitle)) {
+        const extracted = extractProminentHeadingFromPageSample(pageSamples.get(startPage), cleanTitle);
+        if (extracted) {
+          displayTitle = formatBareNumberedParentTitle(cleanTitle, extracted);
         }
       }
 
@@ -639,9 +720,21 @@ export function buildTopicsFromHeadings(
     const startPage = heading.pageNumber;
     const nextPage = sorted[idx + 1]?.pageNumber;
     const endPage = nextPage ? Math.max(startPage, nextPage - 1) : totalPages;
-    const cleanTitle = sanitizeOutlineTitle(heading.title);
-    const titleReason = classifyBoilerplateTitle(cleanTitle);
+    let cleanTitle = sanitizeOutlineTitle(heading.title);
     const sample = pageSamples.get(startPage);
+    if (isBareNumberedWrapperTitle(cleanTitle)) {
+      const extracted = extractProminentHeadingFromPageSample(sample, cleanTitle);
+      if (extracted) {
+        cleanTitle = formatBareNumberedParentTitle(cleanTitle, extracted);
+      }
+    }
+    const titleReason =
+      classifyBoilerplateTitle(cleanTitle) ??
+      (isFrontMatterRomanStubTitle(cleanTitle, startPage, totalPages)
+        ? ('front_matter_title' as QuarantineReason)
+        : isUnlabeledNumericOrRomanTitle(cleanTitle)
+          ? ('front_matter_low_prose' as QuarantineReason)
+          : null);
     const layoutReason = sample ? classifyPageLayout(sample, totalPages) : null;
     const reason = titleReason ?? layoutReason ?? undefined;
 
@@ -850,7 +943,13 @@ function mergeDetectedSections(
       const startPage = normalizePage(sec.startPage, book.totalPages);
       const endPage = Math.max(startPage, normalizePage(sec.endPage, book.totalPages));
       const cleanTitle = sanitizeOutlineTitle(sec.title);
-      const titleQuarantine = classifyBoilerplateTitle(cleanTitle);
+      const titleQuarantine =
+        classifyBoilerplateTitle(cleanTitle) ??
+        (isFrontMatterRomanStubTitle(cleanTitle, startPage, book.totalPages)
+          ? ('front_matter_title' as QuarantineReason)
+          : isUnlabeledNumericOrRomanTitle(cleanTitle)
+            ? ('front_matter_low_prose' as QuarantineReason)
+            : null);
       const excluded = Boolean(sec.excluded || titleQuarantine);
       return {
         title: cleanTitle,

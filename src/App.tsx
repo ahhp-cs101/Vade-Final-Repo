@@ -88,11 +88,6 @@ const BookAbbreviationsModal = lazy(() =>
     default: m.BookAbbreviationsModal,
   }))
 );
-const BookEnrichmentModal = lazy(() =>
-  import('./components/BookEnrichmentModal').then((m) => ({
-    default: m.BookEnrichmentModal,
-  }))
-);
 const TocEditorModal = lazy(() =>
   import('./components/TocEditorModal').then((m) => ({
     default: m.TocEditorModal,
@@ -112,7 +107,6 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [smartClozeSeed, setSmartClozeSeed] = useState<SmartCardSeed | null>(null);
   const [abbreviationsModalBookId, setAbbreviationsModalBookId] = useState<string | null>(null);
-  const [enrichmentModalBookId, setEnrichmentModalBookId] = useState<string | null>(null);
   const [tocEditorBookId, setTocEditorBookId] = useState<string | null>(null);
 
   const dismissToast = useCallback((id: string) => {
@@ -203,14 +197,6 @@ export default function App() {
         ? workspace.books.find((b) => b.id === abbreviationsModalBookId) ?? null
         : null,
     [abbreviationsModalBookId, workspace.books]
-  );
-
-  const enrichmentModalBook = useMemo(
-    () =>
-      enrichmentModalBookId
-        ? workspace.books.find((b) => b.id === enrichmentModalBookId) ?? null
-        : null,
-    [enrichmentModalBookId, workspace.books]
   );
 
   const tocEditorBook = useMemo(
@@ -349,42 +335,13 @@ export default function App() {
     (bookId: string) => relink.setEditingBookInfoId(bookId),
     [relink.setEditingBookInfoId]
   );
-  const handleOpenBookEnrichment = useCallback(
-    (bookId: string) => setEnrichmentModalBookId(bookId),
-    []
-  );
-  const handleCloseBookEnrichment = useCallback(() => setEnrichmentModalBookId(null), []);
   const handleOpenTocEditor = useCallback((bookId: string) => setTocEditorBookId(bookId), []);
   const handleCloseTocEditor = useCallback(() => setTocEditorBookId(null), []);
-  const handleAutoDetectPrintedPage1 = useCallback(
-    async (
-      book: (typeof workspace.books)[number],
-      sampleTopics?: Array<{ title: string; printedPage: number }>
-    ) => {
-      const source = await workspace.getBookPdfSource(book);
-      if (!source) return null;
-      const { detectPdfPageOffsetQuick } = await import('./lib/pdfReaderEngine');
-      const entries = (sampleTopics ?? []).map((t) => ({
-        title: t.title,
-        printedPage: t.printedPage,
-        depth: 0,
-      }));
-      const res = await detectPdfPageOffsetQuick(source, entries);
-      return res.confidence === 'low'
-        ? null
-        : { pdfPage: res.printedPage1PdfPage, sourceLabel: res.sourceLabel };
-    },
-    [workspace.getBookPdfSource]
-  );
   const handleOpenBookAbbreviations = useCallback(
     (bookId: string) => setAbbreviationsModalBookId(bookId),
     []
   );
   const handleCloseBookAbbreviations = useCallback(() => setAbbreviationsModalBookId(null), []);
-  const handleDeepScanStructure = useCallback(
-    (bookId: string) => void relink.handleDeepScanStructure(bookId),
-    [relink.handleDeepScanStructure]
-  );
   const handleRelinkPdf = useCallback(
     (bookId: string) => void relink.handleRelinkBookPdf(bookId),
     [relink.handleRelinkBookPdf]
@@ -796,7 +753,6 @@ export default function App() {
                         books={workspace.books}
                         importingStatus={relink.importingStatus}
                         storageInfo={workspace.storageInfo}
-                        scanBusyBookId={relink.scanBusyBookId}
                         libraryStatusMessage={libraryStatusMessage}
                         missingPdfBookIds={workspace.missingPdfBookIds}
                         savedTextbookFolderName={relink.savedTextbookFolder?.folderName ?? null}
@@ -805,9 +761,7 @@ export default function App() {
                         indexingProgressLabel={indexing.indexingProgressLabel}
                         onEditBookInfo={handleEditBookInfo}
                         onOpenTocEditor={handleOpenTocEditor}
-                        onOpenBookEnrichment={handleOpenBookEnrichment}
                         onOpenBookAbbreviations={handleOpenBookAbbreviations}
-                        onDeepScanStructure={handleDeepScanStructure}
                         onRelinkPdf={handleRelinkPdf}
                         onAutoRelinkMissingPdfs={handleAutoRelinkMissingPdfs}
                         onIndexBookOffline={handleIndexBookOffline}
@@ -866,7 +820,6 @@ export default function App() {
                           Boolean(relink.deletingBookId) ||
                           Boolean(relink.activeMetadataModalBook) ||
                           Boolean(abbreviationsModalBookId) ||
-                          Boolean(enrichmentModalBookId) ||
                           Boolean(tocEditorBookId) ||
                           showPreferencesDrawer ||
                           Boolean(jobAlert)
@@ -1006,7 +959,6 @@ export default function App() {
               onRequestLoadIndexedPages={handleRequestLoadIndexedPages}
               onOpenIndexSettings={handleOpenIndexSettingsFromReader}
               onOpenBookAbbreviations={handleOpenBookAbbreviations}
-              onOpenBookEnrichment={handleOpenBookEnrichment}
               onGetPdfSource={workspace.getBookPdfSource}
               onPassivePageIndexed={workspace.handlePassivePageIndexed}
               onJobError={handleJobErrorCallback}
@@ -1164,28 +1116,7 @@ export default function App() {
         </ScopedErrorBoundary>
       )}
 
-      {/* External LLM Prompt & JSON Template Enrichment */}
-      {Boolean(enrichmentModalBook) && (
-        <ScopedErrorBoundary
-          scopeLabel="AI Book Enrichment"
-          resetKey={enrichmentModalBook?.id ?? 'enrich'}
-          exitLabel="Close Enrichment"
-          onExit={handleCloseBookEnrichment}
-        >
-          <Suspense fallback={<ModalLoadingFallback />}>
-            <BookEnrichmentModal
-              open={Boolean(enrichmentModalBook)}
-              book={enrichmentModalBook}
-              onUpdateBook={workspace.handleUpdateBook}
-              onAutoDetectPrintedPage1={handleAutoDetectPrintedPage1}
-              onNotify={addToast}
-              onClose={handleCloseBookEnrichment}
-            />
-          </Suspense>
-        </ScopedErrorBoundary>
-      )}
-
-      {/* Offline TOC Scanner & Manual Chapter Editor */}
+      {/* Unified Offline TOC Detector & Tree Editor */}
       {Boolean(tocEditorBook) && (
         <ScopedErrorBoundary
           scopeLabel="TOC Editor"
@@ -1199,7 +1130,6 @@ export default function App() {
               book={tocEditorBook}
               onGetPdfSource={workspace.getBookPdfSource}
               onApplyBook={workspace.handleUpdateBook}
-              onOpenEnrichment={handleOpenBookEnrichment}
               onNotify={addToast}
               onClose={handleCloseTocEditor}
             />

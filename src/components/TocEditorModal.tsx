@@ -14,7 +14,6 @@ import {
   Plus,
   ScanText,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Wand2,
   X,
@@ -23,6 +22,7 @@ import type { TextbookMeta } from '../types/vade';
 import {
   buildTopicsFromParsedToc,
   buildTopicTreeFromDraftRows,
+  MAX_TOC_NESTING_DEPTH,
   parsePlainTextToc,
   type ParsedTocEntry,
   type TocDraftRow,
@@ -51,7 +51,6 @@ export interface TocEditorModalProps {
     book: TextbookMeta
   ) => Promise<Blob | { safUri: string; fileSizeBytes: number } | null>;
   onApplyBook: (updatedBook: TextbookMeta) => void;
-  onOpenEnrichment?: (bookId: string) => void;
   onNotify?: (opts: {
     message: string;
     tone?: 'info' | 'success' | 'warning' | 'error';
@@ -65,7 +64,7 @@ function seedDraftRowsFromBook(book: TextbookMeta): TocDraftRow[] {
     title: t.title,
     startPage: t.startPage,
     endPage: t.endPage,
-    depth: Math.max(0, Math.min(2, t.depth || 0)),
+    depth: Math.max(0, Math.min(MAX_TOC_NESTING_DEPTH, t.depth || 0)),
     excluded: Boolean(t.excluded),
   }));
 }
@@ -84,18 +83,18 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
   pdfDoc = null,
   onGetPdfSource,
   onApplyBook,
-  onOpenEnrichment,
   onNotify,
   onClose,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<TocEditorTab>(initialTab);
 
-  // Tab 1: Auto-Scan state
+  // Tab 1: Unified Detect TOC state
   const [tocStartInput, setTocStartInput] = useState('');
   const [tocEndInput, setTocEndInput] = useState('');
   const [scanPrintedPage1Input, setScanPrintedPage1Input] = useState('');
   const [forceBodyHeadingsOnly, setForceBodyHeadingsOnly] = useState(false);
+  const [ignoreEmbeddedOutline, setIgnoreEmbeddedOutline] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [scanStatusText, setScanStatusText] = useState('');
   const [scanResult, setScanResult] = useState<DeepScanStructureResult | null>(null);
@@ -138,6 +137,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
         : ''
     );
     setForceBodyHeadingsOnly(false);
+    setIgnoreEmbeddedOutline(false);
     setScanBusy(false);
     setScanStatusText('');
     setScanResult(null);
@@ -220,6 +220,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
         tocEndPage: forceBodyHeadingsOnly ? undefined : (tocEndPage ?? tocStartPage),
         printedPage1PdfPageOverride: overrideAnchor,
         forceBodyHeadingsOnly,
+        ignoreEmbeddedOutline,
       };
 
       let result: DeepScanStructureResult | null = null;
@@ -287,10 +288,15 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
 
   const handleApplyScanResult = () => {
     if (!scanResult || scanResult.topics.length === 0) return;
+    const detectionMethod = scanResult.usedEmbeddedOutline
+      ? 'outline'
+      : scanResult.usedPrintedToc
+        ? 'deep_scan'
+        : 'typography';
     const merged = mergeRefreshedOutlineTopics(
       book,
       scanResult.topics,
-      scanResult.usedPrintedToc ? 'deep_scan' : 'typography',
+      detectionMethod,
       scanResult.coreStartPage,
       scanResult.coreEndPage
     );
@@ -360,7 +366,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
         title: t.title,
         startPage: t.startPage,
         endPage: t.endPage,
-        depth: Math.max(0, Math.min(2, t.depth || 0)),
+        depth: Math.max(0, Math.min(MAX_TOC_NESTING_DEPTH, t.depth || 0)),
         excluded: Boolean(t.excluded),
       }))
     );
@@ -432,7 +438,10 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
       const nextStart = last
         ? Math.min(book.totalPages, Math.max(1, last.endPage + 1))
         : book.coreStartPage || 1;
-      const clampedDepth = prev.length === 0 ? 0 : Math.min(depth, prev[prev.length - 1].depth + 1, 2);
+      const clampedDepth =
+        prev.length === 0
+          ? 0
+          : Math.min(depth, prev[prev.length - 1].depth + 1, MAX_TOC_NESTING_DEPTH);
       return [
         ...prev,
         {
@@ -529,7 +538,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                 id="toc-editor-title"
                 className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
               >
-                Fix &amp; Edit Table of Contents
+                Detect &amp; Edit Table of Contents
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
                 {book.title} · <span className="font-mono-num">{book.totalPages}</span> PDF pp.
@@ -551,14 +560,14 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
         <div className="px-4 sm:px-5 pt-3 pb-2 border-b border-slate-200/70 dark:border-[#1E252D] eink:border-black eink-dark:border-white shrink-0">
           <div
             role="tablist"
-            aria-label="TOC repair workflow"
+            aria-label="Table of contents workflow"
             className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white"
           >
             {(
               [
-                { id: 'scan', label: 'Auto-Scan', icon: ScanText },
+                { id: 'scan', label: 'Detect TOC', icon: ScanText },
                 { id: 'paste', label: 'Paste Text', icon: ClipboardPaste },
-                { id: 'manual', label: `Manual (${draftRows.length})`, icon: ListTree },
+                { id: 'manual', label: `Edit Tree (${draftRows.length})`, icon: ListTree },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -604,107 +613,123 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
           {activeTab === 'scan' && (
             <div className="space-y-4">
               <div className="rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 space-y-3.5">
-                <div>
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                    Offline Anchor-Guided MuPDF Scanner
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-relaxed">
-                    Separates multi-column printed Contents pages, verifies chapter anchors against PDF body typography, scans whole books when no Contents exists, and replaces flawed embedded bookmarks cleanly.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label
-                      htmlFor="toc-scan-from"
-                      className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
-                    >
-                      Contents start PDF p.
-                    </label>
-                    <input
-                      id="toc-scan-from"
-                      data-testid="toc-scan-start-input"
-                      type="number"
-                      min={1}
-                      max={book.totalPages}
-                      disabled={forceBodyHeadingsOnly}
-                      value={tocStartInput}
-                      onChange={(e) => setTocStartInput(e.target.value)}
-                      placeholder={forceBodyHeadingsOnly ? 'Skipped' : 'Auto'}
-                      className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
-                    />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                      Automatic TOC Detection
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-relaxed">
+                      {scanBusy
+                        ? scanStatusText || 'Detecting Table of Contents…'
+                        : 'Verifies embedded PDF bookmarks, parses printed Contents, or extracts bold chapter headings automatically.'}
+                    </p>
                   </div>
-                  <div>
-                    <label
-                      htmlFor="toc-scan-to"
-                      className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
-                    >
-                      Contents end PDF p.
-                    </label>
-                    <input
-                      id="toc-scan-to"
-                      data-testid="toc-scan-end-input"
-                      type="number"
-                      min={1}
-                      max={book.totalPages}
-                      disabled={forceBodyHeadingsOnly}
-                      value={tocEndInput}
-                      onChange={(e) => setTocEndInput(e.target.value)}
-                      placeholder={forceBodyHeadingsOnly ? 'Skipped' : 'Auto'}
-                      className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="toc-scan-offset"
-                      className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
-                    >
-                      Printed p.1 = PDF p.
-                    </label>
-                    <input
-                      id="toc-scan-offset"
-                      data-testid="toc-scan-offset-input"
-                      type="number"
-                      min={1}
-                      max={book.totalPages}
-                      value={scanPrintedPage1Input}
-                      onChange={(e) => setScanPrintedPage1Input(e.target.value)}
-                      placeholder="Auto-detect"
-                      className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <label className="flex items-center gap-2.5 pt-0.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    data-testid="toc-scan-body-only-toggle"
-                    checked={forceBodyHeadingsOnly}
-                    onChange={(e) => setForceBodyHeadingsOnly(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#1E4D45] dark:accent-[#4DA897]"
-                  />
-                  <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
-                    Scan body chapter headings only (skip front-matter Contents pages)
-                  </span>
-                </label>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                    {scanBusy
-                      ? scanStatusText || 'Running Anchor-Guided scan…'
-                      : 'Leave fields blank for automatic anchor-guided extraction.'}
-                  </span>
                   <button
                     type="button"
                     disabled={scanBusy}
                     data-testid="run-smart-toc-scan-btn"
                     onClick={() => void handleRunSmartScan()}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-50 shrink-0"
                   >
-                    <ScanText className={`w-3.5 h-3.5 ${scanBusy ? 'animate-pulse' : ''}`} aria-hidden="true" />
-                    <span>{scanBusy ? 'Scanning PDF…' : 'Run Smart Scan'}</span>
+                    <ScanText className={`w-4 h-4 shrink-0 ${scanBusy ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                    <span>{scanBusy ? 'Detecting…' : 'Detect TOC'}</span>
                   </button>
                 </div>
+
+                <details className="pt-2 border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+                  <summary className="text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white cursor-pointer select-none min-h-[36px] flex items-center">
+                    Optional scan hints &amp; overrides
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label
+                          htmlFor="toc-scan-from"
+                          className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                        >
+                          Contents start PDF p.
+                        </label>
+                        <input
+                          id="toc-scan-from"
+                          data-testid="toc-scan-start-input"
+                          type="number"
+                          min={1}
+                          max={book.totalPages}
+                          disabled={forceBodyHeadingsOnly}
+                          value={tocStartInput}
+                          onChange={(e) => setTocStartInput(e.target.value)}
+                          placeholder={forceBodyHeadingsOnly ? 'Skipped' : 'Auto'}
+                          className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="toc-scan-to"
+                          className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                        >
+                          Contents end PDF p.
+                        </label>
+                        <input
+                          id="toc-scan-to"
+                          data-testid="toc-scan-end-input"
+                          type="number"
+                          min={1}
+                          max={book.totalPages}
+                          disabled={forceBodyHeadingsOnly}
+                          value={tocEndInput}
+                          onChange={(e) => setTocEndInput(e.target.value)}
+                          placeholder={forceBodyHeadingsOnly ? 'Skipped' : 'Auto'}
+                          className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="toc-scan-offset"
+                          className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                        >
+                          Printed p.1 = PDF p.
+                        </label>
+                        <input
+                          id="toc-scan-offset"
+                          data-testid="toc-scan-offset-input"
+                          type="number"
+                          min={1}
+                          max={book.totalPages}
+                          value={scanPrintedPage1Input}
+                          onChange={(e) => setScanPrintedPage1Input(e.target.value)}
+                          placeholder="Auto-detect"
+                          className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        data-testid="toc-scan-ignore-outline-toggle"
+                        checked={ignoreEmbeddedOutline}
+                        onChange={(e) => setIgnoreEmbeddedOutline(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#1E4D45] dark:accent-[#4DA897]"
+                      />
+                      <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
+                        Ignore embedded PDF bookmarks (force page scan)
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        data-testid="toc-scan-body-only-toggle"
+                        checked={forceBodyHeadingsOnly}
+                        onChange={(e) => setForceBodyHeadingsOnly(e.target.checked)}
+                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#1E4D45] dark:accent-[#4DA897]"
+                      />
+                      <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
+                        Scan body chapter headings only (skip front-matter Contents pages)
+                      </span>
+                    </label>
+                  </div>
+                </details>
               </div>
 
               {scanEmptyHint && (
@@ -713,7 +738,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     No readable Contents text or distinct headings found
                   </p>
                   <p className="text-[11px] text-amber-900 dark:text-amber-200 eink:text-neutral-800 eink-dark:text-neutral-300 leading-relaxed">
-                    This textbook may be image-scanned without an OCR text layer, or its Contents page may lie outside the specified range. You can paste its TOC text directly, add chapters manually, or use the AI Template importer.
+                    This textbook may be image-scanned without an OCR text layer, or its Contents page may lie outside the specified range. You can paste its TOC text directly or add chapters in Edit Tree.
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -721,21 +746,15 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                       onClick={() => setActiveTab('paste')}
                       className="min-h-[40px] px-3 rounded-lg border border-amber-400/70 dark:border-amber-600 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white whitespace-nowrap"
                     >
-                      Switch to Paste Text
+                      Paste Text
                     </button>
-                    {onOpenEnrichment && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenEnrichment(book.id);
-                        }}
-                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border border-amber-400/70 dark:border-amber-600 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white whitespace-nowrap"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>Open AI Template</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('manual')}
+                      className="min-h-[40px] px-3 rounded-lg border border-amber-400/70 dark:border-amber-600 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white whitespace-nowrap"
+                    >
+                      Edit Tree
+                    </button>
                   </div>
                 </div>
               )}
@@ -746,14 +765,20 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     <div>
                       <p className="font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                         Preview · <span className="font-mono-num">{scanResult.topics.filter(isActiveStudyTopic).length}</span> active sections
-                        {scanResult.tocPageRange
-                          ? ` (${scanResult.tocColumnCount && scanResult.tocColumnCount > 1 ? `${scanResult.tocColumnCount}-column ` : ''}Printed Contents PDF pp. ${scanResult.tocPageRange[0]}–${scanResult.tocPageRange[1]})`
-                          : ' (Full-book typography headings)'}
+                        {scanResult.usedEmbeddedOutline
+                          ? ' (Verified PDF Bookmarks)'
+                          : scanResult.tocPageRange
+                            ? ` (${scanResult.tocColumnCount && scanResult.tocColumnCount > 1 ? `${scanResult.tocColumnCount}-column ` : ''}Printed Contents PDF pp. ${scanResult.tocPageRange[0]}–${scanResult.tocPageRange[1]})`
+                            : ' (Full-book typography headings)'}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                        {scanResult.engineUsed === 'mupdf_wasm' ? 'Anchor-Guided MuPDF' : 'Streamed Layout Engine'}
+                        {scanResult.usedEmbeddedOutline
+                          ? 'Preserves full nested bookmark hierarchy'
+                          : scanResult.engineUsed === 'mupdf_wasm'
+                            ? 'Anchor-Guided MuPDF'
+                            : 'Streamed Layout Engine'}
                         {scanResult.offsetDetection ? ` · ${scanResult.offsetDetection.sourceLabel}` : ''}
-                        {' · Applying replaces flawed embedded bookmarks.'}
+                        {scanResult.replacedEmbeddedOutline ? ' · Replaces flawed embedded bookmarks' : ''}
                       </p>
                     </div>
                     <button
@@ -765,7 +790,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                             title: t.title,
                             startPage: t.startPage,
                             endPage: t.endPage,
-                            depth: Math.max(0, Math.min(2, t.depth || 0)),
+                            depth: Math.max(0, Math.min(MAX_TOC_NESTING_DEPTH, t.depth || 0)),
                             excluded: Boolean(t.excluded),
                           }))
                         );
@@ -773,7 +798,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                       }}
                       className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white whitespace-nowrap"
                     >
-                      Tweak in Manual Rows
+                      Edit in Tree
                     </button>
                   </div>
 
@@ -781,7 +806,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     {scanResult.topics.slice(0, 120).map((t) => (
                       <div
                         key={t.id}
-                        style={{ paddingLeft: `${12 + Math.min(2, t.depth) * 16}px` }}
+                        style={{ paddingLeft: `${12 + Math.min(5, t.depth) * 12}px` }}
                         className="pr-3 py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <span
@@ -945,7 +970,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     {pastePreviewBuilt.topics.slice(0, 100).map((t) => (
                       <div
                         key={t.id}
-                        style={{ paddingLeft: `${12 + Math.min(2, t.depth) * 16}px` }}
+                        style={{ paddingLeft: `${12 + Math.min(5, t.depth) * 12}px` }}
                         className="pr-3 py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <span
@@ -1024,7 +1049,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                   {draftRows.map((row, idx) => (
                     <div
                       key={row.id}
-                      style={{ marginLeft: `${Math.min(2, row.depth) * 14}px` }}
+                      style={{ marginLeft: `${Math.min(5, row.depth) * 12}px` }}
                       className={`rounded-xl border p-2.5 space-y-2 ${
                         row.excluded
                           ? 'border-slate-200/70 dark:border-[#1E252D] eink:border-black eink-dark:border-white bg-slate-50/50 dark:bg-[#0E1217]/50 eink:bg-white eink-dark:bg-black opacity-75'
@@ -1045,8 +1070,16 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                           <button
                             type="button"
                             aria-label="Indent as subtopic"
-                            disabled={idx === 0 || row.depth >= 2}
-                            onClick={() => handleUpdateDraftRow(idx, { depth: Math.min(2, row.depth + 1) })}
+                            disabled={
+                              idx === 0 ||
+                              row.depth >= MAX_TOC_NESTING_DEPTH ||
+                              row.depth > draftRows[idx - 1].depth
+                            }
+                            onClick={() =>
+                              handleUpdateDraftRow(idx, {
+                                depth: Math.min(MAX_TOC_NESTING_DEPTH, row.depth + 1),
+                              })
+                            }
                             className="min-h-[40px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white disabled:opacity-30"
                           >
                             <ChevronRight className="w-4 h-4" />
@@ -1106,7 +1139,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pl-2 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                         <span>
-                          {row.depth === 0 ? 'Chapter / Part' : row.depth === 1 ? 'Subtopic' : 'Detail'}
+                          {row.depth === 0 ? 'Part / Chapter' : `Level ${row.depth + 1} subtopic`}
                           {row.excluded ? ' · Hidden' : ''}
                         </span>
                         <div className="flex items-center gap-2">

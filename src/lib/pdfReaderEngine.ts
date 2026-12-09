@@ -18,6 +18,8 @@ import {
   buildTopicsFromHeadings,
   buildTopicsFromOutline,
   isActiveStudyTopic,
+  isBareNumberedWrapperTitle,
+  isUnlabeledNumericOrRomanTitle,
   sanitizeOutlineTitle,
 } from './topicEngine';
 import {
@@ -751,6 +753,74 @@ export async function detectPdfPageOffsetQuick(
   }
 }
 
+async function tryEnrichBareOutlineWithPdfDoc(
+  pdfDoc: PDFDocumentProxy,
+  bookId: string,
+  outlineNodes: RawOutlineNode[],
+  initialResult: {
+    topics: TopicSection[];
+    coreStartPage: number;
+    coreEndPage: number;
+    detectionMethod: DetectionMethod;
+  },
+  totalPages: number,
+  pageSamples: Map<number, PageTextSample>,
+  onProgress?: (statusText: string) => void
+): Promise<{
+  result: {
+    topics: TopicSection[];
+    coreStartPage: number;
+    coreEndPage: number;
+    detectionMethod: DetectionMethod;
+  };
+  usable: boolean;
+} | null> {
+  const active = initialResult.topics.filter(isActiveStudyTopic);
+  const bareTopics = active.filter(
+    (t) =>
+      isUnlabeledNumericOrRomanTitle(t.title) ||
+      (!t.isContainerNode && isBareNumberedWrapperTitle(t.title))
+  );
+  if (bareTopics.length === 0) return null;
+
+  const pagesToSample = new Set<number>();
+  for (const t of bareTopics) {
+    if (!pageSamples.has(t.startPage)) {
+      pagesToSample.add(t.startPage);
+    }
+    if (pagesToSample.size >= 400) break;
+  }
+
+  if (pagesToSample.size > 0) {
+    onProgress?.(`Resolving titles for ${pagesToSample.size} numbered chapters…`);
+    for (const p of pagesToSample) {
+      try {
+        const { sample } = await extractPageSample(pdfDoc, p);
+        pageSamples.set(p, sample);
+      } catch {
+        // Skip unreadable page
+      }
+    }
+  }
+
+  const enriched = buildTopicsFromOutline(bookId, outlineNodes, totalPages, pageSamples);
+  const enrichedQuality = evaluateOutlineQuality(enriched.topics, totalPages);
+  return { result: enriched, usable: enrichedQuality.usable };
+}
+
+function computeCoreSamplePages(
+  result: { coreStartPage: number; coreEndPage: number },
+  totalPages: number
+) {
+  const coreSampleEnd = Math.min(totalPages, result.coreEndPage, result.coreStartPage + 3);
+  const extraPages = new Set<number>();
+  for (let p = result.coreStartPage; p <= coreSampleEnd; p++) extraPages.add(p);
+  const coreSpan = Math.max(1, result.coreEndPage - result.coreStartPage);
+  extraPages.add(Math.min(totalPages, Math.round(result.coreStartPage + coreSpan * 0.35)));
+  extraPages.add(Math.min(totalPages, Math.round(result.coreStartPage + coreSpan * 0.65)));
+  return extraPages;
+}
+
 export interface AnalyzedPdfStructureResult {
   totalPages: number;
   topics: TopicSection[];
@@ -764,7 +834,7 @@ export interface AnalyzedPdfStructureResult {
 
 /**
  * Extracts outline / typography topic hierarchy from an already-open PDF.js document proxy.
- * Shared by initial import (`analyzePdfStructure`) and in-reader non-destructive TOC refresh.
+ * Shared by initial import (`analyzePdfStructure`), in-reader TOC detection, and deep scan.
  */
 export async function analyzeOpenPdfStructure(
   pdfDoc: PDFDocumentProxy,
@@ -852,7 +922,8 @@ export async function analyzeOpenPdfStructure(
   onProgress?.('Inspecting embedded Table of Contents...');
   const rawOutline = (await pdfDoc.getOutline()) as PdfJsOutlineItem[] | null;
   const pageSamples = new Map<number, PageTextSample>();
-  let fallbackOutlineResult:
+  let rejectedOutlineNodes: RawOutlineNode[] | null = null;
+  let rejectedOutlineResult:
     | {
         topics: TopicSection[];
         coreStartPage: number;
@@ -883,13 +954,7 @@ export async function analyzeOpenPdfStructure(
       const initialResult = buildTopicsFromOutline(bookId, outlineNodes, totalPages, pageSamples);
       const quality = evaluateOutlineQuality(initialResult.topics, totalPages);
       if (quality.usable) {
-        const coreSampleEnd = Math.min(totalPages, initialResult.coreEndPage, initialResult.coreStartPage + 3);
-        const extraPages = new Set<number>();
-        for (let p = initialResult.coreStartPage; p <= coreSampleEnd; p++) extraPages.add(p);
-        const coreSpan = Math.max(1, initialResult.coreEndPage - initialResult.coreStartPage);
-        extraPages.add(Math.min(totalPages, Math.round(initialResult.coreStartPage + coreSpan * 0.35)));
-        extraPages.add(Math.min(totalPages, Math.round(initialResult.coreStartPage + coreSpan * 0.65)));
-
+        const extraPages = computeCoreSamplePages(initialResult, totalPages);
         for (const p of extraPages) {
           if (!pageSamples.has(p)) {
             try {
@@ -909,12 +974,13 @@ export async function analyzeOpenPdfStructure(
           sampledIndexEntries: buildSampledIndexEntries(pageSamples),
         };
       }
-      fallbackOutlineResult = initialResult;
+      rejectedOutlineNodes = outlineNodes;
+      rejectedOutlineResult = initialResult;
     }
   }
 
   // Fallback Tiers 1–3: Anchor-Guided Printed Contents + Body Heading Extractor
-  onProgress?.('Running Anchor-Guided structure detection…');
+  onProgress?.('Scanning printed Contents & chapter headings…');
   const anchorResult = await runAnchorGuidedStructureExtraction({
     bookId,
     totalPages,
@@ -930,10 +996,8 @@ export async function analyzeOpenPdfStructure(
     onProgress,
   });
 
-  const embeddedMetadata = buildEmbeddedSummary(pageSamples);
-  const sampledIndexEntries = buildSampledIndexEntries(pageSamples);
-
-  if (anchorResult.topics.filter(isActiveStudyTopic).length >= 2) {
+  const anchorActive = anchorResult.topics.filter(isActiveStudyTopic);
+  if (anchorActive.length >= 2 && evaluateOutlineQuality(anchorResult.topics, totalPages).usable) {
     return {
       totalPages,
       topics: anchorResult.topics,
@@ -941,18 +1005,45 @@ export async function analyzeOpenPdfStructure(
       coreEndPage: anchorResult.coreEndPage,
       detectionMethod: anchorResult.usedPrintedToc ? 'deep_scan' : 'typography',
       metadataTitle,
-      embeddedMetadata,
-      sampledIndexEntries,
+      embeddedMetadata: buildEmbeddedSummary(pageSamples),
+      sampledIndexEntries: buildSampledIndexEntries(pageSamples),
     };
   }
 
-  if (fallbackOutlineResult && fallbackOutlineResult.topics.filter(isActiveStudyTopic).length > 0) {
+  // If Anchor-Guided printed TOC could not extract a usable outline (e.g. image-scanned Contents)
+  // and embedded outline failed only because nodes had bare numeric labels ("1", "2", ...),
+  // resolve those chapter titles directly from each target PDF page.
+  if (rejectedOutlineNodes && rejectedOutlineResult) {
+    const enriched = await tryEnrichBareOutlineWithPdfDoc(
+      pdfDoc,
+      bookId,
+      rejectedOutlineNodes,
+      rejectedOutlineResult,
+      totalPages,
+      pageSamples,
+      onProgress
+    );
+    if (enriched && enriched.usable) {
+      return {
+        totalPages,
+        ...enriched.result,
+        metadataTitle,
+        embeddedMetadata: buildEmbeddedSummary(pageSamples),
+        sampledIndexEntries: buildSampledIndexEntries(pageSamples),
+      };
+    }
+  }
+
+  if (anchorActive.length >= 2) {
     return {
       totalPages,
-      ...fallbackOutlineResult,
+      topics: anchorResult.topics,
+      coreStartPage: anchorResult.coreStartPage,
+      coreEndPage: anchorResult.coreEndPage,
+      detectionMethod: anchorResult.usedPrintedToc ? 'deep_scan' : 'typography',
       metadataTitle,
-      embeddedMetadata,
-      sampledIndexEntries,
+      embeddedMetadata: buildEmbeddedSummary(pageSamples),
+      sampledIndexEntries: buildSampledIndexEntries(pageSamples),
     };
   }
 
@@ -961,8 +1052,8 @@ export async function analyzeOpenPdfStructure(
     totalPages,
     ...scanned,
     metadataTitle,
-    embeddedMetadata,
-    sampledIndexEntries,
+    embeddedMetadata: buildEmbeddedSummary(pageSamples),
+    sampledIndexEntries: buildSampledIndexEntries(pageSamples),
   };
 }
 
@@ -2258,10 +2349,11 @@ export interface DeepScanStructureResult {
   }>;
   isbn?: string;
   usedPrintedToc: boolean;
+  usedEmbeddedOutline?: boolean;
   offsetDetection?: OffsetDetectionResult;
   tocPageRange?: [number, number];
   engineUsed?: 'mupdf_wasm' | 'streamed_fallback';
-  strategy?: 'printed_toc' | 'body_headings' | 'scanned_fallback';
+  strategy?: 'embedded_outline' | 'printed_toc' | 'body_headings' | 'scanned_fallback';
   tocColumnCount?: number;
   verifiedAnchorCount?: number;
   replacedEmbeddedOutline?: boolean;
@@ -2272,12 +2364,151 @@ export interface DeepScanStructureOptions {
   tocEndPage?: number;
   printedPage1PdfPageOverride?: number | null;
   forceBodyHeadingsOnly?: boolean;
+  ignoreEmbeddedOutline?: boolean;
+}
+
+function buildDeepScanFromTopics(params: {
+  topics: TopicSection[];
+  coreStartPage: number;
+  coreEndPage: number;
+  strategy: DeepScanStructureResult['strategy'];
+  usedPrintedToc: boolean;
+  usedEmbeddedOutline?: boolean;
+  isbn?: string;
+  engineUsed: 'mupdf_wasm' | 'streamed_fallback';
+  replacedEmbeddedOutline?: boolean;
+}): DeepScanStructureResult {
+  return {
+    topics: params.topics,
+    coreStartPage: params.coreStartPage,
+    coreEndPage: params.coreEndPage,
+    sections: params.topics.map((t) => ({
+      title: t.title,
+      chapterTitle: t.chapterTitle,
+      startPage: t.startPage,
+      endPage: t.endPage,
+      excluded: t.excluded,
+    })),
+    isbn: params.isbn,
+    usedPrintedToc: params.usedPrintedToc,
+    usedEmbeddedOutline: params.usedEmbeddedOutline,
+    engineUsed: params.engineUsed,
+    strategy: params.strategy,
+    replacedEmbeddedOutline: params.replacedEmbeddedOutline,
+  };
 }
 
 /**
- * Offline Anchor-Guided Structure Scan on an already-open PDFDocumentProxy
- * (uses column-aware X-gutter splitting, bold/size typography detection,
- * anchor-verified offset locking, and full-book heading discovery).
+ * Checks whether an open PDFDocumentProxy has a verified, quality-gated embedded PDF outline
+ * (including bare-number resolution if needed). Returns both any valid outline result and
+ * a flag indicating whether an existing broken embedded outline is being replaced.
+ */
+async function inspectOpenPdfOutlineForDeepScan(
+  pdfDoc: PDFDocumentProxy,
+  bookId: string,
+  numPages: number,
+  onProgress?: (statusText: string) => void
+): Promise<{
+  usableResult: DeepScanStructureResult | null;
+  rejectedOutlineNodes: RawOutlineNode[] | null;
+  rejectedOutlineResult: {
+    topics: TopicSection[];
+    coreStartPage: number;
+    coreEndPage: number;
+    detectionMethod: DetectionMethod;
+  } | null;
+  pageSamples: Map<number, PageTextSample>;
+  hasEmbeddedOutline: boolean;
+  isbn?: string;
+}> {
+  const pageSamples = new Map<number, PageTextSample>();
+  let rawOutline: PdfJsOutlineItem[] | null = null;
+  try {
+    rawOutline = (await pdfDoc.getOutline()) as PdfJsOutlineItem[] | null;
+  } catch {
+    rawOutline = null;
+  }
+
+  if (!rawOutline || rawOutline.length === 0) {
+    return {
+      usableResult: null,
+      rejectedOutlineNodes: null,
+      rejectedOutlineResult: null,
+      pageSamples,
+      hasEmbeddedOutline: false,
+    };
+  }
+
+  const outlineNodes = await convertOutlineTree(pdfDoc, rawOutline);
+  const hasAnyOutline =
+    outlineNodes.length >= 1 &&
+    (outlineNodes.length >= 2 || outlineNodes[0].children.length >= 1);
+  if (!hasAnyOutline) {
+    return {
+      usableResult: null,
+      rejectedOutlineNodes: null,
+      rejectedOutlineResult: null,
+      pageSamples,
+      hasEmbeddedOutline: false,
+    };
+  }
+
+  onProgress?.('Checking embedded PDF bookmarks…');
+  const pagesToCheck = new Set<number>();
+  const frontLimit = Math.min(numPages, Math.max(6, Math.ceil(numPages * 0.08)));
+  const backStart = Math.max(1, numPages - Math.max(3, Math.ceil(numPages * 0.06)));
+  for (let p = 1; p <= frontLimit && pagesToCheck.size < 10; p++) pagesToCheck.add(p);
+  for (let p = backStart; p <= numPages && pagesToCheck.size < 18; p++) pagesToCheck.add(p);
+
+  let isbn: string | undefined;
+  for (const p of pagesToCheck) {
+    try {
+      const { sample } = await extractPageSample(pdfDoc, p);
+      pageSamples.set(p, sample);
+      if (!isbn) isbn = extractIsbnFromText(sample.text);
+    } catch {
+      // Skip non-critical sample page
+    }
+  }
+
+  const initial = buildTopicsFromOutline(bookId, outlineNodes, numPages, pageSamples);
+  const quality = evaluateOutlineQuality(initial.topics, numPages);
+  if (quality.usable) {
+    return {
+      usableResult: buildDeepScanFromTopics({
+        topics: initial.topics,
+        coreStartPage: initial.coreStartPage,
+        coreEndPage: initial.coreEndPage,
+        strategy: 'embedded_outline',
+        usedPrintedToc: false,
+        usedEmbeddedOutline: true,
+        isbn,
+        engineUsed: 'streamed_fallback',
+      }),
+      rejectedOutlineNodes: null,
+      rejectedOutlineResult: null,
+      pageSamples,
+      hasEmbeddedOutline: true,
+      isbn,
+    };
+  }
+
+  return {
+    usableResult: null,
+    rejectedOutlineNodes: outlineNodes,
+    rejectedOutlineResult: initial,
+    pageSamples,
+    hasEmbeddedOutline: true,
+    isbn,
+  };
+}
+
+/**
+ * Unified proven TOC detector on an already-open PDFDocumentProxy:
+ *  1. Verified nested PDF bookmarks (unless overridden or quality-rejected)
+ *  2. Anchor-Guided Printed Contents + Body Heading discovery
+ *  3. Bare-numbered outline enrichment from target PDF pages (when Contents is scanned)
+ *  4. Honest scanned-PDF fallback
  */
 export async function deepScanOpenPdfStructure(
   pdfDoc: PDFDocumentProxy,
@@ -2287,8 +2518,25 @@ export async function deepScanOpenPdfStructure(
   options?: DeepScanStructureOptions
 ): Promise<DeepScanStructureResult> {
   const numPages = Math.max(1, pdfDoc.numPages || totalPages);
+  const hasManualScanOverride = Boolean(
+    options?.forceBodyHeadingsOnly ||
+      options?.ignoreEmbeddedOutline ||
+      options?.tocStartPage !== undefined ||
+      options?.tocEndPage !== undefined ||
+      (typeof options?.printedPage1PdfPageOverride === 'number' &&
+        options.printedPage1PdfPageOverride >= 1)
+  );
+
+  let outlineCheck: Awaited<ReturnType<typeof inspectOpenPdfOutlineForDeepScan>> | null = null;
+  if (!hasManualScanOverride) {
+    outlineCheck = await inspectOpenPdfOutlineForDeepScan(pdfDoc, bookId, numPages, onProgress);
+    if (outlineCheck.usableResult) {
+      return outlineCheck.usableResult;
+    }
+  }
+
   const frontCeiling = Math.max(44, Math.ceil(numPages * 0.14));
-  return runAnchorGuidedStructureExtraction({
+  const anchorResult = await runAnchorGuidedStructureExtraction({
     bookId,
     totalPages: numPages,
     engineUsed: 'streamed_fallback',
@@ -2309,14 +2557,52 @@ export async function deepScanOpenPdfStructure(
     onProgress,
     options,
   });
+
+  if (
+    outlineCheck?.rejectedOutlineNodes &&
+    outlineCheck.rejectedOutlineResult &&
+    (anchorResult.topics.filter(isActiveStudyTopic).length < 2 ||
+      !evaluateOutlineQuality(anchorResult.topics, numPages).usable)
+  ) {
+    const enriched = await tryEnrichBareOutlineWithPdfDoc(
+      pdfDoc,
+      bookId,
+      outlineCheck.rejectedOutlineNodes,
+      outlineCheck.rejectedOutlineResult,
+      numPages,
+      outlineCheck.pageSamples,
+      onProgress
+    );
+    if (enriched && enriched.usable) {
+      return buildDeepScanFromTopics({
+        topics: enriched.result.topics,
+        coreStartPage: enriched.result.coreStartPage,
+        coreEndPage: enriched.result.coreEndPage,
+        strategy: 'embedded_outline',
+        usedPrintedToc: false,
+        usedEmbeddedOutline: true,
+        isbn: outlineCheck.isbn,
+        engineUsed: 'streamed_fallback',
+      });
+    }
+  }
+
+  return {
+    ...anchorResult,
+    replacedEmbeddedOutline: Boolean(
+      anchorResult.replacedEmbeddedOutline &&
+        (outlineCheck?.hasEmbeddedOutline || options?.ignoreEmbeddedOutline)
+    ),
+  };
 }
 
 /**
- * Offline Anchor-Guided Deep Structure Scan from a stored Blob / Android SAF URI:
- *  1. For PDFs <= 120 MB: opens offline MuPDF WASM for high-speed C structured-text,
- *     column de-interleaving, font-weight, link resolution, and full-book heading scans.
- *  2. For huge 120–500 MB SAF textbooks: seamlessly routes the identical Anchor-Guided
- *     pipeline through the byte-range streamed reader to keep mobile RAM safe.
+ * Unified proven TOC detector from a stored Blob / Android SAF URI:
+ *  1. Checks embedded PDF outline first (fast byte-range inspection, preserving full multi-level nesting)
+ *     unless overridden or quality-rejected (bare numbers, page-1 traps, partial trees).
+ *  2. Runs Anchor-Guided Printed Contents + Body Headings via MuPDF WASM (<= 120 MB)
+ *     or byte-range streamed fallback (> 120 MB).
+ *  3. Falls back to resolving bare-numbered outline titles from target PDF pages if Printed TOC is image-only.
  */
 export async function deepScanPdfStructure(
   bookId: string,
@@ -2325,39 +2611,113 @@ export async function deepScanPdfStructure(
   onProgress?: (statusText: string) => void,
   options?: DeepScanStructureOptions
 ): Promise<DeepScanStructureResult> {
-  try {
-    const bytes = await tryReadSourceBytesForMuPdf(source, onProgress);
-    if (bytes) {
-      onProgress?.('Running offline Anchor-Guided MuPDF scan…');
-      const muDoc = await openMuPdfFromBytes(bytes);
-      try {
-        return await runAnchorGuidedStructureExtraction({
-          bookId,
-          totalPages: muDoc.numPages || totalPages,
-          engineUsed: 'mupdf_wasm',
-          loadPageLayout: async (p) => muDoc.loadStructuredPage(p),
-          getPageLabels: async () =>
-            Array.from({ length: Math.min(muDoc.numPages, 90) }, (_, idx) =>
-              muDoc.getPageLabel(idx + 1)
-            ),
-          onProgress,
-          options,
-        });
-      } finally {
-        muDoc.destroy();
-      }
-    }
-  } catch (err) {
-    console.warn('[Vade] MuPDF WASM scan fell back to streamed range extractor:', err);
-  }
+  const hasManualScanOverride = Boolean(
+    options?.forceBodyHeadingsOnly ||
+      options?.ignoreEmbeddedOutline ||
+      options?.tocStartPage !== undefined ||
+      options?.tocEndPage !== undefined ||
+      (typeof options?.printedPage1PdfPageOverride === 'number' &&
+        options.printedPage1PdfPageOverride >= 1)
+  );
 
   let handle: OpenedPdfHandle | null = null;
+  let outlineCheck: Awaited<ReturnType<typeof inspectOpenPdfOutlineForDeepScan>> | null = null;
+
   try {
+    if (!hasManualScanOverride) {
+      onProgress?.('Checking embedded PDF bookmarks…');
+      handle =
+        source instanceof Blob
+          ? await openPdfDocumentFromBlob(source)
+          : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+      outlineCheck = await inspectOpenPdfOutlineForDeepScan(
+        handle.pdfDoc,
+        bookId,
+        Math.max(1, handle.pdfDoc.numPages || totalPages),
+        onProgress
+      );
+      if (outlineCheck.usableResult) {
+        return outlineCheck.usableResult;
+      }
+    }
+
+    try {
+      const bytes = await tryReadSourceBytesForMuPdf(source, onProgress);
+      if (bytes) {
+        onProgress?.('Running offline Anchor-Guided MuPDF scan…');
+        const muDoc = await openMuPdfFromBytes(bytes);
+        try {
+          const numPages = Math.max(1, muDoc.numPages || totalPages);
+          const muResult = await runAnchorGuidedStructureExtraction({
+            bookId,
+            totalPages: numPages,
+            engineUsed: 'mupdf_wasm',
+            loadPageLayout: async (p) => muDoc.loadStructuredPage(p),
+            getPageLabels: async () =>
+              Array.from({ length: Math.min(muDoc.numPages, 90) }, (_, idx) =>
+                muDoc.getPageLabel(idx + 1)
+              ),
+            onProgress,
+            options,
+          });
+
+          if (
+            outlineCheck?.rejectedOutlineNodes &&
+            outlineCheck.rejectedOutlineResult &&
+            (muResult.topics.filter(isActiveStudyTopic).length < 2 ||
+              !evaluateOutlineQuality(muResult.topics, numPages).usable)
+          ) {
+            if (!handle) {
+              handle =
+                source instanceof Blob
+                  ? await openPdfDocumentFromBlob(source)
+                  : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+            }
+            const enriched = await tryEnrichBareOutlineWithPdfDoc(
+              handle.pdfDoc,
+              bookId,
+              outlineCheck.rejectedOutlineNodes,
+              outlineCheck.rejectedOutlineResult,
+              numPages,
+              outlineCheck.pageSamples,
+              onProgress
+            );
+            if (enriched && enriched.usable) {
+              return buildDeepScanFromTopics({
+                topics: enriched.result.topics,
+                coreStartPage: enriched.result.coreStartPage,
+                coreEndPage: enriched.result.coreEndPage,
+                strategy: 'embedded_outline',
+                usedPrintedToc: false,
+                usedEmbeddedOutline: true,
+                isbn: outlineCheck.isbn,
+                engineUsed: 'mupdf_wasm',
+              });
+            }
+          }
+
+          return {
+            ...muResult,
+            replacedEmbeddedOutline: Boolean(
+              muResult.replacedEmbeddedOutline &&
+                (outlineCheck?.hasEmbeddedOutline || options?.ignoreEmbeddedOutline)
+            ),
+          };
+        } finally {
+          muDoc.destroy();
+        }
+      }
+    } catch (err) {
+      console.warn('[Vade] MuPDF WASM scan fell back to streamed range extractor:', err);
+    }
+
     onProgress?.('Streaming PDF structure (large-file mode)…');
-    handle =
-      source instanceof Blob
-        ? await openPdfDocumentFromBlob(source)
-        : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+    if (!handle) {
+      handle =
+        source instanceof Blob
+          ? await openPdfDocumentFromBlob(source)
+          : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+    }
 
     return await deepScanOpenPdfStructure(
       handle.pdfDoc,

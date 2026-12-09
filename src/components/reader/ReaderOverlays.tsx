@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Pencil, RefreshCw, X } from 'lucide-react';
+import { ArrowLeftRight, ListTree, X } from 'lucide-react';
 import type {
   ConfidenceLevel,
   ImageOcclusionMask,
@@ -50,9 +50,7 @@ export interface ReaderTocPanelProps {
   onToggleTopicComplete?: (topic: TopicSection) => void;
   onMarkTopicUnread?: (topic: TopicSection) => void;
   onExcludeTopic: (bookId: string, topicId: string) => void;
-  onRefreshToc?: () => void;
   onEditToc?: () => void;
-  refreshingToc?: boolean;
   onNotice: (msg: string) => void;
 }
 
@@ -66,9 +64,7 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
   onToggleTopicComplete,
   onMarkTopicUnread,
   onExcludeTopic,
-  onRefreshToc,
   onEditToc,
-  refreshingToc = false,
   onNotice,
 }) => {
   const isCompactViewport = useIsCompactViewport();
@@ -107,7 +103,7 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
-          {(bookProgress.totalTopics > 0 || onRefreshToc || onEditToc) && (
+          {(bookProgress.totalTopics > 0 || onEditToc) && (
             <div className="px-5 pb-3.5 space-y-2.5">
               {bookProgress.totalTopics > 0 && (
                 <div className="space-y-1.5">
@@ -134,34 +130,17 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
                   </div>
                 </div>
               )}
-              {(onRefreshToc || onEditToc) && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {onEditToc && (
-                    <button
-                      type="button"
-                      data-testid="edit-toc-btn"
-                      onClick={onEditToc}
-                      className="min-h-[44px] px-3 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#192028] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#212A34] transition-colors"
-                    >
-                      <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Edit TOC</span>
-                    </button>
-                  )}
-                  {onRefreshToc && (
-                    <button
-                      type="button"
-                      data-testid="refresh-toc-btn"
-                      disabled={refreshingToc}
-                      onClick={onRefreshToc}
-                      className="min-h-[44px] px-3 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#192028] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#212A34] disabled:opacity-60 transition-colors"
-                    >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 shrink-0 ${refreshingToc ? 'animate-spin' : ''}`}
-                        aria-hidden="true"
-                      />
-                      <span>{refreshingToc ? 'Refreshing…' : 'Refresh TOC'}</span>
-                    </button>
-                  )}
+              {onEditToc && (
+                <div className="flex items-center justify-end">
+                  <button
+                    type="button"
+                    data-testid="edit-toc-btn"
+                    onClick={onEditToc}
+                    className="min-h-[44px] px-3.5 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#192028] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#212A34] transition-colors"
+                  >
+                    <ListTree className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Detect / Edit TOC</span>
+                  </button>
                 </div>
               )}
             </div>

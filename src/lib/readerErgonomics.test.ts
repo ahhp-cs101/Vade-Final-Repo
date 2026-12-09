@@ -11,9 +11,14 @@ import {
 import {
   addOrUpdateBookmark,
   applyBookmarksToBook,
+  buildBookmarkTreeIndex,
+  computeVisibleBookmarkRows,
+  createBookmarkFolder,
   findBookmarkForPage,
   mergeBookBookmarks,
+  moveBookmarkToParent,
   removeBookmark,
+  wouldCreateBookmarkCycle,
 } from './readerBookmarks';
 import { mergeVadeBackup } from './backupRestore';
 import type { PdfAnnotation, TextbookMeta } from '../types/vade';
@@ -201,4 +206,100 @@ test('mergeVadeBackup preserves pinned bookmarks and recolored/edited highlight 
   assert.equal(merged.books[0].bookmarks?.length, 2);
   assert.equal(merged.annotations[0].color, 'rose');
   assert.equal(merged.annotations[0].noteText, 'Critical extubation threshold');
+});
+
+test('Nested Bookmarks & Folders support multi-level nesting, cycle guards, filtering, delete cascade/reparent, and backup merge', () => {
+  let list = createBookmarkFolder(undefined, {
+    label: 'Airway & Crisis',
+    category: 'crisis',
+    nowMs: 1000,
+  });
+  const rootFolder = list[0];
+  assert.equal(rootFolder.isFolder, true);
+
+  list = createBookmarkFolder(list, {
+    label: 'Difficult Intubation',
+    category: 'crisis',
+    parentId: rootFolder.id,
+    nowMs: 1100,
+  });
+  const subFolder = list.find((b) => b.label === 'Difficult Intubation')!;
+  assert.equal(subFolder.parentId, rootFolder.id);
+
+  // Nested sub-bookmarks inside subfolder & under a pinned page bookmark
+  list = addOrUpdateBookmark(list, {
+    pageNumber: 42,
+    label: 'ASA Difficult Airway Algorithm',
+    category: 'crisis',
+    parentId: subFolder.id,
+    nowMs: 1200,
+  });
+  const algoPin = list.find((b) => b.pageNumber === 42)!;
+
+  list = addOrUpdateBookmark(list, {
+    pageNumber: 45,
+    label: 'Awake Fiberoptic Setup',
+    category: 'table',
+    parentId: algoPin.id,
+    nowMs: 1300,
+  });
+  const awakePin = list.find((b) => b.pageNumber === 45)!;
+
+  // Cycle protection: cannot move rootFolder underneath its grandchild algoPin
+  assert.equal(wouldCreateBookmarkCycle(list, rootFolder.id, algoPin.id), true);
+  const unchanged = moveBookmarkToParent(list, rootFolder.id, algoPin.id);
+  assert.equal(unchanged.find((b) => b.id === rootFolder.id)?.parentId, undefined);
+
+  // Tree indexing & visibility across expand/collapse & search filtering
+  const tree = buildBookmarkTreeIndex(list);
+  assert.equal(tree.anyNested, true);
+  assert.equal(tree.descendantCountByParent.get(rootFolder.id), 3);
+
+  const collapsed = computeVisibleBookmarkRows(tree, new Set<string>(), 'all', '');
+  assert.equal(collapsed.length, 1);
+  assert.equal(collapsed[0].bookmark.id, rootFolder.id);
+  assert.equal(collapsed[0].firstTargetPage, 42);
+
+  // Expanding all ancestors reveals full 4-level bookmark hierarchy
+  const expanded = computeVisibleBookmarkRows(
+    tree,
+    new Set([rootFolder.id, subFolder.id, algoPin.id]),
+    'all',
+    ''
+  );
+  assert.deepEqual(
+    expanded.map((r) => [r.bookmark.label, r.depth]),
+    [
+      ['Airway & Crisis', 0],
+      ['Difficult Intubation', 1],
+      ['ASA Difficult Airway Algorithm', 2],
+      ['Awake Fiberoptic Setup', 3],
+    ]
+  );
+
+  // Filtering by query matches deep leaf and auto-includes ancestor folder chain
+  const filtered = computeVisibleBookmarkRows(tree, new Set<string>(), 'all', 'Fiberoptic');
+  assert.equal(filtered.length, 4);
+  assert.equal(filtered[3].bookmark.id, awakePin.id);
+
+  // Deleting non-folder parent reparents its child bookmark instead of orphaning it
+  const reparented = removeBookmark(list, algoPin.id);
+  assert.equal(reparented.find((b) => b.id === awakePin.id)?.parentId, subFolder.id);
+
+  // Deleting a folder cascades cleanly through nested descendants
+  const cascaded = removeBookmark(reparented, rootFolder.id);
+  assert.equal(cascaded.length, 0);
+
+  // mergeBookBookmarks deduplicates folders across backups without colliding on pageNumber === 0
+  const mergedFolders = mergeBookBookmarks(
+    [
+      { id: 'f1', pageNumber: 0, label: 'Dosing', category: 'dosing', isFolder: true, createdAt: 10 },
+      { id: 'p1', pageNumber: 12, label: 'Propofol', category: 'dosing', parentId: 'f1', createdAt: 20 },
+    ],
+    [
+      { id: 'f1_dup', pageNumber: 0, label: 'dosing', category: 'dosing', isFolder: true, createdAt: 30 },
+      { id: 'f2', pageNumber: 0, label: 'Ventilation', category: 'table', isFolder: true, createdAt: 40 },
+    ]
+  );
+  assert.equal(mergedFolders.length, 3);
 });
