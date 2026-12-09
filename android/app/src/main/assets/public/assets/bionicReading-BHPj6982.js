@@ -20,7 +20,7 @@ var DEFAULT_WORD_PACER_CONFIG = {
 var READABLE_CHAR_RE = /[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]/;
 var LEADING_PUNCT_RE = /^[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]+/;
 var TRAILING_PUNCT_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]+$/;
-var SENTENCE_END_RE = /[.!?]["')\]]*$/;
+var SENTENCE_END_RE = /[.!?]["'”’)\]]*$/;
 var CLAUSE_END_RE = /[,;:—–]["')\]]*$/;
 function clampPacerWpm(wpm) {
 	if (!Number.isFinite(wpm)) return 260;
@@ -225,6 +225,44 @@ function findLastReadableChunkStartIndex(tokens, chunkSize) {
 	if (collected.length === 0) return null;
 	return collected[collected.length - 1];
 }
+function collectSentenceStartIndices(tokens) {
+	const starts = [];
+	let expectStart = true;
+	for (let i = 0; i < tokens.length; i++) {
+		if (!isPacerBodyWord(tokens[i])) continue;
+		if (expectStart) {
+			starts.push(i);
+			expectStart = false;
+		}
+		if (SENTENCE_END_RE.test(tokens[i].text.trim())) expectStart = true;
+	}
+	return starts;
+}
+/**
+* Finds the starting word index of the last sentence on a page, or null when empty.
+*/
+function findLastSentenceStartWordIndex(tokens) {
+	const starts = collectSentenceStartIndices(tokens);
+	return starts.length > 0 ? starts[starts.length - 1] : null;
+}
+/**
+* Jumps forward (+1) or backward (-1) by one whole sentence boundary on a page,
+* returning `null` when crossing past the first or final sentence on the page.
+*/
+function findNextSentenceStartWordIndex(tokens, currentWordIndex, direction) {
+	const starts = collectSentenceStartIndices(tokens);
+	if (starts.length === 0) return null;
+	if (currentWordIndex === null) return direction === 1 ? starts[0] : starts[starts.length - 1];
+	if (direction === 1) {
+		for (let i = 0; i < starts.length; i++) if (starts[i] > currentWordIndex) return starts[i];
+		return null;
+	}
+	let activeSentencePos = -1;
+	for (let i = 0; i < starts.length; i++) if (starts[i] <= currentWordIndex) activeSentencePos = i;
+	else break;
+	if (activeSentencePos <= 0) return null;
+	return starts[activeSentencePos - 1];
+}
 /**
 * Computes natural adaptive dwell duration (ms) for an active chunk of words
 * at the target WPM, giving subtle breathing room at clauses, sentence boundaries,
@@ -426,4 +464,4 @@ function getPdfBionicThemeSpec(paperMode, strength) {
 		isEink: false
 	};
 }
-export { saveWordPacerConfig as _, computePacerChunkDwellMs as a, findLastReadableChunkStartIndex as c, getWordGlowThemeSpec as d, isPacerBodyWord as f, saveBionicConfig as g, resolveReadableWordRange as h, computeBionicSplit as i, findNextReadableWordIndex as l, loadWordPacerConfig as m, buildPdfBionicSvgRectPath as n, computePdfWordsBionicGeometry as o, loadBionicConfig as p, clampPacerWpm as r, findFirstReadableWordIndex as s, BIONIC_STRENGTH_LABELS as t, getPdfBionicThemeSpec as u, splitTextIntoWordTokens as v };
+export { resolveReadableWordRange as _, computePacerChunkDwellMs as a, splitTextIntoWordTokens as b, findLastReadableChunkStartIndex as c, findNextSentenceStartWordIndex as d, getPdfBionicThemeSpec as f, loadWordPacerConfig as g, loadBionicConfig as h, computeBionicSplit as i, findLastSentenceStartWordIndex as l, isPacerBodyWord as m, buildPdfBionicSvgRectPath as n, computePdfWordsBionicGeometry as o, getWordGlowThemeSpec as p, clampPacerWpm as r, findFirstReadableWordIndex as s, BIONIC_STRENGTH_LABELS as t, findNextReadableWordIndex as u, saveBionicConfig as v, saveWordPacerConfig as y };

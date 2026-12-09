@@ -29,9 +29,20 @@ export interface SpeechPreferences {
 
 export const SPEECH_PREFERENCES_STORAGE_KEY = 'vade_speech_preferences_v1';
 
-export const MIN_SPEECH_RATE = 0.75;
-export const MAX_SPEECH_RATE = 2.0;
+export const MIN_SPEECH_RATE = 0.6;
+export const MAX_SPEECH_RATE = 2.2;
+export const SPEECH_RATE_FINE_STEP = 0.05;
 export const SPEECH_RATE_OPTIONS: ReadonlyArray<number> = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+export const FINE_SPEECH_RATE_PRESETS: ReadonlyArray<number> = [
+  0.6,
+  0.8,
+  1.0,
+  1.2,
+  1.4,
+  1.6,
+  1.8,
+  2.0,
+];
 
 export const MIN_SPEECH_PITCH = 0.7;
 export const MAX_SPEECH_PITCH = 1.5;
@@ -59,6 +70,21 @@ export function clampSpeechPitch(pitch: number): number {
   if (!Number.isFinite(pitch)) return DEFAULT_SPEECH_PREFERENCES.pitch;
   const clamped = Math.min(MAX_SPEECH_PITCH, Math.max(MIN_SPEECH_PITCH, pitch));
   return Math.round(clamped * 100) / 100;
+}
+
+export function adjustSpeechRate(currentRate: number, delta: number): number {
+  const safe = clampSpeechRate(currentRate);
+  const raw = safe + delta;
+  const snapped = Math.round(raw * 20) / 20;
+  return clampSpeechRate(snapped);
+}
+
+export function formatSpeechRate(rate: number): string {
+  const safe = clampSpeechRate(rate);
+  if (Math.abs(safe * 10 - Math.round(safe * 10)) < 0.005) {
+    return `${safe.toFixed(1)}×`;
+  }
+  return `${safe.toFixed(2)}×`;
 }
 
 export function stepSpeechRate(currentRate: number): number {

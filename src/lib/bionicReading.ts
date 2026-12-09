@@ -73,7 +73,7 @@ export const DEFAULT_WORD_PACER_CONFIG: WordPacerConfig = {
 const READABLE_CHAR_RE = /[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]/;
 const LEADING_PUNCT_RE = /^[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]+/;
 const TRAILING_PUNCT_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]+$/;
-const SENTENCE_END_RE = /[.!?]["')\]]*$/;
+const SENTENCE_END_RE = /[.!?]["'”’)\]]*$/;
 const CLAUSE_END_RE = /[,;:—–]["')\]]*$/;
 
 export function clampPacerWpm(wpm: number): number {
@@ -412,6 +412,72 @@ export function findLastReadableChunkStartIndex(
   }
   if (collected.length === 0) return null;
   return collected[collected.length - 1];
+}
+
+function collectSentenceStartIndices(tokens: ReadonlyArray<PacerWordTokenLike>): number[] {
+  const starts: number[] = [];
+  let expectStart = true;
+  for (let i = 0; i < tokens.length; i++) {
+    if (!isPacerBodyWord(tokens[i])) continue;
+    if (expectStart) {
+      starts.push(i);
+      expectStart = false;
+    }
+    if (SENTENCE_END_RE.test(tokens[i].text.trim())) {
+      expectStart = true;
+    }
+  }
+  return starts;
+}
+
+/**
+ * Finds the starting word index of the last sentence on a page, or null when empty.
+ */
+export function findLastSentenceStartWordIndex(
+  tokens: ReadonlyArray<PacerWordTokenLike>
+): number | null {
+  const starts = collectSentenceStartIndices(tokens);
+  return starts.length > 0 ? starts[starts.length - 1] : null;
+}
+
+/**
+ * Jumps forward (+1) or backward (-1) by one whole sentence boundary on a page,
+ * returning `null` when crossing past the first or final sentence on the page.
+ */
+export function findNextSentenceStartWordIndex(
+  tokens: ReadonlyArray<PacerWordTokenLike>,
+  currentWordIndex: number | null,
+  direction: 1 | -1
+): number | null {
+  const starts = collectSentenceStartIndices(tokens);
+  if (starts.length === 0) return null;
+
+  if (currentWordIndex === null) {
+    return direction === 1 ? starts[0] : starts[starts.length - 1];
+  }
+
+  if (direction === 1) {
+    for (let i = 0; i < starts.length; i++) {
+      if (starts[i] > currentWordIndex) {
+        return starts[i];
+      }
+    }
+    return null;
+  }
+
+  let activeSentencePos = -1;
+  for (let i = 0; i < starts.length; i++) {
+    if (starts[i] <= currentWordIndex) {
+      activeSentencePos = i;
+    } else {
+      break;
+    }
+  }
+
+  if (activeSentencePos <= 0) {
+    return null;
+  }
+  return starts[activeSentencePos - 1];
 }
 
 /**

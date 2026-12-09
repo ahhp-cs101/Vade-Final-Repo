@@ -1,10 +1,10 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-C_PZRS0H.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-BJ-TaYnp.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/index-DS17cktE.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-FqEpM5yS.js","assets/speechPreferences-DZuyeSJS.js","assets/vadeStorage-x_e7qZ09.js","assets/searchIndexEngine-Trvq3N8d.js","assets/textTokenizer-Bkxjzhsw.js","assets/index-DizcwE-F.css","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/bionicReading-D3vgnAZf.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-8r4bJ0sW.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-BJ-TaYnp.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/index-DbRBUi7z.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-BQKcZcJ4.js","assets/speechPreferences-Cyvl385j.js","assets/vadeStorage-x_e7qZ09.js","assets/searchIndexEngine-Trvq3N8d.js","assets/textTokenizer-Bkxjzhsw.js","assets/index-CcjZZIGC.css","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/bionicReading-BHPj6982.js"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as Highlighter, Nt as BookOpen, Z as Layers, r as X, st as FileText, w as Search, zt as ArrowRight } from "./ui-vendor-FqEpM5yS.js";
+import { $ as Highlighter, Ft as BookOpen, Vt as ArrowRight, Z as Layers, r as X, st as FileText, w as Search } from "./ui-vendor-BQKcZcJ4.js";
 import { C as getPdfBlob } from "./vadeStorage-x_e7qZ09.js";
 import { a as isNativeAndroid } from "./nativeSafBridge-yTDSVMwr.js";
-import { C as intelligenceEngine, R as useBackHandler, S as __vitePreload } from "./index-DS17cktE.js";
+import { C as intelligenceEngine, R as useBackHandler, S as __vitePreload } from "./index-DbRBUi7z.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/lib/globalSearch.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -237,7 +237,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 				return await getPdfBlob(book.id) ?? null;
 			});
 			const { searchPdfBookTextPages } = await __vitePreload(async () => {
-				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-C_PZRS0H.js").then((n) => n.a);
+				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
 				return { searchPdfBookTextPages };
 			}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]));
 			if (controller.signal.aborted || !active) return;

@@ -414,6 +414,7 @@ export interface SpeechSessionHandle {
   resume: () => void;
   stop: () => void;
   jumpToChunk: (chunkIndex: number) => void;
+  jumpToWord: (wordIndex: number) => boolean;
   updatePreferences: (nextPrefs: SpeechPreferences) => void;
   updateMediaContext: (meta: SpeechMediaContext) => void;
 }
@@ -989,6 +990,36 @@ export function startHybridSpeechSession(params: {
     void runChunkLoop();
   };
 
+  const jumpToWord = (targetWordIndex: number): boolean => {
+    if (destroyed || chunks.length === 0) return false;
+    let targetChunkIdx = chunks.findIndex(
+      (c) => targetWordIndex >= c.startWordIndex && targetWordIndex <= c.endWordIndex
+    );
+    if (targetChunkIdx < 0) {
+      targetChunkIdx = chunks.findIndex((c) => c.endWordIndex >= targetWordIndex);
+    }
+    if (targetChunkIdx < 0) return false;
+
+    const targetChunk = chunks[targetChunkIdx];
+    currentIdx = targetChunkIdx;
+    lastWordIdx = targetWordIndex;
+
+    if (paused) {
+      pausedWordIdx = targetWordIndex;
+      pendingSliceWordIdx = targetWordIndex;
+      callbacks.onChunkStart?.(targetChunk, 'device');
+      callbacks.onWordChange?.(targetChunk.pageNumber, targetWordIndex);
+      emitStatus('paused', 'device', targetWordIndex);
+      return true;
+    }
+
+    pausedWordIdx = null;
+    pendingSliceWordIdx = targetWordIndex;
+    cleanupCurrentPlayback();
+    void runChunkLoop();
+    return true;
+  };
+
   const updatePreferences = (nextPrefs: SpeechPreferences) => {
     const prevPrefs = currentPrefs;
     const rateChanged = Math.abs(nextPrefs.rate - prevPrefs.rate) > 0.001;
@@ -1038,6 +1069,7 @@ export function startHybridSpeechSession(params: {
     resume,
     stop: destroySession,
     jumpToChunk,
+    jumpToWord,
     updatePreferences,
     updateMediaContext,
   };
@@ -1164,6 +1196,7 @@ export function speakClinicalPassage(params: {
       resume: () => {},
       stop: () => {},
       jumpToChunk: () => {},
+      jumpToWord: () => false,
       updatePreferences: () => {},
       updateMediaContext: () => {},
     };

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  adjustSpeechRate,
   clampSpeechPitch,
   clampSpeechRate,
+  formatSpeechRate,
   mergeCustomPronunciationLists,
   sanitizeSpeechPreferences,
   stepSpeechPitch,
@@ -18,8 +20,15 @@ import {
 } from './backupRestore.ts';
 
 test('speechPreferences clamps rates & pitch, steps cleanly, and deduplicates merged custom pronunciation rules', () => {
-  assert.equal(clampSpeechRate(0.2), 0.75);
-  assert.equal(clampSpeechRate(3.4), 2.0);
+  assert.equal(clampSpeechRate(0.2), 0.6);
+  assert.equal(clampSpeechRate(3.4), 2.2);
+  assert.equal(adjustSpeechRate(1.0, 0.05), 1.05);
+  assert.equal(adjustSpeechRate(1.05, 0.05), 1.1);
+  assert.equal(adjustSpeechRate(0.6, -0.05), 0.6);
+  assert.equal(adjustSpeechRate(2.2, 0.05), 2.2);
+  assert.equal(formatSpeechRate(1.0), '1.0×');
+  assert.equal(formatSpeechRate(1.2), '1.2×');
+  assert.equal(formatSpeechRate(1.15), '1.15×');
   assert.equal(stepSpeechRate(1.0), 1.25);
   assert.equal(stepSpeechRate(2.0), 0.75);
 

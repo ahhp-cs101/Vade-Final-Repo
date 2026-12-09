@@ -27,7 +27,12 @@ import {
   type UiTextScale,
 } from '../lib/ergonomicsPreferences';
 import {
+  adjustSpeechRate,
+  formatSpeechRate,
+  MAX_SPEECH_RATE,
+  MIN_SPEECH_RATE,
   SPEECH_PITCH_OPTIONS,
+  SPEECH_RATE_FINE_STEP,
   SPEECH_RATE_OPTIONS,
   loadSpeechPreferences,
   saveSpeechPreferences,
@@ -661,7 +666,39 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                 <span className="font-medium">Default Read Speed</span>
-                <span className="font-mono-num text-[11px]">{activeSpeechPrefs.rate.toFixed(2)}×</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Decrease default speed by 0.05x"
+                    disabled={activeSpeechPrefs.rate <= MIN_SPEECH_RATE + 0.005}
+                    onClick={() =>
+                      updateSpeechPrefs((prev) => ({
+                        ...prev,
+                        rate: adjustSpeechRate(prev.rate, -SPEECH_RATE_FINE_STEP),
+                      }))
+                    }
+                    className="min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                  >
+                    −
+                  </button>
+                  <span className="font-mono-num tabular-nums text-[11px] min-w-[44px] text-center font-semibold">
+                    {formatSpeechRate(activeSpeechPrefs.rate)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase default speed by 0.05x"
+                    disabled={activeSpeechPrefs.rate >= MAX_SPEECH_RATE - 0.005}
+                    onClick={() =>
+                      updateSpeechPrefs((prev) => ({
+                        ...prev,
+                        rate: adjustSpeechRate(prev.rate, SPEECH_RATE_FINE_STEP),
+                      }))
+                    }
+                    className="min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
               <div
                 role="radiogroup"
@@ -669,7 +706,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white"
               >
                 {SPEECH_RATE_OPTIONS.map((rate) => {
-                  const active = Math.abs(activeSpeechPrefs.rate - rate) < 0.03;
+                  const active = Math.abs(activeSpeechPrefs.rate - rate) < 0.025;
                   return (
                     <button
                       key={rate}

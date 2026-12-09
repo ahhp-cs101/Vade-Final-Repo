@@ -1,9 +1,9 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfAnnotationWriter-PhFkJQGV.js","assets/pdf-lib-vendor-p3bLnZtP.js","assets/rolldown-runtime-nwr4M8im.js","assets/annotationGeometry-awbS-uSb.js","assets/pdfCoordinateTransform-Bvs0MCFC.js"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as Highlighter, A as RotateCcw, At as Bookmark, B as Moon, Bt as ArrowLeft, Ct as CircleCheck, Dt as ChevronLeft, E as Scan, Et as ChevronRight, F as Pill, G as Lock, H as Minimize2, J as List, K as LockOpen, L as PenTool, Lt as AudioLines, M as Redo2, N as Plus, Nt as BookOpen, O as ScanLine, P as Play, R as Pause, Rt as ArrowUpDown, T as SearchCheck, U as MessageSquarePlus, V as Minus, Vt as ArrowLeftRight, W as Maximize2, X as Library, Z as Layers, _ as StickyNote, _t as Copy, a as Volume2, b as SlidersHorizontal, bt as Columns2, c as Underline, ct as FilePlus2, d as Trash2, dt as EyeOff, f as TextAlignStart, ft as Eraser, g as SunMedium, gt as Crop, h as Sun, j as RefreshCw, jt as BookmarkPlus, k as RotateCw, kt as Check, l as Type, lt as FileDown, m as Table2, n as ZoomIn, nt as GripHorizontal, p as TextAlignJustify, q as LoaderCircle, r as X, rt as Gauge, s as Undo2, st as FileText, t as ZoomOut, tt as Hand, u as TriangleAlert, ut as Eye, v as Square, vt as Contrast, w as Search, x as SkipForward, xt as Circle, y as Sparkles, z as MousePointerClick } from "./ui-vendor-FqEpM5yS.js";
-import { F as PROSE_IME_PROPS, H as getEinkHighlightStyle, I as useKeyboardViewport, L as sharedPdfDocumentPool, R as useBackHandler, S as __vitePreload, U as mapHardwareKeyToPageAction, V as getDefaultReaderPaperMode, d as addOrUpdateBookmark, f as applyBookmarksToBook, g as canvasToWebpBlob, m as removeBookmark, n as extractClinicalLookupKeywords, p as findBookmarkForPage, t as buildCrossTextbookLookup, u as BOOKMARK_CATEGORY_META, z as evaluateEinkTapZone } from "./index-DS17cktE.js";
-import { C as popJumpHistory, E as resolveNamedAction, S as pdfTopYToFraction, T as pushJumpHistory, _ as computeFocalScrollPosition, b as formatZoomPercent, c as readPageInternalLinks, d as extractTextForPositionedRects, f as matchSelectedTextToPdfRects, g as clampPdfZoom, i as openPdfDocumentFromSafUri, l as renderPdfPageRegionDataUrl, m as classifyPageMarginChromeLines, n as findHeadingYFraction, o as persistPassivePageIndex, p as segmentRunsWithAnnotations, r as openPdfDocumentFromBlob, s as readEmbeddedPdfAnnotations, t as extractPdfPageReflowContent, u as extractReflowPageWordTokens, v as computePinchZoom, w as projectPdfLinkRectToViewport, x as stepPdfZoom, y as computeSafeCanvasDpr } from "./pdfReaderEngine-C_PZRS0H.js";
+import { $ as Highlighter, A as RotateCcw, B as Moon, Bt as ArrowUpDown, Ct as CircleCheck, Dt as ChevronUp, E as Scan, Et as ChevronsLeft, F as Pill, Ft as BookOpen, G as Lock, H as Minimize2, Ht as ArrowLeft, J as List, K as LockOpen, L as PenTool, M as Redo2, Mt as Bookmark, N as Plus, Nt as BookmarkPlus, O as ScanLine, Ot as ChevronRight, P as Play, R as Pause, T as SearchCheck, Tt as ChevronsRight, U as MessageSquarePlus, Ut as ArrowLeftRight, V as Minus, W as Maximize2, X as Library, Z as Layers, _ as StickyNote, _t as Copy, a as Volume2, b as SlidersHorizontal, bt as Columns2, c as Underline, ct as FilePlus2, d as Trash2, dt as EyeOff, f as TextAlignStart, ft as Eraser, g as SunMedium, gt as Crop, h as Sun, j as RefreshCw, jt as Check, k as RotateCw, kt as ChevronLeft, l as Type, lt as FileDown, m as Table2, n as ZoomIn, nt as GripHorizontal, p as TextAlignJustify, q as LoaderCircle, r as X, rt as Gauge, s as Undo2, st as FileText, t as ZoomOut, tt as Hand, u as TriangleAlert, ut as Eye, v as Square, vt as Contrast, w as Search, x as SkipForward, xt as Circle, y as Sparkles, z as MousePointerClick, zt as AudioLines } from "./ui-vendor-BQKcZcJ4.js";
+import { F as PROSE_IME_PROPS, H as getEinkHighlightStyle, I as useKeyboardViewport, L as sharedPdfDocumentPool, R as useBackHandler, S as __vitePreload, U as mapHardwareKeyToPageAction, V as getDefaultReaderPaperMode, d as addOrUpdateBookmark, f as applyBookmarksToBook, g as canvasToWebpBlob, m as removeBookmark, n as extractClinicalLookupKeywords, p as findBookmarkForPage, t as buildCrossTextbookLookup, u as BOOKMARK_CATEGORY_META, z as evaluateEinkTapZone } from "./index-DbRBUi7z.js";
+import { C as popJumpHistory, E as resolveNamedAction, S as pdfTopYToFraction, T as pushJumpHistory, _ as computeFocalScrollPosition, b as formatZoomPercent, c as readPageInternalLinks, d as extractTextForPositionedRects, f as matchSelectedTextToPdfRects, g as clampPdfZoom, i as openPdfDocumentFromSafUri, l as renderPdfPageRegionDataUrl, m as classifyPageMarginChromeLines, n as findHeadingYFraction, o as persistPassivePageIndex, p as segmentRunsWithAnnotations, r as openPdfDocumentFromBlob, s as readEmbeddedPdfAnnotations, t as extractPdfPageReflowContent, u as extractReflowPageWordTokens, v as computePinchZoom, w as projectPdfLinkRectToViewport, x as stepPdfZoom, y as computeSafeCanvasDpr } from "./pdfReaderEngine-8r4bJ0sW.js";
 import { C as getPdfBlob, F as savePageTextEntries, L as savePdfBlob, M as saveCardImageBlob, S as getIndexedPagesForBook } from "./vadeStorage-x_e7qZ09.js";
 import { a as isNativeAndroid, b as setReaderOrientation, p as readFullPdfBytesFromNativeSaf, v as setNativePdfReaderActive, w as writePdfBytesInPlaceToNativeSaf, y as setNativeSystemBarsVisible } from "./nativeSafBridge-yTDSVMwr.js";
 import { t as copyTextWithFallback } from "./clipboard-ZbRLLtnZ.js";
@@ -12,12 +12,12 @@ import { a as extractCanonicalPositionedTextItems, l as rawPdfTextItemToCanonica
 import { a as shouldAcceptAnnotationPointer, i as normalizeHighlightRects, n as computePressureStrokeWidth, o as simplifyInkStroke, r as inkStrokeToSvgPath, t as computeInkStrokeBounds } from "./annotationGeometry-awbS-uSb.js";
 import { a as matchesPageTextQuery, i as detectReferenceOrIndexPage, s as normalizeSearchQuery, t as buildCleanIndexedPageTextFromSpans, u as sharedPageTextLruCache } from "./searchIndexEngine-Trvq3N8d.js";
 import { i as registerPlugin, t as Capacitor } from "./dist-BsfMueFZ.js";
-import { n as applyMarkdownSnippetToValue, t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-EI5eCzfD.js";
+import { n as applyMarkdownSnippetToValue, t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-0Qep1t3l.js";
 import { t as MarkdownRichText } from "./MarkdownRichText-0t0CgzPV.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
-import { _ as saveWordPacerConfig, a as computePacerChunkDwellMs, c as findLastReadableChunkStartIndex, d as getWordGlowThemeSpec, g as saveBionicConfig, h as resolveReadableWordRange, i as computeBionicSplit, l as findNextReadableWordIndex, m as loadWordPacerConfig, n as buildPdfBionicSvgRectPath, o as computePdfWordsBionicGeometry, p as loadBionicConfig, r as clampPacerWpm, s as findFirstReadableWordIndex, t as BIONIC_STRENGTH_LABELS, u as getPdfBionicThemeSpec, v as splitTextIntoWordTokens } from "./bionicReading-D3vgnAZf.js";
-import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, i as startHybridSpeechSession, n as openAndroidTtsSettings, r as speakClinicalPassage, s as buildPageSpeechChunks } from "./hybridSpeechEngine-D6j_KaTR.js";
-import { o as saveSpeechPreferences, r as loadSpeechPreferences, s as stepSpeechRate } from "./speechPreferences-DZuyeSJS.js";
+import { _ as resolveReadableWordRange, a as computePacerChunkDwellMs, b as splitTextIntoWordTokens, c as findLastReadableChunkStartIndex, d as findNextSentenceStartWordIndex, f as getPdfBionicThemeSpec, g as loadWordPacerConfig, h as loadBionicConfig, i as computeBionicSplit, l as findLastSentenceStartWordIndex, n as buildPdfBionicSvgRectPath, o as computePdfWordsBionicGeometry, p as getWordGlowThemeSpec, r as clampPacerWpm, s as findFirstReadableWordIndex, t as BIONIC_STRENGTH_LABELS, u as findNextReadableWordIndex, v as saveBionicConfig, y as saveWordPacerConfig } from "./bionicReading-BHPj6982.js";
+import { c as clampSpeechRate, l as formatSpeechRate, n as MAX_SPEECH_RATE, p as saveSpeechPreferences, r as MIN_SPEECH_RATE, s as adjustSpeechRate, t as FINE_SPEECH_RATE_PRESETS, u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
+import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, i as startHybridSpeechSession, n as openAndroidTtsSettings, r as speakClinicalPassage, s as buildPageSpeechChunks } from "./hybridSpeechEngine-C7Mn0GXP.js";
 // src/lib/topicBreaks.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 /**
@@ -10876,30 +10876,91 @@ var ReaderFocusRuler = ({ config, paperMode, readerHandedness, reflowMode, zoom,
 	});
 };
 // src/components/reader/ReaderWordPacerDock.tsx
+var DESCENDING_SPEED_PRESETS = [...FINE_SPEECH_RATE_PRESETS].sort((a, b) => b - a);
 /**
-* Unified thumb-zone Follow & Listen Dock supporting both silent Visual Pacer and
-* Smart Medical Read Aloud in a single compact floating bar across all 4 themes.
+* Unified thumb-zone Follow & Listen Dock supporting silent Visual Pace (Follow) and
+* Smart Medical Read Aloud (Listen) with upward vertical Mode and Speed menus plus
+* dedicated word (< >) and sentence (<< >>) skip controls across all 4 themes.
 */
-var ReaderWordPacerDock = ({ config, paperMode, isPlaying, chromeVisible, activePage, totalPages, activePageWordCount, hasScannedNoWords, dockMode, speechPrefs, speechStatus, speechActiveSource, onChangeDockMode, onToggleSpeechPlay, onSpeechStepPrev, onSpeechStepNext, onStepSpeechRate, onOpenRuleComposer, onTogglePlay, onStepPrev, onStepNext, onAdjustWpm, onCycleChunkSize, onSkipToNextReadablePage, onClose }) => {
-	if (!config.enabled) return null;
+var ReaderWordPacerDock = ({ config, paperMode, isPlaying, chromeVisible, activePage, totalPages, activePageWordCount, hasScannedNoWords, dockMode, speechPrefs, speechStatus, onChangeDockMode, onToggleSpeechPlay, onSpeechStepPrevWord, onSpeechStepNextWord, onSpeechStepPrevSentence, onSpeechStepNextSentence, onSetSpeechRate, onOpenRuleComposer, onTogglePlay, onStepPrev, onStepNext, onStepPrevSentence, onStepNextSentence, onAdjustWpm, onCycleChunkSize, onSkipToNextReadablePage, onClose }) => {
+	const [openMenu, setOpenMenu] = (0, import_react.useState)("none");
+	const [speedMenuRightPx, setSpeedMenuRightPx] = (0, import_react.useState)(0);
+	const dockWrapperRef = (0, import_react.useRef)(null);
+	const speedBtnRef = (0, import_react.useRef)(null);
 	const isEinkLight = paperMode === "eink";
 	const isEinkDark = paperMode === "eink-dark";
 	const isNight = paperMode === "night";
 	const isSpeechMode = dockMode === "speech";
 	const speechActive = speechStatus === "playing" || speechStatus === "loading";
+	const closeMenus = (0, import_react.useCallback)(() => setOpenMenu("none"), []);
+	useBackHandler(() => {
+		if (openMenu !== "none") {
+			setOpenMenu("none");
+			return true;
+		}
+		return false;
+	}, config.enabled && openMenu !== "none", { dismissOnEscape: true });
+	(0, import_react.useEffect)(() => {
+		if (!config.enabled) setOpenMenu("none");
+	}, [config.enabled]);
+	(0, import_react.useEffect)(() => {
+		if (!isSpeechMode && openMenu === "speed") setOpenMenu("none");
+	}, [isSpeechMode, openMenu]);
+	(0, import_react.useEffect)(() => {
+		if (openMenu === "none") return;
+		const handleOutside = (e) => {
+			const target = e.target;
+			if (!target) return;
+			if (dockWrapperRef.current?.contains(target)) return;
+			setOpenMenu("none");
+		};
+		document.addEventListener("pointerdown", handleOutside);
+		return () => document.removeEventListener("pointerdown", handleOutside);
+	}, [openMenu]);
+	const syncSpeedMenuAnchor = (0, import_react.useCallback)(() => {
+		const wrapperEl = dockWrapperRef.current;
+		const btnEl = speedBtnRef.current;
+		if (!wrapperEl || !btnEl) return;
+		const wrapperRect = wrapperEl.getBoundingClientRect();
+		const btnRect = btnEl.getBoundingClientRect();
+		const rawRight = Math.max(0, Math.round(wrapperRect.right - btnRect.right));
+		const maxSafeRight = Math.max(0, Math.round(wrapperRect.width - 172));
+		setSpeedMenuRightPx(Math.min(rawRight, maxSafeRight));
+	}, []);
+	(0, import_react.useEffect)(() => {
+		if (openMenu !== "speed") return;
+		syncSpeedMenuAnchor();
+		window.addEventListener("resize", syncSpeedMenuAnchor);
+		return () => window.removeEventListener("resize", syncSpeedMenuAnchor);
+	}, [openMenu, syncSpeedMenuAnchor]);
+	if (!config.enabled) return null;
 	const surfaceClass = isEinkDark ? "bg-black text-white border-[1.5px] border-white" : isEinkLight ? "bg-white text-black border-[1.5px] border-black" : isNight ? "bg-[#14191F]/95 text-slate-100 border border-[#2B3540] shadow-xl backdrop-blur-md" : "bg-white/95 text-slate-900 border border-slate-200/90 shadow-xl backdrop-blur-md";
+	const popoverSurfaceClass = isEinkDark ? "bg-black text-white border-[1.5px] border-white" : isEinkLight ? "bg-white text-black border-[1.5px] border-black" : isNight ? "bg-[#14191F]/98 text-slate-100 border border-[#2B3540] shadow-2xl backdrop-blur-md" : "bg-white/98 text-slate-900 border border-slate-200 shadow-2xl backdrop-blur-md";
 	const ghostBtnClass = isEinkDark ? "text-white hover:bg-white/15 active:bg-white/25" : isEinkLight ? "text-black hover:bg-black/10 active:bg-black/15" : isNight ? "text-slate-200 hover:bg-[#212A34] active:bg-[#28333F]" : "text-slate-700 hover:bg-slate-100 active:bg-slate-200/80";
-	const subtlePillClass = isEinkDark ? "text-white border border-white/75 bg-black hover:bg-white/15" : isEinkLight ? "text-black border border-black/75 bg-white hover:bg-black/10" : isNight ? "text-slate-200 border border-[#2B3540] bg-[#1B222B]/80 hover:bg-[#232C37]" : "text-slate-700 border border-slate-200/90 bg-slate-50/90 hover:bg-slate-100";
+	const subtleBtnClass = isEinkDark ? "text-white border border-white/75 bg-black hover:bg-white/15" : isEinkLight ? "text-black border border-black/75 bg-white hover:bg-black/10" : isNight ? "text-slate-200 border border-[#2B3540] bg-[#1B222B]/85 hover:bg-[#232C37]" : "text-slate-700 border border-slate-200/90 bg-slate-50/90 hover:bg-slate-100";
 	const segmentTrackClass = isEinkDark ? "border border-white/75 bg-black text-white" : isEinkLight ? "border border-black/75 bg-white text-black" : isNight ? "border border-[#2B3540] bg-[#1B222B]/85 text-slate-100" : "border border-slate-200/90 bg-slate-50/95 text-slate-800";
 	const dividerClass = isEinkDark ? "bg-white/35" : isEinkLight ? "bg-black/25" : isNight ? "bg-[#2B3540]" : "bg-slate-200";
+	const menuDivideClass = isEinkDark ? "divide-white/20 border-white/25" : isEinkLight ? "divide-black/15 border-black/20" : isNight ? "divide-[#232C37] border-[#232C37]" : "divide-slate-100 border-slate-200/80";
 	const playBtnClass = isEinkDark ? "bg-white text-black border border-white" : isEinkLight ? "bg-black text-white border border-black" : isNight ? "bg-[#4DA897] text-[#0B0E11] hover:bg-[#5DBBA9]" : "bg-[#1E4D45] text-white hover:bg-[#173D37]";
-	const modeActiveClass = isEinkDark ? "bg-white text-black" : isEinkLight ? "bg-black text-white" : isNight ? "bg-[#26323F] text-white" : "bg-white text-[#14191F] shadow-xs";
+	const activeRowClass = isEinkDark ? "bg-white text-black font-semibold" : isEinkLight ? "bg-black text-white font-semibold" : isNight ? "bg-[#22323A] text-[#7CD0BF] font-semibold" : "bg-[#1E4D45]/10 text-[#1E4D45] font-semibold";
+	const triggerOpenClass = isEinkDark ? "bg-white text-black border-white" : isEinkLight ? "bg-black text-white border-black" : isNight ? "bg-[#26323F] text-white border-[#4DA897]/60" : "bg-[#1E4D45]/10 text-[#1E4D45] border-[#1E4D45]/40";
+	const bottomOffsetClass = chromeVisible ? "bottom-[calc(64px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))]";
+	const chunkLabel = {
+		1: "1W",
+		2: "2W",
+		3: "3W"
+	};
+	const atBookStart = activePage <= 1 && activePageWordCount === 0;
+	const atBookEnd = activePage >= totalPages && activePageWordCount === 0;
+	const formattedRate = formatSpeechRate(speechPrefs.rate);
+	const canSlowDown = speechPrefs.rate > MIN_SPEECH_RATE + .005;
+	const canSpeedUp = speechPrefs.rate < MAX_SPEECH_RATE - .005;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		role: "region",
 		"aria-label": isSpeechMode ? "Follow & Listen read aloud controls" : "Follow & Listen reading pacer controls",
 		"data-testid": "reader-word-pacer-dock",
 		onClick: (e) => e.stopPropagation(),
-		className: `pointer-events-none fixed inset-x-2 sm:inset-x-4 ${chromeVisible ? "bottom-[calc(64px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))]"} z-40 flex flex-col items-center gap-2`,
+		className: `pointer-events-none fixed inset-x-2 sm:inset-x-4 ${bottomOffsetClass} z-40 flex flex-col items-center gap-2`,
 		children: [hasScannedNoWords && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			"data-testid": "pacer-no-text-banner",
 			className: `pointer-events-auto max-w-full inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium ${surfaceClass}`,
@@ -10916,241 +10977,373 @@ var ReaderWordPacerDock = ({ config, paperMode, isPlaying, chromeVisible, active
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Skip to Text" })]
 			})]
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `pointer-events-auto w-fit max-w-full overflow-x-auto vade-no-scrollbar flex items-center gap-1 sm:gap-2 px-1.5 py-1.5 sm:px-2.5 sm:py-2 rounded-2xl ${surfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
+			ref: dockWrapperRef,
+			className: "pointer-events-auto relative w-fit max-w-full",
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					role: "tablist",
-					"aria-label": "Follow & Listen mode",
-					className: `h-11 p-0.5 rounded-xl flex items-center gap-0.5 shrink-0 ${segmentTrackClass}`,
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						role: "tab",
-						"aria-selected": !isSpeechMode,
-						"data-testid": "pacer-mode-visual-btn",
-						"aria-label": "Visual pace mode",
-						onClick: () => onChangeDockMode("pacer"),
-						className: `h-full min-w-[38px] px-2 flex items-center justify-center gap-1 rounded-[10px] text-[11px] font-semibold transition-colors whitespace-nowrap ${!isSpeechMode ? modeActiveClass : "opacity-70 hover:opacity-100"}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, {
-							className: "w-3.5 h-3.5 shrink-0",
-							"aria-hidden": "true"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "hidden md:inline",
-							children: "Pace"
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						role: "tab",
-						"aria-selected": isSpeechMode,
-						"data-testid": "pacer-mode-speech-btn",
-						"aria-label": "Smart medical read aloud mode",
-						onClick: () => onChangeDockMode("speech"),
-						className: `h-full min-w-[38px] px-2 flex items-center justify-center gap-1 rounded-[10px] text-[11px] font-semibold transition-colors whitespace-nowrap ${isSpeechMode ? modeActiveClass : "opacity-70 hover:opacity-100"}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
-							className: "w-3.5 h-3.5 shrink-0",
-							"aria-hidden": "true"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "hidden md:inline",
-							children: "Voice"
-						})]
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					"aria-hidden": "true",
-					className: `w-px h-6 shrink-0 ${dividerClass}`
-				}),
-				isSpeechMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-0.5 sm:gap-1 shrink-0",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								"data-testid": "speech-prev-sentence-btn",
-								"aria-label": "Previous sentence",
-								onClick: onSpeechStepPrev,
-								disabled: activePage <= 1 && activePageWordCount === 0,
-								className: `h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, {
-									className: "w-4 h-4",
-									"aria-hidden": "true"
-								})
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								"data-testid": "speech-play-pause-btn",
-								"aria-label": speechActive ? "Pause read aloud" : "Start read aloud",
-								"aria-pressed": speechActive,
-								onClick: onToggleSpeechPlay,
-								className: `h-11 min-w-[44px] sm:min-w-[48px] px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`,
-								children: [speechStatus === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
-									className: "w-4 h-4 animate-spin shrink-0",
-									"aria-hidden": "true"
-								}) : speechStatus === "playing" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, {
+				openMenu === "mode" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					role: "menu",
+					"aria-label": "Follow or Listen mode",
+					"data-testid": "pacer-mode-menu",
+					className: `absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] rounded-2xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: `flex flex-col divide-y ${menuDivideClass}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							role: "menuitemradio",
+							"aria-checked": !isSpeechMode,
+							"data-testid": "pacer-mode-visual-btn",
+							onClick: () => {
+								onChangeDockMode("pacer");
+								closeMenus();
+							},
+							className: `min-h-[44px] w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${!isSpeechMode ? activeRowClass : ghostBtnClass}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "inline-flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, {
 									className: "w-4 h-4 shrink-0",
 									"aria-hidden": "true"
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Follow (Visual)" })]
+							}), !isSpeechMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+								className: "w-3.5 h-3.5 shrink-0",
+								"aria-hidden": "true"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							role: "menuitemradio",
+							"aria-checked": isSpeechMode,
+							"data-testid": "pacer-mode-speech-btn",
+							onClick: () => {
+								onChangeDockMode("speech");
+								closeMenus();
+							},
+							className: `min-h-[44px] w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${isSpeechMode ? activeRowClass : ghostBtnClass}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "inline-flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
 									className: "w-4 h-4 shrink-0",
 									"aria-hidden": "true"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "hidden sm:inline",
-									children: speechStatus === "loading" ? "Loading" : speechStatus === "playing" ? "Pause" : "Listen"
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								"data-testid": "speech-next-sentence-btn",
-								"aria-label": "Next sentence",
-								onClick: onSpeechStepNext,
-								disabled: activePage >= totalPages && activePageWordCount === 0,
-								className: `h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, {
-									className: "w-4 h-4",
-									"aria-hidden": "true"
-								})
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						"aria-hidden": "true",
-						className: `w-px h-6 shrink-0 ${dividerClass}`
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						"data-testid": "speech-rate-btn",
-						"aria-label": `Playback speed ${speechPrefs.rate}x. Tap to adjust`,
-						onClick: onStepSpeechRate,
-						className: `h-11 min-w-[44px] px-2.5 flex items-center justify-center rounded-xl font-mono-num text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtlePillClass}`,
-						children: [speechPrefs.rate.toFixed(speechPrefs.rate % 1 === 0 ? 1 : 2).replace(/\.00$/, ".0"), "×"]
-					}),
-					onOpenRuleComposer && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						"data-testid": "dock-add-speech-rule-btn",
-						"aria-label": "Add pronunciation reading rule",
-						onClick: onOpenRuleComposer,
-						className: `h-11 min-w-[44px] px-2.5 flex items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtlePillClass}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AudioLines, {
-							className: "w-3.5 h-3.5 shrink-0",
-							"aria-hidden": "true"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "+ Rule" })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Listen (Voice)" })]
+							}), isSpeechMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+								className: "w-3.5 h-3.5 shrink-0",
+								"aria-hidden": "true"
+							})]
+						})]
 					})
-				] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-0.5 sm:gap-1 shrink-0",
+				}),
+				openMenu === "speed" && isSpeechMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					role: "dialog",
+					"aria-label": "Playback speed controls",
+					"data-testid": "speech-rate-menu",
+					style: { right: `${speedMenuRightPx}px` },
+					className: `absolute bottom-[calc(100%+8px)] z-50 w-[178px] rounded-2xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: `p-1.5 border-b ${menuDivideClass} flex items-center justify-between gap-1`,
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
-								"data-testid": "pacer-step-prev-btn",
-								"aria-label": "Previous word",
-								onClick: onStepPrev,
-								disabled: activePage <= 1 && activePageWordCount === 0,
-								className: `h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, {
-									className: "w-4 h-4",
-									"aria-hidden": "true"
-								})
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								"data-testid": "pacer-play-pause-btn",
-								"aria-label": isPlaying ? "Pause word pacer" : "Play word pacer",
-								"aria-pressed": isPlaying,
-								onClick: onTogglePlay,
-								className: `h-11 min-w-[44px] sm:min-w-[48px] px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`,
-								children: [isPlaying ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, {
-									className: "w-4 h-4 shrink-0",
-									"aria-hidden": "true"
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {
-									className: "w-4 h-4 shrink-0",
-									"aria-hidden": "true"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "hidden sm:inline",
-									children: isPlaying ? "Pause" : "Read"
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								"data-testid": "pacer-step-next-btn",
-								"aria-label": "Next word",
-								onClick: onStepNext,
-								disabled: activePage >= totalPages && activePageWordCount === 0,
-								className: `h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, {
-									className: "w-4 h-4",
-									"aria-hidden": "true"
-								})
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						"aria-hidden": "true",
-						className: `w-px h-6 shrink-0 ${dividerClass}`
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: `h-11 flex items-center rounded-xl overflow-hidden shrink-0 ${segmentTrackClass}`,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								"data-testid": "pacer-wpm-down-btn",
-								"aria-label": "Decrease reading speed",
-								disabled: config.wpm <= 120,
-								onClick: () => onAdjustWpm(-25),
-								className: `h-full min-w-[36px] sm:min-w-[40px] px-1.5 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`,
+								"data-testid": "speech-rate-fine-down",
+								"aria-label": "Decrease speed by 0.05x",
+								disabled: !canSlowDown,
+								onClick: () => onSetSpeechRate(adjustSpeechRate(speechPrefs.rate, -.05)),
+								className: `min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-30 ${ghostBtnClass}`,
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minus, {
 									className: "w-3.5 h-3.5",
 									"aria-hidden": "true"
 								})
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								"data-testid": "pacer-wpm-readout",
-								className: "px-1 sm:px-2 flex flex-col items-center justify-center leading-none select-none shrink-0 min-w-[36px] sm:min-w-[44px]",
+								className: "flex flex-col items-center justify-center leading-none select-none px-1",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "font-mono-num text-[11px] sm:text-xs font-bold leading-none",
-									children: config.wpm
+									"data-testid": "speech-rate-fine-value",
+									className: "font-mono-num tabular-nums text-xs font-bold leading-none",
+									children: formattedRate
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-[8px] sm:text-[9px] font-medium uppercase tracking-wider opacity-65 leading-none mt-0.5",
-									children: "WPM"
+									className: "text-[9px] opacity-65 mt-1 leading-none whitespace-nowrap",
+									children: "±0.05× step"
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
-								"data-testid": "pacer-wpm-up-btn",
-								"aria-label": "Increase reading speed",
-								disabled: config.wpm >= 600,
-								onClick: () => onAdjustWpm(25),
-								className: `h-full min-w-[36px] sm:min-w-[40px] px-1.5 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`,
+								"data-testid": "speech-rate-fine-up",
+								"aria-label": "Increase speed by 0.05x",
+								disabled: !canSpeedUp,
+								onClick: () => onSetSpeechRate(adjustSpeechRate(speechPrefs.rate, .05)),
+								className: `min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-30 ${ghostBtnClass}`,
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {
 									className: "w-3.5 h-3.5",
 									"aria-hidden": "true"
 								})
 							})
 						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						"aria-hidden": "true",
-						className: `w-px h-6 shrink-0 ${dividerClass}`
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-						type: "button",
-						"data-testid": "pacer-chunk-cycle-btn",
-						"aria-label": `Words per step: ${config.chunkSize}. Tap to change`,
-						onClick: onCycleChunkSize,
-						className: `h-11 min-w-[38px] sm:min-w-[44px] px-2 flex items-center justify-center rounded-xl font-mono-num text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtlePillClass}`,
-						children: {
-							1: "1W",
-							2: "2W",
-							3: "3W"
-						}[config.chunkSize]
-					})
-				] }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					"data-testid": "pacer-close-btn",
-					"aria-label": "Turn off Follow & Listen dock",
-					onClick: onClose,
-					className: `h-11 min-w-[38px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors shrink-0 ${ghostBtnClass}`,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
-						className: "w-4 h-4",
-						"aria-hidden": "true"
-					})
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						role: "radiogroup",
+						"aria-label": "Speed presets",
+						className: `max-h-[min(248px,calc(var(--vade-vv-height,100dvh)-160px))] overflow-y-auto overscroll-contain p-1.5 divide-y ${menuDivideClass}`,
+						children: DESCENDING_SPEED_PRESETS.map((preset) => {
+							const isSelected = Math.abs(speechPrefs.rate - preset) < .02;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								role: "radio",
+								"aria-checked": isSelected,
+								"data-testid": `speech-rate-preset-${preset}`,
+								onClick: () => {
+									onSetSpeechRate(preset);
+									closeMenus();
+								},
+								className: `min-h-[40px] w-full px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 font-mono-num tabular-nums text-xs transition-colors whitespace-nowrap ${isSelected ? activeRowClass : ghostBtnClass}`,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: formatSpeechRate(preset) }), isSelected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+									className: "w-3.5 h-3.5 shrink-0",
+									"aria-hidden": "true"
+								})]
+							}, preset);
+						})
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `w-fit max-w-full overflow-x-auto vade-no-scrollbar flex items-center gap-0.5 sm:gap-1.5 px-1.5 py-1.5 sm:px-2.5 sm:py-2 rounded-2xl ${surfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							"data-testid": "pacer-mode-menu-btn",
+							"aria-haspopup": "menu",
+							"aria-expanded": openMenu === "mode",
+							"aria-label": isSpeechMode ? "Mode: Listen (Read Aloud). Tap to switch mode" : "Mode: Follow (Visual Pace). Tap to switch mode",
+							onClick: () => setOpenMenu((prev) => prev === "mode" ? "none" : "mode"),
+							className: `h-11 min-w-[44px] px-2 flex items-center justify-center gap-0.5 rounded-xl transition-colors whitespace-nowrap shrink-0 ${openMenu === "mode" ? `border ${triggerOpenClass}` : subtleBtnClass}`,
+							children: [isSpeechMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
+								className: "w-4 h-4 shrink-0",
+								"aria-hidden": "true"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, {
+								className: "w-4 h-4 shrink-0",
+								"aria-hidden": "true"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronUp, {
+								className: `w-3 h-3 opacity-70 transition-transform shrink-0 ${openMenu === "mode" ? "rotate-180" : ""}`,
+								"aria-hidden": "true"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							"aria-hidden": "true",
+							className: `w-px h-6 mx-0.5 shrink-0 ${dividerClass}`
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-0 sm:gap-0.5 shrink-0",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"data-testid": isSpeechMode ? "speech-prev-sentence-btn" : "pacer-prev-sentence-btn",
+									"aria-label": "Skip back one sentence",
+									title: "Previous sentence",
+									onClick: () => {
+										closeMenus();
+										if (isSpeechMode) onSpeechStepPrevSentence();
+										else onStepPrevSentence();
+									},
+									disabled: atBookStart,
+									className: `h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronsLeft, {
+										className: "w-4 h-4",
+										"aria-hidden": "true"
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"data-testid": isSpeechMode ? "speech-prev-word-btn" : "pacer-step-prev-btn",
+									"aria-label": "Previous word",
+									title: "Previous word",
+									onClick: () => {
+										closeMenus();
+										if (isSpeechMode) onSpeechStepPrevWord();
+										else onStepPrev();
+									},
+									disabled: atBookStart,
+									className: `h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, {
+										className: "w-4 h-4",
+										"aria-hidden": "true"
+									})
+								}),
+								isSpeechMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									"data-testid": "speech-play-pause-btn",
+									"aria-label": speechActive ? "Pause read aloud" : "Start read aloud",
+									"aria-pressed": speechActive,
+									onClick: () => {
+										closeMenus();
+										onToggleSpeechPlay();
+									},
+									className: `h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`,
+									children: [speechStatus === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+										className: "w-4 h-4 animate-spin shrink-0",
+										"aria-hidden": "true"
+									}) : speechStatus === "playing" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, {
+										className: "w-4 h-4 shrink-0",
+										"aria-hidden": "true"
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {
+										className: "w-4 h-4 shrink-0",
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "hidden sm:inline",
+										children: speechStatus === "loading" ? "Loading" : speechStatus === "playing" ? "Pause" : "Listen"
+									})]
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									"data-testid": "pacer-play-pause-btn",
+									"aria-label": isPlaying ? "Pause word pacer" : "Play word pacer",
+									"aria-pressed": isPlaying,
+									onClick: () => {
+										closeMenus();
+										onTogglePlay();
+									},
+									className: `h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`,
+									children: [isPlaying ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, {
+										className: "w-4 h-4 shrink-0",
+										"aria-hidden": "true"
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {
+										className: "w-4 h-4 shrink-0",
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "hidden sm:inline",
+										children: isPlaying ? "Pause" : "Read"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"data-testid": isSpeechMode ? "speech-next-word-btn" : "pacer-step-next-btn",
+									"aria-label": "Next word",
+									title: "Next word",
+									onClick: () => {
+										closeMenus();
+										if (isSpeechMode) onSpeechStepNextWord();
+										else onStepNext();
+									},
+									disabled: atBookEnd,
+									className: `h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, {
+										className: "w-4 h-4",
+										"aria-hidden": "true"
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"data-testid": isSpeechMode ? "speech-next-sentence-btn" : "pacer-next-sentence-btn",
+									"aria-label": "Skip forward one sentence",
+									title: "Next sentence",
+									onClick: () => {
+										closeMenus();
+										if (isSpeechMode) onSpeechStepNextSentence();
+										else onStepNextSentence();
+									},
+									disabled: atBookEnd,
+									className: `h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronsRight, {
+										className: "w-4 h-4",
+										"aria-hidden": "true"
+									})
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							"aria-hidden": "true",
+							className: `w-px h-6 mx-0.5 shrink-0 ${dividerClass}`
+						}),
+						isSpeechMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							ref: speedBtnRef,
+							type: "button",
+							"data-testid": "speech-rate-btn",
+							"aria-haspopup": "dialog",
+							"aria-expanded": openMenu === "speed",
+							"aria-label": `Playback speed ${formattedRate}. Tap for speed menu`,
+							onClick: () => setOpenMenu((prev) => prev === "speed" ? "none" : "speed"),
+							className: `h-11 min-w-[46px] px-2 flex items-center justify-center gap-0.5 rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${openMenu === "speed" ? `border ${triggerOpenClass}` : subtleBtnClass}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: formattedRate }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronUp, {
+								className: `w-3 h-3 opacity-65 transition-transform shrink-0 ${openMenu === "speed" ? "rotate-180" : ""}`,
+								"aria-hidden": "true"
+							})]
+						}), onOpenRuleComposer && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-testid": "dock-add-speech-rule-btn",
+							"aria-label": "Add pronunciation reading rule",
+							title: "Add pronunciation rule",
+							onClick: () => {
+								closeMenus();
+								onOpenRuleComposer();
+							},
+							className: `h-11 min-w-[44px] flex items-center justify-center rounded-xl transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AudioLines, {
+								className: "w-4 h-4 shrink-0",
+								"aria-hidden": "true"
+							})
+						})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `h-11 flex items-center rounded-xl overflow-hidden shrink-0 ${segmentTrackClass}`,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"data-testid": "pacer-wpm-down-btn",
+									"aria-label": "Decrease reading speed",
+									disabled: config.wpm <= 120,
+									onClick: () => {
+										closeMenus();
+										onAdjustWpm(-25);
+									},
+									className: `h-full min-w-[30px] sm:min-w-[38px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minus, {
+										className: "w-3.5 h-3.5",
+										"aria-hidden": "true"
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									"data-testid": "pacer-wpm-readout",
+									className: "px-1 sm:px-2 flex flex-col items-center justify-center leading-none select-none shrink-0 min-w-[34px] sm:min-w-[42px]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "font-mono-num tabular-nums text-[11px] sm:text-xs font-bold leading-none",
+										children: config.wpm
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[8px] sm:text-[9px] font-medium uppercase tracking-wider opacity-65 leading-none mt-0.5",
+										children: "WPM"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"data-testid": "pacer-wpm-up-btn",
+									"aria-label": "Increase reading speed",
+									disabled: config.wpm >= 600,
+									onClick: () => {
+										closeMenus();
+										onAdjustWpm(25);
+									},
+									className: `h-full min-w-[30px] sm:min-w-[38px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {
+										className: "w-3.5 h-3.5",
+										"aria-hidden": "true"
+									})
+								})
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-testid": "pacer-chunk-cycle-btn",
+							"aria-label": `Words per step: ${config.chunkSize}. Tap to change`,
+							onClick: () => {
+								closeMenus();
+								onCycleChunkSize();
+							},
+							className: `h-11 min-w-[36px] sm:min-w-[44px] px-1.5 flex items-center justify-center rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`,
+							children: chunkLabel[config.chunkSize]
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-testid": "pacer-close-btn",
+							"aria-label": "Turn off Follow & Listen dock",
+							onClick: () => {
+								closeMenus();
+								onClose();
+							},
+							className: `h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors shrink-0 ${ghostBtnClass}`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+								className: "w-4 h-4",
+								"aria-hidden": "true"
+							})
+						})
+					]
 				})
 			]
 		})]
@@ -13692,6 +13885,79 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 		pacerCursorStore,
 		startSpeechFromPage
 	]);
+	const handleSpeechStepWord = (0, import_react.useCallback)((direction) => {
+		if (!wordPacer.enabled) return;
+		const maxPages = Math.max(1, totalPagesRef.current);
+		const snap = pacerCursorStore.getSnapshot();
+		const activeSessionPg = speechSessionRef.current ? speechSessionPageRef.current : 0;
+		const curPg = Math.max(1, Math.min(maxPages, activeSessionPg || snap.activePage || pageNumberRef.current));
+		const words = pacerPageWordsRef.current.get(curPg) ?? [];
+		const nextWordIdx = words.length > 0 ? snap.wordIndex !== null ? findNextReadableWordIndex(words, snap.wordIndex, direction, 1) : direction === 1 ? findFirstReadableWordIndex(words) : findLastReadableChunkStartIndex(words, 1) : null;
+		if (nextWordIdx !== null) {
+			if (!(effectiveTwoPageSpreadRef.current ? curPg === spreadPairRef.current.leftPage || curPg === spreadPairRef.current.rightPage : curPg === pageNumberRef.current)) setPageNumber(curPg);
+			syncPacerCursor(curPg, nextWordIdx, true);
+			if (speechSessionRef.current) {
+				if (!speechSessionRef.current.jumpToWord(nextWordIdx) && speechStatusRef.current !== "paused") startSpeechFromPage(curPg, nextWordIdx, false);
+			}
+			return;
+		}
+		const isActivePlaying = speechStatusRef.current === "playing" || speechStatusRef.current === "loading";
+		if (direction === 1) {
+			if (curPg >= maxPages) {
+				flashNotice("Reached end of book");
+				return;
+			}
+			const nextPage = curPg + 1;
+			if (isActivePlaying) {
+				startSpeechFromPage(nextPage, 0, false);
+				return;
+			}
+			stopDockSpeech();
+			if (nextPage !== pageNumberRef.current) setPageNumber(nextPage);
+			const nextWords = pacerPageWordsRef.current.get(nextPage);
+			if (nextWords) syncPacerCursor(nextPage, findFirstReadableWordIndex(nextWords), true);
+			else {
+				pacerPendingTargetRef.current = {
+					page: nextPage,
+					edge: "first"
+				};
+				syncPacerCursor(nextPage, null, true);
+			}
+		} else {
+			if (curPg <= 1) {
+				flashNotice("At start of book");
+				return;
+			}
+			const prevPage = curPg - 1;
+			if (isActivePlaying) {
+				(async () => {
+					const prevWords = pacerPageWordsRef.current.get(prevPage) ?? await extractReadableWordsForPage(prevPage);
+					const lastIdx = prevWords ? findLastReadableChunkStartIndex(prevWords, 1) : null;
+					startSpeechFromPage(prevPage, lastIdx ?? 0, lastIdx === null);
+				})();
+				return;
+			}
+			stopDockSpeech();
+			if (prevPage !== pageNumberRef.current) setPageNumber(prevPage);
+			const prevWords = pacerPageWordsRef.current.get(prevPage);
+			if (prevWords) syncPacerCursor(prevPage, findLastReadableChunkStartIndex(prevWords, 1), true);
+			else {
+				pacerPendingTargetRef.current = {
+					page: prevPage,
+					edge: "last"
+				};
+				syncPacerCursor(prevPage, null, true);
+			}
+		}
+	}, [
+		wordPacer.enabled,
+		pacerCursorStore,
+		syncPacerCursor,
+		startSpeechFromPage,
+		stopDockSpeech,
+		extractReadableWordsForPage,
+		flashNotice
+	]);
 	const handleChangeDockMode = (0, import_react.useCallback)((nextMode) => {
 		if (nextMode === "speech") setPacerIsPlaying(false);
 		else stopDockSpeech();
@@ -13859,6 +14125,65 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 	}, [
 		wordPacer.enabled,
 		wordPacer.chunkSize,
+		flashNotice,
+		pacerCursorStore,
+		syncPacerCursor
+	]);
+	const stepPacerSentence = (0, import_react.useCallback)((direction) => {
+		if (!wordPacer.enabled) return;
+		const maxPages = Math.max(1, totalPagesRef.current);
+		const snap = pacerCursorStore.getSnapshot();
+		const curPage = Math.max(1, Math.min(maxPages, snap.activePage));
+		const words = pacerPageWordsRef.current.get(curPage) ?? [];
+		const nextSentenceStart = words.length > 0 ? findNextSentenceStartWordIndex(words, snap.wordIndex, direction) : null;
+		if (nextSentenceStart !== null) {
+			if (!(effectiveTwoPageSpreadRef.current ? curPage === spreadPairRef.current.leftPage || curPage === spreadPairRef.current.rightPage : curPage === pageNumberRef.current)) setPageNumber(curPage);
+			pacerCursorStore.setCursor(curPage, nextSentenceStart, !pacerIsPlayingRef.current);
+			return;
+		}
+		if (direction === 1) {
+			if (curPage >= maxPages) {
+				setPacerIsPlaying(false);
+				flashNotice("Reached end of book");
+				return;
+			}
+			const nextPage = curPage + 1;
+			const nextWords = pacerPageWordsRef.current.get(nextPage);
+			if (nextPage !== pageNumberRef.current) setPageNumber(nextPage);
+			if (nextWords) {
+				const firstIdx = findFirstReadableWordIndex(nextWords);
+				syncPacerCursor(nextPage, firstIdx);
+				if (firstIdx === null) setPacerIsPlaying(false);
+			} else {
+				pacerPendingTargetRef.current = {
+					page: nextPage,
+					edge: "first"
+				};
+				syncPacerCursor(nextPage, null);
+			}
+		} else {
+			if (curPage <= 1) {
+				setPacerIsPlaying(false);
+				flashNotice("At start of book");
+				return;
+			}
+			const prevPage = curPage - 1;
+			const prevWords = pacerPageWordsRef.current.get(prevPage);
+			if (prevPage !== pageNumberRef.current) setPageNumber(prevPage);
+			if (prevWords) {
+				const lastSentenceIdx = findLastSentenceStartWordIndex(prevWords);
+				syncPacerCursor(prevPage, lastSentenceIdx);
+				if (lastSentenceIdx === null) setPacerIsPlaying(false);
+			} else {
+				pacerPendingTargetRef.current = {
+					page: prevPage,
+					edge: "last"
+				};
+				syncPacerCursor(prevPage, null);
+			}
+		}
+	}, [
+		wordPacer.enabled,
 		flashNotice,
 		pacerCursorStore,
 		syncPacerCursor
@@ -16627,16 +16952,20 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 						speechActiveSource,
 						onChangeDockMode: handleChangeDockMode,
 						onToggleSpeechPlay: handleToggleSpeechPlay,
-						onSpeechStepPrev: () => handleSpeechStepSentence(-1),
-						onSpeechStepNext: () => handleSpeechStepSentence(1),
-						onStepSpeechRate: () => updateSpeechPrefs((prev) => ({
+						onSpeechStepPrevWord: () => handleSpeechStepWord(-1),
+						onSpeechStepNextWord: () => handleSpeechStepWord(1),
+						onSpeechStepPrevSentence: () => handleSpeechStepSentence(-1),
+						onSpeechStepNextSentence: () => handleSpeechStepSentence(1),
+						onSetSpeechRate: (nextRate) => updateSpeechPrefs((prev) => ({
 							...prev,
-							rate: stepSpeechRate(prev.rate)
+							rate: clampSpeechRate(nextRate)
 						})),
 						onOpenRuleComposer: () => handleOpenSpeechRuleComposer(selectionDraft?.text),
 						onTogglePlay: handleTogglePacerPlay,
 						onStepPrev: () => stepPacer(-1),
 						onStepNext: () => stepPacer(1),
+						onStepPrevSentence: () => stepPacerSentence(-1),
+						onStepNextSentence: () => stepPacerSentence(1),
 						onAdjustWpm: (delta) => updateWordPacer((prev) => ({
 							...prev,
 							wpm: clampPacerWpm(prev.wpm + delta)

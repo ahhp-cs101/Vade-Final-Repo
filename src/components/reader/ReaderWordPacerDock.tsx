@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AudioLines,
+  Check,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronUp,
   Eye,
   Loader2,
   Minus,
@@ -20,11 +24,22 @@ import {
   type PacerChunkSize,
   type WordPacerConfig,
 } from '../../lib/bionicReading';
-import type {
-  SpeechPreferences,
-  WordGlowDockMode,
+import {
+  adjustSpeechRate,
+  FINE_SPEECH_RATE_PRESETS,
+  formatSpeechRate,
+  MAX_SPEECH_RATE,
+  MIN_SPEECH_RATE,
+  SPEECH_RATE_FINE_STEP,
+  type SpeechPreferences,
+  type WordGlowDockMode,
 } from '../../lib/speechPreferences';
 import type { SpeechEngineSource, SpeechPlaybackStatus } from '../../lib/hybridSpeechEngine';
+import { useBackHandler } from '../../lib/backNavigation';
+
+type DockMenuKind = 'none' | 'mode' | 'speed';
+
+const DESCENDING_SPEED_PRESETS = [...FINE_SPEECH_RATE_PRESETS].sort((a, b) => b - a);
 
 interface ReaderWordPacerDockProps {
   config: WordPacerConfig;
@@ -42,13 +57,17 @@ interface ReaderWordPacerDockProps {
   speechActiveSource: SpeechEngineSource | null;
   onChangeDockMode: (mode: WordGlowDockMode) => void;
   onToggleSpeechPlay: () => void;
-  onSpeechStepPrev: () => void;
-  onSpeechStepNext: () => void;
-  onStepSpeechRate: () => void;
+  onSpeechStepPrevWord: () => void;
+  onSpeechStepNextWord: () => void;
+  onSpeechStepPrevSentence: () => void;
+  onSpeechStepNextSentence: () => void;
+  onSetSpeechRate: (rate: number) => void;
   onOpenRuleComposer?: () => void;
   onTogglePlay: () => void;
   onStepPrev: () => void;
   onStepNext: () => void;
+  onStepPrevSentence: () => void;
+  onStepNextSentence: () => void;
   onAdjustWpm: (delta: number) => void;
   onCycleChunkSize: () => void;
   onSkipToNextReadablePage: () => void;
@@ -56,8 +75,9 @@ interface ReaderWordPacerDockProps {
 }
 
 /**
- * Unified thumb-zone Follow & Listen Dock supporting both silent Visual Pacer and
- * Smart Medical Read Aloud in a single compact floating bar across all 4 themes.
+ * Unified thumb-zone Follow & Listen Dock supporting silent Visual Pace (Follow) and
+ * Smart Medical Read Aloud (Listen) with upward vertical Mode and Speed menus plus
+ * dedicated word (< >) and sentence (<< >>) skip controls across all 4 themes.
  */
 export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
   config,
@@ -71,28 +91,92 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
   dockMode,
   speechPrefs,
   speechStatus,
-  speechActiveSource,
   onChangeDockMode,
   onToggleSpeechPlay,
-  onSpeechStepPrev,
-  onSpeechStepNext,
-  onStepSpeechRate,
+  onSpeechStepPrevWord,
+  onSpeechStepNextWord,
+  onSpeechStepPrevSentence,
+  onSpeechStepNextSentence,
+  onSetSpeechRate,
   onOpenRuleComposer,
   onTogglePlay,
   onStepPrev,
   onStepNext,
+  onStepPrevSentence,
+  onStepNextSentence,
   onAdjustWpm,
   onCycleChunkSize,
   onSkipToNextReadablePage,
   onClose,
 }) => {
-  if (!config.enabled) return null;
+  const [openMenu, setOpenMenu] = useState<DockMenuKind>('none');
+  const [speedMenuRightPx, setSpeedMenuRightPx] = useState<number>(0);
+  const dockWrapperRef = useRef<HTMLDivElement>(null);
+  const speedBtnRef = useRef<HTMLButtonElement>(null);
 
   const isEinkLight = paperMode === 'eink';
   const isEinkDark = paperMode === 'eink-dark';
   const isNight = paperMode === 'night';
   const isSpeechMode = dockMode === 'speech';
   const speechActive = speechStatus === 'playing' || speechStatus === 'loading';
+
+  const closeMenus = useCallback(() => setOpenMenu('none'), []);
+
+  useBackHandler(
+    () => {
+      if (openMenu !== 'none') {
+        setOpenMenu('none');
+        return true;
+      }
+      return false;
+    },
+    config.enabled && openMenu !== 'none',
+    { dismissOnEscape: true }
+  );
+
+  useEffect(() => {
+    if (!config.enabled) {
+      setOpenMenu('none');
+    }
+  }, [config.enabled]);
+
+  useEffect(() => {
+    if (!isSpeechMode && openMenu === 'speed') {
+      setOpenMenu('none');
+    }
+  }, [isSpeechMode, openMenu]);
+
+  useEffect(() => {
+    if (openMenu === 'none') return;
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (dockWrapperRef.current?.contains(target)) return;
+      setOpenMenu('none');
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [openMenu]);
+
+  const syncSpeedMenuAnchor = useCallback(() => {
+    const wrapperEl = dockWrapperRef.current;
+    const btnEl = speedBtnRef.current;
+    if (!wrapperEl || !btnEl) return;
+    const wrapperRect = wrapperEl.getBoundingClientRect();
+    const btnRect = btnEl.getBoundingClientRect();
+    const rawRight = Math.max(0, Math.round(wrapperRect.right - btnRect.right));
+    const maxSafeRight = Math.max(0, Math.round(wrapperRect.width - 172));
+    setSpeedMenuRightPx(Math.min(rawRight, maxSafeRight));
+  }, []);
+
+  useEffect(() => {
+    if (openMenu !== 'speed') return;
+    syncSpeedMenuAnchor();
+    window.addEventListener('resize', syncSpeedMenuAnchor);
+    return () => window.removeEventListener('resize', syncSpeedMenuAnchor);
+  }, [openMenu, syncSpeedMenuAnchor]);
+
+  if (!config.enabled) return null;
 
   const surfaceClass = isEinkDark
     ? 'bg-black text-white border-[1.5px] border-white'
@@ -102,6 +186,14 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
     ? 'bg-[#14191F]/95 text-slate-100 border border-[#2B3540] shadow-xl backdrop-blur-md'
     : 'bg-white/95 text-slate-900 border border-slate-200/90 shadow-xl backdrop-blur-md';
 
+  const popoverSurfaceClass = isEinkDark
+    ? 'bg-black text-white border-[1.5px] border-white'
+    : isEinkLight
+    ? 'bg-white text-black border-[1.5px] border-black'
+    : isNight
+    ? 'bg-[#14191F]/98 text-slate-100 border border-[#2B3540] shadow-2xl backdrop-blur-md'
+    : 'bg-white/98 text-slate-900 border border-slate-200 shadow-2xl backdrop-blur-md';
+
   const ghostBtnClass = isEinkDark
     ? 'text-white hover:bg-white/15 active:bg-white/25'
     : isEinkLight
@@ -110,12 +202,12 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
     ? 'text-slate-200 hover:bg-[#212A34] active:bg-[#28333F]'
     : 'text-slate-700 hover:bg-slate-100 active:bg-slate-200/80';
 
-  const subtlePillClass = isEinkDark
+  const subtleBtnClass = isEinkDark
     ? 'text-white border border-white/75 bg-black hover:bg-white/15'
     : isEinkLight
     ? 'text-black border border-black/75 bg-white hover:bg-black/10'
     : isNight
-    ? 'text-slate-200 border border-[#2B3540] bg-[#1B222B]/80 hover:bg-[#232C37]'
+    ? 'text-slate-200 border border-[#2B3540] bg-[#1B222B]/85 hover:bg-[#232C37]'
     : 'text-slate-700 border border-slate-200/90 bg-slate-50/90 hover:bg-slate-100';
 
   const segmentTrackClass = isEinkDark
@@ -134,6 +226,14 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
     ? 'bg-[#2B3540]'
     : 'bg-slate-200';
 
+  const menuDivideClass = isEinkDark
+    ? 'divide-white/20 border-white/25'
+    : isEinkLight
+    ? 'divide-black/15 border-black/20'
+    : isNight
+    ? 'divide-[#232C37] border-[#232C37]'
+    : 'divide-slate-100 border-slate-200/80';
+
   const playBtnClass = isEinkDark
     ? 'bg-white text-black border border-white'
     : isEinkLight
@@ -142,13 +242,21 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
     ? 'bg-[#4DA897] text-[#0B0E11] hover:bg-[#5DBBA9]'
     : 'bg-[#1E4D45] text-white hover:bg-[#173D37]';
 
-  const modeActiveClass = isEinkDark
-    ? 'bg-white text-black'
+  const activeRowClass = isEinkDark
+    ? 'bg-white text-black font-semibold'
     : isEinkLight
-    ? 'bg-black text-white'
+    ? 'bg-black text-white font-semibold'
     : isNight
-    ? 'bg-[#26323F] text-white'
-    : 'bg-white text-[#14191F] shadow-xs';
+    ? 'bg-[#22323A] text-[#7CD0BF] font-semibold'
+    : 'bg-[#1E4D45]/10 text-[#1E4D45] font-semibold';
+
+  const triggerOpenClass = isEinkDark
+    ? 'bg-white text-black border-white'
+    : isEinkLight
+    ? 'bg-black text-white border-black'
+    : isNight
+    ? 'bg-[#26323F] text-white border-[#4DA897]/60'
+    : 'bg-[#1E4D45]/10 text-[#1E4D45] border-[#1E4D45]/40';
 
   const bottomOffsetClass = chromeVisible
     ? 'bottom-[calc(64px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
@@ -159,6 +267,12 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
     2: '2W',
     3: '3W',
   };
+
+  const atBookStart = activePage <= 1 && activePageWordCount === 0;
+  const atBookEnd = activePage >= totalPages && activePageWordCount === 0;
+  const formattedRate = formatSpeechRate(speechPrefs.rate);
+  const canSlowDown = speechPrefs.rate > MIN_SPEECH_RATE + 0.005;
+  const canSpeedUp = speechPrefs.rate < MAX_SPEECH_RATE - 0.005;
 
   return (
     <div
@@ -193,71 +307,230 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
         </div>
       )}
 
-      <div
-        className={`pointer-events-auto w-fit max-w-full overflow-x-auto vade-no-scrollbar flex items-center gap-1 sm:gap-2 px-1.5 py-1.5 sm:px-2.5 sm:py-2 rounded-2xl ${surfaceClass} ${
-          isEinkLight || isEinkDark ? '' : 'vade-popover-in'
-        }`}
-      >
-        {/* Mode Selector: Visual Pace vs Read Aloud */}
-        <div
-          role="tablist"
-          aria-label="Follow & Listen mode"
-          className={`h-11 p-0.5 rounded-xl flex items-center gap-0.5 shrink-0 ${segmentTrackClass}`}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isSpeechMode}
-            data-testid="pacer-mode-visual-btn"
-            aria-label="Visual pace mode"
-            onClick={() => onChangeDockMode('pacer')}
-            className={`h-full min-w-[38px] px-2 flex items-center justify-center gap-1 rounded-[10px] text-[11px] font-semibold transition-colors whitespace-nowrap ${
-              !isSpeechMode ? modeActiveClass : 'opacity-70 hover:opacity-100'
+      {/* Outer relative wrapper keeps upward vertical pop-ups unclipped by horizontal scroll */}
+      <div ref={dockWrapperRef} className="pointer-events-auto relative w-fit max-w-full">
+        {/* Vertical Mode Pop-Up Menu */}
+        {openMenu === 'mode' && (
+          <div
+            role="menu"
+            aria-label="Follow or Listen mode"
+            data-testid="pacer-mode-menu"
+            className={`absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] rounded-2xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
+              isEinkLight || isEinkDark ? '' : 'vade-popover-in'
             }`}
           >
-            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">Pace</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isSpeechMode}
-            data-testid="pacer-mode-speech-btn"
-            aria-label="Smart medical read aloud mode"
-            onClick={() => onChangeDockMode('speech')}
-            className={`h-full min-w-[38px] px-2 flex items-center justify-center gap-1 rounded-[10px] text-[11px] font-semibold transition-colors whitespace-nowrap ${
-              isSpeechMode ? modeActiveClass : 'opacity-70 hover:opacity-100'
-            }`}
-          >
-            <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">Voice</span>
-          </button>
-        </div>
-
-        <div aria-hidden="true" className={`w-px h-6 shrink-0 ${dividerClass}`} />
-
-        {isSpeechMode ? (
-          <>
-            {/* Speech Transport: Prev Sentence / Play-Pause / Next Sentence */}
-            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <div className={`flex flex-col divide-y ${menuDivideClass}`}>
               <button
                 type="button"
-                data-testid="speech-prev-sentence-btn"
-                aria-label="Previous sentence"
-                onClick={onSpeechStepPrev}
-                disabled={activePage <= 1 && activePageWordCount === 0}
-                className={`h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+                role="menuitemradio"
+                aria-checked={!isSpeechMode}
+                data-testid="pacer-mode-visual-btn"
+                onClick={() => {
+                  onChangeDockMode('pacer');
+                  closeMenus();
+                }}
+                className={`min-h-[44px] w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${
+                  !isSpeechMode ? activeRowClass : ghostBtnClass
+                }`}
               >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                <span className="inline-flex items-center gap-2">
+                  <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Follow (Visual)</span>
+                </span>
+                {!isSpeechMode && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
               </button>
 
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={isSpeechMode}
+                data-testid="pacer-mode-speech-btn"
+                onClick={() => {
+                  onChangeDockMode('speech');
+                  closeMenus();
+                }}
+                className={`min-h-[44px] w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${
+                  isSpeechMode ? activeRowClass : ghostBtnClass
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Listen (Voice)</span>
+                </span>
+                {isSpeechMode && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Vertical Fine Speed Pop-Up Menu */}
+        {openMenu === 'speed' && isSpeechMode && (
+          <div
+            role="dialog"
+            aria-label="Playback speed controls"
+            data-testid="speech-rate-menu"
+            style={{ right: `${speedMenuRightPx}px` }}
+            className={`absolute bottom-[calc(100%+8px)] z-50 w-[178px] rounded-2xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${
+              isEinkLight || isEinkDark ? '' : 'vade-popover-in'
+            }`}
+          >
+            {/* Fine 0.05x Stepper Header */}
+            <div className={`p-1.5 border-b ${menuDivideClass} flex items-center justify-between gap-1`}>
+              <button
+                type="button"
+                data-testid="speech-rate-fine-down"
+                aria-label="Decrease speed by 0.05x"
+                disabled={!canSlowDown}
+                onClick={() =>
+                  onSetSpeechRate(adjustSpeechRate(speechPrefs.rate, -SPEECH_RATE_FINE_STEP))
+                }
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-30 ${ghostBtnClass}`}
+              >
+                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+
+              <div className="flex flex-col items-center justify-center leading-none select-none px-1">
+                <span
+                  data-testid="speech-rate-fine-value"
+                  className="font-mono-num tabular-nums text-xs font-bold leading-none"
+                >
+                  {formattedRate}
+                </span>
+                <span className="text-[9px] opacity-65 mt-1 leading-none whitespace-nowrap">
+                  ±0.05× step
+                </span>
+              </div>
+
+              <button
+                type="button"
+                data-testid="speech-rate-fine-up"
+                aria-label="Increase speed by 0.05x"
+                disabled={!canSpeedUp}
+                onClick={() =>
+                  onSetSpeechRate(adjustSpeechRate(speechPrefs.rate, SPEECH_RATE_FINE_STEP))
+                }
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-30 ${ghostBtnClass}`}
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Scrollable Vertical Speed Presets */}
+            <div
+              role="radiogroup"
+              aria-label="Speed presets"
+              className={`max-h-[min(248px,calc(var(--vade-vv-height,100dvh)-160px))] overflow-y-auto overscroll-contain p-1.5 divide-y ${menuDivideClass}`}
+            >
+              {DESCENDING_SPEED_PRESETS.map((preset) => {
+                const isSelected = Math.abs(speechPrefs.rate - preset) < 0.02;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    data-testid={`speech-rate-preset-${preset}`}
+                    onClick={() => {
+                      onSetSpeechRate(preset);
+                      closeMenus();
+                    }}
+                    className={`min-h-[40px] w-full px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 font-mono-num tabular-nums text-xs transition-colors whitespace-nowrap ${
+                      isSelected ? activeRowClass : ghostBtnClass
+                    }`}
+                  >
+                    <span>{formatSpeechRate(preset)}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Main Horizontal Floating Dock Bar */}
+        <div
+          className={`w-fit max-w-full overflow-x-auto vade-no-scrollbar flex items-center gap-0.5 sm:gap-1.5 px-1.5 py-1.5 sm:px-2.5 sm:py-2 rounded-2xl ${surfaceClass} ${
+            isEinkLight || isEinkDark ? '' : 'vade-popover-in'
+          }`}
+        >
+          {/* Compact Mode Trigger (opens vertical Follow / Listen menu) */}
+          <button
+            type="button"
+            data-testid="pacer-mode-menu-btn"
+            aria-haspopup="menu"
+            aria-expanded={openMenu === 'mode'}
+            aria-label={
+              isSpeechMode
+                ? 'Mode: Listen (Read Aloud). Tap to switch mode'
+                : 'Mode: Follow (Visual Pace). Tap to switch mode'
+            }
+            onClick={() => setOpenMenu((prev) => (prev === 'mode' ? 'none' : 'mode'))}
+            className={`h-11 min-w-[44px] px-2 flex items-center justify-center gap-0.5 rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+              openMenu === 'mode' ? `border ${triggerOpenClass}` : subtleBtnClass
+            }`}
+          >
+            {isSpeechMode ? (
+              <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <ChevronUp
+              className={`w-3 h-3 opacity-70 transition-transform shrink-0 ${
+                openMenu === 'mode' ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          <div aria-hidden="true" className={`w-px h-6 mx-0.5 shrink-0 ${dividerClass}`} />
+
+          {/* Unified 5-Button Transport: << Prev Sentence | < Prev Word | Play/Pause | Next Word > | Next Sentence >> */}
+          <div className="flex items-center gap-0 sm:gap-0.5 shrink-0">
+            <button
+              type="button"
+              data-testid={
+                isSpeechMode ? 'speech-prev-sentence-btn' : 'pacer-prev-sentence-btn'
+              }
+              aria-label="Skip back one sentence"
+              title="Previous sentence"
+              onClick={() => {
+                closeMenus();
+                if (isSpeechMode) onSpeechStepPrevSentence();
+                else onStepPrevSentence();
+              }}
+              disabled={atBookStart}
+              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+            >
+              <ChevronsLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              data-testid={isSpeechMode ? 'speech-prev-word-btn' : 'pacer-step-prev-btn'}
+              aria-label="Previous word"
+              title="Previous word"
+              onClick={() => {
+                closeMenus();
+                if (isSpeechMode) onSpeechStepPrevWord();
+                else onStepPrev();
+              }}
+              disabled={atBookStart}
+              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            {isSpeechMode ? (
               <button
                 type="button"
                 data-testid="speech-play-pause-btn"
                 aria-label={speechActive ? 'Pause read aloud' : 'Start read aloud'}
                 aria-pressed={speechActive}
-                onClick={onToggleSpeechPlay}
-                className={`h-11 min-w-[44px] sm:min-w-[48px] px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
+                onClick={() => {
+                  closeMenus();
+                  onToggleSpeechPlay();
+                }}
+                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
               >
                 {speechStatus === 'loading' ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -274,67 +547,17 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                     : 'Listen'}
                 </span>
               </button>
-
-              <button
-                type="button"
-                data-testid="speech-next-sentence-btn"
-                aria-label="Next sentence"
-                onClick={onSpeechStepNext}
-                disabled={activePage >= totalPages && activePageWordCount === 0}
-                className={`h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
-              >
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div aria-hidden="true" className={`w-px h-6 shrink-0 ${dividerClass}`} />
-
-            {/* Playback Rate & Quick Pronunciation Rule */}
-            <button
-              type="button"
-              data-testid="speech-rate-btn"
-              aria-label={`Playback speed ${speechPrefs.rate}x. Tap to adjust`}
-              onClick={onStepSpeechRate}
-              className={`h-11 min-w-[44px] px-2.5 flex items-center justify-center rounded-xl font-mono-num text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtlePillClass}`}
-            >
-              {speechPrefs.rate.toFixed(speechPrefs.rate % 1 === 0 ? 1 : 2).replace(/\.00$/, '.0')}×
-            </button>
-
-            {onOpenRuleComposer && (
-              <button
-                type="button"
-                data-testid="dock-add-speech-rule-btn"
-                aria-label="Add pronunciation reading rule"
-                onClick={onOpenRuleComposer}
-                className={`h-11 min-w-[44px] px-2.5 flex items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtlePillClass}`}
-              >
-                <AudioLines className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>+ Rule</span>
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            {/* Transport Controls: Prev / Play-Pause / Next */}
-            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-              <button
-                type="button"
-                data-testid="pacer-step-prev-btn"
-                aria-label="Previous word"
-                onClick={onStepPrev}
-                disabled={activePage <= 1 && activePageWordCount === 0}
-                className={`h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
-              >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-              </button>
-
+            ) : (
               <button
                 type="button"
                 data-testid="pacer-play-pause-btn"
                 aria-label={isPlaying ? 'Pause word pacer' : 'Play word pacer'}
                 aria-pressed={isPlaying}
-                onClick={onTogglePlay}
-                className={`h-11 min-w-[44px] sm:min-w-[48px] px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
+                onClick={() => {
+                  closeMenus();
+                  onTogglePlay();
+                }}
+                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
               >
                 {isPlaying ? (
                   <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -343,83 +566,160 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 )}
                 <span className="hidden sm:inline">{isPlaying ? 'Pause' : 'Read'}</span>
               </button>
+            )}
 
-              <button
-                type="button"
-                data-testid="pacer-step-next-btn"
-                aria-label="Next word"
-                onClick={onStepNext}
-                disabled={activePage >= totalPages && activePageWordCount === 0}
-                className={`h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
-              >
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div aria-hidden="true" className={`w-px h-6 shrink-0 ${dividerClass}`} />
-
-            {/* Unified Speed Segmented Control */}
-            <div
-              className={`h-11 flex items-center rounded-xl overflow-hidden shrink-0 ${segmentTrackClass}`}
+            <button
+              type="button"
+              data-testid={isSpeechMode ? 'speech-next-word-btn' : 'pacer-step-next-btn'}
+              aria-label="Next word"
+              title="Next word"
+              onClick={() => {
+                closeMenus();
+                if (isSpeechMode) onSpeechStepNextWord();
+                else onStepNext();
+              }}
+              disabled={atBookEnd}
+              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              data-testid={
+                isSpeechMode ? 'speech-next-sentence-btn' : 'pacer-next-sentence-btn'
+              }
+              aria-label="Skip forward one sentence"
+              title="Next sentence"
+              onClick={() => {
+                closeMenus();
+                if (isSpeechMode) onSpeechStepNextSentence();
+                else onStepNextSentence();
+              }}
+              disabled={atBookEnd}
+              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+            >
+              <ChevronsRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div aria-hidden="true" className={`w-px h-6 mx-0.5 shrink-0 ${dividerClass}`} />
+
+          {isSpeechMode ? (
+            <>
+              {/* Playback Speed Trigger (opens vertical fine speed menu) */}
               <button
+                ref={speedBtnRef}
                 type="button"
-                data-testid="pacer-wpm-down-btn"
-                aria-label="Decrease reading speed"
-                disabled={config.wpm <= MIN_PACER_WPM}
-                onClick={() => onAdjustWpm(-25)}
-                className={`h-full min-w-[36px] sm:min-w-[40px] px-1.5 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
+                data-testid="speech-rate-btn"
+                aria-haspopup="dialog"
+                aria-expanded={openMenu === 'speed'}
+                aria-label={`Playback speed ${formattedRate}. Tap for speed menu`}
+                onClick={() => setOpenMenu((prev) => (prev === 'speed' ? 'none' : 'speed'))}
+                className={`h-11 min-w-[46px] px-2 flex items-center justify-center gap-0.5 rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  openMenu === 'speed' ? `border ${triggerOpenClass}` : subtleBtnClass
+                }`}
               >
-                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{formattedRate}</span>
+                <ChevronUp
+                  className={`w-3 h-3 opacity-65 transition-transform shrink-0 ${
+                    openMenu === 'speed' ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
 
+              {onOpenRuleComposer && (
+                <button
+                  type="button"
+                  data-testid="dock-add-speech-rule-btn"
+                  aria-label="Add pronunciation reading rule"
+                  title="Add pronunciation rule"
+                  onClick={() => {
+                    closeMenus();
+                    onOpenRuleComposer();
+                  }}
+                  className={`h-11 min-w-[44px] flex items-center justify-center rounded-xl transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
+                >
+                  <AudioLines className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {/* Unified WPM Speed Segmented Control */}
               <div
-                data-testid="pacer-wpm-readout"
-                className="px-1 sm:px-2 flex flex-col items-center justify-center leading-none select-none shrink-0 min-w-[36px] sm:min-w-[44px]"
+                className={`h-11 flex items-center rounded-xl overflow-hidden shrink-0 ${segmentTrackClass}`}
               >
-                <span className="font-mono-num text-[11px] sm:text-xs font-bold leading-none">
-                  {config.wpm}
-                </span>
-                <span className="text-[8px] sm:text-[9px] font-medium uppercase tracking-wider opacity-65 leading-none mt-0.5">
-                  WPM
-                </span>
+                <button
+                  type="button"
+                  data-testid="pacer-wpm-down-btn"
+                  aria-label="Decrease reading speed"
+                  disabled={config.wpm <= MIN_PACER_WPM}
+                  onClick={() => {
+                    closeMenus();
+                    onAdjustWpm(-25);
+                  }}
+                  className={`h-full min-w-[30px] sm:min-w-[38px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
+                >
+                  <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+
+                <div
+                  data-testid="pacer-wpm-readout"
+                  className="px-1 sm:px-2 flex flex-col items-center justify-center leading-none select-none shrink-0 min-w-[34px] sm:min-w-[42px]"
+                >
+                  <span className="font-mono-num tabular-nums text-[11px] sm:text-xs font-bold leading-none">
+                    {config.wpm}
+                  </span>
+                  <span className="text-[8px] sm:text-[9px] font-medium uppercase tracking-wider opacity-65 leading-none mt-0.5">
+                    WPM
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="pacer-wpm-up-btn"
+                  aria-label="Increase reading speed"
+                  disabled={config.wpm >= MAX_PACER_WPM}
+                  onClick={() => {
+                    closeMenus();
+                    onAdjustWpm(25);
+                  }}
+                  className={`h-full min-w-[30px] sm:min-w-[38px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
 
               <button
                 type="button"
-                data-testid="pacer-wpm-up-btn"
-                aria-label="Increase reading speed"
-                disabled={config.wpm >= MAX_PACER_WPM}
-                onClick={() => onAdjustWpm(25)}
-                className={`h-full min-w-[36px] sm:min-w-[40px] px-1.5 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
+                data-testid="pacer-chunk-cycle-btn"
+                aria-label={`Words per step: ${config.chunkSize}. Tap to change`}
+                onClick={() => {
+                  closeMenus();
+                  onCycleChunkSize();
+                }}
+                className={`h-11 min-w-[36px] sm:min-w-[44px] px-1.5 flex items-center justify-center rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                {chunkLabel[config.chunkSize]}
               </button>
-            </div>
+            </>
+          )}
 
-            <div aria-hidden="true" className={`w-px h-6 shrink-0 ${dividerClass}`} />
-
-            <button
-              type="button"
-              data-testid="pacer-chunk-cycle-btn"
-              aria-label={`Words per step: ${config.chunkSize}. Tap to change`}
-              onClick={onCycleChunkSize}
-              className={`h-11 min-w-[38px] sm:min-w-[44px] px-2 flex items-center justify-center rounded-xl font-mono-num text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtlePillClass}`}
-            >
-              {chunkLabel[config.chunkSize]}
-            </button>
-          </>
-        )}
-
-        <button
-          type="button"
-          data-testid="pacer-close-btn"
-          aria-label="Turn off Follow & Listen dock"
-          onClick={onClose}
-          className={`h-11 min-w-[38px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors shrink-0 ${ghostBtnClass}`}
-        >
-          <X className="w-4 h-4" aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            data-testid="pacer-close-btn"
+            aria-label="Turn off Follow & Listen dock"
+            onClick={() => {
+              closeMenus();
+              onClose();
+            }}
+            className={`h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors shrink-0 ${ghostBtnClass}`}
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
   );

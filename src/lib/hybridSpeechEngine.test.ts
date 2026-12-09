@@ -172,6 +172,13 @@ test('startHybridSpeechSession applies device voice & pitch, ignores sentence-on
     assert.equal(spokenUtterances[1].voiceName, 'Daniel');
     assert.match(spokenUtterances[1].text, /^sepsis shock\.$/);
 
+    // Seeking to a single target word speaks immediately from that word
+    const jumped = session.jumpToWord(2);
+    assert.equal(jumped, true);
+    await new Promise((r) => setTimeout(r, 35));
+    assert.equal(spokenUtterances.length, 3);
+    assert.match(spokenUtterances[2].text, /^bolus for sepsis shock\.$/);
+
     session.stop();
   } finally {
     stopAllActiveVadeSpeech();

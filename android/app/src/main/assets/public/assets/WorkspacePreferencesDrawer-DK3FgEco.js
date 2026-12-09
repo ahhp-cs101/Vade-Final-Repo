@@ -1,10 +1,10 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { B as Moon, C as ShieldCheck, N as Plus, a as Volume2, b as SlidersHorizontal, d as Trash2, h as Sun, ht as Database, l as Type, ot as FolderOpen, r as X, st as FileText, tt as Hand, v as Square, vt as Contrast } from "./ui-vendor-FqEpM5yS.js";
-import { D as UI_TEXT_SCALE_OPTIONS, F as PROSE_IME_PROPS, R as useBackHandler } from "./index-DS17cktE.js";
+import { B as Moon, C as ShieldCheck, N as Plus, a as Volume2, b as SlidersHorizontal, d as Trash2, h as Sun, ht as Database, l as Type, ot as FolderOpen, r as X, st as FileText, tt as Hand, v as Square, vt as Contrast } from "./ui-vendor-BQKcZcJ4.js";
+import { D as UI_TEXT_SCALE_OPTIONS, F as PROSE_IME_PROPS, R as useBackHandler } from "./index-DbRBUi7z.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
-import { n as SPEECH_RATE_OPTIONS, o as saveSpeechPreferences, r as loadSpeechPreferences, t as SPEECH_PITCH_OPTIONS } from "./speechPreferences-DZuyeSJS.js";
-import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, n as openAndroidTtsSettings, o as subscribeDeviceVoicesChanged, r as speakClinicalPassage, t as getDeviceSpeechCapabilities } from "./hybridSpeechEngine-D6j_KaTR.js";
+import { a as SPEECH_RATE_FINE_STEP, i as SPEECH_PITCH_OPTIONS, l as formatSpeechRate, n as MAX_SPEECH_RATE, o as SPEECH_RATE_OPTIONS, p as saveSpeechPreferences, r as MIN_SPEECH_RATE, s as adjustSpeechRate, u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
+import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, n as openAndroidTtsSettings, o as subscribeDeviceVoicesChanged, r as speakClinicalPassage, t as getDeviceSpeechCapabilities } from "./hybridSpeechEngine-C7Mn0GXP.js";
 // src/components/WorkspacePreferencesDrawer.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();
@@ -512,16 +512,43 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "font-medium",
 											children: "Default Read Speed"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-mono-num text-[11px]",
-											children: [activeSpeechPrefs.rate.toFixed(2), "×"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-1.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													"aria-label": "Decrease default speed by 0.05x",
+													disabled: activeSpeechPrefs.rate <= MIN_SPEECH_RATE + .005,
+													onClick: () => updateSpeechPrefs((prev) => ({
+														...prev,
+														rate: adjustSpeechRate(prev.rate, -SPEECH_RATE_FINE_STEP)
+													})),
+													className: "min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]",
+													children: "−"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-mono-num tabular-nums text-[11px] min-w-[44px] text-center font-semibold",
+													children: formatSpeechRate(activeSpeechPrefs.rate)
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													"aria-label": "Increase default speed by 0.05x",
+													disabled: activeSpeechPrefs.rate >= MAX_SPEECH_RATE - .005,
+													onClick: () => updateSpeechPrefs((prev) => ({
+														...prev,
+														rate: adjustSpeechRate(prev.rate, SPEECH_RATE_FINE_STEP)
+													})),
+													className: "min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]",
+													children: "+"
+												})
+											]
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										role: "radiogroup",
 										"aria-label": "Read aloud playback speed",
 										className: "grid grid-cols-6 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white",
 										children: SPEECH_RATE_OPTIONS.map((rate) => {
-											const active = Math.abs(activeSpeechPrefs.rate - rate) < .03;
+											const active = Math.abs(activeSpeechPrefs.rate - rate) < .025;
 											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 												type: "button",
 												role: "radio",

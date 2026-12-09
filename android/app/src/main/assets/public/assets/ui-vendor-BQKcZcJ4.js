@@ -340,6 +340,32 @@ var ChevronUp = createLucideIcon("chevron-up", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ChevronsLeft = createLucideIcon("chevrons-left", [["path", {
+	d: "m11 17-5-5 5-5",
+	key: "13zhaf"
+}], ["path", {
+	d: "m18 17-5-5 5-5",
+	key: "h8a8et"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ChevronsRight = createLucideIcon("chevrons-right", [["path", {
+	d: "m6 17 5-5-5-5",
+	key: "xnjwq"
+}], ["path", {
+	d: "m13 17 5-5-5-5",
+	key: "17xmmf"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var CircleAlert = createLucideIcon("circle-alert", [
 	["circle", {
 		cx: "12",
@@ -1982,4 +2008,4 @@ var ZoomOut = createLucideIcon("zoom-out", [
 		key: "durymu"
 	}]
 ]);
-export { Highlighter as $, RotateCcw as A, Bookmark as At, Moon as B, ArrowLeft as Bt, ShieldCheck as C, CircleCheck as Ct, ScanText as D, ChevronLeft as Dt, Scan as E, ChevronRight as Et, Pill as F, Bold as Ft, Lock as G, Minimize2 as H, Pencil as I, Bell as It, List as J, LockOpen as K, PenTool as L, AudioLines as Lt, Redo2 as M, BookText as Mt, Plus as N, BookOpen as Nt, ScanLine as O, ChevronDown as Ot, Play as P, BookMarked as Pt, Info as Q, Pause as R, ArrowUpDown as Rt, Shuffle as S, CircleX as St, SearchCheck as T, ChevronUp as Tt, MessageSquarePlus as U, Minus as V, ArrowLeftRight as Vt, Maximize2 as W, Library as X, Link2 as Y, Layers as Z, StickyNote as _, Copy as _t, Volume2 as a, FolderSearch as at, SlidersHorizontal as b, Columns2 as bt, Underline as c, FilePlus2 as ct, Trash2 as d, EyeOff as dt, HardDrive as et, TextAlignStart as f, Eraser as ft, SunMedium as g, Crop as gt, Sun as h, Database as ht, WifiOff as i, FolderSync as it, RefreshCw as j, BookmarkPlus as jt, RotateCw as k, Check as kt, Type as l, FileDown as lt, Table2 as m, Download as mt, ZoomIn as n, GripHorizontal as nt, Upload as o, FolderOpen as ot, TextAlignJustify as p, Ellipsis as pt, LoaderCircle as q, X as r, Gauge as rt, Undo2 as s, FileText as st, ZoomOut as t, Hand as tt, TriangleAlert as u, Eye as ut, Square as v, Contrast as vt, Search as w, CircleAlert as wt, SkipForward as x, Circle as xt, Sparkles as y, Compass as yt, MousePointerClick as z, ArrowRight as zt };
+export { Highlighter as $, RotateCcw as A, ChevronDown as At, Moon as B, ArrowUpDown as Bt, ShieldCheck as C, CircleCheck as Ct, ScanText as D, ChevronUp as Dt, Scan as E, ChevronsLeft as Et, Pill as F, BookOpen as Ft, Lock as G, Minimize2 as H, ArrowLeft as Ht, Pencil as I, BookMarked as It, List as J, LockOpen as K, PenTool as L, Bold as Lt, Redo2 as M, Bookmark as Mt, Plus as N, BookmarkPlus as Nt, ScanLine as O, ChevronRight as Ot, Play as P, BookText as Pt, Info as Q, Pause as R, Bell as Rt, Shuffle as S, CircleX as St, SearchCheck as T, ChevronsRight as Tt, MessageSquarePlus as U, ArrowLeftRight as Ut, Minus as V, ArrowRight as Vt, Maximize2 as W, Library as X, Link2 as Y, Layers as Z, StickyNote as _, Copy as _t, Volume2 as a, FolderSearch as at, SlidersHorizontal as b, Columns2 as bt, Underline as c, FilePlus2 as ct, Trash2 as d, EyeOff as dt, HardDrive as et, TextAlignStart as f, Eraser as ft, SunMedium as g, Crop as gt, Sun as h, Database as ht, WifiOff as i, FolderSync as it, RefreshCw as j, Check as jt, RotateCw as k, ChevronLeft as kt, Type as l, FileDown as lt, Table2 as m, Download as mt, ZoomIn as n, GripHorizontal as nt, Upload as o, FolderOpen as ot, TextAlignJustify as p, Ellipsis as pt, LoaderCircle as q, X as r, Gauge as rt, Undo2 as s, FileText as st, ZoomOut as t, Hand as tt, TriangleAlert as u, Eye as ut, Square as v, Contrast as vt, Search as w, CircleAlert as wt, SkipForward as x, Circle as xt, Sparkles as y, Compass as yt, MousePointerClick as z, AudioLines as zt };

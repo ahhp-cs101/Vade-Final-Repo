@@ -160,7 +160,9 @@ import {
   computePacerChunkDwellMs,
   findFirstReadableWordIndex,
   findLastReadableChunkStartIndex,
+  findLastSentenceStartWordIndex,
   findNextReadableWordIndex,
+  findNextSentenceStartWordIndex,
   loadBionicConfig,
   loadWordPacerConfig,
   resolveReadableWordRange,
@@ -174,9 +176,9 @@ import {
 import { createPacerCursorStore } from '../lib/pacerCursorStore';
 import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
 import {
+  clampSpeechRate,
   loadSpeechPreferences,
   saveSpeechPreferences,
-  stepSpeechRate,
   type SpeechPreferences,
   type WordGlowDockMode,
 } from '../lib/speechPreferences';
@@ -1956,6 +1958,110 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     [wordPacer.enabled, flashNotice, pacerCursorStore, startSpeechFromPage]
   );
 
+  const handleSpeechStepWord = useCallback(
+    (direction: 1 | -1) => {
+      if (!wordPacer.enabled) return;
+      const maxPages = Math.max(1, totalPagesRef.current);
+      const snap = pacerCursorStore.getSnapshot();
+      const activeSessionPg = speechSessionRef.current ? speechSessionPageRef.current : 0;
+      const curPg = Math.max(
+        1,
+        Math.min(maxPages, activeSessionPg || snap.activePage || pageNumberRef.current)
+      );
+      const words = pacerPageWordsRef.current.get(curPg) ?? [];
+
+      const nextWordIdx =
+        words.length > 0
+          ? snap.wordIndex !== null
+            ? findNextReadableWordIndex(words, snap.wordIndex, direction, 1)
+            : direction === 1
+            ? findFirstReadableWordIndex(words)
+            : findLastReadableChunkStartIndex(words, 1)
+          : null;
+
+      if (nextWordIdx !== null) {
+        const visibleInView = effectiveTwoPageSpreadRef.current
+          ? curPg === spreadPairRef.current.leftPage ||
+            curPg === spreadPairRef.current.rightPage
+          : curPg === pageNumberRef.current;
+        if (!visibleInView) {
+          setPageNumber(curPg);
+        }
+        syncPacerCursor(curPg, nextWordIdx, true);
+
+        if (speechSessionRef.current) {
+          const jumped = speechSessionRef.current.jumpToWord(nextWordIdx);
+          if (!jumped && speechStatusRef.current !== 'paused') {
+            void startSpeechFromPage(curPg, nextWordIdx, false);
+          }
+        }
+        return;
+      }
+
+      const isActivePlaying =
+        speechStatusRef.current === 'playing' || speechStatusRef.current === 'loading';
+
+      if (direction === 1) {
+        if (curPg >= maxPages) {
+          flashNotice('Reached end of book');
+          return;
+        }
+        const nextPage = curPg + 1;
+        if (isActivePlaying) {
+          void startSpeechFromPage(nextPage, 0, false);
+          return;
+        }
+        stopDockSpeech();
+        if (nextPage !== pageNumberRef.current) {
+          setPageNumber(nextPage);
+        }
+        const nextWords = pacerPageWordsRef.current.get(nextPage);
+        if (nextWords) {
+          syncPacerCursor(nextPage, findFirstReadableWordIndex(nextWords), true);
+        } else {
+          pacerPendingTargetRef.current = { page: nextPage, edge: 'first' };
+          syncPacerCursor(nextPage, null, true);
+        }
+      } else {
+        if (curPg <= 1) {
+          flashNotice('At start of book');
+          return;
+        }
+        const prevPage = curPg - 1;
+        if (isActivePlaying) {
+          void (async () => {
+            const prevWords =
+              pacerPageWordsRef.current.get(prevPage) ??
+              (await extractReadableWordsForPage(prevPage));
+            const lastIdx = prevWords ? findLastReadableChunkStartIndex(prevWords, 1) : null;
+            void startSpeechFromPage(prevPage, lastIdx ?? 0, lastIdx === null);
+          })();
+          return;
+        }
+        stopDockSpeech();
+        if (prevPage !== pageNumberRef.current) {
+          setPageNumber(prevPage);
+        }
+        const prevWords = pacerPageWordsRef.current.get(prevPage);
+        if (prevWords) {
+          syncPacerCursor(prevPage, findLastReadableChunkStartIndex(prevWords, 1), true);
+        } else {
+          pacerPendingTargetRef.current = { page: prevPage, edge: 'last' };
+          syncPacerCursor(prevPage, null, true);
+        }
+      }
+    },
+    [
+      wordPacer.enabled,
+      pacerCursorStore,
+      syncPacerCursor,
+      startSpeechFromPage,
+      stopDockSpeech,
+      extractReadableWordsForPage,
+      flashNotice,
+    ]
+  );
+
   const handleChangeDockMode = useCallback(
     (nextMode: WordGlowDockMode) => {
       if (nextMode === 'speech') {
@@ -2192,6 +2298,78 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       }
     },
     [wordPacer.enabled, wordPacer.chunkSize, flashNotice, pacerCursorStore, syncPacerCursor]
+  );
+
+  const stepPacerSentence = useCallback(
+    (direction: 1 | -1) => {
+      if (!wordPacer.enabled) return;
+      const maxPages = Math.max(1, totalPagesRef.current);
+      const snap = pacerCursorStore.getSnapshot();
+      const curPage = Math.max(1, Math.min(maxPages, snap.activePage));
+      const words = pacerPageWordsRef.current.get(curPage) ?? [];
+
+      const nextSentenceStart =
+        words.length > 0
+          ? findNextSentenceStartWordIndex(words, snap.wordIndex, direction)
+          : null;
+
+      if (nextSentenceStart !== null) {
+        const visibleInView = effectiveTwoPageSpreadRef.current
+          ? curPage === spreadPairRef.current.leftPage ||
+            curPage === spreadPairRef.current.rightPage
+          : curPage === pageNumberRef.current;
+        if (!visibleInView) {
+          setPageNumber(curPage);
+        }
+        pacerCursorStore.setCursor(curPage, nextSentenceStart, !pacerIsPlayingRef.current);
+        return;
+      }
+
+      if (direction === 1) {
+        if (curPage >= maxPages) {
+          setPacerIsPlaying(false);
+          flashNotice('Reached end of book');
+          return;
+        }
+        const nextPage = curPage + 1;
+        const nextWords = pacerPageWordsRef.current.get(nextPage);
+        if (nextPage !== pageNumberRef.current) {
+          setPageNumber(nextPage);
+        }
+        if (nextWords) {
+          const firstIdx = findFirstReadableWordIndex(nextWords);
+          syncPacerCursor(nextPage, firstIdx);
+          if (firstIdx === null) {
+            setPacerIsPlaying(false);
+          }
+        } else {
+          pacerPendingTargetRef.current = { page: nextPage, edge: 'first' };
+          syncPacerCursor(nextPage, null);
+        }
+      } else {
+        if (curPage <= 1) {
+          setPacerIsPlaying(false);
+          flashNotice('At start of book');
+          return;
+        }
+        const prevPage = curPage - 1;
+        const prevWords = pacerPageWordsRef.current.get(prevPage);
+        if (prevPage !== pageNumberRef.current) {
+          setPageNumber(prevPage);
+        }
+        if (prevWords) {
+          const lastSentenceIdx = findLastSentenceStartWordIndex(prevWords);
+          syncPacerCursor(prevPage, lastSentenceIdx);
+          if (lastSentenceIdx === null) {
+            setPacerIsPlaying(false);
+          }
+        } else {
+          pacerPendingTargetRef.current = { page: prevPage, edge: 'last' };
+          syncPacerCursor(prevPage, null);
+        }
+      }
+    },
+    [wordPacer.enabled, flashNotice, pacerCursorStore, syncPacerCursor]
   );
 
   const handleToggleWordPacer = useCallback(() => {
@@ -5843,15 +6021,19 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           speechActiveSource={speechActiveSource}
           onChangeDockMode={handleChangeDockMode}
           onToggleSpeechPlay={handleToggleSpeechPlay}
-          onSpeechStepPrev={() => handleSpeechStepSentence(-1)}
-          onSpeechStepNext={() => handleSpeechStepSentence(1)}
-          onStepSpeechRate={() =>
-            updateSpeechPrefs((prev) => ({ ...prev, rate: stepSpeechRate(prev.rate) }))
+          onSpeechStepPrevWord={() => handleSpeechStepWord(-1)}
+          onSpeechStepNextWord={() => handleSpeechStepWord(1)}
+          onSpeechStepPrevSentence={() => handleSpeechStepSentence(-1)}
+          onSpeechStepNextSentence={() => handleSpeechStepSentence(1)}
+          onSetSpeechRate={(nextRate) =>
+            updateSpeechPrefs((prev) => ({ ...prev, rate: clampSpeechRate(nextRate) }))
           }
           onOpenRuleComposer={() => handleOpenSpeechRuleComposer(selectionDraft?.text)}
           onTogglePlay={handleTogglePacerPlay}
           onStepPrev={() => stepPacer(-1)}
           onStepNext={() => stepPacer(1)}
+          onStepPrevSentence={() => stepPacerSentence(-1)}
+          onStepNextSentence={() => stepPacerSentence(1)}
           onAdjustWpm={(delta) =>
             updateWordPacer((prev) => ({ ...prev, wpm: clampPacerWpm(prev.wpm + delta) }))
           }

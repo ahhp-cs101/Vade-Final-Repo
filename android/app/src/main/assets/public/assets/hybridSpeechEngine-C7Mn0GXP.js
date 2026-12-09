@@ -1,4 +1,4 @@
-import { f as isPacerBodyWord } from "./bionicReading-D3vgnAZf.js";
+import { m as isPacerBodyWord } from "./bionicReading-BHPj6982.js";
 import { i as registerPlugin, t as Capacitor } from "./dist-BsfMueFZ.js";
 import { r as stripMarkdownForSpeech } from "./markdownEngine-CxdwY_7h.js";
 // src/lib/clinicalSpeechNormalizer.ts
@@ -1321,6 +1321,28 @@ function startHybridSpeechSession(params) {
 		if (paused) paused = false;
 		runChunkLoop();
 	};
+	const jumpToWord = (targetWordIndex) => {
+		if (destroyed || chunks.length === 0) return false;
+		let targetChunkIdx = chunks.findIndex((c) => targetWordIndex >= c.startWordIndex && targetWordIndex <= c.endWordIndex);
+		if (targetChunkIdx < 0) targetChunkIdx = chunks.findIndex((c) => c.endWordIndex >= targetWordIndex);
+		if (targetChunkIdx < 0) return false;
+		const targetChunk = chunks[targetChunkIdx];
+		currentIdx = targetChunkIdx;
+		lastWordIdx = targetWordIndex;
+		if (paused) {
+			pausedWordIdx = targetWordIndex;
+			pendingSliceWordIdx = targetWordIndex;
+			callbacks.onChunkStart?.(targetChunk, "device");
+			callbacks.onWordChange?.(targetChunk.pageNumber, targetWordIndex);
+			emitStatus("paused", "device", targetWordIndex);
+			return true;
+		}
+		pausedWordIdx = null;
+		pendingSliceWordIdx = targetWordIndex;
+		cleanupCurrentPlayback();
+		runChunkLoop();
+		return true;
+	};
 	const updatePreferences = (nextPrefs) => {
 		const prevPrefs = currentPrefs;
 		const rateChanged = Math.abs(nextPrefs.rate - prevPrefs.rate) > .001;
@@ -1348,6 +1370,7 @@ function startHybridSpeechSession(params) {
 		resume,
 		stop: destroySession,
 		jumpToChunk,
+		jumpToWord,
 		updatePreferences,
 		updateMediaContext
 	};
@@ -1437,6 +1460,7 @@ function speakClinicalPassage(params) {
 			resume: () => {},
 			stop: () => {},
 			jumpToChunk: () => {},
+			jumpToWord: () => false,
 			updatePreferences: () => {},
 			updateMediaContext: () => {}
 		};

@@ -2,11 +2,11 @@ import { n as __exportAll } from "./rolldown-runtime-nwr4M8im.js";
 import { i as getDocument, n as OPS, r as PDFDataRangeTransport, t as GlobalWorkerOptions } from "./pdfjs-vendor-CZpNmgI0.js";
 import { a as buildTopicsFromOutline, i as buildTopicsFromHeadings, r as buildScannedFallbackTopics } from "./topicEngine-BJ-TaYnp.js";
 import { m as readPdfRangeFromNativeSaf } from "./nativeSafBridge-yTDSVMwr.js";
-import { M as extractCopyrightYearFromText, P as isSuspiciousEmbeddedTitle, j as cleanTextbookFileName, w as withTimeout } from "./index-DS17cktE.js";
+import { M as extractCopyrightYearFromText, P as isSuspiciousEmbeddedTitle, j as cleanTextbookFileName, w as withTimeout } from "./index-DbRBUi7z.js";
 import { c as rawPdfRectToCanonical, l as rawPdfTextItemToCanonicalBox, o as rawPdfPointToCanonical, s as rawPdfQuadToCanonical } from "./pdfCoordinateTransform-Bvs0MCFC.js";
 import { a as matchesPageTextQuery, c as resolveTrailingFailedPages, i as detectReferenceOrIndexPage, l as searchPersistedBookPages, n as buildPageTextEntryId, r as computeUnindexedPages, s as normalizeSearchQuery, t as buildCleanIndexedPageTextFromSpans, u as sharedPageTextLruCache } from "./searchIndexEngine-Trvq3N8d.js";
 import { F as savePageTextEntries, S as getIndexedPagesForBook, b as getIndexedPageEntry } from "./vadeStorage-x_e7qZ09.js";
-import { v as splitTextIntoWordTokens } from "./bionicReading-D3vgnAZf.js";
+import { b as splitTextIntoWordTokens } from "./bionicReading-BHPj6982.js";
 // src/lib/pdfInternalLinks.ts
 var ALLOWED_EXTERNAL_PROTOCOLS = /* @__PURE__ */ new Set([
 	"https:",

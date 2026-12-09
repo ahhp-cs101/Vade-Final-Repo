@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { d as Trash2, r as X, u as TriangleAlert } from "./ui-vendor-FqEpM5yS.js";
-import { R as useBackHandler } from "./index-DS17cktE.js";
+import { d as Trash2, r as X, u as TriangleAlert } from "./ui-vendor-BQKcZcJ4.js";
+import { R as useBackHandler } from "./index-DbRBUi7z.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/components/DeleteBookModal.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);

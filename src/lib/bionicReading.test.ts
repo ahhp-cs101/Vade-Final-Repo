@@ -13,7 +13,9 @@ import {
   DEFAULT_WORD_PACER_CONFIG,
   findFirstReadableWordIndex,
   findLastReadableChunkStartIndex,
+  findLastSentenceStartWordIndex,
   findNextReadableWordIndex,
+  findNextSentenceStartWordIndex,
   getPdfBionicThemeSpec,
   getWordGlowThemeSpec,
   isReadableWordToken,
@@ -254,4 +256,26 @@ test('pdfBionicThemeSpec: adapts blend modes, suffix veils, and stem passes acro
   assert.ok(eink.stemAlpha < paper.stemAlpha);
   assert.ok(paper.stemAlpha < einkDark.stemAlpha);
   assert.ok(eink.stemOffsetsCssPx.length < einkDark.stemOffsetsCssPx.length);
+});
+
+test('sentenceSkipHelpers: jumps whole sentences forward and backward across body words', () => {
+  const tokens = [
+    { text: 'Header', isBodyContent: false },
+    { text: 'Assess', isBodyContent: true }, // 1 (S1)
+    { text: 'airway.', isBodyContent: true }, // 2
+    { text: 'Give', isBodyContent: true }, // 3 (S2)
+    { text: 'oxygen', isBodyContent: true }, // 4
+    { text: 'now!', isBodyContent: true }, // 5
+    { text: 'Monitor', isBodyContent: true }, // 6 (S3)
+    { text: 'ECG.', isBodyContent: true }, // 7
+  ];
+
+  assert.equal(findLastSentenceStartWordIndex(tokens), 6);
+  assert.equal(findNextSentenceStartWordIndex(tokens, 1, 1), 3);
+  assert.equal(findNextSentenceStartWordIndex(tokens, 4, 1), 6);
+  assert.equal(findNextSentenceStartWordIndex(tokens, 6, 1), null);
+
+  assert.equal(findNextSentenceStartWordIndex(tokens, 7, -1), 3);
+  assert.equal(findNextSentenceStartWordIndex(tokens, 3, -1), 1);
+  assert.equal(findNextSentenceStartWordIndex(tokens, 1, -1), null);
 });

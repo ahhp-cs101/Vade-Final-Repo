@@ -1,10 +1,10 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { Ct as CircleCheck, T as SearchCheck, at as FolderSearch, d as Trash2, et as HardDrive, ht as Database, it as FolderSync, mt as Download, o as Upload, r as X, u as TriangleAlert, v as Square, wt as CircleAlert } from "./ui-vendor-FqEpM5yS.js";
-import { R as useBackHandler, _ as estimateIndexBackupBytes, b as streamEncodeIndexBackupToSink, c as streamSerializeVadeBackupToGzipSink, h as blobToDataUrl, l as streamSerializeVadeBackupToSink, o as formatBackupTimestampSlug, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, x as triggerWebBinaryDownload, y as parseIndexBackupInput } from "./index-DS17cktE.js";
+import { Ct as CircleCheck, T as SearchCheck, at as FolderSearch, d as Trash2, et as HardDrive, ht as Database, it as FolderSync, mt as Download, o as Upload, r as X, u as TriangleAlert, v as Square, wt as CircleAlert } from "./ui-vendor-BQKcZcJ4.js";
+import { R as useBackHandler, _ as estimateIndexBackupBytes, b as streamEncodeIndexBackupToSink, c as streamSerializeVadeBackupToGzipSink, h as blobToDataUrl, l as streamSerializeVadeBackupToSink, o as formatBackupTimestampSlug, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, x as triggerWebBinaryDownload, y as parseIndexBackupInput } from "./index-DbRBUi7z.js";
 import { l as formatFileSize } from "./topicEngine-BJ-TaYnp.js";
 import { S as getIndexedPagesForBook, m as getAllCardImageBlobs } from "./vadeStorage-x_e7qZ09.js";
-import { r as loadSpeechPreferences } from "./speechPreferences-DZuyeSJS.js";
+import { u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 import { a as isNativeAndroid, c as pickBackupBytesViaNativeSaf, o as isUserCancelledSafError, s as openNativeChunkedWriteSession } from "./nativeSafBridge-yTDSVMwr.js";
 // src/components/BackupRestoreModal.tsx

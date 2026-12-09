@@ -1,12 +1,24 @@
 // src/lib/speechPreferences.ts
 var SPEECH_PREFERENCES_STORAGE_KEY = "vade_speech_preferences_v1";
-var MIN_SPEECH_RATE = .75;
+var MIN_SPEECH_RATE = .6;
+var MAX_SPEECH_RATE = 2.2;
+var SPEECH_RATE_FINE_STEP = .05;
 var SPEECH_RATE_OPTIONS = [
 	.75,
 	1,
 	1.25,
 	1.5,
 	1.75,
+	2
+];
+var FINE_SPEECH_RATE_PRESETS = [
+	.6,
+	.8,
+	1,
+	1.2,
+	1.4,
+	1.6,
+	1.8,
 	2
 ];
 var MIN_SPEECH_PITCH = .7;
@@ -32,16 +44,20 @@ var DEFAULT_SPEECH_PREFERENCES = {
 };
 function clampSpeechRate(rate) {
 	if (!Number.isFinite(rate)) return DEFAULT_SPEECH_PREFERENCES.rate;
-	return Math.round(Math.min(2, Math.max(MIN_SPEECH_RATE, rate)) * 100) / 100;
+	return Math.round(Math.min(MAX_SPEECH_RATE, Math.max(MIN_SPEECH_RATE, rate)) * 100) / 100;
 }
 function clampSpeechPitch(pitch) {
 	if (!Number.isFinite(pitch)) return DEFAULT_SPEECH_PREFERENCES.pitch;
 	return Math.round(Math.min(MAX_SPEECH_PITCH, Math.max(MIN_SPEECH_PITCH, pitch)) * 100) / 100;
 }
-function stepSpeechRate(currentRate) {
-	const safe = clampSpeechRate(currentRate);
-	for (const opt of SPEECH_RATE_OPTIONS) if (opt > safe + .04) return opt;
-	return SPEECH_RATE_OPTIONS[0];
+function adjustSpeechRate(currentRate, delta) {
+	const raw = clampSpeechRate(currentRate) + delta;
+	return clampSpeechRate(Math.round(raw * 20) / 20);
+}
+function formatSpeechRate(rate) {
+	const safe = clampSpeechRate(rate);
+	if (Math.abs(safe * 10 - Math.round(safe * 10)) < .005) return `${safe.toFixed(1)}×`;
+	return `${safe.toFixed(2)}×`;
 }
 function sanitizeCustomPronunciationRules(raw) {
 	if (!Array.isArray(raw)) return [];
@@ -116,4 +132,4 @@ function saveSpeechPreferences(prefs, storage) {
 function mergeCustomPronunciationLists(existing, incoming) {
 	return sanitizeCustomPronunciationRules([...incoming, ...existing]);
 }
-export { sanitizeCustomPronunciationRules as a, mergeCustomPronunciationLists as i, SPEECH_RATE_OPTIONS as n, saveSpeechPreferences as o, loadSpeechPreferences as r, stepSpeechRate as s, SPEECH_PITCH_OPTIONS as t };
+export { SPEECH_RATE_FINE_STEP as a, clampSpeechRate as c, mergeCustomPronunciationLists as d, sanitizeCustomPronunciationRules as f, SPEECH_PITCH_OPTIONS as i, formatSpeechRate as l, MAX_SPEECH_RATE as n, SPEECH_RATE_OPTIONS as o, saveSpeechPreferences as p, MIN_SPEECH_RATE as r, adjustSpeechRate as s, FINE_SPEECH_RATE_PRESETS as t, loadSpeechPreferences as u };
