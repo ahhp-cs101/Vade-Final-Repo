@@ -183,6 +183,12 @@ export interface TopicSection {
   rotationTags?: string[];
   /** Locally extracted opening prose from the PDF page (offline fallback). */
   localExcerpt?: string;
+  /** Subject / discipline classification (e.g., from LLM enrichment or curated outline). */
+  subject?: string;
+  /** Concise 1-2 sentence clinical summary of topic scope. */
+  summary?: string;
+  /** High-yield concepts/terms covered in this chapter or topic. */
+  keyConcepts?: string[];
   /** Locally discovered internal subsections within a chapter/topic (cached offline). */
   subSections?: TopicSubSection[];
   /** Locally scored high-yield clinical passages with exact pageNumber and yFraction (cached offline). */
@@ -199,6 +205,28 @@ export interface TopicSection {
   aiPriorityScore?: number;
   /** Legacy cached pick reason preserved for backwards compatibility. */
   aiPickReason?: string;
+}
+
+export type BookAbbreviationSource = 'pdf_extracted' | 'llm_import' | 'manual';
+
+export interface BookAbbreviationEntry {
+  id: string;
+  abbr: string;
+  expansion: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+  enabled: boolean;
+  source: BookAbbreviationSource;
+  context?: string;
+}
+
+export interface BookEnrichmentMeta {
+  schemaVersion: number;
+  importedAt: number;
+  sourceLabel?: string;
+  pageNumberType?: 'pdf' | 'printed';
+  printedPage1PdfPage?: number;
+  mergeMode?: 'enrich' | 'replace';
 }
 
 export type BookBookmarkCategory = 'dosing' | 'crisis' | 'table' | 'general';
@@ -235,6 +263,12 @@ export interface TextbookMeta {
   nativeSafUri?: string;
   nativeSafWritable?: boolean;
   rotationTags?: string[];
+  /** High-level academic/clinical subjects covered by this textbook. */
+  subjects?: string[];
+  /** Per-book TTS abbreviation dictionary extracted locally or imported via LLM template. */
+  abbreviations?: BookAbbreviationEntry[];
+  /** Audit trail for the latest external LLM template enrichment applied to this textbook. */
+  enrichmentMeta?: BookEnrichmentMeta;
   /** Persistently cached bibliographic info (Open Library + local metadata analysis). */
   bookInfo?: BookBibliographicInfo;
   /** Detected or manually overridden structural archetype driving chunking, extraction & recall. */

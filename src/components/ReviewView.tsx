@@ -11,7 +11,7 @@ import {
   Undo2,
   Volume2,
 } from 'lucide-react';
-import type { ReviewRating, StudyCard } from '../types/vade';
+import type { ReviewRating, StudyCard, TextbookMeta } from '../types/vade';
 import {
   previewFsrsIntervals,
   resolveReviewQueueState,
@@ -43,6 +43,7 @@ import {
 
 interface ReviewViewProps {
   cards: StudyCard[];
+  books?: TextbookMeta[];
   onGradeCard: (cardId: string, rating: ReviewRating) => void;
   onDeleteCard: (cardId: string) => void;
   onJumpToSource: (bookId: string, pageNumber: number) => void;
@@ -97,6 +98,7 @@ const ARCHIVE_PAGE_STEP = 40;
 
 export const ReviewView: React.FC<ReviewViewProps> = ({
   cards,
+  books,
   onGradeCard,
   onDeleteCard,
   onJumpToSource,
@@ -148,10 +150,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   }, []);
 
   useEffect(() => {
-    speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs);
-  }, [effectiveSpeechPrefs]);
-
-  useEffect(() => {
     return () => {
       speechRunNonceRef.current += 1;
       if (speechSessionRef.current) {
@@ -199,6 +197,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     };
   }, [cards, effectiveNow, earlyReviewCardId]);
 
+  const activeCardBookAbbreviations = useMemo(
+    () => (activeCard ? books?.find((b) => b.id === activeCard.bookId)?.abbreviations : undefined),
+    [books, activeCard]
+  );
+
+  useEffect(() => {
+    speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, activeCardBookAbbreviations);
+  }, [effectiveSpeechPrefs, activeCardBookAbbreviations]);
+
   useEffect(() => {
     if (dueCards.length > 0 && earlyReviewCardId !== null) {
       setEarlyReviewCardId(null);
@@ -239,6 +246,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         text: rawText,
         pageNumber: activeCard.pageNumber,
         prefs: effectiveSpeechPrefs,
+        bookAbbreviations: activeCardBookAbbreviations,
         maskCloze: shouldMaskCloze,
         mediaContext: {
           title: activeCard.topicTitle || 'Spaced Recall',
@@ -261,7 +269,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         },
       });
     },
-    [activeCard, effectiveSpeechPrefs, onNotify, revealed, speakingSection, stopCardSpeech]
+    [
+      activeCard,
+      activeCardBookAbbreviations,
+      effectiveSpeechPrefs,
+      onNotify,
+      revealed,
+      speakingSection,
+      stopCardSpeech,
+    ]
   );
 
   useEffect(() => {
@@ -286,6 +302,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       text: rawText,
       pageNumber: activeCard.pageNumber,
       prefs: effectiveSpeechPrefs,
+      bookAbbreviations: activeCardBookAbbreviations,
       maskCloze: true,
       mediaContext: {
         title: activeCard.topicTitle || 'Spaced Recall',
@@ -305,6 +322,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     });
   }, [
     activeCard,
+    activeCardBookAbbreviations,
     effectiveSpeechPrefs,
     shortcutsDisabled,
     showAddForm,

@@ -642,6 +642,30 @@ var Eye = createLucideIcon("eye", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var FileCode2 = createLucideIcon("file-code-2", [
+	["path", {
+		d: "M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4",
+		key: "1pf5j1"
+	}],
+	["path", {
+		d: "M14 2v4a2 2 0 0 0 2 2h4",
+		key: "tnqrlb"
+	}],
+	["path", {
+		d: "m5 12-3 3 3 3",
+		key: "oke12k"
+	}],
+	["path", {
+		d: "m9 18 3-3-3-3",
+		key: "112psh"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var FileDown = createLucideIcon("file-down", [
 	["path", {
 		d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z",
@@ -1570,6 +1594,32 @@ var SlidersHorizontal = createLucideIcon("sliders-horizontal", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Sparkles = createLucideIcon("sparkles", [
+	["path", {
+		d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+		key: "1s2grr"
+	}],
+	["path", {
+		d: "M20 2v4",
+		key: "1rf3ol"
+	}],
+	["path", {
+		d: "M22 4h-4",
+		key: "gwowj6"
+	}],
+	["circle", {
+		cx: "4",
+		cy: "20",
+		r: "2",
+		key: "6kqj1y"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Square = createLucideIcon("square", [["rect", {
 	width: "18",
 	height: "18",
@@ -1982,4 +2032,4 @@ var ZoomOut = createLucideIcon("zoom-out", [
 		key: "durymu"
 	}]
 ]);
-export { HardDrive as $, RefreshCw as A, Check as At, Minus as B, ArrowRight as Bt, Search as C, CircleAlert as Ct, ScanLine as D, ChevronRight as Dt, ScanText as E, ChevronUp as Et, Pencil as F, BookMarked as Ft, LockOpen as G, MessageSquarePlus as H, ArrowLeftRight as Ht, PenTool as I, Bold as It, Link2 as J, LoaderCircle as K, Pause as L, Bell as Lt, Plus as M, BookmarkPlus as Mt, Play as N, BookText as Nt, RotateCw as O, ChevronLeft as Ot, Pill as P, BookOpen as Pt, Highlighter as Q, MousePointerClick as R, AudioLines as Rt, ShieldCheck as S, CircleCheck as St, Scan as T, ChevronsLeft as Tt, Maximize2 as U, Minimize2 as V, ArrowLeft as Vt, Lock as W, Layers as X, Library as Y, Info as Z, StickyNote as _, Contrast as _t, Volume2 as a, FolderOpen as at, SkipForward as b, Circle as bt, Underline as c, FileDown as ct, Trash2 as d, Eraser as dt, Hand as et, TextAlignStart as f, Ellipsis as ft, SunMedium as g, Copy as gt, Sun as h, Crop as ht, WifiOff as i, FolderSearch as it, Redo2 as j, Bookmark as jt, RotateCcw as k, ChevronDown as kt, Type as l, Eye as lt, Table2 as m, Database as mt, ZoomIn as n, Gauge as nt, Upload as o, FileText as ot, TextAlignJustify as p, Download as pt, List as q, X as r, FolderSync as rt, Undo2 as s, FilePlus2 as st, ZoomOut as t, GripHorizontal as tt, TriangleAlert as u, EyeOff as ut, Square as v, Compass as vt, SearchCheck as w, ChevronsRight as wt, Shuffle as x, CircleX as xt, SlidersHorizontal as y, Columns2 as yt, Moon as z, ArrowUpDown as zt };
+export { Highlighter as $, RotateCcw as A, ChevronLeft as At, Moon as B, AudioLines as Bt, ShieldCheck as C, CircleX as Ct, ScanText as D, ChevronsLeft as Dt, Scan as E, ChevronsRight as Et, Pill as F, BookText as Ft, Lock as G, Minimize2 as H, ArrowRight as Ht, Pencil as I, BookOpen as It, List as J, LockOpen as K, PenTool as L, BookMarked as Lt, Redo2 as M, Check as Mt, Plus as N, Bookmark as Nt, ScanLine as O, ChevronUp as Ot, Play as P, BookmarkPlus as Pt, Info as Q, Pause as R, Bold as Rt, Shuffle as S, Circle as St, SearchCheck as T, CircleAlert as Tt, MessageSquarePlus as U, ArrowLeft as Ut, Minus as V, ArrowUpDown as Vt, Maximize2 as W, ArrowLeftRight as Wt, Library as X, Link2 as Y, Layers as Z, StickyNote as _, Crop as _t, Volume2 as a, FolderSearch as at, SlidersHorizontal as b, Compass as bt, Underline as c, FilePlus2 as ct, Trash2 as d, Eye as dt, HardDrive as et, TextAlignStart as f, EyeOff as ft, SunMedium as g, Database as gt, Sun as h, Download as ht, WifiOff as i, FolderSync as it, RefreshCw as j, ChevronDown as jt, RotateCw as k, ChevronRight as kt, Type as l, FileDown as lt, Table2 as m, Ellipsis as mt, ZoomIn as n, GripHorizontal as nt, Upload as o, FolderOpen as ot, TextAlignJustify as p, Eraser as pt, LoaderCircle as q, X as r, Gauge as rt, Undo2 as s, FileText as st, ZoomOut as t, Hand as tt, TriangleAlert as u, FileCode2 as ut, Square as v, Copy as vt, Search as w, CircleCheck as wt, SkipForward as x, Columns2 as xt, Sparkles as y, Contrast as yt, MousePointerClick as z, Bell as zt };

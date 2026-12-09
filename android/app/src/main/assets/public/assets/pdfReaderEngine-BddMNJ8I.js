@@ -1,8 +1,9 @@
 import { n as __exportAll } from "./rolldown-runtime-nwr4M8im.js";
 import { i as getDocument, n as OPS, r as PDFDataRangeTransport, t as GlobalWorkerOptions } from "./pdfjs-vendor-CZpNmgI0.js";
-import { a as buildTopicsFromOutline, i as buildTopicsFromHeadings, r as buildScannedFallbackTopics } from "./topicEngine-BJ-TaYnp.js";
+import { a as buildTopicsFromOutline, i as buildTopicsFromHeadings, r as buildScannedFallbackTopics } from "./topicEngine-CNcTgj1X.js";
+import { a as parseAbbreviationLines, r as isAbbreviationPageLikely, s as resolveCandidateAbbreviationPages } from "./bookAbbreviationExtractor-BGsjjUcT.js";
 import { m as readPdfRangeFromNativeSaf } from "./nativeSafBridge-yTDSVMwr.js";
-import { M as extractCopyrightYearFromText, P as isSuspiciousEmbeddedTitle, j as cleanTextbookFileName, w as withTimeout } from "./index-BJfFmuLk.js";
+import { M as extractCopyrightYearFromText, P as isSuspiciousEmbeddedTitle, j as cleanTextbookFileName, w as withTimeout } from "./index-CwUbf9yT.js";
 import { c as rawPdfRectToCanonical, l as rawPdfTextItemToCanonicalBox, o as rawPdfPointToCanonical, s as rawPdfQuadToCanonical } from "./pdfCoordinateTransform-Bvs0MCFC.js";
 import { a as matchesPageTextQuery, c as resolveTrailingFailedPages, i as detectReferenceOrIndexPage, l as searchPersistedBookPages, n as buildPageTextEntryId, r as computeUnindexedPages, s as normalizeSearchQuery, t as buildCleanIndexedPageTextFromSpans, u as sharedPageTextLruCache } from "./searchIndexEngine-Trvq3N8d.js";
 import { F as savePageTextEntries, S as getIndexedPagesForBook, b as getIndexedPageEntry } from "./vadeStorage-x_e7qZ09.js";
@@ -206,72 +207,6 @@ function popJumpHistory(stack) {
 		entry: stack[stack.length - 1],
 		nextStack: stack.slice(0, -1)
 	};
-}
-// src/lib/pdfZoom.ts
-var MIN_PDF_ZOOM = .75;
-var PDF_ZOOM_STEP = .25;
-/**
-* Clamps a zoom factor cleanly into [0.75, 3.0] with 2-decimal precision.
-*/
-function clampPdfZoom(value) {
-	if (!Number.isFinite(value)) return 1;
-	return Math.round(Math.max(MIN_PDF_ZOOM, Math.min(3, value)) * 100) / 100;
-}
-/**
-* Steps zoom in or out along predictable 25% clinical increments.
-*/
-function stepPdfZoom(current, direction) {
-	const rawNext = current + (direction === "in" ? PDF_ZOOM_STEP : -.25);
-	return clampPdfZoom(direction === "in" ? Math.ceil((rawNext - .001) / PDF_ZOOM_STEP) * PDF_ZOOM_STEP : Math.floor((rawNext + .001) / PDF_ZOOM_STEP) * PDF_ZOOM_STEP);
-}
-/**
-* Computes both the target committed zoom factor and the relative CSS preview
-* transform scale during a live 2-finger pinch gesture.
-*/
-function computePinchZoom(initialZoom, initialDistance, currentDistance) {
-	const safeInitialZoom = clampPdfZoom(initialZoom);
-	if (!Number.isFinite(initialDistance) || initialDistance <= 1 || !Number.isFinite(currentDistance) || currentDistance <= 0) return {
-		targetZoom: safeInitialZoom,
-		previewScale: 1
-	};
-	const targetZoom = clampPdfZoom(safeInitialZoom * (currentDistance / initialDistance));
-	return {
-		targetZoom,
-		previewScale: targetZoom / safeInitialZoom
-	};
-}
-/**
-* Preserves the user's focal reading point inside the scroll container when zoom
-* transitions from previousZoom to nextZoom.
-*/
-function computeFocalScrollPosition(params) {
-	const { scrollLeft, scrollTop, focalX, focalY, previousZoom, nextZoom } = params;
-	if (previousZoom <= 0 || nextZoom <= 0) return {
-		scrollLeft: Math.max(0, scrollLeft),
-		scrollTop: Math.max(0, scrollTop)
-	};
-	const scaleRatio = nextZoom / previousZoom;
-	const contentFocalX = scrollLeft + focalX;
-	const contentFocalY = scrollTop + focalY;
-	return {
-		scrollLeft: Math.max(0, Math.round(contentFocalX * scaleRatio - focalX)),
-		scrollTop: Math.max(0, Math.round(contentFocalY * scaleRatio - focalY))
-	};
-}
-/**
-* Computes a safe canvas devicePixelRatio so 3x-DPI mobile screens and high zoom (up to 300%)
-* never allocate huge 15–25 MB GPU textures per page on Android WebView.
-* Clamps normal reading DPR to `Math.min(dpr, 2)` and active flipping/scrolling preview to `1.15`.
-*/
-function computeSafeCanvasDpr(viewportWidth, viewportHeight, devicePixelRatio, maxCanvasPixels = 8e6, options) {
-	const ceiling = options?.preview ? 1.15 : options?.maxDpr ?? 2;
-	const baseDpr = Math.max(1, Math.min(devicePixelRatio || 1, ceiling));
-	const area = Math.max(1, viewportWidth * viewportHeight);
-	const maxDprForBudget = Math.sqrt(maxCanvasPixels / area);
-	return Math.max(1, Math.min(baseDpr, maxDprForBudget));
-}
-function formatZoomPercent(zoom) {
-	return `${Math.round(clampPdfZoom(zoom) * 100)}%`;
 }
 // src/lib/pdfMarginChrome.ts
 var DOTTED_DIVIDER_RE = /^[.\-_·•—–=\s]{4,}$/;
@@ -1462,6 +1397,72 @@ function extractReflowPageWordTokens(blocks) {
 		for (const tok of tokens) if (!tok.isSpace) words.push({ text: tok.text });
 	}
 	return words;
+}
+// src/lib/pdfZoom.ts
+var MIN_PDF_ZOOM = .75;
+var PDF_ZOOM_STEP = .25;
+/**
+* Clamps a zoom factor cleanly into [0.75, 3.0] with 2-decimal precision.
+*/
+function clampPdfZoom(value) {
+	if (!Number.isFinite(value)) return 1;
+	return Math.round(Math.max(MIN_PDF_ZOOM, Math.min(3, value)) * 100) / 100;
+}
+/**
+* Steps zoom in or out along predictable 25% clinical increments.
+*/
+function stepPdfZoom(current, direction) {
+	const rawNext = current + (direction === "in" ? PDF_ZOOM_STEP : -.25);
+	return clampPdfZoom(direction === "in" ? Math.ceil((rawNext - .001) / PDF_ZOOM_STEP) * PDF_ZOOM_STEP : Math.floor((rawNext + .001) / PDF_ZOOM_STEP) * PDF_ZOOM_STEP);
+}
+/**
+* Computes both the target committed zoom factor and the relative CSS preview
+* transform scale during a live 2-finger pinch gesture.
+*/
+function computePinchZoom(initialZoom, initialDistance, currentDistance) {
+	const safeInitialZoom = clampPdfZoom(initialZoom);
+	if (!Number.isFinite(initialDistance) || initialDistance <= 1 || !Number.isFinite(currentDistance) || currentDistance <= 0) return {
+		targetZoom: safeInitialZoom,
+		previewScale: 1
+	};
+	const targetZoom = clampPdfZoom(safeInitialZoom * (currentDistance / initialDistance));
+	return {
+		targetZoom,
+		previewScale: targetZoom / safeInitialZoom
+	};
+}
+/**
+* Preserves the user's focal reading point inside the scroll container when zoom
+* transitions from previousZoom to nextZoom.
+*/
+function computeFocalScrollPosition(params) {
+	const { scrollLeft, scrollTop, focalX, focalY, previousZoom, nextZoom } = params;
+	if (previousZoom <= 0 || nextZoom <= 0) return {
+		scrollLeft: Math.max(0, scrollLeft),
+		scrollTop: Math.max(0, scrollTop)
+	};
+	const scaleRatio = nextZoom / previousZoom;
+	const contentFocalX = scrollLeft + focalX;
+	const contentFocalY = scrollTop + focalY;
+	return {
+		scrollLeft: Math.max(0, Math.round(contentFocalX * scaleRatio - focalX)),
+		scrollTop: Math.max(0, Math.round(contentFocalY * scaleRatio - focalY))
+	};
+}
+/**
+* Computes a safe canvas devicePixelRatio so 3x-DPI mobile screens and high zoom (up to 300%)
+* never allocate huge 15–25 MB GPU textures per page on Android WebView.
+* Clamps normal reading DPR to `Math.min(dpr, 2)` and active flipping/scrolling preview to `1.15`.
+*/
+function computeSafeCanvasDpr(viewportWidth, viewportHeight, devicePixelRatio, maxCanvasPixels = 8e6, options) {
+	const ceiling = options?.preview ? 1.15 : options?.maxDpr ?? 2;
+	const baseDpr = Math.max(1, Math.min(devicePixelRatio || 1, ceiling));
+	const area = Math.max(1, viewportWidth * viewportHeight);
+	const maxDprForBudget = Math.sqrt(maxCanvasPixels / area);
+	return Math.max(1, Math.min(baseDpr, maxDprForBudget));
+}
+function formatZoomPercent(zoom) {
+	return `${Math.round(clampPdfZoom(zoom) * 100)}%`;
 }
 // src/lib/pdfReaderEngine.ts
 var pdfReaderEngine_exports = /* @__PURE__ */ __exportAll({
@@ -3011,4 +3012,161 @@ async function renderPdfPageRegionDataUrl(pdfDoc, pageNumber, options) {
 		page.cleanup();
 	}
 }
-export { popJumpHistory as C, resolveNamedAction as E, pdfTopYToFraction as S, pushJumpHistory as T, computeFocalScrollPosition as _, pdfReaderEngine_exports as a, formatZoomPercent as b, readPageInternalLinks as c, extractTextForPositionedRects as d, matchSelectedTextToPdfRects as f, clampPdfZoom as g, MIN_PDF_ZOOM as h, openPdfDocumentFromSafUri as i, renderPdfPageRegionDataUrl as l, classifyPageMarginChromeLines as m, findHeadingYFraction as n, persistPassivePageIndex as o, segmentRunsWithAnnotations as p, openPdfDocumentFromBlob as r, readEmbeddedPdfAnnotations as s, extractPdfPageReflowContent as t, extractReflowPageWordTokens as u, computePinchZoom as v, projectPdfLinkRectToViewport as w, stepPdfZoom as x, computeSafeCanvasDpr as y };
+var EXPLICIT_ABBR_TOPIC_RE = /\b(?:abbreviations?|acronyms?|symbols\s+(?:and|&)\s+abbreviations?|nomenclature)\b/i;
+async function extractColumnAwarePageLines(pdfDoc, pageNumber) {
+	const page = await pdfDoc.getPage(pageNumber);
+	try {
+		const content = await page.getTextContent();
+		const tokens = [];
+		let pendingSpaceOnSameY = null;
+		let pendingY = null;
+		for (const rawItem of content.items) {
+			if (!("str" in rawItem)) continue;
+			const rawNormalized = normalizePdfTextLigatures(rawItem.str).replace(/\u00A0/g, " ");
+			const transform = rawItem.transform;
+			const x = Number(transform[4] ?? 0);
+			const y = Number(transform[5] ?? 0);
+			const fontSize = Math.hypot(Number(transform[0] ?? 0), Number(transform[1] ?? 0)) || Math.abs(Number(transform[3] ?? 0)) || 10;
+			const trimmed = rawNormalized.trim();
+			if (!trimmed) {
+				if (rawNormalized.length > 0) {
+					pendingSpaceOnSameY = Math.max(pendingSpaceOnSameY ?? 0, rawNormalized.length);
+					pendingY = y;
+				}
+				continue;
+			}
+			const leadingMatch = rawNormalized.match(/^\s+/);
+			const trailingMatch = rawNormalized.match(/\s+$/);
+			const samePendingRow = pendingY !== null && Math.abs(pendingY - y) <= Math.max(3, fontSize * .35);
+			const leadingSpaces = Math.max(leadingMatch ? leadingMatch[0].length : 0, samePendingRow && pendingSpaceOnSameY ? pendingSpaceOnSameY : 0);
+			const trailingSpaces = trailingMatch ? trailingMatch[0].length : 0;
+			pendingSpaceOnSameY = null;
+			pendingY = null;
+			const width = typeof rawItem.width === "number" && rawItem.width > 0 ? rawItem.width : trimmed.length * Math.max(3, fontSize * .45);
+			tokens.push({
+				x,
+				endX: x + width,
+				y,
+				fontSize,
+				str: trimmed,
+				leadingSpaces,
+				trailingSpaces
+			});
+		}
+		if (tokens.length === 0) return [];
+		tokens.sort((a, b) => b.y - a.y || a.x - b.x);
+		const rows = [];
+		let currentRow = [];
+		let anchorY = tokens[0].y;
+		let anchorFontSize = tokens[0].fontSize;
+		for (const token of tokens) {
+			const tolerance = Math.max(2.5, Math.min(5, anchorFontSize * .32));
+			if (currentRow.length === 0 || Math.abs(token.y - anchorY) <= tolerance) currentRow.push(token);
+			else {
+				rows.push(currentRow);
+				currentRow = [token];
+				anchorY = token.y;
+				anchorFontSize = token.fontSize;
+			}
+		}
+		if (currentRow.length > 0) rows.push(currentRow);
+		const lines = [];
+		for (const items of rows) {
+			items.sort((a, b) => a.x - b.x);
+			let line = "";
+			let prevEndX = null;
+			let prevFontSize = 10;
+			let prevTrailingSpaces = 0;
+			for (const item of items) {
+				if (prevEndX === null) line = item.str;
+				else {
+					const gap = item.x - prevEndX;
+					const kerningJoinThreshold = Math.max(.9, prevFontSize * .14);
+					const tableGapThreshold = Math.max(6.2, prevFontSize * .62);
+					const columnGapThreshold = Math.max(12, prevFontSize * 1.35);
+					const explicitSpaceCount = Math.max(prevTrailingSpaces, item.leadingSpaces);
+					if (gap > columnGapThreshold) line += "      " + item.str;
+					else if (gap > tableGapThreshold || explicitSpaceCount >= 2) line += "   " + item.str;
+					else if (explicitSpaceCount >= 1 || gap > kerningJoinThreshold) line += " " + item.str;
+					else line += item.str;
+				}
+				prevEndX = Math.max(prevEndX ?? item.endX, item.endX);
+				prevFontSize = item.fontSize;
+				prevTrailingSpaces = item.trailingSpaces;
+			}
+			const cleaned = line.trim();
+			if (cleaned) lines.push(cleaned);
+		}
+		return lines;
+	} finally {
+		page.cleanup();
+	}
+}
+/**
+* Scans candidate pages (explicit Abbreviation topics or front/back matter) of an imported PDF
+* offline and extracts normalized per-book abbreviation expansions for clinical TTS.
+*/
+async function extractBookAbbreviationsOffline(book, source, onProgress, customPages) {
+	const hasCustomPages = Boolean(customPages && customPages.length > 0);
+	const candidatePages = hasCustomPages ? Array.from(new Set(customPages)).filter((p) => p >= 1 && p <= book.totalPages).sort((a, b) => a - b) : resolveCandidateAbbreviationPages(book);
+	if (candidatePages.length === 0) return {
+		entries: [],
+		scannedPages: [],
+		matchedPages: [],
+		textPageCount: 0
+	};
+	onProgress?.("Opening PDF for abbreviation scan...");
+	const { pdfDoc, destroy } = source instanceof Blob ? await openPdfDocumentFromBlob(source) : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+	const explicitAbbrPageSet = /* @__PURE__ */ new Set();
+	for (const topic of book.topics) if (EXPLICIT_ABBR_TOPIC_RE.test(topic.title)) {
+		const start = Math.max(1, topic.startPage - 1);
+		const end = Math.min(book.totalPages, Math.max(topic.startPage + 2, topic.endPage + 2), start + 24);
+		for (let p = start; p <= end; p++) explicitAbbrPageSet.add(p);
+	}
+	const candidateSet = new Set(candidatePages);
+	const allLines = [];
+	const scannedPages = [];
+	const matchedPages = [];
+	let textPageCount = 0;
+	let prevLikelyPageNum = -1;
+	const scanSinglePage = async (pageNum, isExplicitSection, previousPageMatched, isUserSelectedPage) => {
+		if (pageNum < 1 || pageNum > pdfDoc.numPages) return false;
+		scannedPages.push(pageNum);
+		const lines = await extractColumnAwarePageLines(pdfDoc, pageNum);
+		if (lines.length === 0) return false;
+		textPageCount++;
+		if (!isAbbreviationPageLikely(lines, {
+			isExplicitSection,
+			previousPageMatched,
+			isUserSelectedPage
+		})) return false;
+		prevLikelyPageNum = pageNum;
+		if (parseAbbreviationLines(lines, "pdf_extracted").length > 0) {
+			matchedPages.push(pageNum);
+			allLines.push(...lines);
+		}
+		return true;
+	};
+	try {
+		for (let i = 0; i < candidatePages.length; i++) {
+			const pageNum = candidatePages[i];
+			if (i % 4 === 0) onProgress?.(`Scanning page ${pageNum} (${i + 1}/${candidatePages.length})...`);
+			const matched = await scanSinglePage(pageNum, explicitAbbrPageSet.has(pageNum), prevLikelyPageNum === pageNum - 1, hasCustomPages);
+			if (!hasCustomPages && matched && !candidateSet.has(pageNum + 1)) for (let offset = 1; offset <= 12; offset++) {
+				const contPage = pageNum + offset;
+				if (contPage > pdfDoc.numPages || candidateSet.has(contPage)) break;
+				candidateSet.add(contPage);
+				if (!await scanSinglePage(contPage, false, true, false)) break;
+			}
+		}
+		return {
+			entries: parseAbbreviationLines(allLines, "pdf_extracted"),
+			scannedPages,
+			matchedPages,
+			textPageCount
+		};
+	} finally {
+		await destroy();
+	}
+}
+export { pdfTopYToFraction as C, resolveNamedAction as D, pushJumpHistory as E, classifyPageMarginChromeLines as S, projectPdfLinkRectToViewport as T, stepPdfZoom as _, openPdfDocumentFromSafUri as a, matchSelectedTextToPdfRects as b, readEmbeddedPdfAnnotations as c, MIN_PDF_ZOOM as d, clampPdfZoom as f, formatZoomPercent as g, computeSafeCanvasDpr as h, openPdfDocumentFromBlob as i, readPageInternalLinks as l, computePinchZoom as m, extractPdfPageReflowContent as n, pdfReaderEngine_exports as o, computeFocalScrollPosition as p, findHeadingYFraction as r, persistPassivePageIndex as s, extractBookAbbreviationsOffline as t, renderPdfPageRegionDataUrl as u, extractReflowPageWordTokens as v, popJumpHistory as w, segmentRunsWithAnnotations as x, extractTextForPositionedRects as y };

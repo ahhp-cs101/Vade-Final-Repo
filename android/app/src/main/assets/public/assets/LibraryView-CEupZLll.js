@@ -1,15 +1,15 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as HardDrive, At as Check, C as Search, E as ScanText, F as Pencil, J as Link2, Pt as BookOpen, S as ShieldCheck, d as Trash2, ft as Ellipsis, it as FolderSearch, k as RotateCcw, mt as Database, r as X, st as FilePlus2, u as TriangleAlert, v as Square, w as SearchCheck, y as SlidersHorizontal } from "./ui-vendor-_HhSxmPp.js";
-import { N as formatTextbookByline, R as useBackHandler } from "./index-BJfFmuLk.js";
-import { d as hasTopicReadingActivity, f as markAllTopicsUnreadInBook, l as formatFileSize, p as markTopicUnreadInBook, t as applyCorePageRange, u as formatQuarantineReason } from "./topicEngine-BJ-TaYnp.js";
+import { A as RotateCcw, Bt as AudioLines, C as ShieldCheck, D as ScanText, I as Pencil, It as BookOpen, Mt as Check, T as SearchCheck, Y as Link2, at as FolderSearch, b as SlidersHorizontal, ct as FilePlus2, d as Trash2, et as HardDrive, gt as Database, mt as Ellipsis, r as X, u as TriangleAlert, v as Square, w as Search, y as Sparkles } from "./ui-vendor-BIg7IpWZ.js";
+import { N as formatTextbookByline, R as useBackHandler } from "./index-CwUbf9yT.js";
+import { d as hasTopicReadingActivity, f as markAllTopicsUnreadInBook, l as formatFileSize, p as markTopicUnreadInBook, t as applyCorePageRange, u as formatQuarantineReason } from "./topicEngine-CNcTgj1X.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/components/LibraryView.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();
 var import_jsx_runtime = require_jsx_runtime();
 var LIBRARY_PAGE_STEP = 24;
-var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, libraryStatusMessage, missingPdfBookIds, savedTextbookFolderName, indexedCountsByBook, indexingBookId, indexingProgressLabel, onEditBookInfo, onDeepScanStructure, onRelinkPdf, onAutoRelinkMissingPdfs, onIndexBookOffline, onCancelIndexing, onImportFiles, onNativeImport, onOpenBook, onUpdateBook, onDeleteBook, onOpenBackup, onOpenSetup }) => {
+var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, libraryStatusMessage, missingPdfBookIds, savedTextbookFolderName, indexedCountsByBook, indexingBookId, indexingProgressLabel, onEditBookInfo, onOpenBookEnrichment, onOpenBookAbbreviations, onDeepScanStructure, onRelinkPdf, onAutoRelinkMissingPdfs, onIndexBookOffline, onCancelIndexing, onImportFiles, onNativeImport, onOpenBook, onUpdateBook, onDeleteBook, onOpenBackup, onOpenSetup }) => {
 	const fileInputRef = (0, import_react.useRef)(null);
 	const actionSheetRef = (0, import_react.useRef)(null);
 	const inspectorRef = (0, import_react.useRef)(null);
@@ -28,7 +28,7 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 		const q = deferredSearchQuery.trim().toLowerCase();
 		if (!q) return books;
 		return books.filter((book) => {
-			return book.title.toLowerCase().includes(q) || book.fileName.toLowerCase().includes(q) || (book.bookInfo?.authors?.some((author) => author.toLowerCase().includes(q)) ?? false) || (book.bookInfo?.edition?.toLowerCase().includes(q) ?? false) || (book.rotationTags?.some((tag) => tag.toLowerCase().includes(q)) ?? false);
+			return book.title.toLowerCase().includes(q) || book.fileName.toLowerCase().includes(q) || (book.bookInfo?.authors?.some((author) => author.toLowerCase().includes(q)) ?? false) || (book.bookInfo?.edition?.toLowerCase().includes(q) ?? false) || (book.subjects?.some((subject) => subject.toLowerCase().includes(q)) ?? false) || (book.rotationTags?.some((tag) => tag.toLowerCase().includes(q)) ?? false);
 		});
 	}, [books, deferredSearchQuery]);
 	const visibleBooks = (0, import_react.useMemo)(() => filteredBooks.slice(0, visibleBookLimit), [filteredBooks, visibleBookLimit]);
@@ -528,6 +528,24 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 												book.coreEndPage
 											]
 										}),
+										book.subjects && book.subjects.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											"aria-hidden": "true",
+											children: "·"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "truncate max-w-[14rem]",
+											children: book.subjects.slice(0, 2).join(", ")
+										})] }),
+										(() => {
+											const activeAbbrCount = (book.abbreviations ?? []).filter((a) => a.enabled).length;
+											if (activeAbbrCount === 0) return null;
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												"aria-hidden": "true",
+												children: "·"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "font-mono-num",
+												children: [activeAbbrCount, " TTS abbr."]
+											})] });
+										})(),
 										book.unsavedAnnotationCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											"aria-hidden": "true",
 											children: "·"
@@ -670,6 +688,46 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 											children: "Edit Book Info & Export Fixed PDF"
 										})]
 									}),
+									onOpenBookEnrichment && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										"data-testid": `sheet-enrich-book-${actionSheetBook.id}`,
+										onClick: () => {
+											const id = actionSheetBook.id;
+											closeSheet();
+											onOpenBookEnrichment(id);
+										},
+										className: "w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
+											className: "w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "truncate",
+											children: "AI Prompt & Template Enrichment"
+										})]
+									}),
+									onOpenBookAbbreviations && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										"data-testid": `sheet-book-abbreviations-${actionSheetBook.id}`,
+										onClick: () => {
+											const id = actionSheetBook.id;
+											closeSheet();
+											onOpenBookAbbreviations(id);
+										},
+										className: "w-full min-h-[48px] px-3.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-3 min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AudioLines, {
+												className: "w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0",
+												"aria-hidden": "true"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "truncate",
+												children: "Book TTS Abbreviations"
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "font-mono-num text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0",
+											children: (actionSheetBook.abbreviations ?? []).filter((a) => a.enabled).length
+										})]
+									}),
 									!isMissingPdf && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
 										disabled: Boolean(indexingBookId) && !isIndexingThis,
@@ -806,16 +864,32 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 												className: "mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300",
 												children: "Parses printed Table of Contents and chapter headings for PDFs without bookmarks."
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											disabled: scanBusyBookId === inspectingBook.id,
-											"data-testid": "deep-scan-structure-btn",
-											onClick: () => onDeepScanStructure(inspectingBook.id),
-											className: "inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScanText, {
-												className: `w-3.5 h-3.5 ${scanBusyBookId === inspectingBook.id ? "animate-pulse" : ""}`,
-												"aria-hidden": "true"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: scanBusyBookId === inspectingBook.id ? "Scanning…" : "Deep Scan Structure" })]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-wrap items-center gap-2 shrink-0",
+											children: [onOpenBookEnrichment && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												"data-testid": "inspector-enrich-btn",
+												onClick: () => {
+													const id = inspectingBook.id;
+													setInspectingBookId(null);
+													onOpenBookEnrichment(id);
+												},
+												className: "inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] whitespace-nowrap",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
+													className: "w-3.5 h-3.5 shrink-0",
+													"aria-hidden": "true"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "AI Template" })]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												disabled: scanBusyBookId === inspectingBook.id,
+												"data-testid": "deep-scan-structure-btn",
+												onClick: () => onDeepScanStructure(inspectingBook.id),
+												className: "inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScanText, {
+													className: `w-3.5 h-3.5 ${scanBusyBookId === inspectingBook.id ? "animate-pulse" : ""}`,
+													"aria-hidden": "true"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: scanBusyBookId === inspectingBook.id ? "Scanning…" : "Deep Scan Structure" })]
+											})]
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
@@ -902,7 +976,7 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 														className: "text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] truncate",
 														children: topic.title
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-														className: "text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 font-mono-num",
+														className: "text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 font-mono-num truncate",
 														children: [
 															"pp. ",
 															topic.startPage,
@@ -911,6 +985,8 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 															" (",
 															topic.pageCount,
 															"p)",
+															topic.subject ? ` · ${topic.subject}` : "",
+															topic.subSections && topic.subSections.length > 0 ? ` · ${topic.subSections.length} subtopics` : "",
 															isDone ? ` · Done${topic.confidence ? ` (${topic.confidence})` : ""}` : hasActivity ? " · In progress" : ""
 														]
 													})]

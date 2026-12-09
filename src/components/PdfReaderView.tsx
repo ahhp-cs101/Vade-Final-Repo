@@ -265,6 +265,7 @@ interface PdfReaderViewProps {
   onReturnToOriginBook?: () => void;
   onRequestLoadIndexedPages?: () => void;
   onOpenIndexSettings?: () => void;
+  onOpenBookAbbreviations?: (bookId: string) => void;
   onPassivePageIndexed?: (bookId: string, pageNumber: number) => void;
   onJobError?: (alert: JobAlertItem) => void;
 }
@@ -315,6 +316,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   onReturnToOriginBook,
   onRequestLoadIndexedPages,
   onOpenIndexSettings,
+  onOpenBookAbbreviations,
   onPassivePageIndexed,
   onJobError,
 }) => {
@@ -482,13 +484,18 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const selectionSpeechSessionRef = useRef<SpeechSessionHandle | null>(null);
   const speechFallbackNotifiedRef = useRef<boolean>(false);
 
+  const bookAbbreviationsRef = useRef(book.abbreviations);
+  bookAbbreviationsRef.current = book.abbreviations;
+
   const selectionSpeechNonceRef = useRef<number>(0);
   const lastAppliedSpeechNotationRef = useRef<{
     expandClinicalNotation: boolean;
     customJson: string;
+    bookAbbrJson: string;
   }>({
     expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
     customJson: JSON.stringify(effectiveSpeechPrefs.customPronunciations),
+    bookAbbrJson: JSON.stringify(book.abbreviations ?? []),
   });
 
   const stopDockSpeech = useCallback(() => {
@@ -1791,6 +1798,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       const chunks = buildPageSpeechChunks(scanPg, resolvedWords, {
         expandClinicalNotation: prefs.expandClinicalNotation,
         customRules: prefs.customPronunciations,
+        bookAbbreviations: bookAbbreviationsRef.current,
       });
 
       if (chunks.length === 0) {
@@ -1824,6 +1832,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         chunks,
         startChunkIndex: startChunkIdx,
         prefs,
+        bookAbbreviations: bookAbbreviationsRef.current,
         mediaContext: {
           title: bookTitleRef.current || book.title,
           subtitle: pageTopic ? `${pageTopic} · p. ${scanPg}` : `Page ${scanPg} of ${maxPages}`,
@@ -2090,6 +2099,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         text: cleaned,
         pageNumber: pgNumber,
         prefs: speechPrefsRef.current,
+        bookAbbreviations: bookAbbreviationsRef.current,
         mediaContext: {
           title: bookTitleRef.current || book.title,
           subtitle: `Selected passage · p. ${pgNumber}`,
@@ -2120,16 +2130,19 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     [book.title, flashNotice, isSpeakingSelection, stopDockSpeech, stopSelectionSpeech]
   );
 
-  // Live-update active speech sessions and rebuild page chunks cleanly when notation/custom dictionary changes
+  // Live-update active speech sessions and rebuild page chunks cleanly when notation/custom dictionary/book abbreviations change
   useEffect(() => {
     const curCustomJson = JSON.stringify(effectiveSpeechPrefs.customPronunciations);
+    const curBookAbbrJson = JSON.stringify(book.abbreviations ?? []);
     const notationChanged =
       lastAppliedSpeechNotationRef.current.expandClinicalNotation !==
         effectiveSpeechPrefs.expandClinicalNotation ||
-      lastAppliedSpeechNotationRef.current.customJson !== curCustomJson;
+      lastAppliedSpeechNotationRef.current.customJson !== curCustomJson ||
+      lastAppliedSpeechNotationRef.current.bookAbbrJson !== curBookAbbrJson;
     lastAppliedSpeechNotationRef.current = {
       expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
       customJson: curCustomJson,
+      bookAbbrJson: curBookAbbrJson,
     };
 
     if (
@@ -2141,10 +2154,10 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       const curPg = speechSessionPageRef.current || snap.activePage || pageNumberRef.current;
       void startSpeechFromPage(curPg, snap.wordIndex ?? 0, false);
     } else {
-      speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs);
+      speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, book.abbreviations);
     }
-    selectionSpeechSessionRef.current?.updatePreferences(effectiveSpeechPrefs);
-  }, [effectiveSpeechPrefs, pacerCursorStore, startSpeechFromPage]);
+    selectionSpeechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, book.abbreviations);
+  }, [book.abbreviations, effectiveSpeechPrefs, pacerCursorStore, startSpeechFromPage]);
 
   const handleOpenSpeechRuleComposer = useCallback(
     (explicitTerm?: string) => {
@@ -6121,6 +6134,12 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         open={showSpeechRuleModal}
         initialPattern={speechRuleInitialTerm}
         speechPrefs={effectiveSpeechPrefs}
+        bookTitle={book.title}
+        bookAbbreviations={book.abbreviations}
+        bookAbbreviationCount={(book.abbreviations ?? []).filter((a) => a.enabled).length}
+        onOpenBookAbbreviations={
+          onOpenBookAbbreviations ? () => onOpenBookAbbreviations(book.id) : undefined
+        }
         onSaveRule={handleSaveSpeechRule}
         onDeleteRule={handleDeleteSpeechRule}
         onClose={() => setShowSpeechRuleModal(false)}

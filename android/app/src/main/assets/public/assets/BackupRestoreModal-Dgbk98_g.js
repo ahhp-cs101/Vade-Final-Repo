@@ -1,8 +1,8 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as HardDrive, Ct as CircleAlert, St as CircleCheck, d as Trash2, it as FolderSearch, mt as Database, o as Upload, pt as Download, r as X, rt as FolderSync, u as TriangleAlert, v as Square, w as SearchCheck } from "./ui-vendor-_HhSxmPp.js";
-import { I as useKeyboardViewport, R as useBackHandler, _ as estimateIndexBackupBytes, b as streamEncodeIndexBackupToSink, c as streamSerializeVadeBackupToGzipSink, h as blobToDataUrl, l as streamSerializeVadeBackupToSink, o as formatBackupTimestampSlug, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, x as triggerWebBinaryDownload, y as parseIndexBackupInput } from "./index-BJfFmuLk.js";
-import { l as formatFileSize } from "./topicEngine-BJ-TaYnp.js";
+import { T as SearchCheck, Tt as CircleAlert, at as FolderSearch, d as Trash2, et as HardDrive, gt as Database, ht as Download, it as FolderSync, o as Upload, r as X, u as TriangleAlert, v as Square, wt as CircleCheck } from "./ui-vendor-BIg7IpWZ.js";
+import { I as useKeyboardViewport, R as useBackHandler, _ as estimateIndexBackupBytes, b as streamEncodeIndexBackupToSink, c as streamSerializeVadeBackupToGzipSink, h as blobToDataUrl, l as streamSerializeVadeBackupToSink, o as formatBackupTimestampSlug, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, x as triggerWebBinaryDownload, y as parseIndexBackupInput } from "./index-CwUbf9yT.js";
+import { l as formatFileSize } from "./topicEngine-CNcTgj1X.js";
 import { S as getIndexedPagesForBook, m as getAllCardImageBlobs } from "./vadeStorage-x_e7qZ09.js";
 import { u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";

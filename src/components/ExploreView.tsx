@@ -764,10 +764,16 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                           <span className="font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                             {book.title}
                           </span>
+                          {topic.subject ? ` · ${topic.subject}` : ''}
                           {' · '}
                           <span className="font-mono-num">
                             pp. {topic.startPage}–{topic.endPage} · {topic.pageCount}p
                           </span>
+                          {topic.subSections && topic.subSections.length > 0 && (
+                            <span className="font-mono-num">
+                              {` · ${topic.subSections.length} subtopics`}
+                            </span>
+                          )}
                           {derivedStatus === 'completed' ? (
                             <span className="text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white font-semibold">
                               {' · Done'}
@@ -786,6 +792,11 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         {chapterSubtitle && (
                           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
                             {chapterSubtitle}
+                          </p>
+                        )}
+                        {topic.summary && (
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300 line-clamp-2 leading-relaxed">
+                            {topic.summary}
                           </p>
                         )}
                       </button>

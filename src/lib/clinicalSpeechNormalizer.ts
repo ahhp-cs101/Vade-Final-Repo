@@ -1,19 +1,25 @@
 /**
- * 3-Tier Deterministic Clinical Speech Normalizer.
+ * 4-Tier Deterministic Clinical Speech Normalizer.
  *
- * Layer 1: User-defined Custom Pronunciation Dictionary (highest precedence).
- * Layer 2: Structural Clinical Grammar Parser (numeric ranges, dilution ratios,
- *          parametric dosing schedules q<N>h, and compositional unit/rate chains).
- * Layer 3: Curated Built-in Clinical Lexicon + Context Guards + Safe Passthrough
- *          (preserving ambiguous prose words, Roman-numeral stages, and unseen terms).
+ * Tier 1: User-defined Global Custom Pronunciation Dictionary (highest precedence).
+ * Tier 2: Active Textbook Per-Book Abbreviation Dictionary (full spoken expansion).
+ * Tier 3: Structural Clinical Grammar Parser (BP slash notation, numeric/percent ranges,
+ *         scientific exponents, Greek letters, comparison/clinical symbols, hyphenated
+ *         dose modifiers, dilution ratios, q<N>h schedules, and compound SI/clinical units).
+ * Tier 4: Curated Built-in Clinical Lexicon + Context Guards + Safe Passthrough
+ *         (preserving ambiguous prose words, Roman-numeral stages, and unseen terms).
  */
 
+import type { BookAbbreviationEntry } from '../types/vade';
 import { isPacerBodyWord, type PacerWordTokenLike } from './bionicReading';
 import type { CustomPronunciationRule } from './speechPreferences';
+
+export type SpeechDictionaryRule = CustomPronunciationRule | BookAbbreviationEntry;
 
 export interface NormalizeSpeechOptions {
   expandClinicalNotation?: boolean;
   customRules?: ReadonlyArray<CustomPronunciationRule>;
+  bookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>;
   /** Controls whether unmasked text vs pre-reveal cloze blanks are spoken as ", blank, ". */
   maskCloze?: boolean;
 }
@@ -38,7 +44,7 @@ export interface SpeechSentenceChunk {
 interface UnitSpec {
   singular: string;
   plural: string;
-  /** Units like "g", "L", "h", "d", "U", "s" are ambiguous alone in prose and require numeric/slash context. */
+  /** Units like "g", "L", "h", "d", "U", "s", "m", "mm", "cm" require numeric/slash context. */
   strictContext?: boolean;
 }
 
@@ -58,32 +64,58 @@ const UNIT_SPECS: Record<string, UnitSpec> = {
   mmol: { singular: 'millimole', plural: 'millimoles' },
   umol: { singular: 'micromole', plural: 'micromoles' },
   'μmol': { singular: 'micromole', plural: 'micromoles' },
+  'µmol': { singular: 'micromole', plural: 'micromoles' },
   mol: { singular: 'mole', plural: 'moles' },
   mosm: { singular: 'milliosmole', plural: 'milliosmoles' },
   iu: { singular: 'international unit', plural: 'international units' },
   u: { singular: 'unit', plural: 'units', strictContext: true },
   ml: { singular: 'milliliter', plural: 'milliliters' },
   cc: { singular: 'cubic centimeter', plural: 'cubic centimeters' },
+  cm3: { singular: 'cubic centimeter', plural: 'cubic centimeters' },
+  'cm³': { singular: 'cubic centimeter', plural: 'cubic centimeters' },
+  mm3: { singular: 'cubic millimeter', plural: 'cubic millimeters' },
+  'mm³': { singular: 'cubic millimeter', plural: 'cubic millimeters' },
   dl: { singular: 'deciliter', plural: 'deciliters' },
   ul: { singular: 'microliter', plural: 'microliters' },
   'μl': { singular: 'microliter', plural: 'microliters' },
+  'µl': { singular: 'microliter', plural: 'microliters' },
   l: { singular: 'liter', plural: 'liters', strictContext: true },
   mmhg: { singular: 'millimeter of mercury', plural: 'millimeters of mercury' },
   cmh2o: { singular: 'centimeter of water', plural: 'centimeters of water' },
   kpa: { singular: 'kilopascal', plural: 'kilopascals' },
+  torr: { singular: 'torr', plural: 'torr' },
   min: { singular: 'minute', plural: 'minutes' },
   mins: { singular: 'minute', plural: 'minutes' },
   hr: { singular: 'hour', plural: 'hours' },
   hrs: { singular: 'hour', plural: 'hours' },
   h: { singular: 'hour', plural: 'hours', strictContext: true },
   sec: { singular: 'second', plural: 'seconds' },
+  ms: { singular: 'millisecond', plural: 'milliseconds', strictContext: true },
   s: { singular: 'second', plural: 'seconds', strictContext: true },
   day: { singular: 'day', plural: 'days' },
   d: { singular: 'day', plural: 'days', strictContext: true },
   wk: { singular: 'week', plural: 'weeks' },
   wks: { singular: 'week', plural: 'weeks' },
+  mo: { singular: 'month', plural: 'months', strictContext: true },
+  mos: { singular: 'month', plural: 'months', strictContext: true },
+  yr: { singular: 'year', plural: 'years', strictContext: true },
+  yrs: { singular: 'year', plural: 'years', strictContext: true },
   m2: { singular: 'square meter', plural: 'square meters' },
   'm²': { singular: 'square meter', plural: 'square meters' },
+  cm2: { singular: 'square centimeter', plural: 'square centimeters' },
+  'cm²': { singular: 'square centimeter', plural: 'square centimeters' },
+  mm2: { singular: 'square millimeter', plural: 'square millimeters' },
+  'mm²': { singular: 'square millimeter', plural: 'square millimeters' },
+  um: { singular: 'micrometer', plural: 'micrometers', strictContext: true },
+  'μm': { singular: 'micrometer', plural: 'micrometers' },
+  'µm': { singular: 'micrometer', plural: 'micrometers' },
+  mm: { singular: 'millimeter', plural: 'millimeters', strictContext: true },
+  cm: { singular: 'centimeter', plural: 'centimeters', strictContext: true },
+  km: { singular: 'kilometer', plural: 'kilometers', strictContext: true },
+  m: { singular: 'meter', plural: 'meters', strictContext: true },
+  hz: { singular: 'hertz', plural: 'hertz', strictContext: true },
+  khz: { singular: 'kilohertz', plural: 'kilohertz' },
+  mhz: { singular: 'megahertz', plural: 'megahertz' },
   bpm: { singular: 'beat per minute', plural: 'beats per minute' },
   kcal: { singular: 'kilocalorie', plural: 'kilocalories' },
 };
@@ -93,11 +125,16 @@ const UNIT_ALTERNATION = Object.keys(UNIT_SPECS)
   .map(escapeRegExp)
   .join('|');
 
-const UNIT_START_BOUNDARY = '(?<![A-Za-z0-9_μµ²])';
-const UNIT_END_BOUNDARY = '(?![A-Za-z0-9_μµ²])';
+const UNIT_START_BOUNDARY = '(?<![A-Za-z0-9_μµ²³])';
+const UNIT_END_BOUNDARY = '(?![A-Za-z0-9_μµ²³])';
+
+const HYPHENATED_UNIT_MODIFIER_RE = new RegExp(
+  `\\b(\\d+(?:,\\d{3})*(?:\\.\\d+)?)-(?:${UNIT_ALTERNATION})${UNIT_END_BOUNDARY}`,
+  'gi'
+);
 
 const UNIT_CHAIN_RE = new RegExp(
-  `(?:(\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:\\s+to\\s+\\d+(?:,\\d{3})*(?:\\.\\d+)?)?)\\s*)?${UNIT_START_BOUNDARY}(${UNIT_ALTERNATION})((?:\\/(?:${UNIT_ALTERNATION}))+)${UNIT_END_BOUNDARY}`,
+  `(?:(\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:\\s+to\\s+\\d+(?:,\\d{3})*(?:\\.\\d+)?)?)\\s*)?${UNIT_START_BOUNDARY}(${UNIT_ALTERNATION})((?:\\/(?:\\d+(?:\\.\\d+)?\\s*)?(?:${UNIT_ALTERNATION}))+)${UNIT_END_BOUNDARY}`,
   'gi'
 );
 
@@ -114,6 +151,53 @@ const STANDALONE_EXPLICIT_UNIT_RE = new RegExp(
     .join('|')})${UNIT_END_BOUNDARY}`,
   'gi'
 );
+
+const SUPERSCRIPT_DIGIT_MAP: Record<string, string> = {
+  '⁰': '0',
+  '¹': '1',
+  '²': '2',
+  '³': '3',
+  '⁴': '4',
+  '⁵': '5',
+  '⁶': '6',
+  '⁷': '7',
+  '⁸': '8',
+  '⁹': '9',
+  '⁻': '-',
+};
+
+function decodeSuperscriptDigits(raw: string): string {
+  return raw
+    .split('')
+    .map((ch) => SUPERSCRIPT_DIGIT_MAP[ch] ?? ch)
+    .join('');
+}
+
+function toSpokenOrdinal(n: number): string {
+  const abs = Math.abs(Math.trunc(n));
+  const mod100 = abs % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${abs}th`;
+  switch (abs % 10) {
+    case 1:
+      return `${abs}st`;
+    case 2:
+      return `${abs}nd`;
+    case 3:
+      return `${abs}rd`;
+    default:
+      return `${abs}th`;
+  }
+}
+
+function speakExponent(base: string, expText: string): string {
+  const cleaned = expText.trim();
+  const num = Number(cleaned);
+  if (!Number.isFinite(num)) return `${base} to the ${cleaned}`;
+  if (num < 0) {
+    return `${base} to the minus ${Math.abs(num)}`;
+  }
+  return `${base} to the ${toSpokenOrdinal(num)}`;
+}
 
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -135,7 +219,7 @@ function lookupUnit(rawUnit: string): UnitSpec | undefined {
 const ROMAN_NUMERAL_HEAD_NOUN_RE =
   /\b(?:stage|grade|class|type|phase|chapter|section|part|factor|nerve|cn|craniotomy|asa|mallampati|nyha|forrest|rockwood|le\s*fort)\s+$/i;
 
-// Built-in default lexicon (applied in Tier 3 after grammar & user rules)
+// Built-in default lexicon (applied in Tier 4 after grammar, book abbreviations & user rules)
 const CASE_SENSITIVE_LEXICON: Readonly<Record<string, string>> = {
   PRN: 'as needed',
   prn: 'as needed',
@@ -173,6 +257,7 @@ const CASE_SENSITIVE_LEXICON: Readonly<Record<string, string>> = {
   PaCO2: 'P a C O 2',
   FiO2: 'F i O 2',
   HCO3: 'bicarbonate',
+  BP: 'blood pressure',
   MAP: 'mean arterial pressure',
   CVP: 'central venous pressure',
   ICP: 'intracranial pressure',
@@ -219,6 +304,7 @@ const CASE_SENSITIVE_LEXICON: Readonly<Record<string, string>> = {
   BUN: 'B U N',
   AST: 'A S T',
   ALT: 'A L T',
+  pH: 'p H',
   'Na+': 'sodium',
   'K+': 'potassium',
   'Ca2+': 'calcium',
@@ -255,35 +341,83 @@ function normalizeClozeForSpeech(text: string, maskCloze: boolean): string {
   return text.replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
 }
 
-function applyCustomPronunciationRules(
+interface NormalizedDictionaryEntry {
+  pattern: string;
+  spoken: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+}
+
+function applyProtectedRules(
   text: string,
-  rules: ReadonlyArray<CustomPronunciationRule>
+  entries: ReadonlyArray<NormalizedDictionaryEntry>,
+  tokenPrefix: string
 ): { text: string; protectedSegments: Array<{ token: string; value: string }> } {
   const protectedSegments: Array<{ token: string; value: string }> = [];
-  if (rules.length === 0) {
+  if (entries.length === 0) {
     return { text, protectedSegments };
   }
 
-  // Sort longest patterns first so multi-word local terms win cleanly
-  const sorted = [...rules].sort((a, b) => b.pattern.length - a.pattern.length);
+  // Sort longest patterns first so multi-word/longer abbreviations win cleanly
+  const sorted = [...entries].sort((a, b) => b.pattern.length - a.pattern.length);
   let working = text;
 
   for (const rule of sorted) {
+    if (!rule.pattern || !rule.spoken) continue;
     const escaped = escapeRegExp(rule.pattern);
-    const hasWordStart = /^\w/.test(rule.pattern);
-    const hasWordEnd = /\w$/.test(rule.pattern);
-    const prefix = rule.wholeWord && hasWordStart ? '\\b' : '';
-    const suffix = rule.wholeWord && hasWordEnd ? '\\b' : '';
-    const flags = rule.matchCase ? 'g' : 'gi';
-    const re = new RegExp(`${prefix}${escaped}${suffix}`, flags);
+    const hasWordStart = /^[\p{L}\p{N}_]/u.test(rule.pattern);
+    const hasWordEnd = /[\p{L}\p{N}_]$/u.test(rule.pattern);
+    const prefix = rule.wholeWord && hasWordStart ? '(?<![\\p{L}\\p{N}_])' : '';
+    const suffix = rule.wholeWord && hasWordEnd ? '(?![\\p{L}\\p{N}_])' : '';
+    const flags = rule.matchCase ? 'gu' : 'giu';
+    let re: RegExp;
+    try {
+      re = new RegExp(`${prefix}${escaped}${suffix}`, flags);
+    } catch {
+      continue;
+    }
     working = working.replace(re, () => {
-      const placeholder = `\uE000CUSTOM_${protectedSegments.length}\uE001`;
+      const placeholder = `\uE000${tokenPrefix}_${protectedSegments.length}\uE001`;
       protectedSegments.push({ token: placeholder, value: rule.spoken });
       return placeholder;
     });
   }
 
   return { text: working, protectedSegments };
+}
+
+function toNormalizedCustomEntries(
+  rules: ReadonlyArray<CustomPronunciationRule>
+): NormalizedDictionaryEntry[] {
+  return rules
+    .filter((r) => r && r.pattern.trim().length > 0 && r.spoken.trim().length > 0)
+    .map((r) => ({
+      pattern: r.pattern.trim(),
+      spoken: r.spoken.trim(),
+      matchCase: r.matchCase,
+      wholeWord: r.wholeWord,
+    }));
+}
+
+function toNormalizedBookEntries(
+  abbreviations: ReadonlyArray<BookAbbreviationEntry>
+): NormalizedDictionaryEntry[] {
+  return abbreviations
+    .filter(
+      (a) =>
+        a &&
+        a.enabled !== false &&
+        typeof a.abbr === 'string' &&
+        a.abbr.trim().length > 0 &&
+        typeof a.expansion === 'string' &&
+        a.expansion.trim().length > 0
+    )
+    .map((a) => ({
+      pattern: a.abbr.trim(),
+      spoken: a.expansion.trim(),
+      matchCase: a.matchCase,
+      wholeWord: a.wholeWord,
+    }));
 }
 
 function restoreProtectedSegments(
@@ -300,8 +434,8 @@ function restoreProtectedSegments(
 }
 
 /**
- * Normalizes clinical text into natural spoken prose using Vade's 3-tier
- * deterministic pipeline (user custom rules -> structural grammar -> built-in lexicon).
+ * Normalizes clinical text into natural spoken prose using Vade's 4-tier
+ * deterministic pipeline (user custom rules -> book abbreviations -> structural grammar -> built-in lexicon).
  */
 export function normalizeClinicalTextForSpeech(
   rawText: string,
@@ -311,6 +445,7 @@ export function normalizeClinicalTextForSpeech(
   const {
     expandClinicalNotation = true,
     customRules = [],
+    bookAbbreviations = [],
     maskCloze = false,
   } = options;
 
@@ -321,21 +456,36 @@ export function normalizeClinicalTextForSpeech(
 
   if (!text) return '';
 
-  // Tier 1: User Custom Pronunciation Dictionary always runs first
-  const customApplied = applyCustomPronunciationRules(text, customRules);
+  // Tier 1: Global User Custom Pronunciation Dictionary always runs first
+  const customApplied = applyProtectedRules(
+    text,
+    toNormalizedCustomEntries(customRules),
+    'CUSTOM'
+  );
   text = customApplied.text;
 
+  // Tier 2: Active Textbook Per-Book Abbreviation Dictionary
+  const bookApplied = applyProtectedRules(
+    text,
+    toNormalizedBookEntries(bookAbbreviations),
+    'BOOK'
+  );
+  text = bookApplied.text;
+
   if (!expandClinicalNotation) {
-    return restoreProtectedSegments(text, customApplied.protectedSegments)
-      .replace(/\s+/g, ' ')
-      .trim();
+    text = restoreProtectedSegments(text, bookApplied.protectedSegments);
+    text = restoreProtectedSegments(text, customApplied.protectedSegments);
+    return text.replace(/\s+/g, ' ').trim();
   }
 
-  // Tier 2: Structural Clinical Grammar & Templates
-  // 2a. Blood gas / ratio slash combinations (handle PaO2/FiO2 before unit chains)
-  text = text.replace(/\bPaO2\s*\/\s*FiO2\b/gi, 'P a O 2 to F i O 2 ratio');
+  // Tier 3: Structural Clinical Grammar & Templates
+  // 3a. Blood gas / ratio / common clinical slash pairs (handle before unit chains & BP slash)
+  text = text
+    .replace(/\bPaO2\s*\/\s*FiO2\b/gi, 'P a O 2 to F i O 2 ratio')
+    .replace(/\bV\s*\/\s*Q\b/g, 'ventilation-perfusion')
+    .replace(/\band\/or\b/gi, 'and or');
 
-  // 2b. Electrolyte ion labels with sign suffixes before numeric range rules touch +/-
+  // 3b. Electrolyte ion labels with sign suffixes before numeric range/symbol rules touch +/-
   text = text
     .replace(/\bNa\+(?=\s|$|[,.;:)/\]])/g, 'sodium')
     .replace(/\bK\+(?=\s|$|[,.;:)/\]])/g, 'potassium')
@@ -344,31 +494,100 @@ export function normalizeClinicalTextForSpeech(
     .replace(/\bCl-(?=\s|$|[,.;:)/\]])/g, 'chloride')
     .replace(/\bHCO3-?(?=\s|$|[,.;:)/\]])/gi, 'bicarbonate');
 
-  // 2c. Temperatures & unicode symbols
+  // 3c. Blood pressure & dual-value slash readings (e.g. "120/80 mmHg", "BP 140/90")
+  text = text.replace(
+    /(?<![/\d])(\d{2,3})\s*\/\s*(\d{2,3})\s*(?:mm\s*hg)\b/gi,
+    '$1 over $2 millimeters of mercury'
+  );
+  text = text.replace(
+    /(?<![/\d.])(\d{2,3})\/(\d{2,3})(?![/\d.])/g,
+    (match, sStr, dStr, offset: number, full: string) => {
+      const sys = Number(sStr);
+      const dia = Number(dStr);
+      const before = full.slice(Math.max(0, offset - 32), offset);
+      const hasBpContext =
+        /\b(?:bp|blood\s+pressure|sbp\/dbp|arterial\s+pressure|cuff|target|reading|\uE000(?:CUSTOM|BOOK)_\d+\uE001)\s*(?:of|is|was|:|=|<|>|<=|>=)?\s*$/i.test(
+          before
+        );
+      if (hasBpContext || (sys >= 60 && sys <= 280 && dia >= 25 && dia <= 180 && sys > dia)) {
+        return `${sStr} over ${dStr}`;
+      }
+      return match;
+    }
+  );
+
+  // 3d. Temperatures, arrows, comparisons & unicode symbols
   text = text
     .replace(/(\d+(?:\.\d+)?)\s*°\s*C\b/gi, '$1 degrees Celsius')
     .replace(/(\d+(?:\.\d+)?)\s*°\s*F\b/gi, '$1 degrees Fahrenheit')
     .replace(/(>=|≥)\s*/g, 'greater than or equal to ')
     .replace(/(<=|≤)\s*/g, 'less than or equal to ')
+    .replace(/(?:!=|≠)\s*/g, 'not equal to ')
+    .replace(/\s*(?:→|->)\s*/g, ' to ')
+    .replace(/>\s*(?=[-\d.]|[A-Za-z\uE000])/g, 'greater than ')
+    .replace(/<\s*(?=[-\d.]|[A-Za-z\uE000])/g, 'less than ')
+    .replace(/(?<=\s|\w|\uE001)=(?=\s|[-\d.])/g, ' equals ')
     .replace(/±/g, ' plus or minus ')
     .replace(/[≈~](?=\s*\d)/g, 'approximately ')
-    .replace(/\s*(?:→|->)\s*/g, ' to ')
-    .replace(/(\d+(?:\.\d+)?)\s*%/g, '$1 percent');
+    .replace(/↑\s*/g, 'increased ')
+    .replace(/↓\s*/g, 'decreased ');
 
-  // 2d. Numeric ranges (e.g. "0.5–1.5", "10-20") -> "0.5 to 1.5"
+  // 3e. Scientific multiplication & exponents (e.g., "4.5 × 10^9/L", "10⁹/L", "10^-3")
+  text = text
+    .replace(
+      /(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:×|\*|[xX](?=\s+10(?:\^|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻])))\s*/g,
+      '$1 times '
+    )
+    .replace(
+      /\b(10)\s*(?:\^\s*\(?(-?\d+)\)?|([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+))\s*\/\s*(mm3|mm³|cm3|cm³|uL|μL|µL|mL|dL|L)\b/gi,
+      (_m, base, caretExp, supExp, unitStr) => {
+        const expVal = caretExp ? String(caretExp) : decodeSuperscriptDigits(String(supExp));
+        const numExp = Number(expVal);
+        const spokenExp =
+          Number.isFinite(numExp) && numExp < 0
+            ? `${base} to the minus ${Math.abs(numExp)}`
+            : `${base} to the ${expVal}`;
+        const unitSpec = lookupUnit(unitStr);
+        return unitSpec ? `${spokenExp} per ${unitSpec.singular}` : `${spokenExp} per ${unitStr}`;
+      }
+    )
+    .replace(/(\d+(?:\.\d+)?)\s*\^\s*\(?(-?\d+)\)?/g, (_m, base, exp) => speakExponent(base, exp))
+    .replace(
+      /(\b10)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/g,
+      (_m, base, sup) => speakExponent(base, decodeSuperscriptDigits(sup))
+    )
+    .replace(/×/g, ' times ');
+
+  // 3f. Percent ranges & percentage numbers (handle "10%–20%" cleanly before general ranges)
+  text = text
+    .replace(
+      /(\d+(?:,\d{3})*(?:\.\d+)?)\s*%\s*[–—-]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*%/g,
+      '$1 percent to $2 percent'
+    )
+    .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*%/g, '$1 percent');
+
+  // 3g. Hyphenated numeric-unit modifiers (e.g. "500-mg tablet", "24-h urine")
+  text = text.replace(HYPHENATED_UNIT_MODIFIER_RE, (match, qty: string) => {
+    const unitMatch = match.slice(qty.length + 1);
+    const spec = lookupUnit(unitMatch);
+    if (!spec) return match;
+    return `${qty} ${spec.singular}`;
+  });
+
+  // 3h. Numeric ranges (e.g. "0.5–1.5", "10-20") -> "0.5 to 1.5"
   text = text.replace(
     /(\d+(?:,\d{3})*(?:\.\d+)?)\s*[–—-]\s*(\d+(?:,\d{3})*(?:\.\d+)?)/g,
     '$1 to $2'
   );
 
-  // 2e. Clinical dilutions & multi-part ratios (e.g. "1:10,000", "1:1:1")
+  // 3i. Clinical dilutions & multi-part ratios (e.g. "1:10,000", "1:1:1")
   text = text.replace(/\b(\d+(?:,\d{3})*):(\d+(?:,\d{3})*):(\d+(?:,\d{3})*)\b/g, '$1 to $2 to $3');
   text = text.replace(
     /\b1:(\d{1,3}(?:,\d{3})+|\d{3,}|100)\b/g,
     (_m, denom) => `1 in ${denom}`
   );
 
-  // 2f. Parametric schedules q<N>h / q<N>min / q<N>d / q<N>wks (arbitrary numbers)
+  // 3j. Parametric schedules q<N>h / q<N>min / q<N>d / q<N>wks (arbitrary numbers)
   text = text.replace(/\bq\s*(\d+)\s*(h|hr|hrs|min|mins|d|wk|wks)\b/gi, (_m, numStr, unitStr) => {
     const num = Number(numStr);
     const u = unitStr.toLowerCase();
@@ -379,7 +598,7 @@ export function normalizeClinicalTextForSpeech(
     return `every ${num} ${plural ? 'weeks' : 'week'}`;
   });
 
-  // 2g. Compositional compound units with slashes (e.g. "0.5 to 1.5 mcg/kg/min", "mEq/L", "U/L")
+  // 3k. Compositional compound units with slashes (e.g. "0.5 to 1.5 mcg/kg/min", "mL/min/1.73m²", "g/dL")
   text = text.replace(UNIT_CHAIN_RE, (_m, qty: string | undefined, head: string, tail: string) => {
     const headSpec = lookupUnit(head);
     if (!headSpec) return _m;
@@ -388,12 +607,24 @@ export function normalizeClinicalTextForSpeech(
     const denomParts = tail
       .slice(1)
       .split('/')
-      .map((part) => lookupUnit(part)?.singular ?? part);
+      .map((part) => {
+        const numPrefixMatch = part.match(/^(\d+(?:\.\d+)?)\s*(.+)$/);
+        if (numPrefixMatch) {
+          const factor = numPrefixMatch[1];
+          const unitSpec = lookupUnit(numPrefixMatch[2]);
+          if (unitSpec) {
+            const unitWord = isSingularQuantity(factor) ? unitSpec.singular : unitSpec.plural;
+            return `${factor} ${unitWord}`;
+          }
+          return part;
+        }
+        return lookupUnit(part)?.singular ?? part;
+      });
     const spokenChain = `${headWord} per ${denomParts.join(' per ')}`;
     return qty ? `${qty.trim()} ${spokenChain}` : spokenChain;
   });
 
-  // 2h. Single numeric + unit (handles both "2.5 mg" and strict-context "5 g", "2 L", "10 U")
+  // 3l. Single numeric + unit (handles both "2.5 mg" and strict-context "5 g", "2 L", "10 U", "5 mm")
   text = text.replace(
     NUMERIC_SINGLE_UNIT_RE,
     (_m, qty: string, unit: string) => {
@@ -404,16 +635,55 @@ export function normalizeClinicalTextForSpeech(
     }
   );
 
-  // 2i. Standalone unambiguous units without explicit preceding number (e.g. "dosed in mcg")
+  // 3m. Standalone unambiguous units without explicit preceding number (e.g. "dosed in mcg")
   text = text.replace(STANDALONE_EXPLICIT_UNIT_RE, (m) => {
     const spec = lookupUnit(m);
     return spec ? spec.plural : m;
   });
 
-  // 2j. "cm H2O" with space
-  text = text.replace(/(\d+(?:\.\d+)?(?:\s+to\s+\d+(?:\.\d+)?)?)\s*cm\s+H2O\b/gi, '$1 centimeters of water');
+  // 3n. "cm H2O" with space
+  text = text.replace(
+    /(\d+(?:\.\d+)?(?:\s+to\s+\d+(?:\.\d+)?)?)\s*cm\s+H2O\b/gi,
+    '$1 centimeters of water'
+  );
 
-  // Tier 3: Built-in Clinical Lexicon + Context Guards
+  // 3o. Greek letters (after μg/μmol/μL/μm unit rules have already expanded micro-units)
+  text = text
+    .replace(/α(?=-)/g, 'alpha')
+    .replace(/α(?=\d|\s|$|[,.;:)/\]])/g, 'alpha ')
+    .replace(/β(?=-)/g, 'beta')
+    .replace(/β(?=\d|\s|$|[,.;:)/\]])/g, 'beta ')
+    .replace(/γ(?=-)/g, 'gamma')
+    .replace(/γ(?=\d|\s|$|[,.;:)/\]])/g, 'gamma ')
+    .replace(/[δΔ](?=-)/g, 'delta')
+    .replace(/[δΔ](?=\d|\s|[A-Za-z]|$|[,.;:)/\]])/g, 'delta ')
+    .replace(/ε(?=-)/g, 'epsilon')
+    .replace(/ε(?=\d|\s|$|[,.;:)/\]])/g, 'epsilon ')
+    .replace(/κ(?=-)/g, 'kappa')
+    .replace(/κ(?=\d|\s|$|[,.;:)/\]])/g, 'kappa ')
+    .replace(/λ(?=-)/g, 'lambda')
+    .replace(/λ(?=\d|\s|$|[,.;:)/\]])/g, 'lambda ')
+    .replace(/σ(?=-)/g, 'sigma')
+    .replace(/σ(?=\d|\s|$|[,.;:)/\]])/g, 'sigma ')
+    .replace(/ω(?=-)/g, 'omega')
+    .replace(/ω(?=\d|\s|$|[,.;:)/\]])/g, 'omega ')
+    .replace(/[μµ](?=-)/g, 'mu')
+    .replace(/[μµ](?=\d|\s|$|[,.;:)/\]])/g, 'mu ');
+
+  // Tier 4: Built-in Clinical Lexicon + Context Guards
+  // Dotted reference, dosing, and Latin abbreviations
+  text = text
+    .replace(/\bFigs?\.\s*(?=\d)/gi, (m) => (/^figs/i.test(m) ? 'Figures ' : 'Figure '))
+    .replace(/\be\.g\.(?=\s|$|[,;])/gi, 'for example')
+    .replace(/\bi\.e\.(?=\s|$|[,;])/gi, 'that is')
+    .replace(/\bb\.i\.d\.(?=\s|$|[,.;:)/\]])/gi, 'twice daily')
+    .replace(/\bt\.i\.d\.(?=\s|$|[,.;:)/\]])/gi, 'three times daily')
+    .replace(/\bq\.i\.d\.(?=\s|$|[,.;:)/\]])/gi, 'four times daily')
+    .replace(/\bq\.d\.(?=\s|$|[,.;:)/\]])/gi, 'once daily')
+    .replace(/\bp\.r\.n\.(?=\s|$|[,.;:)/\]])/gi, 'as needed')
+    .replace(/\bDr\.\s+(?=[A-Z])/g, 'Doctor ')
+    .replace(/\bvs\.(?=\s|$)/gi, 'versus');
+
   // Guarded "IV" (intravenous unless preceded by Roman-numeral noun like Stage IV / Factor IV)
   text = text.replace(/\bIV\b/g, (match, offset: number, full: string) => {
     const before = full.slice(Math.max(0, offset - 28), offset);
@@ -441,7 +711,8 @@ export function normalizeClinicalTextForSpeech(
     return abbr.split('').join(' ');
   });
 
-  // Restore any Tier-1 user overrides cleanly
+  // Restore Tier-2 book abbreviations and Tier-1 user overrides cleanly
+  text = restoreProtectedSegments(text, bookApplied.protectedSegments);
   text = restoreProtectedSegments(text, customApplied.protectedSegments);
 
   return text
@@ -454,17 +725,112 @@ const SENTENCE_TERMINATOR_RE = /[.!?]["')\]]*$/;
 const MAX_WORDS_PER_TTS_CHUNK = 28;
 const MAX_CHARS_PER_TTS_CHUNK = 240;
 
+const NON_TERMINAL_DOT_ABBR_SET = new Set([
+  'fig',
+  'figs',
+  'tab',
+  'table',
+  'eq',
+  'eqs',
+  'ref',
+  'refs',
+  'dr',
+  'mr',
+  'mrs',
+  'ms',
+  'prof',
+  'st',
+  'vs',
+  'approx',
+  'ca',
+  'est',
+  'no',
+  'nos',
+  'vol',
+  'ch',
+  'chap',
+  'sec',
+  'sect',
+  'p',
+  'pp',
+  'inc',
+  'ltd',
+  'co',
+  'e.g',
+  'i.e',
+  'q.d',
+  'b.i.d',
+  't.i.d',
+  'q.i.d',
+  'q.h.s',
+  'q.a.m',
+  'q.p.m',
+  'q.o.d',
+  'p.r.n',
+  'p.o',
+  'i.v',
+  'i.m',
+  's.c',
+  'u.s',
+  'u.k',
+]);
+
+/**
+ * Determines whether a token ending in `.`, `!`, or `?` genuinely ends a sentence
+ * (ignoring clinical/editorial dotted abbreviations like `Fig. 3.2`, `b.i.d.`, `e.g.`, `Dr.`, `et al.`).
+ */
+export function isSentenceTerminalToken(
+  tokenText: string,
+  prevTokenText?: string,
+  nextTokenText?: string
+): boolean {
+  const trimmed = tokenText.trim();
+  if (!SENTENCE_TERMINATOR_RE.test(trimmed)) return false;
+
+  // Strip trailing closing quotes/brackets
+  const withoutClose = trimmed.replace(/["')\]]+$/, '');
+  if (/[!?]$/.test(withoutClose)) return true;
+  if (!withoutClose.endsWith('.')) return false;
+
+  const withoutDot = withoutClose.slice(0, -1).replace(/^["'(\[]+/, '');
+  if (!withoutDot) return false;
+
+  const lowerCore = withoutDot.toLowerCase();
+  if (NON_TERMINAL_DOT_ABBR_SET.has(lowerCore)) {
+    return false;
+  }
+
+  // "et al." should only keep going when followed by lowercase/digit/punctuation/parenthesis
+  if (lowerCore === 'al' && prevTokenText && /^et$/i.test(prevTokenText.trim())) {
+    if (nextTokenText && /^[a-z0-9(\[]/.test(nextTokenText.trim())) {
+      return false;
+    }
+    return true;
+  }
+
+  // Dotted multi-letter abbreviations like "q.4.h." or "N.P.O."
+  if (/^(?:[a-z]\.){1,}[a-z]$/i.test(withoutDot)) {
+    return false;
+  }
+
+  // Single uppercase initial (e.g. "R. D. Miller") when followed by another capitalized name/initial
+  if (/^[A-Z]$/.test(withoutDot) && nextTokenText && /^[A-Z]/.test(nextTokenText.trim())) {
+    return false;
+  }
+
+  return true;
+}
+
 function estimateNumberSpokenChars(numStr: string): number {
   const hasDecimal = numStr.includes('.');
   const cleanDigits = numStr.replace(/[.,]/g, '');
   if (hasDecimal) {
-    // e.g. "0.5" -> "zero point five" (~15 chars), "12.5" -> ~19 chars
     return Math.max(12, 7 + cleanDigits.length * 4);
   }
   const len = cleanDigits.length;
-  if (len <= 1) return 4; // "one".."nine"
-  if (len === 2) return 10; // "twenty five"
-  if (len === 3) return 14; // "five hundred"
+  if (len <= 1) return 4;
+  if (len === 2) return 10;
+  if (len === 3) return 14;
   return Math.min(26, 8 + len * 4);
 }
 
@@ -501,12 +867,12 @@ function computeChunkWordWeights(
 ): SpeechWordWeight[] {
   return bucket.map((b, idx) => {
     const prevText = idx > 0 ? bucket[idx - 1].text : '';
+    const nextText = idx + 1 < bucket.length ? bucket[idx + 1].text : undefined;
     const normalizedWord = normalizeTokenWithContext(b.text, prevText, options);
-    // Acoustic duration expands digits ("0.5" -> "zero point five") & adds natural punctuation pauses
     const durationText = normalizedWord.replace(/\d+(?:,\d{3})*(?:\.\d+)?/g, (numStr) =>
       'x'.repeat(estimateNumberSpokenChars(numStr))
     );
-    const punctBonus = SENTENCE_TERMINATOR_RE.test(b.text)
+    const punctBonus = isSentenceTerminalToken(b.text, prevText, nextText)
       ? 5
       : /[,;:—–]$/.test(b.text)
       ? 2.5
@@ -574,10 +940,12 @@ export function buildPageSpeechChunks(
 
   for (let i = 0; i < bodyEntries.length; i++) {
     const entry = bodyEntries[i];
+    const prevEntry = i > 0 ? bodyEntries[i - 1] : undefined;
+    const nextEntry = i + 1 < bodyEntries.length ? bodyEntries[i + 1] : undefined;
     bucket.push(entry);
     bucketChars += entry.text.length + 1;
 
-    const hitSentenceEnd = SENTENCE_TERMINATOR_RE.test(entry.text);
+    const hitSentenceEnd = isSentenceTerminalToken(entry.text, prevEntry?.text, nextEntry?.text);
     const hitSoftMax =
       bucket.length >= MAX_WORDS_PER_TTS_CHUNK || bucketChars >= MAX_CHARS_PER_TTS_CHUNK;
     const isSoftBreak =
@@ -695,4 +1063,3 @@ export function sliceSpeechChunkFromWord(
     wordTexts: remainingTexts,
   };
 }
-

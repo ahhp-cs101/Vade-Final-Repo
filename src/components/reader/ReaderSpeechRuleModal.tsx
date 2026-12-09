@@ -8,6 +8,7 @@ import {
   speakClinicalPassage,
   type SpeechSessionHandle,
 } from '../../lib/hybridSpeechEngine';
+import type { BookAbbreviationEntry } from '../../types/vade';
 import type {
   CustomPronunciationRule,
   SpeechPreferences,
@@ -18,6 +19,10 @@ interface ReaderSpeechRuleModalProps {
   open: boolean;
   initialPattern: string;
   speechPrefs: SpeechPreferences;
+  bookTitle?: string;
+  bookAbbreviations?: BookAbbreviationEntry[];
+  bookAbbreviationCount?: number;
+  onOpenBookAbbreviations?: () => void;
   onSaveRule: (rule: Omit<CustomPronunciationRule, 'id'>) => void;
   onDeleteRule: (ruleId: string) => void;
   onClose: () => void;
@@ -27,6 +32,10 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
   open,
   initialPattern,
   speechPrefs,
+  bookTitle,
+  bookAbbreviations,
+  bookAbbreviationCount = 0,
+  onOpenBookAbbreviations,
   onSaveRule,
   onDeleteRule,
   onClose,
@@ -132,6 +141,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
     const spokenSample = normalizeClinicalTextForSpeech(previewInput, {
       expandClinicalNotation: speechPrefs.expandClinicalNotation,
       customRules: mergedRules,
+      bookAbbreviations,
     });
 
     previewNonceRef.current += 1;
@@ -144,6 +154,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
         ...speechPrefs,
         customPronunciations: mergedRules,
       },
+      bookAbbreviations,
       onSpeechUnavailable: (info) => {
         if (previewNonceRef.current !== nonce) return;
         previewSessionRef.current = null;
@@ -368,6 +379,25 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                 <span>Save Rule</span>
               </button>
             </div>
+
+            {onOpenBookAbbreviations && (
+              <div className="pt-2 border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                  {bookTitle ? `${bookTitle} dictionary` : 'Per-book abbreviations'}
+                </span>
+                <button
+                  type="button"
+                  data-testid="reader-open-book-abbrs-btn"
+                  onClick={() => {
+                    onClose();
+                    onOpenBookAbbreviations();
+                  }}
+                  className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] shrink-0 whitespace-nowrap"
+                >
+                  Book Abbreviations ({bookAbbreviationCount})
+                </button>
+              </div>
+            )}
           </form>
 
           {hasSavedRules && (

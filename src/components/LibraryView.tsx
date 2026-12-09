@@ -2,6 +2,7 @@ import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'r
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  AudioLines,
   BookOpen,
   Check,
   Database,
@@ -17,6 +18,7 @@ import {
   SearchCheck,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Square,
   Trash2,
   X,
@@ -47,6 +49,8 @@ interface LibraryViewProps {
   indexingBookId: string | null;
   indexingProgressLabel: string | null;
   onEditBookInfo: (bookId: string) => void;
+  onOpenBookEnrichment?: (bookId: string) => void;
+  onOpenBookAbbreviations?: (bookId: string) => void;
   onDeepScanStructure: (bookId: string) => void;
   onRelinkPdf: (bookId: string) => void;
   onAutoRelinkMissingPdfs: (mode?: 'saved_or_pick' | 'pick_new') => void;
@@ -78,6 +82,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   indexingBookId,
   indexingProgressLabel,
   onEditBookInfo,
+  onOpenBookEnrichment,
+  onOpenBookAbbreviations,
   onDeepScanStructure,
   onRelinkPdf,
   onAutoRelinkMissingPdfs,
@@ -116,6 +122,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         book.fileName.toLowerCase().includes(q) ||
         (book.bookInfo?.authors?.some((author) => author.toLowerCase().includes(q)) ?? false) ||
         (book.bookInfo?.edition?.toLowerCase().includes(q) ?? false) ||
+        (book.subjects?.some((subject) => subject.toLowerCase().includes(q)) ?? false) ||
         (book.rotationTags?.some((tag) => tag.toLowerCase().includes(q)) ?? false)
       );
     });
@@ -615,6 +622,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <span className="font-mono-num">
                     pp. {book.coreStartPage}–{book.coreEndPage}
                   </span>
+                  {book.subjects && book.subjects.length > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate max-w-[14rem]">
+                        {book.subjects.slice(0, 2).join(', ')}
+                      </span>
+                    </>
+                  )}
+                  {(() => {
+                    const activeAbbrCount = (book.abbreviations ?? []).filter((a) => a.enabled).length;
+                    if (activeAbbrCount === 0) return null;
+                    return (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-num">{activeAbbrCount} TTS abbr.</span>
+                      </>
+                    );
+                  })()}
                   {book.unsavedAnnotationCount > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -768,6 +793,43 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <span className="truncate">Edit Book Info &amp; Export Fixed PDF</span>
                 </button>
 
+                {onOpenBookEnrichment && (
+                  <button
+                    type="button"
+                    data-testid={`sheet-enrich-book-${actionSheetBook.id}`}
+                    onClick={() => {
+                      const id = actionSheetBook.id;
+                      closeSheet();
+                      onOpenBookEnrichment(id);
+                    }}
+                    className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  >
+                    <Sparkles className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                    <span className="truncate">AI Prompt &amp; Template Enrichment</span>
+                  </button>
+                )}
+
+                {onOpenBookAbbreviations && (
+                  <button
+                    type="button"
+                    data-testid={`sheet-book-abbreviations-${actionSheetBook.id}`}
+                    onClick={() => {
+                      const id = actionSheetBook.id;
+                      closeSheet();
+                      onOpenBookAbbreviations(id);
+                    }}
+                    className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  >
+                    <span className="inline-flex items-center gap-3 min-w-0">
+                      <AudioLines className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                      <span className="truncate">Book TTS Abbreviations</span>
+                    </span>
+                    <span className="font-mono-num text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
+                      {(actionSheetBook.abbreviations ?? []).filter((a) => a.enabled).length}
+                    </span>
+                  </button>
+                )}
+
                 {!isMissingPdf && (
                   <>
                     <button
@@ -905,7 +967,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 data-vade-scroll-container="true"
                 className="min-h-0 flex-1 p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5"
               >
-              {/* Deep Scan Bar */}
+              {/* Deep Scan & LLM Enrichment Bar */}
               <div className="rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
@@ -915,21 +977,38 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     Parses printed Table of Contents and chapter headings for PDFs without bookmarks.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={scanBusyBookId === inspectingBook.id}
-                  data-testid="deep-scan-structure-btn"
-                  onClick={() => onDeepScanStructure(inspectingBook.id)}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap"
-                >
-                  <ScanText
-                    className={`w-3.5 h-3.5 ${scanBusyBookId === inspectingBook.id ? 'animate-pulse' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {scanBusyBookId === inspectingBook.id ? 'Scanning…' : 'Deep Scan Structure'}
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onOpenBookEnrichment && (
+                    <button
+                      type="button"
+                      data-testid="inspector-enrich-btn"
+                      onClick={() => {
+                        const id = inspectingBook.id;
+                        setInspectingBookId(null);
+                        onOpenBookEnrichment(id);
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>AI Template</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={scanBusyBookId === inspectingBook.id}
+                    data-testid="deep-scan-structure-btn"
+                    onClick={() => onDeepScanStructure(inspectingBook.id)}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap"
+                  >
+                    <ScanText
+                      className={`w-3.5 h-3.5 ${scanBusyBookId === inspectingBook.id ? 'animate-pulse' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {scanBusyBookId === inspectingBook.id ? 'Scanning…' : 'Deep Scan Structure'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {/* Core Page Range Override */}
@@ -1019,8 +1098,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] truncate">
                               {topic.title}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 font-mono-num">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 font-mono-num truncate">
                               pp. {topic.startPage}–{topic.endPage} ({topic.pageCount}p)
+                              {topic.subject ? ` · ${topic.subject}` : ''}
+                              {topic.subSections && topic.subSections.length > 0
+                                ? ` · ${topic.subSections.length} subtopics`
+                                : ''}
                               {isDone
                                 ? ` · Done${topic.confidence ? ` (${topic.confidence})` : ''}`
                                 : hasActivity

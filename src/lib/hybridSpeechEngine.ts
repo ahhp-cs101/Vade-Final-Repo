@@ -8,7 +8,9 @@
  * - OS Lock-Screen & Bluetooth MediaSession + Android foreground mediaPlayback lifecycle
  */
 
+import type { BookAbbreviationEntry } from '../types/vade';
 import {
+  isSentenceTerminalToken,
   normalizeClinicalTextForSpeech,
   resolveChunkWordIndexAtCharOffset,
   resolveChunkWordIndexAtProgress,
@@ -415,7 +417,10 @@ export interface SpeechSessionHandle {
   stop: () => void;
   jumpToChunk: (chunkIndex: number) => void;
   jumpToWord: (wordIndex: number) => boolean;
-  updatePreferences: (nextPrefs: SpeechPreferences) => void;
+  updatePreferences: (
+    nextPrefs: SpeechPreferences,
+    nextBookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>
+  ) => void;
   updateMediaContext: (meta: SpeechMediaContext) => void;
 }
 
@@ -427,6 +432,7 @@ export function startHybridSpeechSession(params: {
   chunks: ReadonlyArray<SpeechSentenceChunk>;
   startChunkIndex?: number;
   prefs: SpeechPreferences;
+  bookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>;
   mediaContext?: SpeechMediaContext;
   callbacks?: PlayChunkSequenceCallbacks;
 }): SpeechSessionHandle {
@@ -434,6 +440,8 @@ export function startHybridSpeechSession(params: {
   stopAllActiveVadeSpeech();
 
   let currentPrefs = params.prefs;
+  let currentBookAbbreviations: ReadonlyArray<BookAbbreviationEntry> =
+    params.bookAbbreviations ?? [];
   let currentMedia: SpeechMediaContext = params.mediaContext ?? {
     title: 'Vade Clinical Reader',
     subtitle: 'Read Aloud',
@@ -576,6 +584,7 @@ export function startHybridSpeechSession(params: {
     const deviceSpoken = normalizeClinicalTextForSpeech(chunk.displayText, {
       expandClinicalNotation: currentPrefs.expandClinicalNotation,
       customRules: currentPrefs.customPronunciations,
+      bookAbbreviations: currentBookAbbreviations,
     });
     const textToSpeak = deviceSpoken || chunk.spokenText;
     const baseDurationAtCurrentRate = estimateUtteranceDurationMs(
@@ -896,6 +905,7 @@ export function startHybridSpeechSession(params: {
           ? sliceSpeechChunkFromWord(baseChunk, sliceFromWord, {
               expandClinicalNotation: currentPrefs.expandClinicalNotation,
               customRules: currentPrefs.customPronunciations,
+              bookAbbreviations: currentBookAbbreviations,
             }) ?? baseChunk
           : baseChunk;
       const effectiveChunk =
@@ -906,6 +916,7 @@ export function startHybridSpeechSession(params: {
                 normalizeClinicalTextForSpeech(slicedOrBase.displayText, {
                   expandClinicalNotation: currentPrefs.expandClinicalNotation,
                   customRules: currentPrefs.customPronunciations,
+                  bookAbbreviations: currentBookAbbreviations,
                 }) || slicedOrBase.spokenText,
             }
           : slicedOrBase;
@@ -1020,8 +1031,12 @@ export function startHybridSpeechSession(params: {
     return true;
   };
 
-  const updatePreferences = (nextPrefs: SpeechPreferences) => {
+  const updatePreferences = (
+    nextPrefs: SpeechPreferences,
+    nextBookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>
+  ) => {
     const prevPrefs = currentPrefs;
+    const resolvedBookAbbrs = nextBookAbbreviations ?? currentBookAbbreviations;
     const rateChanged = Math.abs(nextPrefs.rate - prevPrefs.rate) > 0.001;
     const pitchChanged = Math.abs(nextPrefs.pitch - prevPrefs.pitch) > 0.001;
     const voiceChanged = nextPrefs.voiceId !== prevPrefs.voiceId;
@@ -1029,13 +1044,18 @@ export function startHybridSpeechSession(params: {
     const notationChanged =
       nextPrefs.expandClinicalNotation !== prevPrefs.expandClinicalNotation ||
       JSON.stringify(nextPrefs.customPronunciations) !==
-        JSON.stringify(prevPrefs.customPronunciations);
+        JSON.stringify(prevPrefs.customPronunciations) ||
+      (nextBookAbbreviations !== undefined &&
+        JSON.stringify(resolvedBookAbbrs) !== JSON.stringify(currentBookAbbreviations));
 
     if (notationChanged) {
       notationDirty = true;
     }
 
     currentPrefs = nextPrefs;
+    if (nextBookAbbreviations !== undefined) {
+      currentBookAbbreviations = nextBookAbbreviations;
+    }
 
     const shouldRestartChunk =
       !destroyed &&
@@ -1095,9 +1115,23 @@ export function splitTextIntoSpeechSegments(
 
   const sentenceUnits: string[] = [];
   for (const line of paragraphLines) {
-    for (const piece of line.split(/(?<=[.!?])\s+/)) {
-      const trimmed = piece.trim();
-      if (trimmed) sentenceUnits.push(trimmed);
+    const tokens = line.split(/\s+/).filter(Boolean);
+    let currentSentence: string[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      currentSentence.push(tok);
+      const isEnd = isSentenceTerminalToken(
+        tok,
+        i > 0 ? tokens[i - 1] : undefined,
+        i + 1 < tokens.length ? tokens[i + 1] : undefined
+      );
+      if (isEnd) {
+        sentenceUnits.push(currentSentence.join(' '));
+        currentSentence = [];
+      }
+    }
+    if (currentSentence.length > 0) {
+      sentenceUnits.push(currentSentence.join(' '));
     }
   }
 
@@ -1154,6 +1188,7 @@ export function speakClinicalPassage(params: {
   text: string;
   pageNumber?: number;
   prefs: SpeechPreferences;
+  bookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>;
   maskCloze?: boolean;
   mediaContext?: SpeechMediaContext;
   onStatusChange?: (snap: SpeechStatusSnapshot) => void;
@@ -1169,6 +1204,7 @@ export function speakClinicalPassage(params: {
     const spoken = normalizeClinicalTextForSpeech(raw, {
       expandClinicalNotation: params.prefs.expandClinicalNotation,
       customRules: params.prefs.customPronunciations,
+      bookAbbreviations: params.bookAbbreviations,
       maskCloze: params.maskCloze,
     });
     if (!spoken) continue;
@@ -1205,6 +1241,7 @@ export function speakClinicalPassage(params: {
   return startHybridSpeechSession({
     chunks,
     prefs: params.prefs,
+    bookAbbreviations: params.bookAbbreviations,
     mediaContext: params.mediaContext,
     callbacks: {
       onStatusChange: params.onStatusChange,

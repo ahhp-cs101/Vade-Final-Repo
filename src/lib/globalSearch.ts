@@ -92,14 +92,33 @@ export function searchWorkspace(params: {
   const bookById = new Map(params.books.map((b) => [b.id, b]));
   const results: GlobalSearchResult[] = [];
 
-  // 1. Textbook outlines & topic titles
+  // 1. Textbook outlines, subjects, summaries & topic titles
   if (filter === 'all' || filter === 'textbooks') {
     for (const book of params.books) {
+      const bookSubjects = book.subjects?.join(' ') ?? '';
       for (const topic of book.topics) {
         if (topic.excluded) continue;
-        const combined = `${topic.title} ${topic.chapterTitle ?? ''} ${book.title}`;
+        const subTitles = topic.subSections?.map((s) => s.title).join(' ') ?? '';
+        const concepts = topic.keyConcepts?.join(' ') ?? '';
+        const combined = [
+          topic.title,
+          topic.chapterTitle ?? '',
+          topic.subject ?? '',
+          topic.summary ?? '',
+          concepts,
+          subTitles,
+          book.title,
+          bookSubjects,
+        ]
+          .filter(Boolean)
+          .join(' ');
         const score = scoreTextMatch(combined, normalized, terms);
         if (score > 0) {
+          const fallbackMeta = topic.subject
+            ? `${topic.subject} · pp. ${topic.startPage}–${topic.endPage}`
+            : topic.chapterTitle
+              ? `${topic.chapterTitle} · pp. ${topic.startPage}–${topic.endPage}`
+              : `Textbook section · pp. ${topic.startPage}–${topic.endPage}`;
           results.push({
             id: `topic_${book.id}_${topic.id}`,
             kind: 'topic',
@@ -108,9 +127,9 @@ export function searchWorkspace(params: {
             pageNumber: topic.startPage,
             topicId: topic.id,
             title: topic.title,
-            snippet: topic.chapterTitle
-              ? `${topic.chapterTitle} · pp. ${topic.startPage}–${topic.endPage}`
-              : `Textbook section · pp. ${topic.startPage}–${topic.endPage}`,
+            snippet: topic.summary
+              ? `${topic.summary.slice(0, 115)}${topic.summary.length > 115 ? '…' : ''}`
+              : fallbackMeta,
             score: score + 10,
           });
         }

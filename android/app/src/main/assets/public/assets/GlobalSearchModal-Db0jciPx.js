@@ -1,10 +1,10 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-d9x0hjMg.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-BJ-TaYnp.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/index-BJfFmuLk.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-_HhSxmPp.js","assets/speechPreferences-Cyvl385j.js","assets/vadeStorage-x_e7qZ09.js","assets/searchIndexEngine-Trvq3N8d.js","assets/textTokenizer-Bkxjzhsw.js","assets/index-BUMywYil.css","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/bionicReading-BHPj6982.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-BddMNJ8I.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-CNcTgj1X.js","assets/bookAbbreviationExtractor-BGsjjUcT.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/index-CwUbf9yT.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-BIg7IpWZ.js","assets/speechPreferences-Cyvl385j.js","assets/vadeStorage-x_e7qZ09.js","assets/searchIndexEngine-Trvq3N8d.js","assets/textTokenizer-Bkxjzhsw.js","assets/index-D9hq3Pif.css","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/bionicReading-BHPj6982.js"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { Bt as ArrowRight, C as Search, Pt as BookOpen, Q as Highlighter, X as Layers, ot as FileText, r as X } from "./ui-vendor-_HhSxmPp.js";
+import { $ as Highlighter, Ht as ArrowRight, It as BookOpen, Z as Layers, r as X, st as FileText, w as Search } from "./ui-vendor-BIg7IpWZ.js";
 import { C as getPdfBlob } from "./vadeStorage-x_e7qZ09.js";
 import { a as isNativeAndroid } from "./nativeSafBridge-yTDSVMwr.js";
-import { C as intelligenceEngine, I as useKeyboardViewport, R as useBackHandler, S as __vitePreload } from "./index-BJfFmuLk.js";
+import { C as intelligenceEngine, I as useKeyboardViewport, R as useBackHandler, S as __vitePreload } from "./index-CwUbf9yT.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/lib/globalSearch.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -51,20 +51,37 @@ function searchWorkspace(params) {
 	const bookById = new Map(params.books.map((b) => [b.id, b]));
 	const results = [];
 	if (filter === "all" || filter === "textbooks") {
-		for (const book of params.books) for (const topic of book.topics) {
-			if (topic.excluded) continue;
-			const score = scoreTextMatch(`${topic.title} ${topic.chapterTitle ?? ""} ${book.title}`, normalized, terms);
-			if (score > 0) results.push({
-				id: `topic_${book.id}_${topic.id}`,
-				kind: "topic",
-				bookId: book.id,
-				bookTitle: book.title,
-				pageNumber: topic.startPage,
-				topicId: topic.id,
-				title: topic.title,
-				snippet: topic.chapterTitle ? `${topic.chapterTitle} · pp. ${topic.startPage}–${topic.endPage}` : `Textbook section · pp. ${topic.startPage}–${topic.endPage}`,
-				score: score + 10
-			});
+		for (const book of params.books) {
+			const bookSubjects = book.subjects?.join(" ") ?? "";
+			for (const topic of book.topics) {
+				if (topic.excluded) continue;
+				const subTitles = topic.subSections?.map((s) => s.title).join(" ") ?? "";
+				const concepts = topic.keyConcepts?.join(" ") ?? "";
+				const score = scoreTextMatch([
+					topic.title,
+					topic.chapterTitle ?? "",
+					topic.subject ?? "",
+					topic.summary ?? "",
+					concepts,
+					subTitles,
+					book.title,
+					bookSubjects
+				].filter(Boolean).join(" "), normalized, terms);
+				if (score > 0) {
+					const fallbackMeta = topic.subject ? `${topic.subject} · pp. ${topic.startPage}–${topic.endPage}` : topic.chapterTitle ? `${topic.chapterTitle} · pp. ${topic.startPage}–${topic.endPage}` : `Textbook section · pp. ${topic.startPage}–${topic.endPage}`;
+					results.push({
+						id: `topic_${book.id}_${topic.id}`,
+						kind: "topic",
+						bookId: book.id,
+						bookTitle: book.title,
+						pageNumber: topic.startPage,
+						topicId: topic.id,
+						title: topic.title,
+						snippet: topic.summary ? `${topic.summary.slice(0, 115)}${topic.summary.length > 115 ? "…" : ""}` : fallbackMeta,
+						score: score + 10
+					});
+				}
+			}
 		}
 		for (const hit of params.pageTextHits ?? []) {
 			const score = scoreTextMatch(hit.text, normalized, terms);
@@ -238,9 +255,9 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 				return await getPdfBlob(book.id) ?? null;
 			});
 			const { searchPdfBookTextPages } = await __vitePreload(async () => {
-				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
+				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-BddMNJ8I.js").then((n) => n.o);
 				return { searchPdfBookTextPages };
-			}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]));
+			}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]));
 			if (controller.signal.aborted || !active) return;
 			setScanningPages(true);
 			const collected = [];

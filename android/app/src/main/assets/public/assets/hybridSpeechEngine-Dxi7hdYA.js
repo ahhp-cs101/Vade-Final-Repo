@@ -2,15 +2,6 @@ import { m as isPacerBodyWord } from "./bionicReading-BHPj6982.js";
 import { i as registerPlugin, t as Capacitor } from "./dist-BsfMueFZ.js";
 import { r as stripMarkdownForSpeech } from "./markdownEngine-CxdwY_7h.js";
 // src/lib/clinicalSpeechNormalizer.ts
-/**
-* 3-Tier Deterministic Clinical Speech Normalizer.
-*
-* Layer 1: User-defined Custom Pronunciation Dictionary (highest precedence).
-* Layer 2: Structural Clinical Grammar Parser (numeric ranges, dilution ratios,
-*          parametric dosing schedules q<N>h, and compositional unit/rate chains).
-* Layer 3: Curated Built-in Clinical Lexicon + Context Guards + Safe Passthrough
-*          (preserving ambiguous prose words, Roman-numeral stages, and unseen terms).
-*/
 var UNIT_SPECS = {
 	mcg: {
 		singular: "microgram",
@@ -73,6 +64,10 @@ var UNIT_SPECS = {
 		singular: "micromole",
 		plural: "micromoles"
 	},
+	"µmol": {
+		singular: "micromole",
+		plural: "micromoles"
+	},
 	mol: {
 		singular: "mole",
 		plural: "moles"
@@ -98,6 +93,22 @@ var UNIT_SPECS = {
 		singular: "cubic centimeter",
 		plural: "cubic centimeters"
 	},
+	cm3: {
+		singular: "cubic centimeter",
+		plural: "cubic centimeters"
+	},
+	"cm³": {
+		singular: "cubic centimeter",
+		plural: "cubic centimeters"
+	},
+	mm3: {
+		singular: "cubic millimeter",
+		plural: "cubic millimeters"
+	},
+	"mm³": {
+		singular: "cubic millimeter",
+		plural: "cubic millimeters"
+	},
 	dl: {
 		singular: "deciliter",
 		plural: "deciliters"
@@ -107,6 +118,10 @@ var UNIT_SPECS = {
 		plural: "microliters"
 	},
 	"μl": {
+		singular: "microliter",
+		plural: "microliters"
+	},
+	"µl": {
 		singular: "microliter",
 		plural: "microliters"
 	},
@@ -126,6 +141,10 @@ var UNIT_SPECS = {
 	kpa: {
 		singular: "kilopascal",
 		plural: "kilopascals"
+	},
+	torr: {
+		singular: "torr",
+		plural: "torr"
 	},
 	min: {
 		singular: "minute",
@@ -152,6 +171,11 @@ var UNIT_SPECS = {
 		singular: "second",
 		plural: "seconds"
 	},
+	ms: {
+		singular: "millisecond",
+		plural: "milliseconds",
+		strictContext: true
+	},
 	s: {
 		singular: "second",
 		plural: "seconds",
@@ -174,6 +198,26 @@ var UNIT_SPECS = {
 		singular: "week",
 		plural: "weeks"
 	},
+	mo: {
+		singular: "month",
+		plural: "months",
+		strictContext: true
+	},
+	mos: {
+		singular: "month",
+		plural: "months",
+		strictContext: true
+	},
+	yr: {
+		singular: "year",
+		plural: "years",
+		strictContext: true
+	},
+	yrs: {
+		singular: "year",
+		plural: "years",
+		strictContext: true
+	},
 	m2: {
 		singular: "square meter",
 		plural: "square meters"
@@ -181,6 +225,68 @@ var UNIT_SPECS = {
 	"m²": {
 		singular: "square meter",
 		plural: "square meters"
+	},
+	cm2: {
+		singular: "square centimeter",
+		plural: "square centimeters"
+	},
+	"cm²": {
+		singular: "square centimeter",
+		plural: "square centimeters"
+	},
+	mm2: {
+		singular: "square millimeter",
+		plural: "square millimeters"
+	},
+	"mm²": {
+		singular: "square millimeter",
+		plural: "square millimeters"
+	},
+	um: {
+		singular: "micrometer",
+		plural: "micrometers",
+		strictContext: true
+	},
+	"μm": {
+		singular: "micrometer",
+		plural: "micrometers"
+	},
+	"µm": {
+		singular: "micrometer",
+		plural: "micrometers"
+	},
+	mm: {
+		singular: "millimeter",
+		plural: "millimeters",
+		strictContext: true
+	},
+	cm: {
+		singular: "centimeter",
+		plural: "centimeters",
+		strictContext: true
+	},
+	km: {
+		singular: "kilometer",
+		plural: "kilometers",
+		strictContext: true
+	},
+	m: {
+		singular: "meter",
+		plural: "meters",
+		strictContext: true
+	},
+	hz: {
+		singular: "hertz",
+		plural: "hertz",
+		strictContext: true
+	},
+	khz: {
+		singular: "kilohertz",
+		plural: "kilohertz"
+	},
+	mhz: {
+		singular: "megahertz",
+		plural: "megahertz"
 	},
 	bpm: {
 		singular: "beat per minute",
@@ -192,11 +298,46 @@ var UNIT_SPECS = {
 	}
 };
 var UNIT_ALTERNATION = Object.keys(UNIT_SPECS).sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
-var UNIT_START_BOUNDARY = "(?<![A-Za-z0-9_μµ²])";
-var UNIT_END_BOUNDARY = "(?![A-Za-z0-9_μµ²])";
-var UNIT_CHAIN_RE = new RegExp(`(?:(\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:\\s+to\\s+\\d+(?:,\\d{3})*(?:\\.\\d+)?)?)\\s*)?${UNIT_START_BOUNDARY}(${UNIT_ALTERNATION})((?:\\/(?:${UNIT_ALTERNATION}))+)${UNIT_END_BOUNDARY}`, "gi");
+var UNIT_START_BOUNDARY = "(?<![A-Za-z0-9_μµ²³])";
+var UNIT_END_BOUNDARY = "(?![A-Za-z0-9_μµ²³])";
+var HYPHENATED_UNIT_MODIFIER_RE = new RegExp(`\\b(\\d+(?:,\\d{3})*(?:\\.\\d+)?)-(?:${UNIT_ALTERNATION})${UNIT_END_BOUNDARY}`, "gi");
+var UNIT_CHAIN_RE = new RegExp(`(?:(\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:\\s+to\\s+\\d+(?:,\\d{3})*(?:\\.\\d+)?)?)\\s*)?${UNIT_START_BOUNDARY}(${UNIT_ALTERNATION})((?:\\/(?:\\d+(?:\\.\\d+)?\\s*)?(?:${UNIT_ALTERNATION}))+)${UNIT_END_BOUNDARY}`, "gi");
 var NUMERIC_SINGLE_UNIT_RE = new RegExp(`\\b(\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:\\s+to\\s+\\d+(?:,\\d{3})*(?:\\.\\d+)?)?)\\s*(${UNIT_ALTERNATION})${UNIT_END_BOUNDARY}`, "gi");
 var STANDALONE_EXPLICIT_UNIT_RE = new RegExp(`${UNIT_START_BOUNDARY}(${Object.entries(UNIT_SPECS).filter(([, spec]) => !spec.strictContext).map(([k]) => escapeRegExp(k)).sort((a, b) => b.length - a.length).join("|")})${UNIT_END_BOUNDARY}`, "gi");
+var SUPERSCRIPT_DIGIT_MAP = {
+	"⁰": "0",
+	"¹": "1",
+	"²": "2",
+	"³": "3",
+	"⁴": "4",
+	"⁵": "5",
+	"⁶": "6",
+	"⁷": "7",
+	"⁸": "8",
+	"⁹": "9",
+	"⁻": "-"
+};
+function decodeSuperscriptDigits(raw) {
+	return raw.split("").map((ch) => SUPERSCRIPT_DIGIT_MAP[ch] ?? ch).join("");
+}
+function toSpokenOrdinal(n) {
+	const abs = Math.abs(Math.trunc(n));
+	const mod100 = abs % 100;
+	if (mod100 >= 11 && mod100 <= 13) return `${abs}th`;
+	switch (abs % 10) {
+		case 1: return `${abs}st`;
+		case 2: return `${abs}nd`;
+		case 3: return `${abs}rd`;
+		default: return `${abs}th`;
+	}
+}
+function speakExponent(base, expText) {
+	const cleaned = expText.trim();
+	const num = Number(cleaned);
+	if (!Number.isFinite(num)) return `${base} to the ${cleaned}`;
+	if (num < 0) return `${base} to the minus ${Math.abs(num)}`;
+	return `${base} to the ${toSpokenOrdinal(num)}`;
+}
 function escapeRegExp(str) {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -248,6 +389,7 @@ var CASE_SENSITIVE_LEXICON = {
 	PaCO2: "P a C O 2",
 	FiO2: "F i O 2",
 	HCO3: "bicarbonate",
+	BP: "blood pressure",
 	MAP: "mean arterial pressure",
 	CVP: "central venous pressure",
 	ICP: "intracranial pressure",
@@ -294,6 +436,7 @@ var CASE_SENSITIVE_LEXICON = {
 	BUN: "B U N",
 	AST: "A S T",
 	ALT: "A L T",
+	pH: "p H",
 	"Na+": "sodium",
 	"K+": "potassium",
 	"Ca2+": "calcium",
@@ -321,24 +464,30 @@ function normalizeClozeForSpeech(text, maskCloze) {
 	});
 	return text.replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, "$1");
 }
-function applyCustomPronunciationRules(text, rules) {
+function applyProtectedRules(text, entries, tokenPrefix) {
 	const protectedSegments = [];
-	if (rules.length === 0) return {
+	if (entries.length === 0) return {
 		text,
 		protectedSegments
 	};
-	const sorted = [...rules].sort((a, b) => b.pattern.length - a.pattern.length);
+	const sorted = [...entries].sort((a, b) => b.pattern.length - a.pattern.length);
 	let working = text;
 	for (const rule of sorted) {
+		if (!rule.pattern || !rule.spoken) continue;
 		const escaped = escapeRegExp(rule.pattern);
-		const hasWordStart = /^\w/.test(rule.pattern);
-		const hasWordEnd = /\w$/.test(rule.pattern);
-		const prefix = rule.wholeWord && hasWordStart ? "\\b" : "";
-		const suffix = rule.wholeWord && hasWordEnd ? "\\b" : "";
-		const flags = rule.matchCase ? "g" : "gi";
-		const re = new RegExp(`${prefix}${escaped}${suffix}`, flags);
+		const hasWordStart = /^[\p{L}\p{N}_]/u.test(rule.pattern);
+		const hasWordEnd = /[\p{L}\p{N}_]$/u.test(rule.pattern);
+		const prefix = rule.wholeWord && hasWordStart ? "(?<![\\p{L}\\p{N}_])" : "";
+		const suffix = rule.wholeWord && hasWordEnd ? "(?![\\p{L}\\p{N}_])" : "";
+		const flags = rule.matchCase ? "gu" : "giu";
+		let re;
+		try {
+			re = new RegExp(`${prefix}${escaped}${suffix}`, flags);
+		} catch {
+			continue;
+		}
 		working = working.replace(re, () => {
-			const placeholder = `\uE000CUSTOM_${protectedSegments.length}\uE001`;
+			const placeholder = `\uE000${tokenPrefix}_${protectedSegments.length}\uE001`;
 			protectedSegments.push({
 				token: placeholder,
 				value: rule.spoken
@@ -351,6 +500,22 @@ function applyCustomPronunciationRules(text, rules) {
 		protectedSegments
 	};
 }
+function toNormalizedCustomEntries(rules) {
+	return rules.filter((r) => r && r.pattern.trim().length > 0 && r.spoken.trim().length > 0).map((r) => ({
+		pattern: r.pattern.trim(),
+		spoken: r.spoken.trim(),
+		matchCase: r.matchCase,
+		wholeWord: r.wholeWord
+	}));
+}
+function toNormalizedBookEntries(abbreviations) {
+	return abbreviations.filter((a) => a && a.enabled !== false && typeof a.abbr === "string" && a.abbr.trim().length > 0 && typeof a.expansion === "string" && a.expansion.trim().length > 0).map((a) => ({
+		pattern: a.abbr.trim(),
+		spoken: a.expansion.trim(),
+		matchCase: a.matchCase,
+		wholeWord: a.wholeWord
+	}));
+}
 function restoreProtectedSegments(text, protectedSegments) {
 	if (protectedSegments.length === 0) return text;
 	let working = text;
@@ -361,20 +526,47 @@ function restoreProtectedSegments(text, protectedSegments) {
 	return working;
 }
 /**
-* Normalizes clinical text into natural spoken prose using Vade's 3-tier
-* deterministic pipeline (user custom rules -> structural grammar -> built-in lexicon).
+* Normalizes clinical text into natural spoken prose using Vade's 4-tier
+* deterministic pipeline (user custom rules -> book abbreviations -> structural grammar -> built-in lexicon).
 */
 function normalizeClinicalTextForSpeech(rawText, options = {}) {
 	if (!rawText) return "";
-	const { expandClinicalNotation = true, customRules = [], maskCloze = false } = options;
+	const { expandClinicalNotation = true, customRules = [], bookAbbreviations = [], maskCloze = false } = options;
 	let text = normalizeClozeForSpeech(rawText, maskCloze).replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
 	if (!text) return "";
-	const customApplied = applyCustomPronunciationRules(text, customRules);
+	const customApplied = applyProtectedRules(text, toNormalizedCustomEntries(customRules), "CUSTOM");
 	text = customApplied.text;
-	if (!expandClinicalNotation) return restoreProtectedSegments(text, customApplied.protectedSegments).replace(/\s+/g, " ").trim();
-	text = text.replace(/\bPaO2\s*\/\s*FiO2\b/gi, "P a O 2 to F i O 2 ratio");
+	const bookApplied = applyProtectedRules(text, toNormalizedBookEntries(bookAbbreviations), "BOOK");
+	text = bookApplied.text;
+	if (!expandClinicalNotation) {
+		text = restoreProtectedSegments(text, bookApplied.protectedSegments);
+		text = restoreProtectedSegments(text, customApplied.protectedSegments);
+		return text.replace(/\s+/g, " ").trim();
+	}
+	text = text.replace(/\bPaO2\s*\/\s*FiO2\b/gi, "P a O 2 to F i O 2 ratio").replace(/\bV\s*\/\s*Q\b/g, "ventilation-perfusion").replace(/\band\/or\b/gi, "and or");
 	text = text.replace(/\bNa\+(?=\s|$|[,.;:)/\]])/g, "sodium").replace(/\bK\+(?=\s|$|[,.;:)/\]])/g, "potassium").replace(/\bCa2\+(?=\s|$|[,.;:)/\]])/g, "calcium").replace(/\bMg2\+(?=\s|$|[,.;:)/\]])/g, "magnesium").replace(/\bCl-(?=\s|$|[,.;:)/\]])/g, "chloride").replace(/\bHCO3-?(?=\s|$|[,.;:)/\]])/gi, "bicarbonate");
-	text = text.replace(/(\d+(?:\.\d+)?)\s*°\s*C\b/gi, "$1 degrees Celsius").replace(/(\d+(?:\.\d+)?)\s*°\s*F\b/gi, "$1 degrees Fahrenheit").replace(/(>=|≥)\s*/g, "greater than or equal to ").replace(/(<=|≤)\s*/g, "less than or equal to ").replace(/±/g, " plus or minus ").replace(/[≈~](?=\s*\d)/g, "approximately ").replace(/\s*(?:→|->)\s*/g, " to ").replace(/(\d+(?:\.\d+)?)\s*%/g, "$1 percent");
+	text = text.replace(new RegExp("(?<![/\\d])(\\d{2,3})\\s*\\/\\s*(\\d{2,3})\\s*(?:mm\\s*hg)\\b", "gi"), "$1 over $2 millimeters of mercury");
+	text = text.replace(new RegExp("(?<![/\\d.])(\\d{2,3})\\/(\\d{2,3})(?![/\\d.])", "g"), (match, sStr, dStr, offset, full) => {
+		const sys = Number(sStr);
+		const dia = Number(dStr);
+		const before = full.slice(Math.max(0, offset - 32), offset);
+		if (/\b(?:bp|blood\s+pressure|sbp\/dbp|arterial\s+pressure|cuff|target|reading|\uE000(?:CUSTOM|BOOK)_\d+\uE001)\s*(?:of|is|was|:|=|<|>|<=|>=)?\s*$/i.test(before) || sys >= 60 && sys <= 280 && dia >= 25 && dia <= 180 && sys > dia) return `${sStr} over ${dStr}`;
+		return match;
+	});
+	text = text.replace(/(\d+(?:\.\d+)?)\s*°\s*C\b/gi, "$1 degrees Celsius").replace(/(\d+(?:\.\d+)?)\s*°\s*F\b/gi, "$1 degrees Fahrenheit").replace(/(>=|≥)\s*/g, "greater than or equal to ").replace(/(<=|≤)\s*/g, "less than or equal to ").replace(/(?:!=|≠)\s*/g, "not equal to ").replace(/\s*(?:→|->)\s*/g, " to ").replace(/>\s*(?=[-\d.]|[A-Za-z\uE000])/g, "greater than ").replace(/<\s*(?=[-\d.]|[A-Za-z\uE000])/g, "less than ").replace(new RegExp("(?<=\\s|\\w|\\uE001)=(?=\\s|[-\\d.])", "g"), " equals ").replace(/±/g, " plus or minus ").replace(/[≈~](?=\s*\d)/g, "approximately ").replace(/↑\s*/g, "increased ").replace(/↓\s*/g, "decreased ");
+	text = text.replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:×|\*|[xX](?=\s+10(?:\^|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻])))\s*/g, "$1 times ").replace(/\b(10)\s*(?:\^\s*\(?(-?\d+)\)?|([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+))\s*\/\s*(mm3|mm³|cm3|cm³|uL|μL|µL|mL|dL|L)\b/gi, (_m, base, caretExp, supExp, unitStr) => {
+		const expVal = caretExp ? String(caretExp) : decodeSuperscriptDigits(String(supExp));
+		const numExp = Number(expVal);
+		const spokenExp = Number.isFinite(numExp) && numExp < 0 ? `${base} to the minus ${Math.abs(numExp)}` : `${base} to the ${expVal}`;
+		const unitSpec = lookupUnit(unitStr);
+		return unitSpec ? `${spokenExp} per ${unitSpec.singular}` : `${spokenExp} per ${unitStr}`;
+	}).replace(/(\d+(?:\.\d+)?)\s*\^\s*\(?(-?\d+)\)?/g, (_m, base, exp) => speakExponent(base, exp)).replace(/(\b10)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/g, (_m, base, sup) => speakExponent(base, decodeSuperscriptDigits(sup))).replace(/×/g, " times ");
+	text = text.replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*%\s*[–—-]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*%/g, "$1 percent to $2 percent").replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*%/g, "$1 percent");
+	text = text.replace(HYPHENATED_UNIT_MODIFIER_RE, (match, qty) => {
+		const spec = lookupUnit(match.slice(qty.length + 1));
+		if (!spec) return match;
+		return `${qty} ${spec.singular}`;
+	});
 	text = text.replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*[–—-]\s*(\d+(?:,\d{3})*(?:\.\d+)?)/g, "$1 to $2");
 	text = text.replace(/\b(\d+(?:,\d{3})*):(\d+(?:,\d{3})*):(\d+(?:,\d{3})*)\b/g, "$1 to $2 to $3");
 	text = text.replace(/\b1:(\d{1,3}(?:,\d{3})+|\d{3,}|100)\b/g, (_m, denom) => `1 in ${denom}`);
@@ -390,7 +582,16 @@ function normalizeClinicalTextForSpeech(rawText, options = {}) {
 	text = text.replace(UNIT_CHAIN_RE, (_m, qty, head, tail) => {
 		const headSpec = lookupUnit(head);
 		if (!headSpec) return _m;
-		const spokenChain = `${isSingularQuantity(qty) ? headSpec.singular : headSpec.plural} per ${tail.slice(1).split("/").map((part) => lookupUnit(part)?.singular ?? part).join(" per ")}`;
+		const spokenChain = `${isSingularQuantity(qty) ? headSpec.singular : headSpec.plural} per ${tail.slice(1).split("/").map((part) => {
+			const numPrefixMatch = part.match(/^(\d+(?:\.\d+)?)\s*(.+)$/);
+			if (numPrefixMatch) {
+				const factor = numPrefixMatch[1];
+				const unitSpec = lookupUnit(numPrefixMatch[2]);
+				if (unitSpec) return `${factor} ${isSingularQuantity(factor) ? unitSpec.singular : unitSpec.plural}`;
+				return part;
+			}
+			return lookupUnit(part)?.singular ?? part;
+		}).join(" per ")}`;
 		return qty ? `${qty.trim()} ${spokenChain}` : spokenChain;
 	});
 	text = text.replace(NUMERIC_SINGLE_UNIT_RE, (_m, qty, unit) => {
@@ -404,6 +605,8 @@ function normalizeClinicalTextForSpeech(rawText, options = {}) {
 		return spec ? spec.plural : m;
 	});
 	text = text.replace(/(\d+(?:\.\d+)?(?:\s+to\s+\d+(?:\.\d+)?)?)\s*cm\s+H2O\b/gi, "$1 centimeters of water");
+	text = text.replace(/α(?=-)/g, "alpha").replace(/α(?=\d|\s|$|[,.;:)/\]])/g, "alpha ").replace(/β(?=-)/g, "beta").replace(/β(?=\d|\s|$|[,.;:)/\]])/g, "beta ").replace(/γ(?=-)/g, "gamma").replace(/γ(?=\d|\s|$|[,.;:)/\]])/g, "gamma ").replace(/[δΔ](?=-)/g, "delta").replace(/[δΔ](?=\d|\s|[A-Za-z]|$|[,.;:)/\]])/g, "delta ").replace(/ε(?=-)/g, "epsilon").replace(/ε(?=\d|\s|$|[,.;:)/\]])/g, "epsilon ").replace(/κ(?=-)/g, "kappa").replace(/κ(?=\d|\s|$|[,.;:)/\]])/g, "kappa ").replace(/λ(?=-)/g, "lambda").replace(/λ(?=\d|\s|$|[,.;:)/\]])/g, "lambda ").replace(/σ(?=-)/g, "sigma").replace(/σ(?=\d|\s|$|[,.;:)/\]])/g, "sigma ").replace(/ω(?=-)/g, "omega").replace(/ω(?=\d|\s|$|[,.;:)/\]])/g, "omega ").replace(/[μµ](?=-)/g, "mu").replace(/[μµ](?=\d|\s|$|[,.;:)/\]])/g, "mu ");
+	text = text.replace(/\bFigs?\.\s*(?=\d)/gi, (m) => /^figs/i.test(m) ? "Figures " : "Figure ").replace(/\be\.g\.(?=\s|$|[,;])/gi, "for example").replace(/\bi\.e\.(?=\s|$|[,;])/gi, "that is").replace(/\bb\.i\.d\.(?=\s|$|[,.;:)/\]])/gi, "twice daily").replace(/\bt\.i\.d\.(?=\s|$|[,.;:)/\]])/gi, "three times daily").replace(/\bq\.i\.d\.(?=\s|$|[,.;:)/\]])/gi, "four times daily").replace(/\bq\.d\.(?=\s|$|[,.;:)/\]])/gi, "once daily").replace(/\bp\.r\.n\.(?=\s|$|[,.;:)/\]])/gi, "as needed").replace(/\bDr\.\s+(?=[A-Z])/g, "Doctor ").replace(/\bvs\.(?=\s|$)/gi, "versus");
 	text = text.replace(/\bIV\b/g, (match, offset, full) => {
 		const before = full.slice(Math.max(0, offset - 28), offset);
 		if (ROMAN_NUMERAL_HEAD_NOUN_RE.test(before)) return "four";
@@ -418,12 +621,84 @@ function normalizeClinicalTextForSpeech(rawText, options = {}) {
 	text = text.replace(DEVICE_CONSONANT_ACRONYM_RE, (abbr) => {
 		return abbr.split("").join(" ");
 	});
+	text = restoreProtectedSegments(text, bookApplied.protectedSegments);
 	text = restoreProtectedSegments(text, customApplied.protectedSegments);
 	return text.replace(/\s+([,.;:!?])/g, "$1").replace(/\s+/g, " ").trim();
 }
 var SENTENCE_TERMINATOR_RE = /[.!?]["')\]]*$/;
 var MAX_WORDS_PER_TTS_CHUNK = 28;
 var MAX_CHARS_PER_TTS_CHUNK = 240;
+var NON_TERMINAL_DOT_ABBR_SET = /* @__PURE__ */ new Set([
+	"fig",
+	"figs",
+	"tab",
+	"table",
+	"eq",
+	"eqs",
+	"ref",
+	"refs",
+	"dr",
+	"mr",
+	"mrs",
+	"ms",
+	"prof",
+	"st",
+	"vs",
+	"approx",
+	"ca",
+	"est",
+	"no",
+	"nos",
+	"vol",
+	"ch",
+	"chap",
+	"sec",
+	"sect",
+	"p",
+	"pp",
+	"inc",
+	"ltd",
+	"co",
+	"e.g",
+	"i.e",
+	"q.d",
+	"b.i.d",
+	"t.i.d",
+	"q.i.d",
+	"q.h.s",
+	"q.a.m",
+	"q.p.m",
+	"q.o.d",
+	"p.r.n",
+	"p.o",
+	"i.v",
+	"i.m",
+	"s.c",
+	"u.s",
+	"u.k"
+]);
+/**
+* Determines whether a token ending in `.`, `!`, or `?` genuinely ends a sentence
+* (ignoring clinical/editorial dotted abbreviations like `Fig. 3.2`, `b.i.d.`, `e.g.`, `Dr.`, `et al.`).
+*/
+function isSentenceTerminalToken(tokenText, prevTokenText, nextTokenText) {
+	const trimmed = tokenText.trim();
+	if (!SENTENCE_TERMINATOR_RE.test(trimmed)) return false;
+	const withoutClose = trimmed.replace(/["')\]]+$/, "");
+	if (/[!?]$/.test(withoutClose)) return true;
+	if (!withoutClose.endsWith(".")) return false;
+	const withoutDot = withoutClose.slice(0, -1).replace(/^["'(\[]+/, "");
+	if (!withoutDot) return false;
+	const lowerCore = withoutDot.toLowerCase();
+	if (NON_TERMINAL_DOT_ABBR_SET.has(lowerCore)) return false;
+	if (lowerCore === "al" && prevTokenText && /^et$/i.test(prevTokenText.trim())) {
+		if (nextTokenText && /^[a-z0-9(\[]/.test(nextTokenText.trim())) return false;
+		return true;
+	}
+	if (/^(?:[a-z]\.){1,}[a-z]$/i.test(withoutDot)) return false;
+	if (/^[A-Z]$/.test(withoutDot) && nextTokenText && /^[A-Z]/.test(nextTokenText.trim())) return false;
+	return true;
+}
 function estimateNumberSpokenChars(numStr) {
 	const hasDecimal = numStr.includes(".");
 	const cleanDigits = numStr.replace(/[.,]/g, "");
@@ -448,9 +723,10 @@ function normalizeTokenWithContext(tokenText, prevTokenText, options) {
 function computeChunkWordWeights(bucket, options) {
 	return bucket.map((b, idx) => {
 		const prevText = idx > 0 ? bucket[idx - 1].text : "";
+		const nextText = idx + 1 < bucket.length ? bucket[idx + 1].text : void 0;
 		const normalizedWord = normalizeTokenWithContext(b.text, prevText, options);
 		const durationText = normalizedWord.replace(/\d+(?:,\d{3})*(?:\.\d+)?/g, (numStr) => "x".repeat(estimateNumberSpokenChars(numStr)));
-		const punctBonus = SENTENCE_TERMINATOR_RE.test(b.text) ? 5 : /[,;:—–]$/.test(b.text) ? 2.5 : 0;
+		const punctBonus = isSentenceTerminalToken(b.text, prevText, nextText) ? 5 : /[,;:—–]$/.test(b.text) ? 2.5 : 0;
 		return {
 			wordIndex: b.wordIndex,
 			weight: Math.max(1, durationText.length + punctBonus),
@@ -500,9 +776,11 @@ function buildPageSpeechChunks(pageNumber, tokens, options = {}, startFromWordIn
 	};
 	for (let i = 0; i < bodyEntries.length; i++) {
 		const entry = bodyEntries[i];
+		const prevEntry = i > 0 ? bodyEntries[i - 1] : void 0;
+		const nextEntry = i + 1 < bodyEntries.length ? bodyEntries[i + 1] : void 0;
 		bucket.push(entry);
 		bucketChars += entry.text.length + 1;
-		const hitSentenceEnd = SENTENCE_TERMINATOR_RE.test(entry.text);
+		const hitSentenceEnd = isSentenceTerminalToken(entry.text, prevEntry?.text, nextEntry?.text);
 		const isSoftBreak = (bucket.length >= MAX_WORDS_PER_TTS_CHUNK || bucketChars >= MAX_CHARS_PER_TTS_CHUNK) && (/[,;:—–]$/.test(entry.text) || bucket.length >= 38);
 		if (hitSentenceEnd || isSoftBreak || bucketChars >= 300) flushBucket();
 	}
@@ -681,15 +959,6 @@ async function subscribeNativeTtsEvents(handlers) {
 	};
 }
 // src/lib/hybridSpeechEngine.ts
-/**
-* On-Device Smart Medical Speech Engine.
-*
-* Coordinates:
-* - Native Android TextToSpeech (engine selection, installed device voices, pitch, speed, locale fallback)
-* - Web / PWA SpeechSynthesis (installed system voices, pitch, speed, locale fallback)
-* - Word-by-word progress emission for synced Word Glow highlighting
-* - OS Lock-Screen & Bluetooth MediaSession + Android foreground mediaPlayback lifecycle
-*/
 function formatAndroidVoiceDisplayLabel(name, languageLabel, locale) {
 	const cleanLoc = locale || languageLabel || "";
 	const suffix = cleanLoc ? ` (${cleanLoc})` : "";
@@ -917,6 +1186,7 @@ function updateBrowserMediaSession(meta, playbackState, handlers) {
 function startHybridSpeechSession(params) {
 	stopAllActiveVadeSpeech();
 	let currentPrefs = params.prefs;
+	let currentBookAbbreviations = params.bookAbbreviations ?? [];
 	let currentMedia = params.mediaContext ?? {
 		title: "Vade Clinical Reader",
 		subtitle: "Read Aloud"
@@ -1022,7 +1292,8 @@ function startHybridSpeechSession(params) {
 	const playDeviceVoiceChunk = (chunk, sessionRunToken) => {
 		const textToSpeak = normalizeClinicalTextForSpeech(chunk.displayText, {
 			expandClinicalNotation: currentPrefs.expandClinicalNotation,
-			customRules: currentPrefs.customPronunciations
+			customRules: currentPrefs.customPronunciations,
+			bookAbbreviations: currentBookAbbreviations
 		}) || chunk.spokenText;
 		const baseDurationAtCurrentRate = estimateUtteranceDurationMs(textToSpeak, currentPrefs.rate, 1);
 		const estDurationMs = estimateUtteranceDurationMs(textToSpeak, currentPrefs.rate, observedDeviceRateScale);
@@ -1254,13 +1525,15 @@ function startHybridSpeechSession(params) {
 			pendingSliceWordIdx = null;
 			const slicedOrBase = sliceFromWord !== null ? sliceSpeechChunkFromWord(baseChunk, sliceFromWord, {
 				expandClinicalNotation: currentPrefs.expandClinicalNotation,
-				customRules: currentPrefs.customPronunciations
+				customRules: currentPrefs.customPronunciations,
+				bookAbbreviations: currentBookAbbreviations
 			}) ?? baseChunk : baseChunk;
 			const effectiveChunk = notationDirty && slicedOrBase.displayText ? {
 				...slicedOrBase,
 				spokenText: normalizeClinicalTextForSpeech(slicedOrBase.displayText, {
 					expandClinicalNotation: currentPrefs.expandClinicalNotation,
-					customRules: currentPrefs.customPronunciations
+					customRules: currentPrefs.customPronunciations,
+					bookAbbreviations: currentBookAbbreviations
 				}) || slicedOrBase.spokenText
 			} : slicedOrBase;
 			const runToken = { cancelled: false };
@@ -1343,15 +1616,17 @@ function startHybridSpeechSession(params) {
 		runChunkLoop();
 		return true;
 	};
-	const updatePreferences = (nextPrefs) => {
+	const updatePreferences = (nextPrefs, nextBookAbbreviations) => {
 		const prevPrefs = currentPrefs;
+		const resolvedBookAbbrs = nextBookAbbreviations ?? currentBookAbbreviations;
 		const rateChanged = Math.abs(nextPrefs.rate - prevPrefs.rate) > .001;
 		const pitchChanged = Math.abs(nextPrefs.pitch - prevPrefs.pitch) > .001;
 		const voiceChanged = nextPrefs.voiceId !== prevPrefs.voiceId;
 		const engineChanged = nextPrefs.androidEnginePackage !== prevPrefs.androidEnginePackage;
-		const notationChanged = nextPrefs.expandClinicalNotation !== prevPrefs.expandClinicalNotation || JSON.stringify(nextPrefs.customPronunciations) !== JSON.stringify(prevPrefs.customPronunciations);
+		const notationChanged = nextPrefs.expandClinicalNotation !== prevPrefs.expandClinicalNotation || JSON.stringify(nextPrefs.customPronunciations) !== JSON.stringify(prevPrefs.customPronunciations) || nextBookAbbreviations !== void 0 && JSON.stringify(resolvedBookAbbrs) !== JSON.stringify(currentBookAbbreviations);
 		if (notationChanged) notationDirty = true;
 		currentPrefs = nextPrefs;
+		if (nextBookAbbreviations !== void 0) currentBookAbbreviations = nextBookAbbreviations;
 		if (!destroyed && !paused && (rateChanged || pitchChanged || voiceChanged || engineChanged || notationChanged)) {
 			const resumeWord = lastWordIdx ?? chunks[currentIdx]?.startWordIndex ?? null;
 			cleanupCurrentPlayback();
@@ -1385,9 +1660,18 @@ function splitTextIntoSpeechSegments(rawText, maxChars = MAX_PASSAGE_SEGMENT_CHA
 	if (!cleaned) return [];
 	const paragraphLines = cleaned.split("\n").map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
 	const sentenceUnits = [];
-	for (const line of paragraphLines) for (const piece of line.split(new RegExp("(?<=[.!?])\\s+", ""))) {
-		const trimmed = piece.trim();
-		if (trimmed) sentenceUnits.push(trimmed);
+	for (const line of paragraphLines) {
+		const tokens = line.split(/\s+/).filter(Boolean);
+		let currentSentence = [];
+		for (let i = 0; i < tokens.length; i++) {
+			const tok = tokens[i];
+			currentSentence.push(tok);
+			if (isSentenceTerminalToken(tok, i > 0 ? tokens[i - 1] : void 0, i + 1 < tokens.length ? tokens[i + 1] : void 0)) {
+				sentenceUnits.push(currentSentence.join(" "));
+				currentSentence = [];
+			}
+		}
+		if (currentSentence.length > 0) sentenceUnits.push(currentSentence.join(" "));
 	}
 	const out = [];
 	for (const unit of sentenceUnits) {
@@ -1436,6 +1720,7 @@ function speakClinicalPassage(params) {
 		const spoken = normalizeClinicalTextForSpeech(raw, {
 			expandClinicalNotation: params.prefs.expandClinicalNotation,
 			customRules: params.prefs.customPronunciations,
+			bookAbbreviations: params.bookAbbreviations,
 			maskCloze: params.maskCloze
 		});
 		if (!spoken) continue;
@@ -1468,6 +1753,7 @@ function speakClinicalPassage(params) {
 	return startHybridSpeechSession({
 		chunks,
 		prefs: params.prefs,
+		bookAbbreviations: params.bookAbbreviations,
 		mediaContext: params.mediaContext,
 		callbacks: {
 			onStatusChange: params.onStatusChange,

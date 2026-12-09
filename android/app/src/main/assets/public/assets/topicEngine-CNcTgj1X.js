@@ -817,13 +817,18 @@ function resolveScopedBooks(books, options) {
 	}
 	return sortRecency(books);
 }
-function matchesTopicQuery(bookTitleLower, topic, queryTokens) {
+function matchesTopicQuery(bookTitleLower, bookSubjectsLower, topic, queryTokens) {
 	if (queryTokens.length === 0) return true;
 	const haystack = [
 		topic.title,
 		topic.chapterTitle ?? "",
+		topic.subject ?? "",
+		topic.summary ?? "",
+		topic.keyConcepts?.join(" ") ?? "",
+		topic.subSections?.map((s) => s.title).join(" ") ?? "",
 		topic.contextBreadcrumb?.join(" ") ?? "",
-		bookTitleLower
+		bookTitleLower,
+		bookSubjectsLower
 	].join(" ").toLowerCase();
 	return queryTokens.every((tok) => haystack.includes(tok));
 }
@@ -849,10 +854,11 @@ function buildExploreTopicFeed(books, options) {
 	for (const book of targetBooks) {
 		const bookBucket = [];
 		const bookTitleLower = book.title.toLowerCase();
+		const bookSubjectsLower = (book.subjects ?? []).join(" ").toLowerCase();
 		for (const topic of book.topics) {
 			if (topic.excluded) continue;
 			totalActiveTopics += 1;
-			if (!matchesTopicQuery(bookTitleLower, topic, queryTokens)) continue;
+			if (!matchesTopicQuery(bookTitleLower, bookSubjectsLower, topic, queryTokens)) continue;
 			const span = Math.max(1, topic.pageCount || topic.endPage - topic.startPage + 1);
 			const isCompleted = topic.status === "completed";
 			const progressPct = isCompleted ? 100 : 0;
@@ -916,12 +922,13 @@ function pickBalancedRandomTopics(books, options) {
 	let totalMatchingPool = 0;
 	targetBooks.forEach((book, bookIdx) => {
 		const bookTitleLower = book.title.toLowerCase();
+		const bookSubjectsLower = (book.subjects ?? []).join(" ").toLowerCase();
 		const freshUnread = [];
 		const freshOther = [];
 		const fallbackItems = [];
 		for (const topic of book.topics) {
 			if (topic.excluded) continue;
-			if (!matchesTopicQuery(bookTitleLower, topic, queryTokens)) continue;
+			if (!matchesTopicQuery(bookTitleLower, bookSubjectsLower, topic, queryTokens)) continue;
 			const isCompleted = topic.status === "completed";
 			const derivedStatus = isCompleted ? "completed" : "unread";
 			if (statusFilter !== "all" && derivedStatus !== statusFilter) continue;

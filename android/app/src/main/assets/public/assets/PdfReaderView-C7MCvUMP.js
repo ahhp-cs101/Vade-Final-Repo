@@ -1,23 +1,23 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfAnnotationWriter-PhFkJQGV.js","assets/pdf-lib-vendor-p3bLnZtP.js","assets/rolldown-runtime-nwr4M8im.js","assets/annotationGeometry-awbS-uSb.js","assets/pdfCoordinateTransform-Bvs0MCFC.js"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { A as RefreshCw, At as Check, B as Minus, C as Search, D as ScanLine, Dt as ChevronRight, Et as ChevronUp, G as LockOpen, H as MessageSquarePlus, Ht as ArrowLeftRight, I as PenTool, K as LoaderCircle, L as Pause, M as Plus, Mt as BookmarkPlus, N as Play, O as RotateCw, Ot as ChevronLeft, P as Pill, Pt as BookOpen, Q as Highlighter, R as MousePointerClick, Rt as AudioLines, St as CircleCheck, T as Scan, Tt as ChevronsLeft, U as Maximize2, V as Minimize2, Vt as ArrowLeft, W as Lock, X as Layers, Y as Library, _ as StickyNote, _t as Contrast, a as Volume2, b as SkipForward, bt as Circle, c as Underline, ct as FileDown, d as Trash2, dt as Eraser, et as Hand, f as TextAlignStart, g as SunMedium, gt as Copy, h as Sun, ht as Crop, j as Redo2, jt as Bookmark, k as RotateCcw, l as Type, lt as Eye, m as Table2, n as ZoomIn, nt as Gauge, ot as FileText, p as TextAlignJustify, q as List, r as X, s as Undo2, st as FilePlus2, t as ZoomOut, tt as GripHorizontal, u as TriangleAlert, ut as EyeOff, v as Square, w as SearchCheck, wt as ChevronsRight, y as SlidersHorizontal, yt as Columns2, z as Moon, zt as ArrowUpDown } from "./ui-vendor-_HhSxmPp.js";
-import { F as PROSE_IME_PROPS, H as getEinkHighlightStyle, I as useKeyboardViewport, L as sharedPdfDocumentPool, R as useBackHandler, S as __vitePreload, U as mapHardwareKeyToPageAction, V as getDefaultReaderPaperMode, d as addOrUpdateBookmark, f as applyBookmarksToBook, g as canvasToWebpBlob, m as removeBookmark, n as extractClinicalLookupKeywords, p as findBookmarkForPage, t as buildCrossTextbookLookup, u as BOOKMARK_CATEGORY_META, z as evaluateEinkTapZone } from "./index-BJfFmuLk.js";
-import { C as popJumpHistory, E as resolveNamedAction, S as pdfTopYToFraction, T as pushJumpHistory, _ as computeFocalScrollPosition, b as formatZoomPercent, c as readPageInternalLinks, d as extractTextForPositionedRects, f as matchSelectedTextToPdfRects, g as clampPdfZoom, i as openPdfDocumentFromSafUri, l as renderPdfPageRegionDataUrl, m as classifyPageMarginChromeLines, n as findHeadingYFraction, o as persistPassivePageIndex, p as segmentRunsWithAnnotations, r as openPdfDocumentFromBlob, s as readEmbeddedPdfAnnotations, t as extractPdfPageReflowContent, u as extractReflowPageWordTokens, v as computePinchZoom, w as projectPdfLinkRectToViewport, x as stepPdfZoom, y as computeSafeCanvasDpr } from "./pdfReaderEngine-d9x0hjMg.js";
+import { $ as Highlighter, A as RotateCcw, At as ChevronLeft, B as Moon, Bt as AudioLines, Dt as ChevronsLeft, E as Scan, Et as ChevronsRight, F as Pill, G as Lock, H as Minimize2, It as BookOpen, J as List, K as LockOpen, L as PenTool, M as Redo2, Mt as Check, N as Plus, Nt as Bookmark, O as ScanLine, Ot as ChevronUp, P as Play, Pt as BookmarkPlus, R as Pause, St as Circle, T as SearchCheck, U as MessageSquarePlus, Ut as ArrowLeft, V as Minus, Vt as ArrowUpDown, W as Maximize2, Wt as ArrowLeftRight, X as Library, Z as Layers, _ as StickyNote, _t as Crop, a as Volume2, b as SlidersHorizontal, c as Underline, ct as FilePlus2, d as Trash2, dt as Eye, f as TextAlignStart, ft as EyeOff, g as SunMedium, h as Sun, j as RefreshCw, k as RotateCw, kt as ChevronRight, l as Type, lt as FileDown, m as Table2, n as ZoomIn, nt as GripHorizontal, p as TextAlignJustify, pt as Eraser, q as LoaderCircle, r as X, rt as Gauge, s as Undo2, st as FileText, t as ZoomOut, tt as Hand, u as TriangleAlert, v as Square, vt as Copy, w as Search, wt as CircleCheck, x as SkipForward, xt as Columns2, yt as Contrast, z as MousePointerClick } from "./ui-vendor-BIg7IpWZ.js";
+import { F as PROSE_IME_PROPS, H as getEinkHighlightStyle, I as useKeyboardViewport, L as sharedPdfDocumentPool, R as useBackHandler, S as __vitePreload, U as mapHardwareKeyToPageAction, V as getDefaultReaderPaperMode, d as addOrUpdateBookmark, f as applyBookmarksToBook, g as canvasToWebpBlob, m as removeBookmark, n as extractClinicalLookupKeywords, p as findBookmarkForPage, t as buildCrossTextbookLookup, u as BOOKMARK_CATEGORY_META, z as evaluateEinkTapZone } from "./index-CwUbf9yT.js";
+import { C as pdfTopYToFraction, D as resolveNamedAction, E as pushJumpHistory, S as classifyPageMarginChromeLines, T as projectPdfLinkRectToViewport, _ as stepPdfZoom, a as openPdfDocumentFromSafUri, b as matchSelectedTextToPdfRects, c as readEmbeddedPdfAnnotations, f as clampPdfZoom, g as formatZoomPercent, h as computeSafeCanvasDpr, i as openPdfDocumentFromBlob, l as readPageInternalLinks, m as computePinchZoom, n as extractPdfPageReflowContent, p as computeFocalScrollPosition, r as findHeadingYFraction, s as persistPassivePageIndex, u as renderPdfPageRegionDataUrl, v as extractReflowPageWordTokens, w as popJumpHistory, x as segmentRunsWithAnnotations, y as extractTextForPositionedRects } from "./pdfReaderEngine-BddMNJ8I.js";
 import { C as getPdfBlob, F as savePageTextEntries, L as savePdfBlob, M as saveCardImageBlob, S as getIndexedPagesForBook } from "./vadeStorage-x_e7qZ09.js";
 import { a as isNativeAndroid, b as setReaderOrientation, p as readFullPdfBytesFromNativeSaf, v as setNativePdfReaderActive, w as writePdfBytesInPlaceToNativeSaf, y as setNativeSystemBarsVisible } from "./nativeSafBridge-yTDSVMwr.js";
 import { t as copyTextWithFallback } from "./clipboard-ZbRLLtnZ.js";
-import { c as findTopicForPage, d as hasTopicReadingActivity, o as computeBookProgress, s as computeTopicProgress } from "./topicEngine-BJ-TaYnp.js";
+import { c as findTopicForPage, d as hasTopicReadingActivity, o as computeBookProgress, s as computeTopicProgress } from "./topicEngine-CNcTgj1X.js";
 import { a as extractCanonicalPositionedTextItems, l as rawPdfTextItemToCanonicalBox } from "./pdfCoordinateTransform-Bvs0MCFC.js";
 import { a as shouldAcceptAnnotationPointer, i as normalizeHighlightRects, n as computePressureStrokeWidth, o as simplifyInkStroke, r as inkStrokeToSvgPath, t as computeInkStrokeBounds } from "./annotationGeometry-awbS-uSb.js";
 import { a as matchesPageTextQuery, i as detectReferenceOrIndexPage, s as normalizeSearchQuery, t as buildCleanIndexedPageTextFromSpans, u as sharedPageTextLruCache } from "./searchIndexEngine-Trvq3N8d.js";
 import { i as registerPlugin, t as Capacitor } from "./dist-BsfMueFZ.js";
-import { n as applyMarkdownSnippetToValue, t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-DUCE2HRf.js";
+import { n as applyMarkdownSnippetToValue, t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-DQxmUBq3.js";
 import { t as MarkdownRichText } from "./MarkdownRichText-0t0CgzPV.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 import { _ as resolveReadableWordRange, a as computePacerChunkDwellMs, b as splitTextIntoWordTokens, c as findLastReadableChunkStartIndex, d as findNextSentenceStartWordIndex, f as getPdfBionicThemeSpec, g as loadWordPacerConfig, h as loadBionicConfig, i as computeBionicSplit, l as findLastSentenceStartWordIndex, n as buildPdfBionicSvgRectPath, o as computePdfWordsBionicGeometry, p as getWordGlowThemeSpec, r as clampPacerWpm, s as findFirstReadableWordIndex, t as BIONIC_STRENGTH_LABELS, u as findNextReadableWordIndex, v as saveBionicConfig, y as saveWordPacerConfig } from "./bionicReading-BHPj6982.js";
 import { c as clampSpeechRate, l as formatSpeechRate, n as MAX_SPEECH_RATE, p as saveSpeechPreferences, r as MIN_SPEECH_RATE, s as adjustSpeechRate, t as FINE_SPEECH_RATE_PRESETS, u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
-import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, i as startHybridSpeechSession, n as openAndroidTtsSettings, r as speakClinicalPassage, s as buildPageSpeechChunks } from "./hybridSpeechEngine-C7Mn0GXP.js";
+import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, i as startHybridSpeechSession, n as openAndroidTtsSettings, r as speakClinicalPassage, s as buildPageSpeechChunks } from "./hybridSpeechEngine-Dxi7hdYA.js";
 // src/lib/topicBreaks.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 /**
@@ -11350,7 +11350,7 @@ var ReaderWordPacerDock = ({ config, paperMode, isPlaying, chromeVisible, active
 	});
 };
 // src/components/reader/ReaderSpeechRuleModal.tsx
-var ReaderSpeechRuleModal = ({ open, initialPattern, speechPrefs, onSaveRule, onDeleteRule, onClose }) => {
+var ReaderSpeechRuleModal = ({ open, initialPattern, speechPrefs, bookTitle, bookAbbreviations, bookAbbreviationCount = 0, onOpenBookAbbreviations, onSaveRule, onDeleteRule, onClose }) => {
 	const modalRef = (0, import_react.useRef)(null);
 	const patternInputRef = (0, import_react.useRef)(null);
 	const spokenInputRef = (0, import_react.useRef)(null);
@@ -11429,7 +11429,8 @@ var ReaderSpeechRuleModal = ({ open, initialPattern, speechPrefs, onSaveRule, on
 		const mergedRules = [tempRule, ...speechPrefs.customPronunciations];
 		const spokenSample = normalizeClinicalTextForSpeech(previewInput, {
 			expandClinicalNotation: speechPrefs.expandClinicalNotation,
-			customRules: mergedRules
+			customRules: mergedRules,
+			bookAbbreviations
 		});
 		previewNonceRef.current += 1;
 		const nonce = previewNonceRef.current;
@@ -11441,6 +11442,7 @@ var ReaderSpeechRuleModal = ({ open, initialPattern, speechPrefs, onSaveRule, on
 				...speechPrefs,
 				customPronunciations: mergedRules
 			},
+			bookAbbreviations,
 			onSpeechUnavailable: (info) => {
 				if (previewNonceRef.current !== nonce) return;
 				previewSessionRef.current = null;
@@ -11617,6 +11619,26 @@ var ReaderSpeechRuleModal = ({ open, initialPattern, speechPrefs, onSaveRule, on
 										"aria-hidden": "true"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Save Rule" })]
 								})]
+							}),
+							onOpenBookAbbreviations && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-2 border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate",
+									children: bookTitle ? `${bookTitle} dictionary` : "Per-book abbreviations"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									"data-testid": "reader-open-book-abbrs-btn",
+									onClick: () => {
+										onClose();
+										onOpenBookAbbreviations();
+									},
+									className: "min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] shrink-0 whitespace-nowrap",
+									children: [
+										"Book Abbreviations (",
+										bookAbbreviationCount,
+										")"
+									]
+								})]
 							})
 						]
 					}), hasSavedRules && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -11708,7 +11730,7 @@ var VirtualizedTocList = ({ topics, visitedPages, activeTopicId, onSelectTopic, 
 	const filteredTopics = (0, import_react.useMemo)(() => {
 		const q = filterQuery.trim().toLowerCase();
 		if (!q) return topics;
-		return topics.filter((t) => t.title.toLowerCase().includes(q) || t.chapterTitle && t.chapterTitle.toLowerCase().includes(q) || String(t.startPage).includes(q));
+		return topics.filter((t) => t.title.toLowerCase().includes(q) || t.chapterTitle && t.chapterTitle.toLowerCase().includes(q) || t.subject && t.subject.toLowerCase().includes(q) || t.subSections && t.subSections.some((sub) => sub.title.toLowerCase().includes(q)) || String(t.startPage).includes(q));
 	}, [topics, filterQuery]);
 	(0, import_react.useEffect)(() => {
 		const el = scrollRef.current;
@@ -11825,7 +11847,9 @@ var VirtualizedTocList = ({ topics, visitedPages, activeTopicId, onSelectTopic, 
 						const isInProgress = !isCompleted && hasActivity;
 						const isActive = activeTopicId === t.id;
 						const pageRangeLabel = t.endPage > t.startPage ? `pp. ${t.startPage}–${t.endPage}` : `p. ${t.startPage}`;
-						const statusLabel = t.excluded ? "Quarantined boilerplate" : isCompleted ? `Completed${t.confidence ? ` · ${t.confidence}` : ""}` : isInProgress ? `In progress · ${progress.totalPages} ${progress.totalPages === 1 ? "page" : "pages"}` : `${progress.totalPages} ${progress.totalPages === 1 ? "page" : "pages"}`;
+						const baseStatusLabel = t.excluded ? "Quarantined boilerplate" : isCompleted ? `Completed${t.confidence ? ` · ${t.confidence}` : ""}` : isInProgress ? `In progress · ${progress.totalPages} ${progress.totalPages === 1 ? "page" : "pages"}` : `${progress.totalPages} ${progress.totalPages === 1 ? "page" : "pages"}`;
+						const statusSuffix = [t.subject, t.subSections && t.subSections.length > 0 ? `${t.subSections.length} subtopics` : void 0].filter(Boolean).join(" · ");
+						const statusLabel = statusSuffix ? `${baseStatusLabel} · ${statusSuffix}` : baseStatusLabel;
 						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							style: { height: `${ITEM_HEIGHT}px` },
 							className: `w-full px-3 sm:px-4 flex items-center gap-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/30 transition-colors hover:bg-slate-50 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 ${t.excluded ? "opacity-50" : ""} ${isActive ? "bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/[0.09] eink:bg-neutral-100 eink-dark:bg-neutral-900 font-semibold" : ""}`,
@@ -12713,7 +12737,7 @@ var ReaderSavePdfModal = ({ open, book, unsavedAnnotCount, saveBusy, onClose, on
 	});
 };
 // src/components/PdfReaderView.tsx
-var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScrollTop, initialZoom, activeTopicId, targetYFraction, targetPassageLabel, annotations, topicCards, allBooks, allAnnotations, allCards, indexedPagesByBook, openTabs, crossBookReturnEntry, displayTheme, readerHandedness = "right", onChangeDisplayTheme, onBack, onSwitchTab, onAddTab, onCloseTab, onPageChange, onAddAnnotation, onUpdateAnnotation, onDeleteAnnotation, onMarkAnnotationsSynced, onUpdateBook, onRelinkPdf, onAddCard, onAddCards, onCompleteTopic, onToggleTopicComplete, onMarkTopicUnread, onExcludeTopic, onOpenGlobalSearch, speechPreferences: speechPrefsProp, onChangeSpeechPreferences, onCrossBookJump, onReturnToOriginBook, onRequestLoadIndexedPages, onOpenIndexSettings, onPassivePageIndexed, onJobError }) => {
+var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScrollTop, initialZoom, activeTopicId, targetYFraction, targetPassageLabel, annotations, topicCards, allBooks, allAnnotations, allCards, indexedPagesByBook, openTabs, crossBookReturnEntry, displayTheme, readerHandedness = "right", onChangeDisplayTheme, onBack, onSwitchTab, onAddTab, onCloseTab, onPageChange, onAddAnnotation, onUpdateAnnotation, onDeleteAnnotation, onMarkAnnotationsSynced, onUpdateBook, onRelinkPdf, onAddCard, onAddCards, onCompleteTopic, onToggleTopicComplete, onMarkTopicUnread, onExcludeTopic, onOpenGlobalSearch, speechPreferences: speechPrefsProp, onChangeSpeechPreferences, onCrossBookJump, onReturnToOriginBook, onRequestLoadIndexedPages, onOpenIndexSettings, onOpenBookAbbreviations, onPassivePageIndexed, onJobError }) => {
 	const [pageNumber, setPageNumber] = (0, import_react.useState)(initialPage);
 	const [zoom, setZoom] = (0, import_react.useState)(() => typeof initialZoom === "number" && Number.isFinite(initialZoom) ? clampPdfZoom(initialZoom) : 1);
 	const [paperMode, setPaperMode] = (0, import_react.useState)(() => getDefaultReaderPaperMode(displayTheme));
@@ -12823,10 +12847,13 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 	const speechRunNonceRef = (0, import_react.useRef)(0);
 	const selectionSpeechSessionRef = (0, import_react.useRef)(null);
 	const speechFallbackNotifiedRef = (0, import_react.useRef)(false);
+	const bookAbbreviationsRef = (0, import_react.useRef)(book.abbreviations);
+	bookAbbreviationsRef.current = book.abbreviations;
 	const selectionSpeechNonceRef = (0, import_react.useRef)(0);
 	const lastAppliedSpeechNotationRef = (0, import_react.useRef)({
 		expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
-		customJson: JSON.stringify(effectiveSpeechPrefs.customPronunciations)
+		customJson: JSON.stringify(effectiveSpeechPrefs.customPronunciations),
+		bookAbbrJson: JSON.stringify(book.abbreviations ?? [])
 	});
 	const stopDockSpeech = (0, import_react.useCallback)(() => {
 		speechRunNonceRef.current += 1;
@@ -13744,7 +13771,8 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 		if (scanPg !== requestedPage) flashNotice(`Skipped scanned page → p. ${scanPg}`);
 		const chunks = buildPageSpeechChunks(scanPg, resolvedWords, {
 			expandClinicalNotation: prefs.expandClinicalNotation,
-			customRules: prefs.customPronunciations
+			customRules: prefs.customPronunciations,
+			bookAbbreviations: bookAbbreviationsRef.current
 		});
 		if (chunks.length === 0) {
 			setSpeechStatus("idle");
@@ -13770,6 +13798,7 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 			chunks,
 			startChunkIndex: startChunkIdx,
 			prefs,
+			bookAbbreviations: bookAbbreviationsRef.current,
 			mediaContext: {
 				title: bookTitleRef.current || book.title,
 				subtitle: pageTopic ? `${pageTopic} · p. ${scanPg}` : `Page ${scanPg} of ${maxPages}`
@@ -13983,6 +14012,7 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 			text: cleaned,
 			pageNumber: pgNumber,
 			prefs: speechPrefsRef.current,
+			bookAbbreviations: bookAbbreviationsRef.current,
 			mediaContext: {
 				title: bookTitleRef.current || book.title,
 				subtitle: `Selected passage · p. ${pgNumber}`
@@ -14013,18 +14043,21 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 	]);
 	(0, import_react.useEffect)(() => {
 		const curCustomJson = JSON.stringify(effectiveSpeechPrefs.customPronunciations);
-		const notationChanged = lastAppliedSpeechNotationRef.current.expandClinicalNotation !== effectiveSpeechPrefs.expandClinicalNotation || lastAppliedSpeechNotationRef.current.customJson !== curCustomJson;
+		const curBookAbbrJson = JSON.stringify(book.abbreviations ?? []);
+		const notationChanged = lastAppliedSpeechNotationRef.current.expandClinicalNotation !== effectiveSpeechPrefs.expandClinicalNotation || lastAppliedSpeechNotationRef.current.customJson !== curCustomJson || lastAppliedSpeechNotationRef.current.bookAbbrJson !== curBookAbbrJson;
 		lastAppliedSpeechNotationRef.current = {
 			expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
-			customJson: curCustomJson
+			customJson: curCustomJson,
+			bookAbbrJson: curBookAbbrJson
 		};
 		if (notationChanged && speechSessionRef.current && (speechStatusRef.current === "playing" || speechStatusRef.current === "loading")) {
 			const snap = pacerCursorStore.getSnapshot();
 			const curPg = speechSessionPageRef.current || snap.activePage || pageNumberRef.current;
 			startSpeechFromPage(curPg, snap.wordIndex ?? 0, false);
-		} else speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs);
-		selectionSpeechSessionRef.current?.updatePreferences(effectiveSpeechPrefs);
+		} else speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, book.abbreviations);
+		selectionSpeechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, book.abbreviations);
 	}, [
+		book.abbreviations,
 		effectiveSpeechPrefs,
 		pacerCursorStore,
 		startSpeechFromPage
@@ -17034,6 +17067,10 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 				open: showSpeechRuleModal,
 				initialPattern: speechRuleInitialTerm,
 				speechPrefs: effectiveSpeechPrefs,
+				bookTitle: book.title,
+				bookAbbreviations: book.abbreviations,
+				bookAbbreviationCount: (book.abbreviations ?? []).filter((a) => a.enabled).length,
+				onOpenBookAbbreviations: onOpenBookAbbreviations ? () => onOpenBookAbbreviations(book.id) : void 0,
 				onSaveRule: handleSaveSpeechRule,
 				onDeleteRule: handleDeleteSpeechRule,
 				onClose: () => setShowSpeechRuleModal(false)

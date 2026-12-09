@@ -83,6 +83,16 @@ const FirstRunSetupView = lazy(() =>
     default: m.FirstRunSetupView,
   }))
 );
+const BookAbbreviationsModal = lazy(() =>
+  import('./components/BookAbbreviationsModal').then((m) => ({
+    default: m.BookAbbreviationsModal,
+  }))
+);
+const BookEnrichmentModal = lazy(() =>
+  import('./components/BookEnrichmentModal').then((m) => ({
+    default: m.BookEnrichmentModal,
+  }))
+);
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('today');
@@ -96,6 +106,8 @@ export default function App() {
   libraryStatusRef.current = libraryStatusMessage;
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [smartClozeSeed, setSmartClozeSeed] = useState<SmartCardSeed | null>(null);
+  const [abbreviationsModalBookId, setAbbreviationsModalBookId] = useState<string | null>(null);
+  const [enrichmentModalBookId, setEnrichmentModalBookId] = useState<string | null>(null);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => dismissToastItem(prev, id));
@@ -177,6 +189,22 @@ export default function App() {
       contextBreadcrumb: smartClozeSeed.contextBreadcrumb ?? matchedTopic?.contextBreadcrumb,
     };
   }, [smartClozeSeed, workspace.books]);
+
+  const abbreviationsModalBook = useMemo(
+    () =>
+      abbreviationsModalBookId
+        ? workspace.books.find((b) => b.id === abbreviationsModalBookId) ?? null
+        : null,
+    [abbreviationsModalBookId, workspace.books]
+  );
+
+  const enrichmentModalBook = useMemo(
+    () =>
+      enrichmentModalBookId
+        ? workspace.books.find((b) => b.id === enrichmentModalBookId) ?? null
+        : null,
+    [enrichmentModalBookId, workspace.books]
+  );
 
   const indexing = useIndexingController({
     loading: workspace.loading,
@@ -306,6 +334,16 @@ export default function App() {
     (bookId: string) => relink.setEditingBookInfoId(bookId),
     [relink.setEditingBookInfoId]
   );
+  const handleOpenBookEnrichment = useCallback(
+    (bookId: string) => setEnrichmentModalBookId(bookId),
+    []
+  );
+  const handleCloseBookEnrichment = useCallback(() => setEnrichmentModalBookId(null), []);
+  const handleOpenBookAbbreviations = useCallback(
+    (bookId: string) => setAbbreviationsModalBookId(bookId),
+    []
+  );
+  const handleCloseBookAbbreviations = useCallback(() => setAbbreviationsModalBookId(null), []);
   const handleDeepScanStructure = useCallback(
     (bookId: string) => void relink.handleDeepScanStructure(bookId),
     [relink.handleDeepScanStructure]
@@ -729,6 +767,8 @@ export default function App() {
                         indexingBookId={indexing.indexingBookId}
                         indexingProgressLabel={indexing.indexingProgressLabel}
                         onEditBookInfo={handleEditBookInfo}
+                        onOpenBookEnrichment={handleOpenBookEnrichment}
+                        onOpenBookAbbreviations={handleOpenBookAbbreviations}
                         onDeepScanStructure={handleDeepScanStructure}
                         onRelinkPdf={handleRelinkPdf}
                         onAutoRelinkMissingPdfs={handleAutoRelinkMissingPdfs}
@@ -773,6 +813,7 @@ export default function App() {
                     <Suspense fallback={<TabPanelSkeleton label="Loading review deck…" />}>
                       <ReviewView
                         cards={workspace.cards}
+                        books={workspace.books}
                         nowMs={workspace.reviewClockNow}
                         canUndoGrade={workspace.canUndoGrade}
                         lastGradedRating={workspace.lastGradedRating}
@@ -786,6 +827,8 @@ export default function App() {
                           Boolean(smartClozeSeed) ||
                           Boolean(relink.deletingBookId) ||
                           Boolean(relink.activeMetadataModalBook) ||
+                          Boolean(abbreviationsModalBookId) ||
+                          Boolean(enrichmentModalBookId) ||
                           showPreferencesDrawer ||
                           Boolean(jobAlert)
                         }
@@ -923,6 +966,7 @@ export default function App() {
               onReturnToOriginBook={workspace.handleReturnToOriginBook}
               onRequestLoadIndexedPages={handleRequestLoadIndexedPages}
               onOpenIndexSettings={handleOpenIndexSettingsFromReader}
+              onOpenBookAbbreviations={handleOpenBookAbbreviations}
               onPassivePageIndexed={workspace.handlePassivePageIndexed}
               onJobError={handleJobErrorCallback}
             />
@@ -1048,6 +1092,52 @@ export default function App() {
               onSkipRemaining={handleSkipRemainingMetadata}
               onSave={relink.handleSaveBookMetadata}
               onExportFixedPdf={relink.handleExportFixedMetadataPdf}
+            />
+          </Suspense>
+        </ScopedErrorBoundary>
+      )}
+
+      {/* Per-Book TTS Abbreviations */}
+      {Boolean(abbreviationsModalBook) && (
+        <ScopedErrorBoundary
+          scopeLabel="Book TTS Abbreviations"
+          resetKey={abbreviationsModalBook?.id ?? 'abbr'}
+          exitLabel="Close Abbreviations"
+          onExit={handleCloseBookAbbreviations}
+        >
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <BookAbbreviationsModal
+              open={Boolean(abbreviationsModalBook)}
+              book={abbreviationsModalBook}
+              isMissingPdf={
+                abbreviationsModalBook
+                  ? workspace.missingPdfBookIds.has(abbreviationsModalBook.id)
+                  : false
+              }
+              getBookPdfSource={workspace.getBookPdfSource}
+              onUpdateBook={workspace.handleUpdateBook}
+              onNotify={addToast}
+              onClose={handleCloseBookAbbreviations}
+            />
+          </Suspense>
+        </ScopedErrorBoundary>
+      )}
+
+      {/* External LLM Prompt & JSON Template Enrichment */}
+      {Boolean(enrichmentModalBook) && (
+        <ScopedErrorBoundary
+          scopeLabel="AI Book Enrichment"
+          resetKey={enrichmentModalBook?.id ?? 'enrich'}
+          exitLabel="Close Enrichment"
+          onExit={handleCloseBookEnrichment}
+        >
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <BookEnrichmentModal
+              open={Boolean(enrichmentModalBook)}
+              book={enrichmentModalBook}
+              onUpdateBook={workspace.handleUpdateBook}
+              onNotify={addToast}
+              onClose={handleCloseBookEnrichment}
             />
           </Suspense>
         </ScopedErrorBoundary>

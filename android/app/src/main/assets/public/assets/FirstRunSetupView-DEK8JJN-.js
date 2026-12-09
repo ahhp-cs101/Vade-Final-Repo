@@ -1,8 +1,8 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as HardDrive, At as Check, Bt as ArrowRight, Ct as CircleAlert, Lt as Bell, Pt as BookOpen, St as CircleCheck, _t as Contrast, at as FolderOpen, h as Sun, it as FolderSearch, mt as Database, o as Upload, ot as FileText, rt as FolderSync, st as FilePlus2, u as TriangleAlert, v as Square, w as SearchCheck, z as Moon } from "./ui-vendor-_HhSxmPp.js";
-import { B as getAppIconSrc, E as requestStudyNotificationPermission, T as getNotificationPermissionStatus, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, y as parseIndexBackupInput } from "./index-BJfFmuLk.js";
-import { l as formatFileSize } from "./topicEngine-BJ-TaYnp.js";
+import { B as Moon, Ht as ArrowRight, It as BookOpen, Mt as Check, T as SearchCheck, Tt as CircleAlert, at as FolderSearch, ct as FilePlus2, et as HardDrive, gt as Database, h as Sun, it as FolderSync, o as Upload, ot as FolderOpen, st as FileText, u as TriangleAlert, v as Square, wt as CircleCheck, yt as Contrast, zt as Bell } from "./ui-vendor-BIg7IpWZ.js";
+import { B as getAppIconSrc, E as requestStudyNotificationPermission, T as getNotificationPermissionStatus, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, y as parseIndexBackupInput } from "./index-CwUbf9yT.js";
+import { l as formatFileSize } from "./topicEngine-CNcTgj1X.js";
 import { a as isNativeAndroid, c as pickBackupBytesViaNativeSaf, o as isUserCancelledSafError } from "./nativeSafBridge-yTDSVMwr.js";
 // src/components/FirstRunSetupView.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);

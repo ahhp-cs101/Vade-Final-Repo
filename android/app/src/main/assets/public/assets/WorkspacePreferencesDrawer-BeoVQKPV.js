@@ -1,10 +1,10 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { M as Plus, S as ShieldCheck, _t as Contrast, a as Volume2, at as FolderOpen, d as Trash2, et as Hand, h as Sun, l as Type, mt as Database, ot as FileText, r as X, v as Square, y as SlidersHorizontal, z as Moon } from "./ui-vendor-_HhSxmPp.js";
-import { D as UI_TEXT_SCALE_OPTIONS, F as PROSE_IME_PROPS, R as useBackHandler } from "./index-BJfFmuLk.js";
+import { B as Moon, C as ShieldCheck, N as Plus, a as Volume2, b as SlidersHorizontal, d as Trash2, gt as Database, h as Sun, l as Type, ot as FolderOpen, r as X, st as FileText, tt as Hand, v as Square, yt as Contrast } from "./ui-vendor-BIg7IpWZ.js";
+import { D as UI_TEXT_SCALE_OPTIONS, F as PROSE_IME_PROPS, R as useBackHandler } from "./index-CwUbf9yT.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 import { a as SPEECH_RATE_FINE_STEP, i as SPEECH_PITCH_OPTIONS, l as formatSpeechRate, n as MAX_SPEECH_RATE, o as SPEECH_RATE_OPTIONS, p as saveSpeechPreferences, r as MIN_SPEECH_RATE, s as adjustSpeechRate, u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
-import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, n as openAndroidTtsSettings, o as subscribeDeviceVoicesChanged, r as speakClinicalPassage, t as getDeviceSpeechCapabilities } from "./hybridSpeechEngine-C7Mn0GXP.js";
+import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, n as openAndroidTtsSettings, o as subscribeDeviceVoicesChanged, r as speakClinicalPassage, t as getDeviceSpeechCapabilities } from "./hybridSpeechEngine-Dxi7hdYA.js";
 // src/components/WorkspacePreferencesDrawer.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();

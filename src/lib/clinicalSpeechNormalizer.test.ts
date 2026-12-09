@@ -147,3 +147,103 @@ test('normalizeClinicalTextForSpeech handles Unicode microgram/m² unit boundari
   assert.match(standaloneMu, /Dosed in micrograms only\./);
 });
 
+test('normalizeClinicalTextForSpeech prioritizes custom rules > per-book abbreviations > built-ins cleanly', () => {
+  const bookAbbreviations = [
+    {
+      id: 'b1',
+      abbr: 'PE',
+      expansion: 'preeclampsia',
+      matchCase: true,
+      wholeWord: true,
+      enabled: true,
+      source: 'pdf_extracted' as const,
+    },
+    {
+      id: 'b2',
+      abbr: 'MAC',
+      expansion: 'mid-arm circumference',
+      matchCase: true,
+      wholeWord: true,
+      enabled: true,
+      source: 'llm_import' as const,
+    },
+    {
+      id: 'b3',
+      abbr: 'OLD',
+      expansion: 'should not trigger',
+      matchCase: true,
+      wholeWord: true,
+      enabled: false,
+      source: 'manual' as const,
+    },
+  ];
+
+  const spoken = normalizeClinicalTextForSpeech(
+    'Screen PE before MAC and ignore pe or OLD.',
+    {
+      bookAbbreviations,
+      customRules: [
+        {
+          id: 'c1',
+          pattern: 'MAC',
+          spoken: 'minimum alveolar concentration',
+          matchCase: true,
+          wholeWord: true,
+        },
+      ],
+    }
+  );
+
+  // Per-book PE beats built-in pulmonary embolism; lowercase "pe" is untouched
+  assert.match(spoken, /Screen preeclampsia before minimum alveolar concentration and ignore pe or OLD\./);
+});
+
+test('normalizeClinicalTextForSpeech reads BP readings, exponents, symbols, Greek letters, and hyphenated units cleanly', () => {
+  const text =
+    'BP 120/80 mmHg, WBC 11.5 x 10^9/L, platelets 150 x 10⁹/L, give 500-mg dose for 24-h (±5%, ↓ risk, ↑ perfusion, 10%–20%, < 0.05, pH = 7.40, α-blocker, β-agonist, V/Q mismatch, CrCl < 30 mL/min/1.73 m²).';
+  const spoken = normalizeClinicalTextForSpeech(text);
+
+  assert.match(spoken, /blood pressure 120 over 80 millimeters of mercury/i);
+  assert.match(spoken, /10 to the 9 per liter/i);
+  assert.match(spoken, /150 times 10 to the 9 per liter/i);
+  assert.match(spoken, /500 milligram dose for 24 hour/i);
+  assert.match(spoken, /plus or minus 5 percent/);
+  assert.match(spoken, /decreased risk/);
+  assert.match(spoken, /increased perfusion/);
+  assert.match(spoken, /10 percent to 20 percent/);
+  assert.match(spoken, /less than 0\.05/);
+  assert.match(spoken, /p H equals 7\.40/);
+  assert.match(spoken, /alpha-blocker/);
+  assert.match(spoken, /beta-agonist/);
+  assert.match(spoken, /ventilation-perfusion mismatch/);
+  assert.match(spoken, /milliliters per minute per 1\.73 square meters/);
+});
+
+test('buildPageSpeechChunks keeps dotted abbreviations like Fig. 3.2, e.g., b.i.d., and Dr. in the same sentence', () => {
+  const tokens = [
+    { text: 'See', isBodyContent: true },
+    { text: 'Fig.', isBodyContent: true },
+    { text: '3.2', isBodyContent: true },
+    { text: 'for', isBodyContent: true },
+    { text: 'drugs,', isBodyContent: true },
+    { text: 'e.g.', isBodyContent: true },
+    { text: 'aspirin', isBodyContent: true },
+    { text: 'b.i.d.', isBodyContent: true },
+    { text: 'per', isBodyContent: true },
+    { text: 'Dr.', isBodyContent: true },
+    { text: 'Smith.', isBodyContent: true },
+    { text: 'Stop', isBodyContent: true },
+    { text: 'now.', isBodyContent: true },
+  ];
+
+  const chunks = buildPageSpeechChunks(1, tokens);
+  assert.equal(chunks.length, 2);
+  assert.equal(chunks[0].startWordIndex, 0);
+  assert.equal(chunks[0].endWordIndex, 10);
+  assert.match(chunks[0].spokenText, /Figure 3\.2/);
+  assert.match(chunks[0].spokenText, /for example aspirin twice daily/);
+  assert.equal(chunks[1].startWordIndex, 11);
+  assert.equal(chunks[1].endWordIndex, 12);
+});
+
+

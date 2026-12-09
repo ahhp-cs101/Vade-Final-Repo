@@ -36,6 +36,8 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
       (t) =>
         t.title.toLowerCase().includes(q) ||
         (t.chapterTitle && t.chapterTitle.toLowerCase().includes(q)) ||
+        (t.subject && t.subject.toLowerCase().includes(q)) ||
+        (t.subSections && t.subSections.some((sub) => sub.title.toLowerCase().includes(q))) ||
         String(t.startPage).includes(q)
     );
   }, [topics, filterQuery]);
@@ -166,13 +168,24 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                 const isActive = activeTopicId === t.id;
                 const pageRangeLabel =
                   t.endPage > t.startPage ? `pp. ${t.startPage}–${t.endPage}` : `p. ${t.startPage}`;
-                const statusLabel = t.excluded
+                const baseStatusLabel = t.excluded
                   ? 'Quarantined boilerplate'
                   : isCompleted
                   ? `Completed${t.confidence ? ` · ${t.confidence}` : ''}`
                   : isInProgress
                   ? `In progress · ${progress.totalPages} ${progress.totalPages === 1 ? 'page' : 'pages'}`
                   : `${progress.totalPages} ${progress.totalPages === 1 ? 'page' : 'pages'}`;
+                const statusSuffix = [
+                  t.subject,
+                  t.subSections && t.subSections.length > 0
+                    ? `${t.subSections.length} subtopics`
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                const statusLabel = statusSuffix
+                  ? `${baseStatusLabel} · ${statusSuffix}`
+                  : baseStatusLabel;
 
                 return (
                   <div

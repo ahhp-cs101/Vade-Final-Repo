@@ -764,8 +764,8 @@ export function buildCrossTextbookLookup(params: {
         if (topic.excluded) continue;
         if (book.id === activeBookId && activeTopicId && topic.id === activeTopicId) continue;
 
-        const titleField = `${topic.title} ${topic.chapterTitle ?? ''} ${(topic.contextBreadcrumb ?? []).join(' ')}`;
-        const proseField = `${topic.localExcerpt ?? ''} ${(topic.passages ?? [])
+        const titleField = `${topic.title} ${topic.chapterTitle ?? ''} ${topic.subject ?? ''} ${(topic.subSections ?? []).map((s) => s.title).join(' ')} ${(topic.contextBreadcrumb ?? []).join(' ')}`;
+        const proseField = `${topic.summary ?? ''} ${(topic.keyConcepts ?? []).join(' ')} ${topic.localExcerpt ?? ''} ${(topic.passages ?? [])
           .map((p) => `${p.heading} ${p.excerpt}`)
           .join(' ')}`;
 
@@ -785,8 +785,11 @@ export function buildCrossTextbookLookup(params: {
           (isOtherBook ? 36 : 0);
 
         const snippetRaw =
-          proseEval.matchedLabels.length > 0 && (topic.passages?.[0]?.excerpt || topic.localExcerpt)
-            ? topic.passages?.[0]?.excerpt || topic.localExcerpt || ''
+          proseEval.matchedLabels.length > 0 &&
+          (topic.summary || topic.passages?.[0]?.excerpt || topic.localExcerpt)
+            ? topic.summary || topic.passages?.[0]?.excerpt || topic.localExcerpt || ''
+            : topic.summary
+            ? topic.summary
             : topic.chapterTitle && topic.chapterTitle.toLowerCase() !== topic.title.toLowerCase()
             ? `${topic.chapterTitle} · pp. ${topic.startPage}–${topic.endPage}`
             : `Section · pp. ${topic.startPage}–${topic.endPage}`;

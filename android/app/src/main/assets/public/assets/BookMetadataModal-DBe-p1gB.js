@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { Ct as CircleAlert, Ft as BookMarked, St as CircleCheck, pt as Download, r as X } from "./ui-vendor-_HhSxmPp.js";
-import { A as buildInitialBookDraft, F as PROSE_IME_PROPS, I as useKeyboardViewport, R as useBackHandler, j as cleanTextbookFileName } from "./index-BJfFmuLk.js";
+import { Lt as BookMarked, Tt as CircleAlert, ht as Download, r as X, wt as CircleCheck } from "./ui-vendor-BIg7IpWZ.js";
+import { A as buildInitialBookDraft, F as PROSE_IME_PROPS, I as useKeyboardViewport, R as useBackHandler, j as cleanTextbookFileName } from "./index-CwUbf9yT.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/components/BookMetadataModal.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);

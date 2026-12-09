@@ -1,4 +1,5 @@
 import type {
+  BookAbbreviationEntry,
   PdfAnnotation,
   ReadingSessionLog,
   StudyCard,
@@ -646,12 +647,19 @@ function mergeTopicSections(existing: TopicSection[], incoming: TopicSection[]):
         ? cur.contextBreadcrumb
         : inc.contextBreadcrumb;
 
+    const mergedConcepts = Array.from(
+      new Set([...(cur.keyConcepts ?? []), ...(inc.keyConcepts ?? [])])
+    );
+
     return {
       ...cur,
       ...(mergedTopicTags.length > 0 ? { rotationTags: mergedTopicTags } : {}),
       ...(mergedBreadcrumb && mergedBreadcrumb.length > 0
         ? { contextBreadcrumb: mergedBreadcrumb }
         : {}),
+      ...(cur.subject || inc.subject ? { subject: inc.subject ?? cur.subject } : {}),
+      ...(cur.summary || inc.summary ? { summary: inc.summary ?? cur.summary } : {}),
+      ...(mergedConcepts.length > 0 ? { keyConcepts: mergedConcepts } : {}),
       ...(mergedSubSections && mergedSubSections.length > 0
         ? { subSections: mergedSubSections }
         : {}),
@@ -693,6 +701,29 @@ function mergeTopicSections(existing: TopicSection[], incoming: TopicSection[]):
   return merged;
 }
 
+function mergeBookAbbreviations(
+  existing?: BookAbbreviationEntry[],
+  incoming?: BookAbbreviationEntry[]
+): BookAbbreviationEntry[] {
+  const byKey = new Map<string, BookAbbreviationEntry>();
+  const keyOf = (entry: BookAbbreviationEntry) =>
+    `${entry.matchCase ? entry.abbr : entry.abbr.toLowerCase()}::${entry.wholeWord ? '1' : '0'}`;
+
+  for (const item of existing ?? []) {
+    if (item && item.abbr && item.expansion) {
+      byKey.set(keyOf(item), item);
+    }
+  }
+  for (const item of incoming ?? []) {
+    if (!item || !item.abbr || !item.expansion) continue;
+    const key = keyOf(item);
+    if (!byKey.has(key)) {
+      byKey.set(key, item);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
 function mergeBookRecords(existing: TextbookMeta, incoming: TextbookMeta): TextbookMeta {
   const visitedSet = new Set<number>([
     ...(existing.visitedPages ?? []),
@@ -702,6 +733,10 @@ function mergeBookRecords(existing: TextbookMeta, incoming: TextbookMeta): Textb
   const mergedBookTags = Array.from(
     new Set([...(existing.rotationTags ?? []), ...(incoming.rotationTags ?? [])])
   );
+  const mergedSubjects = Array.from(
+    new Set([...(existing.subjects ?? []), ...(incoming.subjects ?? [])])
+  );
+  const mergedAbbreviations = mergeBookAbbreviations(existing.abbreviations, incoming.abbreviations);
   const mergedBookmarks = mergeBookBookmarks(existing.bookmarks, incoming.bookmarks);
   const mergedAiProfile =
     (incoming.aiProfile?.fetchedAt ?? 0) > (existing.aiProfile?.fetchedAt ?? 0)
@@ -711,6 +746,10 @@ function mergeBookRecords(existing: TextbookMeta, incoming: TextbookMeta): Textb
     (incoming.bookInfo?.fetchedAt ?? 0) > (existing.bookInfo?.fetchedAt ?? 0)
       ? incoming.bookInfo
       : existing.bookInfo ?? incoming.bookInfo;
+  const mergedEnrichmentMeta =
+    (incoming.enrichmentMeta?.importedAt ?? 0) > (existing.enrichmentMeta?.importedAt ?? 0)
+      ? incoming.enrichmentMeta
+      : existing.enrichmentMeta ?? incoming.enrichmentMeta;
 
   return {
     ...existing,
@@ -723,6 +762,9 @@ function mergeBookRecords(existing: TextbookMeta, incoming: TextbookMeta): Textb
     ...(mergedBookmarks.length > 0 ? { bookmarks: mergedBookmarks } : {}),
     topics: mergeTopicSections(existing.topics, incoming.topics),
     ...(mergedBookTags.length > 0 ? { rotationTags: mergedBookTags } : {}),
+    ...(mergedSubjects.length > 0 ? { subjects: mergedSubjects } : {}),
+    ...(mergedAbbreviations.length > 0 ? { abbreviations: mergedAbbreviations } : {}),
+    ...(mergedEnrichmentMeta ? { enrichmentMeta: mergedEnrichmentMeta } : {}),
     ...(mergedBookInfo ? { bookInfo: mergedBookInfo } : {}),
     ...(mergedAiProfile ? { aiProfile: mergedAiProfile } : {}),
     nativeSafUri: existing.nativeSafUri ?? incoming.nativeSafUri,

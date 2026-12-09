@@ -1,15 +1,15 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { C as Search, M as Plus, Pt as BookOpen, St as CircleCheck, a as Volume2, d as Trash2, lt as Eye, pt as Download, s as Undo2, ut as EyeOff, v as Square } from "./ui-vendor-_HhSxmPp.js";
-import { g as previewFsrsIntervals, y as resolveReviewQueueState } from "./topicEngine-BJ-TaYnp.js";
-import { F as PROSE_IME_PROPS, I as useKeyboardViewport, O as isEditableEventTarget, R as useBackHandler, k as resolveReviewShortcutAction } from "./index-BJfFmuLk.js";
+import { It as BookOpen, N as Plus, a as Volume2, d as Trash2, dt as Eye, ft as EyeOff, ht as Download, s as Undo2, v as Square, w as Search, wt as CircleCheck } from "./ui-vendor-BIg7IpWZ.js";
+import { g as previewFsrsIntervals, y as resolveReviewQueueState } from "./topicEngine-CNcTgj1X.js";
+import { F as PROSE_IME_PROPS, I as useKeyboardViewport, O as isEditableEventTarget, R as useBackHandler, k as resolveReviewShortcutAction } from "./index-CwUbf9yT.js";
 import { y as getCardImageBlob } from "./vadeStorage-x_e7qZ09.js";
 import { t as MarkdownRichText } from "./MarkdownRichText-0t0CgzPV.js";
-import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-DUCE2HRf.js";
+import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-DQxmUBq3.js";
 import { a as isClozeCardText } from "./smartClozeEngine-C2xESI6J.js";
 import { g as saveTextFileWithAndroidSafFallback } from "./nativeSafBridge-yTDSVMwr.js";
 import { u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
-import { a as stopAllActiveVadeSpeech, n as openAndroidTtsSettings, r as speakClinicalPassage } from "./hybridSpeechEngine-C7Mn0GXP.js";
+import { a as stopAllActiveVadeSpeech, n as openAndroidTtsSettings, r as speakClinicalPassage } from "./hybridSpeechEngine-Dxi7hdYA.js";
 // src/components/CardDiagramView.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();
@@ -160,7 +160,7 @@ var RATING_BUTTONS = [
 	}
 ];
 var ARCHIVE_PAGE_STEP = 40;
-var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManualCard, onOpenSmartCloze, onNotify, speechPreferences, shortcutsDisabled = false, nowMs, canUndoGrade = false, lastGradedRating = null, onUndoGrade }) => {
+var ReviewView = ({ cards, books, onGradeCard, onDeleteCard, onJumpToSource, onAddManualCard, onOpenSmartCloze, onNotify, speechPreferences, shortcutsDisabled = false, nowMs, canUndoGrade = false, lastGradedRating = null, onUndoGrade }) => {
 	const [subMode, setSubMode] = (0, import_react.useState)("queue");
 	const [revealed, setRevealed] = (0, import_react.useState)(false);
 	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
@@ -190,9 +190,6 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 		} else stopAllActiveVadeSpeech();
 		setSpeakingSection(null);
 	}, []);
-	(0, import_react.useEffect)(() => {
-		speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs);
-	}, [effectiveSpeechPrefs]);
 	(0, import_react.useEffect)(() => {
 		return () => {
 			speechRunNonceRef.current += 1;
@@ -227,6 +224,10 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 		effectiveNow,
 		earlyReviewCardId
 	]);
+	const activeCardBookAbbreviations = (0, import_react.useMemo)(() => activeCard ? books?.find((b) => b.id === activeCard.bookId)?.abbreviations : void 0, [books, activeCard]);
+	(0, import_react.useEffect)(() => {
+		speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, activeCardBookAbbreviations);
+	}, [effectiveSpeechPrefs, activeCardBookAbbreviations]);
 	(0, import_react.useEffect)(() => {
 		if (dueCards.length > 0 && earlyReviewCardId !== null) setEarlyReviewCardId(null);
 	}, [dueCards.length, earlyReviewCardId]);
@@ -262,6 +263,7 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 			text: rawText,
 			pageNumber: activeCard.pageNumber,
 			prefs: effectiveSpeechPrefs,
+			bookAbbreviations: activeCardBookAbbreviations,
 			maskCloze: shouldMaskCloze,
 			mediaContext: {
 				title: activeCard.topicTitle || "Spaced Recall",
@@ -285,6 +287,7 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 		});
 	}, [
 		activeCard,
+		activeCardBookAbbreviations,
 		effectiveSpeechPrefs,
 		onNotify,
 		revealed,
@@ -306,6 +309,7 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 			text: rawText,
 			pageNumber: activeCard.pageNumber,
 			prefs: effectiveSpeechPrefs,
+			bookAbbreviations: activeCardBookAbbreviations,
 			maskCloze: true,
 			mediaContext: {
 				title: activeCard.topicTitle || "Spaced Recall",
@@ -325,6 +329,7 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 		});
 	}, [
 		activeCard,
+		activeCardBookAbbreviations,
 		effectiveSpeechPrefs,
 		shortcutsDisabled,
 		showAddForm,

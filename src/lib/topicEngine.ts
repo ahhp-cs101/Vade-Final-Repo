@@ -1537,6 +1537,7 @@ function resolveScopedBooks(
 
 function matchesTopicQuery(
   bookTitleLower: string,
+  bookSubjectsLower: string,
   topic: TopicSection,
   queryTokens: string[]
 ): boolean {
@@ -1544,8 +1545,13 @@ function matchesTopicQuery(
   const haystack = [
     topic.title,
     topic.chapterTitle ?? '',
+    topic.subject ?? '',
+    topic.summary ?? '',
+    topic.keyConcepts?.join(' ') ?? '',
+    topic.subSections?.map((s) => s.title).join(' ') ?? '',
     topic.contextBreadcrumb?.join(' ') ?? '',
     bookTitleLower,
+    bookSubjectsLower,
   ]
     .join(' ')
     .toLowerCase();
@@ -1586,12 +1592,13 @@ export function buildExploreTopicFeed(
   for (const book of targetBooks) {
     const bookBucket: ExploreTopicFeedItem[] = [];
     const bookTitleLower = book.title.toLowerCase();
+    const bookSubjectsLower = (book.subjects ?? []).join(' ').toLowerCase();
 
     for (const topic of book.topics) {
       if (topic.excluded) continue;
       totalActiveTopics += 1;
 
-      if (!matchesTopicQuery(bookTitleLower, topic, queryTokens)) {
+      if (!matchesTopicQuery(bookTitleLower, bookSubjectsLower, topic, queryTokens)) {
         continue;
       }
 
@@ -1703,13 +1710,14 @@ export function pickBalancedRandomTopics(
 
   targetBooks.forEach((book, bookIdx) => {
     const bookTitleLower = book.title.toLowerCase();
+    const bookSubjectsLower = (book.subjects ?? []).join(' ').toLowerCase();
     const freshUnread: ExploreTopicFeedItem[] = [];
     const freshOther: ExploreTopicFeedItem[] = [];
     const fallbackItems: ExploreTopicFeedItem[] = [];
 
     for (const topic of book.topics) {
       if (topic.excluded) continue;
-      if (!matchesTopicQuery(bookTitleLower, topic, queryTokens)) continue;
+      if (!matchesTopicQuery(bookTitleLower, bookSubjectsLower, topic, queryTokens)) continue;
 
       const isCompleted = (topic.status as string) === 'completed';
       const derivedStatus: 'unread' | 'in_progress' | 'completed' = isCompleted
