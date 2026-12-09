@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { d as Trash2, r as X, u as TriangleAlert } from "./ui-vendor-BQKcZcJ4.js";
-import { R as useBackHandler } from "./index-DbRBUi7z.js";
+import { d as Trash2, r as X, u as TriangleAlert } from "./ui-vendor-_HhSxmPp.js";
+import { R as useBackHandler } from "./index-BJfFmuLk.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/components/DeleteBookModal.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -42,7 +42,7 @@ var DeleteBookModal = ({ impact, onClose, onConfirm }) => {
 		className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: dialogRef,
-			className: "w-full sm:max-w-md max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
+			className: "w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-start justify-between gap-3 shrink-0",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {

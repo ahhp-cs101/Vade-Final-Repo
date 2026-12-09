@@ -347,7 +347,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       className={`min-h-[40px] px-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
                       }`}
                     >
                       {opt.label}
@@ -395,7 +395,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
                       }`}
                     >
                       {opt.label}
@@ -677,7 +677,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                         rate: adjustSpeechRate(prev.rate, -SPEECH_RATE_FINE_STEP),
                       }))
                     }
-                    className="min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                    className="min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15"
                   >
                     −
                   </button>
@@ -694,7 +694,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                         rate: adjustSpeechRate(prev.rate, SPEECH_RATE_FINE_STEP),
                       }))
                     }
-                    className="min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                    className="min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15"
                   >
                     +
                   </button>
@@ -717,7 +717,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       className={`min-h-[38px] px-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
                       }`}
                     >
                       {rate}×
@@ -752,7 +752,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       className={`min-h-[38px] px-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
                       }`}
                     >
                       {pitch === 1 ? '1.0' : pitch}
@@ -975,7 +975,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                         <span className="font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white break-all">
                           {rule.pattern}
                         </span>
-                        <span className="mx-1.5 text-slate-400" aria-hidden="true">
+                        <span className="mx-1.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white" aria-hidden="true">
                           →
                         </span>
                         <span className="text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 break-words">

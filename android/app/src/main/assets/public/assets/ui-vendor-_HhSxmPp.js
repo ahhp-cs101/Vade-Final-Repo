@@ -1570,32 +1570,6 @@ var SlidersHorizontal = createLucideIcon("sliders-horizontal", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Sparkles = createLucideIcon("sparkles", [
-	["path", {
-		d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
-		key: "1s2grr"
-	}],
-	["path", {
-		d: "M20 2v4",
-		key: "1rf3ol"
-	}],
-	["path", {
-		d: "M22 4h-4",
-		key: "gwowj6"
-	}],
-	["circle", {
-		cx: "4",
-		cy: "20",
-		r: "2",
-		key: "6kqj1y"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
 var Square = createLucideIcon("square", [["rect", {
 	width: "18",
 	height: "18",
@@ -2008,4 +1982,4 @@ var ZoomOut = createLucideIcon("zoom-out", [
 		key: "durymu"
 	}]
 ]);
-export { Highlighter as $, RotateCcw as A, ChevronDown as At, Moon as B, ArrowUpDown as Bt, ShieldCheck as C, CircleCheck as Ct, ScanText as D, ChevronUp as Dt, Scan as E, ChevronsLeft as Et, Pill as F, BookOpen as Ft, Lock as G, Minimize2 as H, ArrowLeft as Ht, Pencil as I, BookMarked as It, List as J, LockOpen as K, PenTool as L, Bold as Lt, Redo2 as M, Bookmark as Mt, Plus as N, BookmarkPlus as Nt, ScanLine as O, ChevronRight as Ot, Play as P, BookText as Pt, Info as Q, Pause as R, Bell as Rt, Shuffle as S, CircleX as St, SearchCheck as T, ChevronsRight as Tt, MessageSquarePlus as U, ArrowLeftRight as Ut, Minus as V, ArrowRight as Vt, Maximize2 as W, Library as X, Link2 as Y, Layers as Z, StickyNote as _, Copy as _t, Volume2 as a, FolderSearch as at, SlidersHorizontal as b, Columns2 as bt, Underline as c, FilePlus2 as ct, Trash2 as d, EyeOff as dt, HardDrive as et, TextAlignStart as f, Eraser as ft, SunMedium as g, Crop as gt, Sun as h, Database as ht, WifiOff as i, FolderSync as it, RefreshCw as j, Check as jt, RotateCw as k, ChevronLeft as kt, Type as l, FileDown as lt, Table2 as m, Download as mt, ZoomIn as n, GripHorizontal as nt, Upload as o, FolderOpen as ot, TextAlignJustify as p, Ellipsis as pt, LoaderCircle as q, X as r, Gauge as rt, Undo2 as s, FileText as st, ZoomOut as t, Hand as tt, TriangleAlert as u, Eye as ut, Square as v, Contrast as vt, Search as w, CircleAlert as wt, SkipForward as x, Circle as xt, Sparkles as y, Compass as yt, MousePointerClick as z, AudioLines as zt };
+export { HardDrive as $, RefreshCw as A, Check as At, Minus as B, ArrowRight as Bt, Search as C, CircleAlert as Ct, ScanLine as D, ChevronRight as Dt, ScanText as E, ChevronUp as Et, Pencil as F, BookMarked as Ft, LockOpen as G, MessageSquarePlus as H, ArrowLeftRight as Ht, PenTool as I, Bold as It, Link2 as J, LoaderCircle as K, Pause as L, Bell as Lt, Plus as M, BookmarkPlus as Mt, Play as N, BookText as Nt, RotateCw as O, ChevronLeft as Ot, Pill as P, BookOpen as Pt, Highlighter as Q, MousePointerClick as R, AudioLines as Rt, ShieldCheck as S, CircleCheck as St, Scan as T, ChevronsLeft as Tt, Maximize2 as U, Minimize2 as V, ArrowLeft as Vt, Lock as W, Layers as X, Library as Y, Info as Z, StickyNote as _, Contrast as _t, Volume2 as a, FolderOpen as at, SkipForward as b, Circle as bt, Underline as c, FileDown as ct, Trash2 as d, Eraser as dt, Hand as et, TextAlignStart as f, Ellipsis as ft, SunMedium as g, Copy as gt, Sun as h, Crop as ht, WifiOff as i, FolderSearch as it, Redo2 as j, Bookmark as jt, RotateCcw as k, ChevronDown as kt, Type as l, Eye as lt, Table2 as m, Database as mt, ZoomIn as n, Gauge as nt, Upload as o, FileText as ot, TextAlignJustify as p, Download as pt, List as q, X as r, FolderSync as rt, Undo2 as s, FilePlus2 as st, ZoomOut as t, GripHorizontal as tt, TriangleAlert as u, EyeOff as ut, Square as v, Compass as vt, SearchCheck as w, ChevronsRight as wt, Shuffle as x, CircleX as xt, SlidersHorizontal as y, Columns2 as yt, Moon as z, ArrowUpDown as zt };

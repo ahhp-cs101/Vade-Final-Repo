@@ -204,7 +204,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
   onSubmit,
 }) => {
   const isCompactViewport = useIsCompactViewport();
-  const { isCompactLandscape } = useKeyboardViewport();
+  const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
   const formRef = useRef<HTMLFormElement>(null);
   const frontTextareaRef = useRef<HTMLTextAreaElement>(null);
   const backTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -247,7 +247,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
           {cardFront.trim() ? (
             <MarkdownRichText text={cardFront} variant="compact" clozeMode="masked" />
           ) : (
-            <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
           )}
         </div>
       ) : (
@@ -295,7 +295,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
           {cardBack.trim() ? (
             <MarkdownRichText text={cardBack} variant="compact" clozeMode="plain" />
           ) : (
-            <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
           )}
         </div>
       ) : (
@@ -366,6 +366,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
       onClick={(e) => {
         if (e.target === e.currentTarget && isCompactViewport) onClose();
       }}
+      style={isCompactViewport && isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-3 lg:static lg:inset-auto lg:z-20 lg:w-96 lg:shrink-0 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:block lg:h-full vade-backdrop-in lg:animate-none"
     >
       <form
@@ -513,7 +514,7 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
   onConfirm,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
-  const { isCompactLandscape } = useKeyboardViewport();
+  const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
   useScrollLock(Boolean(open && currentTopic));
   useDialogFocus(Boolean(open && currentTopic), { containerRef: panelRef });
 
@@ -626,6 +627,7 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
       aria-modal="true"
       aria-labelledby="complete-topic-title"
       onClick={onClose}
+      style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-3 vade-backdrop-in"
     >
       <div
@@ -717,13 +719,13 @@ export const ReaderSavePdfModal: React.FC<ReaderSavePdfModalProps> = ({
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white px-6 pt-6 pb-safe-sheet space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white px-6 pt-6 pb-safe-sheet space-y-4 shadow-2xl vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in"
       >
-        <div className="sm:hidden flex justify-center -mt-3 pb-1" aria-hidden="true">
+        <div className="sm:hidden flex justify-center -mt-3 pb-1 shrink-0" aria-hidden="true">
           <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
         </div>
 
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3 shrink-0">
           <div>
             <h2
               id="save-pdf-title"

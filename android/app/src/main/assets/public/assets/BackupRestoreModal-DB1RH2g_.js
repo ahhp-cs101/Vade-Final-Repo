@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { Ct as CircleCheck, T as SearchCheck, at as FolderSearch, d as Trash2, et as HardDrive, ht as Database, it as FolderSync, mt as Download, o as Upload, r as X, u as TriangleAlert, v as Square, wt as CircleAlert } from "./ui-vendor-BQKcZcJ4.js";
-import { R as useBackHandler, _ as estimateIndexBackupBytes, b as streamEncodeIndexBackupToSink, c as streamSerializeVadeBackupToGzipSink, h as blobToDataUrl, l as streamSerializeVadeBackupToSink, o as formatBackupTimestampSlug, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, x as triggerWebBinaryDownload, y as parseIndexBackupInput } from "./index-DbRBUi7z.js";
+import { $ as HardDrive, Ct as CircleAlert, St as CircleCheck, d as Trash2, it as FolderSearch, mt as Database, o as Upload, pt as Download, r as X, rt as FolderSync, u as TriangleAlert, v as Square, w as SearchCheck } from "./ui-vendor-_HhSxmPp.js";
+import { I as useKeyboardViewport, R as useBackHandler, _ as estimateIndexBackupBytes, b as streamEncodeIndexBackupToSink, c as streamSerializeVadeBackupToGzipSink, h as blobToDataUrl, l as streamSerializeVadeBackupToSink, o as formatBackupTimestampSlug, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, x as triggerWebBinaryDownload, y as parseIndexBackupInput } from "./index-BJfFmuLk.js";
 import { l as formatFileSize } from "./topicEngine-BJ-TaYnp.js";
 import { S as getIndexedPagesForBook, m as getAllCardImageBlobs } from "./vadeStorage-x_e7qZ09.js";
 import { u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
@@ -67,6 +67,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 	const [successMsg, setSuccessMsg] = (0, import_react.useState)(null);
 	useScrollLock(open);
 	useDialogFocus(open, { containerRef: dialogRef });
+	const { isKeyboardOpen, bottomInset } = useKeyboardViewport();
 	useBackHandler(() => {
 		if (open) {
 			if (busy) return true;
@@ -463,18 +464,19 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 		onClick: (e) => {
 			if (e.target === e.currentTarget && !busy) onClose();
 		},
+		style: isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : void 0,
 		className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: dialogRef,
-			className: "w-full sm:max-w-xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
+			className: "w-full sm:max-w-xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "sm:hidden flex justify-center pt-2.5 pb-0.5",
+					className: "sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0",
 					"aria-hidden": "true",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" })
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3",
+					className: "px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex items-center gap-2.5 min-w-0",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Database, {
@@ -503,12 +505,12 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 						disabled: busy,
 						onClick: onClose,
 						"aria-label": "Close backup and search index modal",
-						className: "min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0",
+						className: "min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 shrink-0",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 					})]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "px-5 pt-3 pb-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white",
+					className: "px-5 pt-3 pb-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white shrink-0",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						role: "tablist",
 						className: "grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white",
@@ -606,7 +608,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 										className: "text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white",
 										children: "Workspace Backup (.json / .vade.json.gz)"
 									}), lastBackupAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "text-[11px] font-mono-num text-slate-500 dark:text-slate-400",
+										className: "text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 										children: ["Last: ", formatTimestamp(lastBackupAt)]
 									})]
 								}),
@@ -661,7 +663,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 											className: "text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate",
 											children: ["Ready to restore: ", pendingFileName]
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-											className: "mt-0.5 text-[11px] font-mono-num text-slate-600 dark:text-slate-300",
+											className: "mt-0.5 text-[11px] font-mono-num text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300",
 											children: [
 												pendingPayload.books.length,
 												" books · ",
@@ -684,7 +686,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 											}].map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 												type: "button",
 												onClick: () => setRestoreMode(opt.id),
-												className: `min-h-[44px] px-3 rounded-xl text-xs font-medium border transition-colors ${restoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F] text-slate-700 dark:text-slate-200"}`,
+												className: `min-h-[44px] px-3 rounded-xl text-xs font-medium border transition-colors ${restoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"}`,
 												children: opt.label
 											}, opt.id))
 										}),
@@ -694,7 +696,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 												type: "button",
 												disabled: busy,
 												onClick: () => setPendingPayload(null),
-												className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300",
+												className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900",
 												children: "Cancel"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 												type: "button",
@@ -723,7 +725,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 											children: "Scheduled Auto-Backup"
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-										className: "inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer",
+										className: "inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white cursor-pointer",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 											type: "checkbox",
 											checked: autoBackupSettings.enabled,
@@ -736,7 +738,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 									})]
 								}),
 								(autoBackupSettings.folderName || autoBackupSettings.lastAutoBackupAt) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300",
+									className: "flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200",
 									children: [autoBackupSettings.folderName && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 										className: "truncate",
 										children: [
@@ -748,7 +750,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 											})
 										]
 									}), autoBackupSettings.lastAutoBackupAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "text-[11px] font-mono-num text-slate-500 dark:text-slate-400",
+										className: "text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 										children: ["Last run: ", formatTimestamp(autoBackupSettings.lastAutoBackupAt)]
 									})]
 								}),
@@ -828,7 +830,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 											onClose();
 											onJumpToLibraryForRelink();
 										},
-										className: "min-h-[44px] px-3 rounded-xl text-xs font-medium text-amber-900 dark:text-amber-200 underline",
+										className: "min-h-[44px] px-3 rounded-xl text-xs font-medium text-amber-900 dark:text-amber-200 eink:text-black eink-dark:text-white underline",
 										children: "Open Library"
 									})]
 								})]
@@ -848,7 +850,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 												children: "Offline Full-Text Search Index"
 											})]
 										}), storageHealth && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-mono-num text-[11px] text-slate-500 dark:text-slate-400",
+											className: "font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 											children: [storageHealth.totalIndexedPages.toLocaleString(), " pp. indexed"]
 										})]
 									}),
@@ -865,7 +867,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 										children: [indexingBusy ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
 											onClick: onCancelIndexing,
-											className: "inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-rose-300 dark:border-rose-700 text-xs font-semibold text-rose-700 dark:text-rose-300",
+											className: "inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-rose-300 dark:border-rose-700 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-rose-700 dark:text-rose-300 eink:text-black eink-dark:text-white",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, {
 												className: "w-3.5 h-3.5 shrink-0",
 												"aria-hidden": "true"
@@ -884,7 +886,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 											type: "button",
 											disabled: busy || indexingBusy,
 											onClick: () => void handleClearIndex(),
-											className: "inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:text-rose-600 disabled:opacity-50",
+											className: "inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:text-rose-600 eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white disabled:opacity-50",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
 												className: "w-3.5 h-3.5 shrink-0",
 												"aria-hidden": "true"
@@ -904,7 +906,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 														className: "text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate",
 														children: book.title
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-														className: "text-[11px] font-mono-num text-slate-500 dark:text-slate-400",
+														className: "text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 														children: [
 															indexed.toLocaleString(),
 															"/",
@@ -918,7 +920,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 													type: "button",
 													disabled: busy || indexingBusy,
 													onClick: () => void onIndexSingleBook(book.id, { forceReindex: pct >= 100 }),
-													className: "min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 disabled:opacity-45 shrink-0",
+													className: "min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 disabled:opacity-45 shrink-0",
 													children: pct >= 100 ? "Rebuild" : indexed > 0 ? "Resume" : "Index"
 												})]
 											}, book.id);
@@ -941,7 +943,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 												children: "Search Index Backup (.vade-index.gz)"
 											})]
 										}), indexBackupEstimate && indexBackupEstimate.rawBytes > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-mono-num text-[11px] text-slate-500 dark:text-slate-400",
+											className: "font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 											children: ["~", formatFileSize(indexBackupEstimate.estimatedCompressedBytes)]
 										})]
 									}),
@@ -980,7 +982,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 												className: "text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate",
 												children: ["Ready to restore index: ", pendingIndexFileName]
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-												className: "mt-0.5 text-[11px] font-mono-num text-slate-600 dark:text-slate-300",
+												className: "mt-0.5 text-[11px] font-mono-num text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300",
 												children: [
 													pendingIndexPlan.matchedBookCount,
 													" matched ·",
@@ -1000,7 +1002,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 														className: "min-w-0 truncate font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white",
 														children: m.targetBook ? m.targetBook.title : m.archiveBook.title
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: `shrink-0 font-mono-num ${m.targetBook ? "text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white" : "text-slate-500 dark:text-slate-400"}`,
+														className: `shrink-0 font-mono-num ${m.targetBook ? "text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white" : "text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300"}`,
 														children: [
 															m.confidenceLabel,
 															" (",
@@ -1009,7 +1011,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 														]
 													})]
 												}, `${m.archiveBook.bookId}_${m.archiveBook.fileName}`)), pendingIndexPlan.matches.length > 6 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400",
+													className: "px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 													children: [
 														"+",
 														pendingIndexPlan.matches.length - 6,
@@ -1032,7 +1034,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 												}].map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
 													onClick: () => setIndexRestoreMode(opt.id),
-													className: `min-h-[44px] px-3 rounded-xl text-xs font-medium border transition-colors ${indexRestoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F] text-slate-700 dark:text-slate-200"}`,
+													className: `min-h-[44px] px-3 rounded-xl text-xs font-medium border transition-colors ${indexRestoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"}`,
 													children: opt.label
 												}, opt.id))
 											}),
@@ -1045,7 +1047,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 														setPendingIndexPayload(null);
 														setPendingIndexFileName("");
 													},
-													className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300",
+													className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900",
 													children: "Cancel"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
@@ -1074,7 +1076,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 											children: "Local Device Storage"
 										})]
 									}), storageHealth?.usageBytes !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "font-mono-num text-[11px] text-slate-500 dark:text-slate-400",
+										className: "font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 										children: [
 											formatFileSize(storageHealth.usageBytes),
 											" used",
@@ -1082,9 +1084,9 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 										]
 									})]
 								}), orphanCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-[#232B35] p-3",
+									className: "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black p-3",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-										className: "text-xs text-slate-600 dark:text-slate-300",
+										className: "text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200",
 										children: [
 											orphanCount,
 											" unused diagram image",
@@ -1095,7 +1097,7 @@ var BackupRestoreModal = ({ open, initialTab = "sync", books, annotations, cards
 										type: "button",
 										disabled: busy,
 										onClick: () => void handlePurgeOrphans(),
-										className: "min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#2A333E] text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF]",
+										className: "min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900",
 										children: "Clean Up"
 									})]
 								})]

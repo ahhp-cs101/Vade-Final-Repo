@@ -152,7 +152,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                         aria-label={`Change color to ${HIGHLIGHT_STYLES[col].label}`}
                         aria-pressed={selected}
                         onClick={() => handleRecolor(col)}
-                        className={`w-6 h-6 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
+                        className={`w-6 h-6 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${
                           selected
                             ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-110'
                             : 'opacity-75 hover:opacity-100'
@@ -169,7 +169,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                     type="button"
                     data-testid="inspector-edit-note-btn"
                     onClick={() => setEditingNote(true)}
-                    className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                   >
                     <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{annotation.noteText ? 'Edit Note' : 'Add Note'}</span>
@@ -187,7 +187,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                       );
                       onClose();
                     }}
-                    className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                   >
                     <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Make Card</span>
@@ -200,7 +200,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                       onDeleteAnnotation(annotation.id);
                       onClose();
                     }}
-                    className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 whitespace-nowrap"
+                    className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Remove</span>
@@ -219,7 +219,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   type="button"
                   aria-label="Close annotation detail"
                   onClick={onClose}
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink-dark:text-white shrink-0"
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink:hover:bg-neutral-100 eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -241,7 +241,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                       {noteDraft.trim() ? (
                         <MarkdownRichText text={noteDraft} variant="note" />
                       ) : (
-                        <p className="text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+                        <p className="text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
                       )}
                     </div>
                   ) : (
@@ -265,7 +265,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                         setPreviewNote(false);
                         setEditingNote(false);
                       }}
-                      className="min-h-[38px] px-3 rounded-lg text-xs text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white/80 hover:bg-slate-100 dark:hover:bg-[#1D252F] whitespace-nowrap"
+                      className="min-h-[38px] px-3 rounded-lg text-xs text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white/80 hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                     >
                       Cancel
                     </button>
@@ -287,7 +287,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   <MarkdownRichText text={annotation.noteText} variant="note" />
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white px-3 py-3 text-xs text-slate-500 dark:text-slate-400">
+                <div className="rounded-xl border border-dashed border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white px-3 py-3 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
                   {canEdit
                     ? 'Tap Add Note on the left to attach a clinical pearl or Markdown table.'
                     : 'Embedded PDF highlight (read-only).'}
@@ -334,7 +334,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
             type="button"
             aria-label="Close annotation detail"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -357,7 +357,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                     aria-label={`Change color to ${HIGHLIGHT_STYLES[col].label}`}
                     aria-pressed={selected}
                     onClick={() => handleRecolor(col)}
-                    className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
+                    className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${
                       selected
                         ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-110'
                         : 'opacity-75 hover:opacity-100'
@@ -386,7 +386,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                 {noteDraft.trim() ? (
                   <MarkdownRichText text={noteDraft} variant="note" />
                 ) : (
-                  <p className="text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+                  <p className="text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
                 )}
               </div>
             ) : (

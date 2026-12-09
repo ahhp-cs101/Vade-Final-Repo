@@ -301,7 +301,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
         {showTabStrip && (
           <div
             data-testid="reader-volume-tabs"
-            className="relative h-[40px] px-2 sm:px-4 py-1 border-t border-slate-100 dark:border-[#1B222A] eink:border-black eink-dark:border-white/40 flex items-center gap-1.5"
+            className="relative min-h-[44px] h-[44px] px-2 sm:px-4 py-1 border-t border-slate-100 dark:border-[#1B222A] eink:border-black eink-dark:border-white/40 flex items-center gap-1.5"
           >
             <div
               role="tablist"
@@ -316,7 +316,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                     className={`group relative h-full inline-flex items-center gap-1 max-w-[200px] sm:max-w-[230px] shrink-0 rounded-xl border transition-colors ${
                       isActive
                         ? 'border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black'
-                        : 'border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-[#1C232C] hover:text-slate-900 dark:hover:text-slate-100'
+                        : 'border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     <button
@@ -344,7 +344,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                           e.stopPropagation();
                           onCloseTab(tab.bookId);
                         }}
-                        className="min-w-[36px] min-h-[36px] mr-0.5 rounded-xl flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-slate-200/70 dark:hover:bg-white/10 eink:hover:bg-neutral-200 shrink-0"
+                        className="min-w-[36px] min-h-[36px] mr-0.5 rounded-xl flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-slate-200/70 dark:hover:bg-white/10 eink:hover:bg-neutral-200 eink-dark:hover:bg-white/15 shrink-0"
                       >
                         <X className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -380,7 +380,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                     role="menu"
                     aria-label="Open textbook volume"
                     data-testid="reader-volume-picker-menu"
-                    className="absolute right-0 top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-20px)] max-h-[300px] overflow-y-auto rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl p-1.5 vade-popover-in"
+                    className="absolute right-0 top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-20px)] max-h-[min(300px,calc(var(--vade-vv-height,100dvh)-120px))] overflow-y-auto rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl p-1.5 vade-popover-in"
                   >
                     <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300">
                       Open Textbook in Tab
@@ -452,7 +452,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                       } color ${HIGHLIGHT_STYLES[col].label}`}
                       aria-pressed={highlightColor === col}
                       onClick={() => onSelectColor(col)}
-                      className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
+                      className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${
                         highlightColor === col
                           ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-105'
                           : 'opacity-75 hover:opacity-100'

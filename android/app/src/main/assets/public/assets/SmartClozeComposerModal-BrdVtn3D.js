@@ -1,10 +1,10 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { Z as Layers, jt as Check, r as X, u as TriangleAlert } from "./ui-vendor-BQKcZcJ4.js";
+import { At as Check, X as Layers, r as X, u as TriangleAlert } from "./ui-vendor-_HhSxmPp.js";
 import { i as extractClozeCandidates, n as buildStructuredQaCard, o as normalizeMarkdownClozeText, r as detectSimilarExistingCards, s as selectDefaultClozeIds, t as buildClozeCard } from "./smartClozeEngine-C2xESI6J.js";
 import { t as MarkdownRichText } from "./MarkdownRichText-0t0CgzPV.js";
-import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-0Qep1t3l.js";
-import { F as PROSE_IME_PROPS, I as useKeyboardViewport, R as useBackHandler } from "./index-DbRBUi7z.js";
+import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-DUCE2HRf.js";
+import { F as PROSE_IME_PROPS, I as useKeyboardViewport, R as useBackHandler } from "./index-BJfFmuLk.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/components/SmartClozeComposerModal.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -22,7 +22,7 @@ var SmartClozeComposerModal = ({ open, seed, existingCards, onClose, onSaveCard 
 	const frontInputRef = (0, import_react.useRef)(null);
 	const backInputRef = (0, import_react.useRef)(null);
 	const closeTimerRef = (0, import_react.useRef)(null);
-	const { isCompactLandscape } = useKeyboardViewport();
+	const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
 	(0, import_react.useEffect)(() => {
 		return () => {
 			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
@@ -181,7 +181,7 @@ var SmartClozeComposerModal = ({ open, seed, existingCards, onClose, onSaveCard 
 						}, cand.id);
 					})
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "text-xs text-slate-500 dark:text-slate-400",
+					className: "text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300",
 					children: "No doses, thresholds, or drugs detected automatically—edit the prompt below directly."
 				})]
 			}),
@@ -249,7 +249,7 @@ var SmartClozeComposerModal = ({ open, seed, existingCards, onClose, onSaveCard 
 						variant: "compact",
 						clozeMode: mode === "cloze" ? "masked" : "none"
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-slate-400 italic",
+						className: "text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 						children: "Nothing to preview yet."
 					})
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
@@ -286,7 +286,7 @@ var SmartClozeComposerModal = ({ open, seed, existingCards, onClose, onSaveCard 
 						variant: "compact",
 						clozeMode: "plain"
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-slate-400 italic",
+						className: "text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 						children: "Nothing to preview yet."
 					})
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
@@ -309,17 +309,18 @@ var SmartClozeComposerModal = ({ open, seed, existingCards, onClose, onSaveCard 
 		onClick: (e) => {
 			if (e.target === e.currentTarget) onClose();
 		},
+		style: isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : void 0,
 		className: "fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-3 overscroll-none vade-backdrop-in",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: dialogRef,
 			className: `w-full ${isCompactLandscape ? "sm:max-w-4xl" : "sm:max-w-xl"} vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in`,
 			children: [
 				!isCompactLandscape && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "sm:hidden pt-2.5 pb-1 flex justify-center",
+					className: "sm:hidden pt-2.5 pb-1 flex justify-center shrink-0",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" })
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: `px-4 sm:px-5 ${isCompactLandscape ? "py-2" : "pt-2.5 sm:pt-4 pb-3"} border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-2`,
+					className: `px-4 sm:px-5 ${isCompactLandscape ? "py-2" : "pt-2.5 sm:pt-4 pb-3"} border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0`,
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "min-w-0 flex items-baseline gap-2",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
@@ -356,7 +357,7 @@ var SmartClozeComposerModal = ({ open, seed, existingCards, onClose, onSaveCard 
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [contextPanel, editFieldsPanel] })
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: `px-4 sm:px-5 ${isCompactLandscape ? "py-2" : "pt-3 pb-[calc(0.75rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]"} border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black`,
+					className: `px-4 sm:px-5 ${isCompactLandscape ? "py-2" : "pt-3 pb-[calc(0.75rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]"} border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black shrink-0`,
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: onClose,

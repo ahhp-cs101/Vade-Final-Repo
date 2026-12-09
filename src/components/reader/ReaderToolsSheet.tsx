@@ -3,6 +3,7 @@ import {
   AlignLeft,
   ArrowLeftRight,
   ArrowUpDown,
+  AudioLines,
   BookOpen,
   CheckCircle2,
   Columns2,
@@ -25,7 +26,6 @@ import {
   Scan,
   ScanLine,
   Search,
-  Sparkles,
   Sun,
   Type,
   Underline as UnderlineIcon,
@@ -467,7 +467,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5 truncate">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <AudioLines className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">Follow &amp; Listen</span>
                 </span>
                 <span className="text-[10px] font-mono-num font-semibold opacity-80">
@@ -894,7 +894,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                     aria-label={`Default highlight color ${HIGHLIGHT_STYLES[col].label}`}
                     aria-pressed={highlightColor === col}
                     onClick={() => onSelectColor(col)}
-                    className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
+                    className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${
                       highlightColor === col
                         ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-105'
                         : 'opacity-75 hover:opacity-100'

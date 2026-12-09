@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { B as Moon, C as ShieldCheck, N as Plus, a as Volume2, b as SlidersHorizontal, d as Trash2, h as Sun, ht as Database, l as Type, ot as FolderOpen, r as X, st as FileText, tt as Hand, v as Square, vt as Contrast } from "./ui-vendor-BQKcZcJ4.js";
-import { D as UI_TEXT_SCALE_OPTIONS, F as PROSE_IME_PROPS, R as useBackHandler } from "./index-DbRBUi7z.js";
+import { M as Plus, S as ShieldCheck, _t as Contrast, a as Volume2, at as FolderOpen, d as Trash2, et as Hand, h as Sun, l as Type, mt as Database, ot as FileText, r as X, v as Square, y as SlidersHorizontal, z as Moon } from "./ui-vendor-_HhSxmPp.js";
+import { D as UI_TEXT_SCALE_OPTIONS, F as PROSE_IME_PROPS, R as useBackHandler } from "./index-BJfFmuLk.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 import { a as SPEECH_RATE_FINE_STEP, i as SPEECH_PITCH_OPTIONS, l as formatSpeechRate, n as MAX_SPEECH_RATE, o as SPEECH_RATE_OPTIONS, p as saveSpeechPreferences, r as MIN_SPEECH_RATE, s as adjustSpeechRate, u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
 import { a as stopAllActiveVadeSpeech, c as normalizeClinicalTextForSpeech, n as openAndroidTtsSettings, o as subscribeDeviceVoicesChanged, r as speakClinicalPassage, t as getDeviceSpeechCapabilities } from "./hybridSpeechEngine-C7Mn0GXP.js";
@@ -244,7 +244,7 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 												"aria-checked": active,
 												"data-testid": `ui-scale-${opt.id}`,
 												onClick: () => onChangeUiTextScale(opt.id),
-												className: `min-h-[40px] px-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900"}`,
+												className: `min-h-[40px] px-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white"}`,
 												children: opt.label
 											}, opt.id);
 										})
@@ -283,7 +283,7 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 												"aria-checked": active,
 												"data-testid": `reader-handedness-${opt.id}`,
 												onClick: () => onChangeReaderHandedness(opt.id),
-												className: `min-h-[40px] px-2.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900"}`,
+												className: `min-h-[40px] px-2.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white"}`,
 												children: opt.label
 											}, opt.id);
 										})
@@ -523,7 +523,7 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 														...prev,
 														rate: adjustSpeechRate(prev.rate, -SPEECH_RATE_FINE_STEP)
 													})),
-													className: "min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]",
+													className: "min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15",
 													children: "−"
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -538,7 +538,7 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 														...prev,
 														rate: adjustSpeechRate(prev.rate, SPEECH_RATE_FINE_STEP)
 													})),
-													className: "min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D]",
+													className: "min-h-[32px] min-w-[32px] px-1.5 rounded-lg border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1E252D] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15",
 													children: "+"
 												})
 											]
@@ -557,7 +557,7 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 													...prev,
 													rate
 												})),
-												className: `min-h-[38px] px-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900"}`,
+												className: `min-h-[38px] px-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white"}`,
 												children: [rate, "×"]
 											}, rate);
 										})
@@ -590,7 +590,7 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 													...prev,
 													pitch
 												})),
-												className: `min-h-[38px] px-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900"}`,
+												className: `min-h-[38px] px-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white"}`,
 												children: pitch === 1 ? "1.0" : pitch
 											}, pitch);
 										})
@@ -777,7 +777,7 @@ var WorkspacePreferencesDrawer = ({ open, onClose, displayTheme, onChangeDisplay
 															children: rule.pattern
 														}),
 														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-															className: "mx-1.5 text-slate-400",
+															className: "mx-1.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white",
 															"aria-hidden": "true",
 															children: "→"
 														}),

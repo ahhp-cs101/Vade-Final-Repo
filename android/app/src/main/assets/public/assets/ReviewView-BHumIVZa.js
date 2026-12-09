@@ -1,11 +1,11 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { Ct as CircleCheck, Ft as BookOpen, N as Plus, a as Volume2, d as Trash2, dt as EyeOff, mt as Download, s as Undo2, ut as Eye, v as Square, w as Search } from "./ui-vendor-BQKcZcJ4.js";
+import { C as Search, M as Plus, Pt as BookOpen, St as CircleCheck, a as Volume2, d as Trash2, lt as Eye, pt as Download, s as Undo2, ut as EyeOff, v as Square } from "./ui-vendor-_HhSxmPp.js";
 import { g as previewFsrsIntervals, y as resolveReviewQueueState } from "./topicEngine-BJ-TaYnp.js";
-import { F as PROSE_IME_PROPS, I as useKeyboardViewport, O as isEditableEventTarget, R as useBackHandler, k as resolveReviewShortcutAction } from "./index-DbRBUi7z.js";
+import { F as PROSE_IME_PROPS, I as useKeyboardViewport, O as isEditableEventTarget, R as useBackHandler, k as resolveReviewShortcutAction } from "./index-BJfFmuLk.js";
 import { y as getCardImageBlob } from "./vadeStorage-x_e7qZ09.js";
 import { t as MarkdownRichText } from "./MarkdownRichText-0t0CgzPV.js";
-import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-0Qep1t3l.js";
+import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-DUCE2HRf.js";
 import { a as isClozeCardText } from "./smartClozeEngine-C2xESI6J.js";
 import { g as saveTextFileWithAndroidSafFallback } from "./nativeSafBridge-yTDSVMwr.js";
 import { u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
@@ -560,7 +560,7 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 										variant: "compact",
 										clozeMode: "masked"
 									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "text-xs text-slate-400 dark:text-slate-500 italic",
+										className: "text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 										children: "Nothing to preview yet."
 									})
 								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
@@ -604,7 +604,7 @@ var ReviewView = ({ cards, onGradeCard, onDeleteCard, onJumpToSource, onAddManua
 										variant: "compact",
 										clozeMode: "plain"
 									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "text-xs text-slate-400 dark:text-slate-500 italic",
+										className: "text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 										children: "Nothing to preview yet."
 									})
 								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {

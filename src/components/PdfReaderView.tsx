@@ -5420,9 +5420,21 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                   <div
                     className={`absolute border-2 ${
                       tool === 'snip'
-                        ? 'border-[#1E4D45] bg-[#1E4D45]/12'
+                        ? isEinkDark
+                          ? 'border-white bg-white/15'
+                          : isEinkLight
+                          ? 'border-black bg-black/10'
+                          : 'border-[#1E4D45] bg-[#1E4D45]/12'
                         : tool === 'underline'
-                        ? 'border-b-2 border-t-0 border-x-0 border-[#0F766E] bg-transparent'
+                        ? isEinkDark
+                          ? 'border-b-2 border-t-0 border-x-0 border-white bg-transparent'
+                          : isEinkLight
+                          ? 'border-b-2 border-t-0 border-x-0 border-black bg-transparent'
+                          : 'border-b-2 border-t-0 border-x-0 border-[#0F766E] bg-transparent'
+                        : isEinkDark
+                        ? 'border-white bg-white/20'
+                        : isEinkLight
+                        ? 'border-black bg-black/15'
                         : 'border-amber-600 bg-amber-400/20'
                     }`}
                     style={{
@@ -5495,20 +5507,20 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             effectiveChromeVisible && measuredTopBarHeight !== null
               ? ''
               : 'top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]'
-          } z-40 px-3 py-1 rounded-full bg-[#14191F]/90 text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`}
+          } z-40 px-3 py-1 rounded-full bg-[#14191F]/90 eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`}
         />
 
         {swipeHint && (
           <div
             aria-live="polite"
             data-testid="swipe-page-hint"
-            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-[#14191F]/92 text-white border border-[#4DA897]/45 text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${
+            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-[#14191F]/92 text-white border border-[#4DA897]/45 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${
               swipeHint.direction === 'prev' ? 'left-3' : 'right-3'
             }`}
           >
-            {swipeHint.direction === 'prev' && <ChevronLeft className="w-4 h-4 text-[#7CD0BF]" />}
+            {swipeHint.direction === 'prev' && <ChevronLeft className="w-4 h-4 text-[#7CD0BF] eink:text-black eink-dark:text-white" />}
             <span>p. {swipeHint.targetPage}</span>
-            {swipeHint.direction === 'next' && <ChevronRight className="w-4 h-4 text-[#7CD0BF]" />}
+            {swipeHint.direction === 'next' && <ChevronRight className="w-4 h-4 text-[#7CD0BF] eink:text-black eink-dark:text-white" />}
           </div>
         )}
 

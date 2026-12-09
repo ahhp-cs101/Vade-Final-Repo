@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { B as Moon, Ct as CircleCheck, Ft as BookOpen, Rt as Bell, T as SearchCheck, Vt as ArrowRight, at as FolderSearch, ct as FilePlus2, et as HardDrive, h as Sun, ht as Database, it as FolderSync, jt as Check, o as Upload, ot as FolderOpen, st as FileText, u as TriangleAlert, v as Square, vt as Contrast, wt as CircleAlert } from "./ui-vendor-BQKcZcJ4.js";
-import { B as getAppIconSrc, E as requestStudyNotificationPermission, T as getNotificationPermissionStatus, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, y as parseIndexBackupInput } from "./index-DbRBUi7z.js";
+import { $ as HardDrive, At as Check, Bt as ArrowRight, Ct as CircleAlert, Lt as Bell, Pt as BookOpen, St as CircleCheck, _t as Contrast, at as FolderOpen, h as Sun, it as FolderSearch, mt as Database, o as Upload, ot as FileText, rt as FolderSync, st as FilePlus2, u as TriangleAlert, v as Square, w as SearchCheck, z as Moon } from "./ui-vendor-_HhSxmPp.js";
+import { B as getAppIconSrc, E as requestStudyNotificationPermission, T as getNotificationPermissionStatus, s as parseAndValidateVadeBackupInput, v as matchIndexBackupBooksToLibrary, y as parseIndexBackupInput } from "./index-BJfFmuLk.js";
 import { l as formatFileSize } from "./topicEngine-BJ-TaYnp.js";
 import { a as isNativeAndroid, c as pickBackupBytesViaNativeSaf, o as isUserCancelledSafError } from "./nativeSafBridge-yTDSVMwr.js";
 // src/components/FirstRunSetupView.tsx
@@ -428,9 +428,11 @@ var FirstRunSetupView = ({ displayTheme, onChangeDisplayTheme, books, annotation
 								type: "button",
 								role: "radio",
 								"aria-checked": active,
+								"aria-label": label,
+								title: label,
 								"data-testid": `setup-theme-${id}`,
 								onClick: () => onChangeDisplayTheme(id),
-								className: `min-h-[40px] px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900"}`,
+								className: `min-h-[40px] px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white"}`,
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, {
 									className: "w-3.5 h-3.5 shrink-0",
 									"aria-hidden": true
@@ -725,7 +727,7 @@ var FirstRunSetupView = ({ displayTheme, onChangeDisplayTheme, books, annotation
 												}].map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
 													onClick: () => setRestoreMode(opt.id),
-													className: `min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors ${restoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F] text-slate-700 dark:text-slate-200"}`,
+													className: `min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors ${restoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"}`,
 													children: opt.label
 												}, opt.id))
 											}),
@@ -735,7 +737,7 @@ var FirstRunSetupView = ({ displayTheme, onChangeDisplayTheme, books, annotation
 													type: "button",
 													disabled: isBusy,
 													onClick: () => setPendingBackupPayload(null),
-													className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300",
+													className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900",
 													children: "Cancel"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
@@ -775,7 +777,7 @@ var FirstRunSetupView = ({ displayTheme, onChangeDisplayTheme, books, annotation
 												}].map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
 													onClick: () => setIndexRestoreMode(opt.id),
-													className: `min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors ${indexRestoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F] text-slate-700 dark:text-slate-200"}`,
+													className: `min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors ${indexRestoreMode === opt.id ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"}`,
 													children: opt.label
 												}, opt.id))
 											}),
@@ -785,7 +787,7 @@ var FirstRunSetupView = ({ displayTheme, onChangeDisplayTheme, books, annotation
 													type: "button",
 													disabled: isBusy,
 													onClick: () => setPendingIndexPayload(null),
-													className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300",
+													className: "min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900",
 													children: "Cancel"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
@@ -854,7 +856,7 @@ var FirstRunSetupView = ({ displayTheme, onChangeDisplayTheme, books, annotation
 											children: "4. Auto-Backup Folder"
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-										className: "inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer shrink-0",
+										className: "inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white cursor-pointer shrink-0",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 											type: "checkbox",
 											checked: autoBackupSettings.enabled,
@@ -880,7 +882,7 @@ var FirstRunSetupView = ({ displayTheme, onChangeDisplayTheme, books, annotation
 												...autoBackupSettings,
 												frequency: opt.id
 											}),
-											className: `min-h-[42px] px-2 rounded-xl text-[11px] font-medium transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white"}`,
+											className: `min-h-[42px] px-2 rounded-xl text-[11px] font-medium transition-colors whitespace-nowrap ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white"}`,
 											children: opt.label
 										}, opt.id);
 									})

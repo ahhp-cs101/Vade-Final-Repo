@@ -62,7 +62,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
   const frontInputRef = useRef<HTMLTextAreaElement>(null);
   const backInputRef = useRef<HTMLTextAreaElement>(null);
   const closeTimerRef = useRef<number | null>(null);
-  const { isCompactLandscape } = useKeyboardViewport();
+  const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
 
   useEffect(() => {
     return () => {
@@ -259,7 +259,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             })}
           </div>
         ) : (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
             No doses, thresholds, or drugs detected automatically—edit the prompt below directly.
           </p>
         )}
@@ -333,7 +333,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
                 clozeMode={mode === 'cloze' ? 'masked' : 'none'}
               />
             ) : (
-              <p className="text-slate-400 italic">Nothing to preview yet.</p>
+              <p className="text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
             )}
           </div>
         ) : (
@@ -370,7 +370,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             {effectiveBack.trim() ? (
               <MarkdownRichText text={effectiveBack} variant="compact" clozeMode="plain" />
             ) : (
-              <p className="text-slate-400 italic">Nothing to preview yet.</p>
+              <p className="text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
             )}
           </div>
         ) : (
@@ -397,6 +397,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
+      style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-3 overscroll-none vade-backdrop-in"
     >
       <div
@@ -407,7 +408,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
       >
         {/* Grab handle on mobile portrait */}
         {!isCompactLandscape && (
-          <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
             <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
           </div>
         )}
@@ -416,7 +417,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
         <div
           className={`px-4 sm:px-5 ${
             isCompactLandscape ? 'py-2' : 'pt-2.5 sm:pt-4 pb-3'
-          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-2`}
+          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0`}
         >
           <div className="min-w-0 flex items-baseline gap-2">
             <h2 className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
@@ -463,7 +464,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             isCompactLandscape
               ? 'py-2'
               : 'pt-3 pb-[calc(0.75rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
-          } border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black`}
+          } border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black shrink-0`}
         >
           <button
             type="button"

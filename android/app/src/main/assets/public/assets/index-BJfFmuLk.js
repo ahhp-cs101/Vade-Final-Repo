@@ -1,7 +1,7 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-8r4bJ0sW.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-BJ-TaYnp.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/searchIndexEngine-Trvq3N8d.js","assets/vadeStorage-x_e7qZ09.js","assets/bionicReading-BHPj6982.js","assets/pdfAnnotationWriter-PhFkJQGV.js","assets/pdf-lib-vendor-p3bLnZtP.js","assets/annotationGeometry-awbS-uSb.js","assets/LibraryView-DCCGNqtq.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-BQKcZcJ4.js","assets/scrollLock-l72molDD.js","assets/NotebookView-CRyZxWUK.js","assets/clipboard-ZbRLLtnZ.js","assets/MarkdownRichText-0t0CgzPV.js","assets/markdownEngine-CxdwY_7h.js","assets/ReviewView-DZKxaZpQ.js","assets/MarkdownFormatToolbar-0Qep1t3l.js","assets/smartClozeEngine-C2xESI6J.js","assets/textTokenizer-Bkxjzhsw.js","assets/speechPreferences-Cyvl385j.js","assets/hybridSpeechEngine-C7Mn0GXP.js","assets/PdfReaderView-CmIVn8U6.js","assets/GlobalSearchModal-BJszIG_P.js","assets/BackupRestoreModal-eklEpF6r.js","assets/BookMetadataModal-CxWnfpjf.js","assets/DeleteBookModal-B7tLbwfW.js","assets/JobAlertModal-BH28PX5l.js","assets/WorkspacePreferencesDrawer-DK3FgEco.js","assets/SmartClozeComposerModal-DEkykFT5.js","assets/FirstRunSetupView-DToZPy1R.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-d9x0hjMg.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-BJ-TaYnp.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/searchIndexEngine-Trvq3N8d.js","assets/vadeStorage-x_e7qZ09.js","assets/bionicReading-BHPj6982.js","assets/pdfAnnotationWriter-PhFkJQGV.js","assets/pdf-lib-vendor-p3bLnZtP.js","assets/annotationGeometry-awbS-uSb.js","assets/LibraryView-C2DjbC7M.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-_HhSxmPp.js","assets/scrollLock-l72molDD.js","assets/NotebookView-HA9VO-E9.js","assets/clipboard-ZbRLLtnZ.js","assets/MarkdownRichText-0t0CgzPV.js","assets/markdownEngine-CxdwY_7h.js","assets/ReviewView-BHumIVZa.js","assets/MarkdownFormatToolbar-DUCE2HRf.js","assets/smartClozeEngine-C2xESI6J.js","assets/textTokenizer-Bkxjzhsw.js","assets/speechPreferences-Cyvl385j.js","assets/hybridSpeechEngine-C7Mn0GXP.js","assets/PdfReaderView-CxX3Bhn5.js","assets/GlobalSearchModal-w03FmnPD.js","assets/BackupRestoreModal-DB1RH2g_.js","assets/BookMetadataModal-DuyYzq2w.js","assets/DeleteBookModal-BtUsy7K-.js","assets/JobAlertModal-B6l5CvmD.js","assets/WorkspacePreferencesDrawer-wbJl1-3S.js","assets/SmartClozeComposerModal-BrdVtn3D.js","assets/FirstRunSetupView-CHNoCWRw.js"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, n as require_client, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { A as RotateCcw, At as ChevronDown, Ct as CircleCheck, Dt as ChevronUp, Ft as BookOpen, Ht as ArrowLeft, It as BookMarked, Ot as ChevronRight, P as Play, Pt as BookText, Q as Info, R as Pause, S as Shuffle, X as Library, Z as Layers, b as SlidersHorizontal, ct as FilePlus2, i as WifiOff, jt as Check, r as X, u as TriangleAlert, v as Square, w as Search, wt as CircleAlert, yt as Compass } from "./ui-vendor-BQKcZcJ4.js";
+import { At as Check, C as Search, Ct as CircleAlert, Dt as ChevronRight, Et as ChevronUp, Ft as BookMarked, L as Pause, N as Play, Nt as BookText, Pt as BookOpen, St as CircleCheck, Vt as ArrowLeft, X as Layers, Y as Library, Z as Info, i as WifiOff, k as RotateCcw, kt as ChevronDown, r as X, st as FilePlus2, u as TriangleAlert, v as Square, vt as Compass, x as Shuffle, y as SlidersHorizontal } from "./ui-vendor-_HhSxmPp.js";
 import { C as writeBackupFileToNativeSafFolder, S as syncNativeSystemBarsStyle, _ as scanSavedTextbookFolderViaNativeSaf, a as isNativeAndroid, d as pickPdfsViaNativeSaf, f as pickTextbookFolderAndScanViaNativeSaf, h as savePdfBytesAsNewDocumentViaNativeSaf, i as deleteNativeImportedPdfFile, l as pickBackupFolderViaNativeSaf, n as consumePendingExternalPdfFromNative, o as isUserCancelledSafError, p as readFullPdfBytesFromNativeSaf, r as consumePendingLaunchTabFromNative, s as openNativeChunkedWriteSession, t as checkNativeSafUriAccessible, u as pickPdfViaNativeSaf, x as syncNativeStudyWidget } from "./nativeSafBridge-yTDSVMwr.js";
 import { d as mergeCustomPronunciationLists, f as sanitizeCustomPronunciationRules, p as saveSpeechPreferences, u as loadSpeechPreferences } from "./speechPreferences-Cyvl385j.js";
 import { S as toggleTopicCompleted, _ as recordVisitedPage, b as scheduleFsrsCard, c as findTopicForPage, f as markAllTopicsUnreadInBook, h as pickBalancedRandomTopics, m as mergeDeepScannedTopics, n as buildExploreTopicFeed, o as computeBookProgress, p as markTopicUnreadInBook, v as recordVisitedPagesBatch, x as scheduleTopicResurface } from "./topicEngine-BJ-TaYnp.js";
@@ -3493,7 +3493,7 @@ function useIndexingController({ loading, books, booksRef, indexedCountsByBook, 
 					return;
 				}
 				const { indexBookFullTextOffline } = await __vitePreload(async () => {
-					const { indexBookFullTextOffline } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
+					const { indexBookFullTextOffline } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
 					return { indexBookFullTextOffline };
 				}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9]));
 				if (controller.signal.aborted || unmountedRef.current) return;
@@ -3572,7 +3572,7 @@ function useIndexingController({ loading, books, booksRef, indexedCountsByBook, 
 			else {
 				if (options?.forceReindex || options?.upgradeLegacyOnly) await intelligenceEngine.removeBook(book.id).catch(() => {});
 				const { indexBookFullTextOffline } = await __vitePreload(async () => {
-					const { indexBookFullTextOffline } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
+					const { indexBookFullTextOffline } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
 					return { indexBookFullTextOffline };
 				}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9]));
 				const res = await indexBookFullTextOffline(book.id, source, {
@@ -3698,7 +3698,7 @@ function useIndexingController({ loading, books, booksRef, indexedCountsByBook, 
 					}
 					if (options?.upgradeLegacyOnly) await intelligenceEngine.removeBook(book.id).catch(() => {});
 					const { indexBookFullTextOffline } = await __vitePreload(async () => {
-						const { indexBookFullTextOffline } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
+						const { indexBookFullTextOffline } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
 						return { indexBookFullTextOffline };
 					}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9]));
 					const res = await indexBookFullTextOffline(book.id, source, {
@@ -5064,7 +5064,7 @@ function useRelinkAndRestore({ loading, books, setBooks, booksRef, allAnnotation
 				return;
 			}
 			const { deepScanPdfStructure } = await __vitePreload(async () => {
-				const { deepScanPdfStructure } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
+				const { deepScanPdfStructure } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
 				return { deepScanPdfStructure };
 			}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9]));
 			const scanned = await deepScanPdfStructure(book.id, source, book.totalPages, (msg) => setLibraryStatusMessage(`${book.title}: ${msg}`));
@@ -5116,7 +5116,7 @@ function useRelinkAndRestore({ loading, books, setBooks, booksRef, allAnnotation
 				setImportingStatus(`Storing ${file.name} offline...`);
 				await savePdfBlob(bookId, file);
 				const { analyzePdfStructure } = await __vitePreload(async () => {
-					const { analyzePdfStructure } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
+					const { analyzePdfStructure } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
 					return { analyzePdfStructure };
 				}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9]));
 				const analyzed = await analyzePdfStructure(bookId, file, (msg) => setImportingStatus(`${file.name}: ${msg}`), file.name);
@@ -5200,7 +5200,7 @@ function useRelinkAndRestore({ loading, books, setBooks, booksRef, allAnnotation
 		}
 		const bookId = `book_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 		const { analyzePdfStructure } = await __vitePreload(async () => {
-			const { analyzePdfStructure } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
+			const { analyzePdfStructure } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
 			return { analyzePdfStructure };
 		}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9]));
 		const analyzed = await analyzePdfStructure(bookId, {
@@ -7990,7 +7990,7 @@ var ExploreView = ({ books, dueCards, allCards, allAnnotations, indexedPagesByBo
 											},
 											placeholder: "Filter topics by title, chapter, or textbook…",
 											"aria-label": "Filter topics",
-											className: "w-full min-h-[44px] pl-10 pr-11 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/40"
+											className: "w-full min-h-[44px] pl-10 pr-11 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/40"
 										}),
 										query && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 											type: "button",
@@ -8645,18 +8645,18 @@ var ModalLoadingFallback = () => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("di
 	})
 });
 // src/App.tsx
-var LibraryView = (0, import_react.lazy)(() => __vitePreload(() => import("./LibraryView-DCCGNqtq.js").then((m) => ({ default: m.LibraryView })), __vite__mapDeps([13,1,14,15,3,16])));
-var NotebookView = (0, import_react.lazy)(() => __vitePreload(() => import("./NotebookView-CRyZxWUK.js").then((m) => ({ default: m.NotebookView })), __vite__mapDeps([17,1,14,15,4,5,18,19,20])));
-var ReviewView = (0, import_react.lazy)(() => __vitePreload(() => import("./ReviewView-DZKxaZpQ.js").then((m) => ({ default: m.ReviewView })), __vite__mapDeps([21,1,14,15,3,8,7,19,20,22,23,24,4,5,25,26,9])));
-var PdfReaderView = (0, import_react.lazy)(() => __vitePreload(() => import("./PdfReaderView-CmIVn8U6.js").then((m) => ({ default: m.PdfReaderView })), __vite__mapDeps([27,1,14,15,0,2,3,4,5,6,7,8,9,18,12,22,20,19,16,25,26])));
-var GlobalSearchModal = (0, import_react.lazy)(() => __vitePreload(() => import("./GlobalSearchModal-BJszIG_P.js").then((m) => ({ default: m.GlobalSearchModal })), __vite__mapDeps([28,1,14,15,8,7,4,5,16])));
-var BackupRestoreModal = (0, import_react.lazy)(() => __vitePreload(() => import("./BackupRestoreModal-eklEpF6r.js").then((m) => ({ default: m.BackupRestoreModal })), __vite__mapDeps([29,1,14,15,3,8,7,25,16,4,5])));
-var BookMetadataModal = (0, import_react.lazy)(() => __vitePreload(() => import("./BookMetadataModal-CxWnfpjf.js").then((m) => ({ default: m.BookMetadataModal })), __vite__mapDeps([30,1,14,15,16])));
-var DeleteBookModal = (0, import_react.lazy)(() => __vitePreload(() => import("./DeleteBookModal-B7tLbwfW.js").then((m) => ({ default: m.DeleteBookModal })), __vite__mapDeps([31,1,14,15,16])));
-var JobAlertModal = (0, import_react.lazy)(() => __vitePreload(() => import("./JobAlertModal-BH28PX5l.js").then((m) => ({ default: m.JobAlertModal })), __vite__mapDeps([32,1,14,15,16,18])));
-var WorkspacePreferencesDrawer = (0, import_react.lazy)(() => __vitePreload(() => import("./WorkspacePreferencesDrawer-DK3FgEco.js").then((m) => ({ default: m.WorkspacePreferencesDrawer })), __vite__mapDeps([33,1,14,15,16,25,26,9,5,20])));
-var SmartClozeComposerModal = (0, import_react.lazy)(() => __vitePreload(() => import("./SmartClozeComposerModal-DEkykFT5.js").then((m) => ({ default: m.SmartClozeComposerModal })), __vite__mapDeps([34,1,14,15,23,24,19,20,22,16])));
-var FirstRunSetupView = (0, import_react.lazy)(() => __vitePreload(() => import("./FirstRunSetupView-DToZPy1R.js").then((m) => ({ default: m.FirstRunSetupView })), __vite__mapDeps([35,1,14,15,3,4,5])));
+var LibraryView = (0, import_react.lazy)(() => __vitePreload(() => import("./LibraryView-C2DjbC7M.js").then((m) => ({ default: m.LibraryView })), __vite__mapDeps([13,1,14,15,3,16])));
+var NotebookView = (0, import_react.lazy)(() => __vitePreload(() => import("./NotebookView-HA9VO-E9.js").then((m) => ({ default: m.NotebookView })), __vite__mapDeps([17,1,14,15,4,5,18,19,20])));
+var ReviewView = (0, import_react.lazy)(() => __vitePreload(() => import("./ReviewView-BHumIVZa.js").then((m) => ({ default: m.ReviewView })), __vite__mapDeps([21,1,14,15,3,8,7,19,20,22,23,24,4,5,25,26,9])));
+var PdfReaderView = (0, import_react.lazy)(() => __vitePreload(() => import("./PdfReaderView-CxX3Bhn5.js").then((m) => ({ default: m.PdfReaderView })), __vite__mapDeps([27,1,14,15,0,2,3,4,5,6,7,8,9,18,12,22,20,19,16,25,26])));
+var GlobalSearchModal = (0, import_react.lazy)(() => __vitePreload(() => import("./GlobalSearchModal-w03FmnPD.js").then((m) => ({ default: m.GlobalSearchModal })), __vite__mapDeps([28,1,14,15,8,7,4,5,16])));
+var BackupRestoreModal = (0, import_react.lazy)(() => __vitePreload(() => import("./BackupRestoreModal-DB1RH2g_.js").then((m) => ({ default: m.BackupRestoreModal })), __vite__mapDeps([29,1,14,15,3,8,7,25,16,4,5])));
+var BookMetadataModal = (0, import_react.lazy)(() => __vitePreload(() => import("./BookMetadataModal-DuyYzq2w.js").then((m) => ({ default: m.BookMetadataModal })), __vite__mapDeps([30,1,14,15,16])));
+var DeleteBookModal = (0, import_react.lazy)(() => __vitePreload(() => import("./DeleteBookModal-BtUsy7K-.js").then((m) => ({ default: m.DeleteBookModal })), __vite__mapDeps([31,1,14,15,16])));
+var JobAlertModal = (0, import_react.lazy)(() => __vitePreload(() => import("./JobAlertModal-B6l5CvmD.js").then((m) => ({ default: m.JobAlertModal })), __vite__mapDeps([32,1,14,15,16,18])));
+var WorkspacePreferencesDrawer = (0, import_react.lazy)(() => __vitePreload(() => import("./WorkspacePreferencesDrawer-wbJl1-3S.js").then((m) => ({ default: m.WorkspacePreferencesDrawer })), __vite__mapDeps([33,1,14,15,16,25,26,9,5,20])));
+var SmartClozeComposerModal = (0, import_react.lazy)(() => __vitePreload(() => import("./SmartClozeComposerModal-BrdVtn3D.js").then((m) => ({ default: m.SmartClozeComposerModal })), __vite__mapDeps([34,1,14,15,23,24,19,20,22,16])));
+var FirstRunSetupView = (0, import_react.lazy)(() => __vitePreload(() => import("./FirstRunSetupView-CHNoCWRw.js").then((m) => ({ default: m.FirstRunSetupView })), __vite__mapDeps([35,1,14,15,3,4,5])));
 function App() {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("today");
 	const [showGlobalSearch, setShowGlobalSearch] = (0, import_react.useState)(false);

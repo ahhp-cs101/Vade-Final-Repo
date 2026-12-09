@@ -4,11 +4,11 @@ import {
   Check,
   Copy,
   Download,
+  FileText,
   Highlighter,
   Layers,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import type { HighlightColor, PdfAnnotation, TextbookMeta } from '../types/vade';
@@ -238,7 +238,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           <div className="md:col-span-5 flex items-center gap-2 min-w-0">
             <div className="relative flex-1 flex items-center min-w-0">
               <Search
-                className="w-4 h-4 text-slate-400 eink:text-black eink-dark:text-white absolute left-3.5 pointer-events-none"
+                className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -306,7 +306,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                   className={`min-h-[40px] rounded-[10px] text-xs font-medium transition-colors truncate px-1 ${
                     active
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900'
+                      : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -374,7 +374,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                 className={`min-h-[40px] px-3 rounded-xl font-medium transition-colors ${
                   selectedKind === k.id
                     ? 'bg-slate-200/80 dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black'
-                    : 'text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800'
+                    : 'text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200 eink:hover:text-black eink-dark:hover:text-white'
                 }`}
               >
                 {k.label}
@@ -581,7 +581,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
 
       {/* Quiet Obsidian / Markdown tip */}
       <div className="mt-8 rounded-xl bg-slate-50 dark:bg-[#12171D] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-neutral-200">
-        <Sparkles className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0 mt-0.5" aria-hidden="true" />
+        <FileText className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0 mt-0.5" aria-hidden="true" />
         <p className="leading-relaxed">
           <span className="font-semibold text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white">
             Obsidian &amp; Logseq Tip:

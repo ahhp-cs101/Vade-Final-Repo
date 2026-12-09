@@ -232,7 +232,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
               type="button"
               aria-label="Dismiss selection actions"
               onClick={onDismiss}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white shrink-0"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -255,7 +255,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 }
               }}
               placeholder="Write clinical note (Gboard suggestions & Markdown supported)…"
-              className="w-full h-full min-h-[60px] rounded-xl px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[#4DA897]"
+              className="w-full h-full min-h-[60px] rounded-xl px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[#4DA897]"
             />
           </div>
           <div className="col-span-4 flex flex-col justify-between gap-1.5 min-w-0">
@@ -347,7 +347,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
           type="button"
           aria-label="Dismiss selection actions"
           onClick={onDismiss}
-          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 hover:text-white shrink-0"
+          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -486,7 +486,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
               }
             }}
             placeholder="Add takeaway (Markdown & | tables | supported)…"
-            className="w-full min-w-[min(240px,100%)] rounded-xl px-2.5 py-2 text-xs bg-white/10 dark:bg-black/35 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 border border-white/15 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-1 focus:ring-[#4DA897]"
+            className="w-full min-w-[min(240px,100%)] rounded-xl px-2.5 py-2 text-xs bg-white/10 dark:bg-black/35 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/15 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-1 focus:ring-[#4DA897]"
           />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1 min-w-0">

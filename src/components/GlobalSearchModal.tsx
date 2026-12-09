@@ -19,6 +19,7 @@ import { isNativeAndroid } from '../lib/nativeSafBridge';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
+import { useKeyboardViewport } from '../lib/keyboardViewport';
 import { intelligenceEngine } from '../lib/intelligenceClient';
 import type {
   AutocompleteSuggestion,
@@ -73,6 +74,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   useScrollLock(open);
   useDialogFocus(open, { initialFocusRef: inputRef, containerRef: dialogRef });
+  const { isKeyboardOpen, bottomInset } = useKeyboardViewport();
 
   useBackHandler(
     () => {
@@ -339,16 +341,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
+      style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset + 8}px` } : undefined}
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-xs px-3 sm:px-4 pt-[calc(0.75rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] sm:pt-[calc(3rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] pb-[calc(1.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] overscroll-none vade-backdrop-in"
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-2xl max-h-[86dvh] flex flex-col rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in"
+        className="w-full max-w-2xl vade-vv-modal-max-h flex flex-col rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in"
       >
         {/* Search Input Header */}
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center gap-2.5">
+        <div className="px-4 py-3 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center gap-2.5 shrink-0">
           <Search
-            className="w-4 h-4 text-slate-400 eink:text-black eink-dark:text-white shrink-0"
+            className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0"
             aria-hidden="true"
           />
           <input
@@ -360,7 +363,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             placeholder="Search topics, PDF pages, highlights, flashcards…"
             aria-label="Search across textbooks, annotations, and cards"
             data-testid="global-search-input"
-            className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
+            className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
           />
           {query && (
             <button
@@ -386,7 +389,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         </div>
 
         {/* Category Filter Tabs + Reference Toggle */}
-        <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black">
+        <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black shrink-0">
           <div className="flex items-center gap-1 overflow-x-auto min-w-0">
             {FILTER_TABS.map((tab) => {
               const active = filter === tab.id;
@@ -430,7 +433,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
         {/* Autocomplete Suggestions */}
         {query.trim().length >= 2 && suggestions.length > 0 && (
-          <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex items-center gap-1.5 overflow-x-auto">
+          <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex items-center gap-1.5 overflow-x-auto shrink-0">
             {suggestions.map((sug) => (
               <button
                 key={`${sug.kind}_${sug.label}`}
@@ -446,12 +449,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
         {/* Typo Correction Notice */}
         {query.trim().length >= 2 && fuzzyCorrection && (
-          <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/[0.08] eink:bg-white eink-dark:bg-black text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
+          <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/[0.08] eink:bg-white eink-dark:bg-black text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white shrink-0">
             Showing closest match:{' '}
             <strong className="font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
               {fuzzyCorrection.corrected}
             </strong>{' '}
-            <span className="text-slate-500 dark:text-slate-400">
+            <span className="text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
               (for &ldquo;{fuzzyCorrection.original}&rdquo;)
             </span>
           </div>

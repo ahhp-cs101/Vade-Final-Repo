@@ -1,4 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   BookOpen,
@@ -708,7 +709,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
         const closeSheet = () => setActionSheetBookId(null);
 
-        return (
+        const sheetContent = (
           <div
             role="dialog"
             aria-modal="true"
@@ -720,13 +721,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div
               ref={actionSheetRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+              className="w-full sm:max-w-md max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
             >
-              <div className="sm:hidden flex justify-center pt-2.5 pb-1" aria-hidden="true">
+              <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
                 <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
               </div>
 
-              <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+              <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
                 <div className="min-w-0">
                   <h2
                     id="book-actions-sheet-title"
@@ -749,7 +750,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </button>
               </div>
 
-              <div className="p-3 overflow-y-auto overscroll-contain space-y-1">
+              <div
+                data-vade-scroll-container="true"
+                className="min-h-0 flex-1 p-3 overflow-y-auto overscroll-contain space-y-1"
+              >
                 <button
                   type="button"
                   data-testid={`sheet-edit-book-info-${actionSheetBook.id}`}
@@ -850,49 +854,57 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </div>
           </div>
         );
+
+        return typeof document !== 'undefined'
+          ? createPortal(sheetContent, document.body)
+          : sheetContent;
       })()}
 
       {/* Outline & Core Reading Range Inspector Modal */}
-      {inspectingBook && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="inspector-title"
-          onClick={() => setInspectingBookId(null)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in"
-        >
+      {inspectingBook && (() => {
+        const inspectorContent = (
           <div
-            ref={inspectorRef}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-2xl max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="inspector-title"
+            onClick={() => setInspectingBookId(null)}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in"
           >
-            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5" aria-hidden="true">
-              <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
-            </div>
-
-            <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2
-                  id="inspector-title"
-                  className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
-                >
-                  {inspectingBook.title}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                  Topics, offline structure scan &amp; core page range
-                </p>
+            <div
+              ref={inspectorRef}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-2xl max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+            >
+              <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
+                <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
               </div>
-              <button
-                type="button"
-                aria-label="Close topic inspector"
-                onClick={() => setInspectingBookId(null)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5">
+              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <h2
+                    id="inspector-title"
+                    className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                  >
+                    {inspectingBook.title}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                    Topics, offline structure scan &amp; core page range
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close topic inspector"
+                  onClick={() => setInspectingBookId(null)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div
+                data-vade-scroll-container="true"
+                className="min-h-0 flex-1 p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5"
+              >
               {/* Deep Scan Bar */}
               <div className="rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
@@ -1078,8 +1090,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
             </div>
           </div>
-        </div>
-      )}
+          </div>
+        );
+
+        return typeof document !== 'undefined'
+          ? createPortal(inspectorContent, document.body)
+          : inspectorContent;
+      })()}
     </div>
   );
 };

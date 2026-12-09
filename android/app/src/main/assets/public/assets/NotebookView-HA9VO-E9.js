@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as Highlighter, Ft as BookOpen, Z as Layers, _t as Copy, b as SlidersHorizontal, d as Trash2, jt as Check, mt as Download, w as Search, y as Sparkles } from "./ui-vendor-BQKcZcJ4.js";
-import { a as filterAndGroupNotebookEntries, i as exportNotebookToMarkdown, r as HIGHLIGHT_SEMANTIC_META } from "./index-DbRBUi7z.js";
+import { At as Check, C as Search, Pt as BookOpen, Q as Highlighter, X as Layers, d as Trash2, gt as Copy, ot as FileText, pt as Download, y as SlidersHorizontal } from "./ui-vendor-_HhSxmPp.js";
+import { a as filterAndGroupNotebookEntries, i as exportNotebookToMarkdown, r as HIGHLIGHT_SEMANTIC_META } from "./index-BJfFmuLk.js";
 import { a as isNativeAndroid, g as saveTextFileWithAndroidSafFallback } from "./nativeSafBridge-yTDSVMwr.js";
 import { t as copyTextWithFallback } from "./clipboard-ZbRLLtnZ.js";
 import { t as MarkdownRichText } from "./MarkdownRichText-0t0CgzPV.js";
@@ -204,7 +204,7 @@ var NotebookView = ({ books, annotations, onOpenLocation, onCreateCardFromEntry,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "relative flex-1 flex items-center min-w-0",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, {
-									className: "w-4 h-4 text-slate-400 eink:text-black eink-dark:text-white absolute left-3.5 pointer-events-none",
+									className: "w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 pointer-events-none",
 									"aria-hidden": "true"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 									type: "text",
@@ -268,7 +268,7 @@ var NotebookView = ({ books, annotations, onOpenLocation, onCreateCardFromEntry,
 								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
 									onClick: () => setGroupBy(opt.id),
-									className: `min-h-[40px] rounded-[10px] text-xs font-medium transition-colors truncate px-1 ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900"}`,
+									className: `min-h-[40px] rounded-[10px] text-xs font-medium transition-colors truncate px-1 ${active ? "bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white"}`,
 									children: opt.label
 								}, opt.id);
 							})
@@ -322,7 +322,7 @@ var NotebookView = ({ books, annotations, onOpenLocation, onCreateCardFromEntry,
 						].map((k) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							onClick: () => setSelectedKind(k.id),
-							className: `min-h-[40px] px-3 rounded-xl font-medium transition-colors ${selectedKind === k.id ? "bg-slate-200/80 dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black" : "text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800"}`,
+							className: `min-h-[40px] px-3 rounded-xl font-medium transition-colors ${selectedKind === k.id ? "bg-slate-200/80 dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black" : "text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200 eink:hover:text-black eink-dark:hover:text-white"}`,
 							children: k.label
 						}, k.id))
 					})]
@@ -519,7 +519,7 @@ var NotebookView = ({ books, annotations, onOpenLocation, onCreateCardFromEntry,
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "mt-8 rounded-xl bg-slate-50 dark:bg-[#12171D] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-neutral-200",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileText, {
 					className: "w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0 mt-0.5",
 					"aria-hidden": "true"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {

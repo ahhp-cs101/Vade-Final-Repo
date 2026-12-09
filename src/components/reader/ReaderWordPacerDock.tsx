@@ -165,7 +165,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
     const wrapperRect = wrapperEl.getBoundingClientRect();
     const btnRect = btnEl.getBoundingClientRect();
     const rawRight = Math.max(0, Math.round(wrapperRect.right - btnRect.right));
-    const maxSafeRight = Math.max(0, Math.round(wrapperRect.width - 172));
+    const maxSafeRight = Math.max(0, Math.round(wrapperRect.width - 180));
     setSpeedMenuRightPx(Math.min(rawRight, maxSafeRight));
   }, []);
 
@@ -315,7 +315,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             role="menu"
             aria-label="Follow or Listen mode"
             data-testid="pacer-mode-menu"
-            className={`absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] rounded-2xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
+            className={`absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] max-w-[calc(100vw-16px)] rounded-2xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
               isEinkLight || isEinkDark ? '' : 'vade-popover-in'
             }`}
           >
@@ -370,7 +370,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             aria-label="Playback speed controls"
             data-testid="speech-rate-menu"
             style={{ right: `${speedMenuRightPx}px` }}
-            className={`absolute bottom-[calc(100%+8px)] z-50 w-[178px] rounded-2xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${
+            className={`absolute bottom-[calc(100%+8px)] z-50 w-[178px] max-w-[calc(100vw-16px)] rounded-2xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${
               isEinkLight || isEinkDark ? '' : 'vade-popover-in'
             }`}
           >

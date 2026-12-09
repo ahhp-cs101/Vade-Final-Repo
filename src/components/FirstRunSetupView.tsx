@@ -627,12 +627,14 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  aria-label={label}
+                  title={label}
                   data-testid={`setup-theme-${id}`}
                   onClick={() => onChangeDisplayTheme(id)}
                   className={`min-h-[40px] px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900'
+                      : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
@@ -980,7 +982,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                           className={`min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors ${
                             restoreMode === opt.id
                               ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                              : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F] text-slate-700 dark:text-slate-200'
+                              : 'border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
                           }`}
                         >
                           {opt.label}
@@ -994,7 +996,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => setPendingBackupPayload(null)}
-                      className="min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300"
+                      className="min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
                     >
                       Cancel
                     </button>
@@ -1037,7 +1039,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                         className={`min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors ${
                           indexRestoreMode === opt.id
                             ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                            : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F] text-slate-700 dark:text-slate-200'
+                            : 'border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
                         }`}
                       >
                         {opt.label}
@@ -1050,7 +1052,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => setPendingIndexPayload(null)}
-                      className="min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300"
+                      className="min-h-[44px] px-3.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
                     >
                       Cancel
                     </button>
@@ -1118,7 +1120,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     4. Auto-Backup Folder
                   </h2>
                 </div>
-                <label className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer shrink-0">
+                <label className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white cursor-pointer shrink-0">
                   <input
                     type="checkbox"
                     checked={autoBackupSettings.enabled}
@@ -1154,7 +1156,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       className={`min-h-[42px] px-2 rounded-xl text-[11px] font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {opt.label}

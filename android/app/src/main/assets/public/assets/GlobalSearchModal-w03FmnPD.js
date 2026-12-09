@@ -1,10 +1,10 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-8r4bJ0sW.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-BJ-TaYnp.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/index-DbRBUi7z.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-BQKcZcJ4.js","assets/speechPreferences-Cyvl385j.js","assets/vadeStorage-x_e7qZ09.js","assets/searchIndexEngine-Trvq3N8d.js","assets/textTokenizer-Bkxjzhsw.js","assets/index-CcjZZIGC.css","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/bionicReading-BHPj6982.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-d9x0hjMg.js","assets/rolldown-runtime-nwr4M8im.js","assets/pdfjs-vendor-CZpNmgI0.js","assets/topicEngine-BJ-TaYnp.js","assets/nativeSafBridge-yTDSVMwr.js","assets/dist-BsfMueFZ.js","assets/index-BJfFmuLk.js","assets/react-vendor-tkdAD2fG.js","assets/ui-vendor-_HhSxmPp.js","assets/speechPreferences-Cyvl385j.js","assets/vadeStorage-x_e7qZ09.js","assets/searchIndexEngine-Trvq3N8d.js","assets/textTokenizer-Bkxjzhsw.js","assets/index-BUMywYil.css","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/bionicReading-BHPj6982.js"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as Highlighter, Ft as BookOpen, Vt as ArrowRight, Z as Layers, r as X, st as FileText, w as Search } from "./ui-vendor-BQKcZcJ4.js";
+import { Bt as ArrowRight, C as Search, Pt as BookOpen, Q as Highlighter, X as Layers, ot as FileText, r as X } from "./ui-vendor-_HhSxmPp.js";
 import { C as getPdfBlob } from "./vadeStorage-x_e7qZ09.js";
 import { a as isNativeAndroid } from "./nativeSafBridge-yTDSVMwr.js";
-import { C as intelligenceEngine, R as useBackHandler, S as __vitePreload } from "./index-DbRBUi7z.js";
+import { C as intelligenceEngine, I as useKeyboardViewport, R as useBackHandler, S as __vitePreload } from "./index-BJfFmuLk.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/lib/globalSearch.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -153,6 +153,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 		initialFocusRef: inputRef,
 		containerRef: dialogRef
 	});
+	const { isKeyboardOpen, bottomInset } = useKeyboardViewport();
 	useBackHandler(() => {
 		if (open) {
 			onClose();
@@ -237,7 +238,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 				return await getPdfBlob(book.id) ?? null;
 			});
 			const { searchPdfBookTextPages } = await __vitePreload(async () => {
-				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-8r4bJ0sW.js").then((n) => n.a);
+				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-d9x0hjMg.js").then((n) => n.a);
 				return { searchPdfBookTextPages };
 			}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]));
 			if (controller.signal.aborted || !active) return;
@@ -367,16 +368,17 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 		onClick: (e) => {
 			if (e.target === e.currentTarget) onClose();
 		},
+		style: isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset + 8}px` } : void 0,
 		className: "fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-xs px-3 sm:px-4 pt-[calc(0.75rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] sm:pt-[calc(3rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] pb-[calc(1.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] overscroll-none vade-backdrop-in",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: dialogRef,
-			className: "w-full max-w-2xl max-h-[86dvh] flex flex-col rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in",
+			className: "w-full max-w-2xl vade-vv-modal-max-h flex flex-col rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "px-4 py-3 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center gap-2.5",
+					className: "px-4 py-3 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center gap-2.5 shrink-0",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, {
-							className: "w-4 h-4 text-slate-400 eink:text-black eink-dark:text-white shrink-0",
+							className: "w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0",
 							"aria-hidden": "true"
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
@@ -388,7 +390,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 							placeholder: "Search topics, PDF pages, highlights, flashcards…",
 							"aria-label": "Search across textbooks, annotations, and cards",
 							"data-testid": "global-search-input",
-							className: "flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
+							className: "flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
 						}),
 						query && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
@@ -410,7 +412,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black",
+					className: "px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black shrink-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "flex items-center gap-1 overflow-x-auto min-w-0",
 						children: FILTER_TABS.map((tab) => {
@@ -437,7 +439,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 					})]
 				}),
 				query.trim().length >= 2 && suggestions.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex items-center gap-1.5 overflow-x-auto",
+					className: "px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex items-center gap-1.5 overflow-x-auto shrink-0",
 					children: suggestions.map((sug) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: () => setQuery(sug.label),
@@ -446,7 +448,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 					}, `${sug.kind}_${sug.label}`))
 				}),
 				query.trim().length >= 2 && fuzzyCorrection && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/[0.08] eink:bg-white eink-dark:bg-black text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white",
+					className: "px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/[0.08] eink:bg-white eink-dark:bg-black text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white shrink-0",
 					children: [
 						"Showing closest match:",
 						" ",
@@ -456,7 +458,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, indexedCountsByBook,
 						}),
 						" ",
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-slate-500 dark:text-slate-400",
+							className: "text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 							children: [
 								"(for “",
 								fuzzyCorrection.original,

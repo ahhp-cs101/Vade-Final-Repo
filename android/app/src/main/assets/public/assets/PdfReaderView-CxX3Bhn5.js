@@ -1,9 +1,9 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfAnnotationWriter-PhFkJQGV.js","assets/pdf-lib-vendor-p3bLnZtP.js","assets/rolldown-runtime-nwr4M8im.js","assets/annotationGeometry-awbS-uSb.js","assets/pdfCoordinateTransform-Bvs0MCFC.js"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { $ as Highlighter, A as RotateCcw, B as Moon, Bt as ArrowUpDown, Ct as CircleCheck, Dt as ChevronUp, E as Scan, Et as ChevronsLeft, F as Pill, Ft as BookOpen, G as Lock, H as Minimize2, Ht as ArrowLeft, J as List, K as LockOpen, L as PenTool, M as Redo2, Mt as Bookmark, N as Plus, Nt as BookmarkPlus, O as ScanLine, Ot as ChevronRight, P as Play, R as Pause, T as SearchCheck, Tt as ChevronsRight, U as MessageSquarePlus, Ut as ArrowLeftRight, V as Minus, W as Maximize2, X as Library, Z as Layers, _ as StickyNote, _t as Copy, a as Volume2, b as SlidersHorizontal, bt as Columns2, c as Underline, ct as FilePlus2, d as Trash2, dt as EyeOff, f as TextAlignStart, ft as Eraser, g as SunMedium, gt as Crop, h as Sun, j as RefreshCw, jt as Check, k as RotateCw, kt as ChevronLeft, l as Type, lt as FileDown, m as Table2, n as ZoomIn, nt as GripHorizontal, p as TextAlignJustify, q as LoaderCircle, r as X, rt as Gauge, s as Undo2, st as FileText, t as ZoomOut, tt as Hand, u as TriangleAlert, ut as Eye, v as Square, vt as Contrast, w as Search, x as SkipForward, xt as Circle, y as Sparkles, z as MousePointerClick, zt as AudioLines } from "./ui-vendor-BQKcZcJ4.js";
-import { F as PROSE_IME_PROPS, H as getEinkHighlightStyle, I as useKeyboardViewport, L as sharedPdfDocumentPool, R as useBackHandler, S as __vitePreload, U as mapHardwareKeyToPageAction, V as getDefaultReaderPaperMode, d as addOrUpdateBookmark, f as applyBookmarksToBook, g as canvasToWebpBlob, m as removeBookmark, n as extractClinicalLookupKeywords, p as findBookmarkForPage, t as buildCrossTextbookLookup, u as BOOKMARK_CATEGORY_META, z as evaluateEinkTapZone } from "./index-DbRBUi7z.js";
-import { C as popJumpHistory, E as resolveNamedAction, S as pdfTopYToFraction, T as pushJumpHistory, _ as computeFocalScrollPosition, b as formatZoomPercent, c as readPageInternalLinks, d as extractTextForPositionedRects, f as matchSelectedTextToPdfRects, g as clampPdfZoom, i as openPdfDocumentFromSafUri, l as renderPdfPageRegionDataUrl, m as classifyPageMarginChromeLines, n as findHeadingYFraction, o as persistPassivePageIndex, p as segmentRunsWithAnnotations, r as openPdfDocumentFromBlob, s as readEmbeddedPdfAnnotations, t as extractPdfPageReflowContent, u as extractReflowPageWordTokens, v as computePinchZoom, w as projectPdfLinkRectToViewport, x as stepPdfZoom, y as computeSafeCanvasDpr } from "./pdfReaderEngine-8r4bJ0sW.js";
+import { A as RefreshCw, At as Check, B as Minus, C as Search, D as ScanLine, Dt as ChevronRight, Et as ChevronUp, G as LockOpen, H as MessageSquarePlus, Ht as ArrowLeftRight, I as PenTool, K as LoaderCircle, L as Pause, M as Plus, Mt as BookmarkPlus, N as Play, O as RotateCw, Ot as ChevronLeft, P as Pill, Pt as BookOpen, Q as Highlighter, R as MousePointerClick, Rt as AudioLines, St as CircleCheck, T as Scan, Tt as ChevronsLeft, U as Maximize2, V as Minimize2, Vt as ArrowLeft, W as Lock, X as Layers, Y as Library, _ as StickyNote, _t as Contrast, a as Volume2, b as SkipForward, bt as Circle, c as Underline, ct as FileDown, d as Trash2, dt as Eraser, et as Hand, f as TextAlignStart, g as SunMedium, gt as Copy, h as Sun, ht as Crop, j as Redo2, jt as Bookmark, k as RotateCcw, l as Type, lt as Eye, m as Table2, n as ZoomIn, nt as Gauge, ot as FileText, p as TextAlignJustify, q as List, r as X, s as Undo2, st as FilePlus2, t as ZoomOut, tt as GripHorizontal, u as TriangleAlert, ut as EyeOff, v as Square, w as SearchCheck, wt as ChevronsRight, y as SlidersHorizontal, yt as Columns2, z as Moon, zt as ArrowUpDown } from "./ui-vendor-_HhSxmPp.js";
+import { F as PROSE_IME_PROPS, H as getEinkHighlightStyle, I as useKeyboardViewport, L as sharedPdfDocumentPool, R as useBackHandler, S as __vitePreload, U as mapHardwareKeyToPageAction, V as getDefaultReaderPaperMode, d as addOrUpdateBookmark, f as applyBookmarksToBook, g as canvasToWebpBlob, m as removeBookmark, n as extractClinicalLookupKeywords, p as findBookmarkForPage, t as buildCrossTextbookLookup, u as BOOKMARK_CATEGORY_META, z as evaluateEinkTapZone } from "./index-BJfFmuLk.js";
+import { C as popJumpHistory, E as resolveNamedAction, S as pdfTopYToFraction, T as pushJumpHistory, _ as computeFocalScrollPosition, b as formatZoomPercent, c as readPageInternalLinks, d as extractTextForPositionedRects, f as matchSelectedTextToPdfRects, g as clampPdfZoom, i as openPdfDocumentFromSafUri, l as renderPdfPageRegionDataUrl, m as classifyPageMarginChromeLines, n as findHeadingYFraction, o as persistPassivePageIndex, p as segmentRunsWithAnnotations, r as openPdfDocumentFromBlob, s as readEmbeddedPdfAnnotations, t as extractPdfPageReflowContent, u as extractReflowPageWordTokens, v as computePinchZoom, w as projectPdfLinkRectToViewport, x as stepPdfZoom, y as computeSafeCanvasDpr } from "./pdfReaderEngine-d9x0hjMg.js";
 import { C as getPdfBlob, F as savePageTextEntries, L as savePdfBlob, M as saveCardImageBlob, S as getIndexedPagesForBook } from "./vadeStorage-x_e7qZ09.js";
 import { a as isNativeAndroid, b as setReaderOrientation, p as readFullPdfBytesFromNativeSaf, v as setNativePdfReaderActive, w as writePdfBytesInPlaceToNativeSaf, y as setNativeSystemBarsVisible } from "./nativeSafBridge-yTDSVMwr.js";
 import { t as copyTextWithFallback } from "./clipboard-ZbRLLtnZ.js";
@@ -12,7 +12,7 @@ import { a as extractCanonicalPositionedTextItems, l as rawPdfTextItemToCanonica
 import { a as shouldAcceptAnnotationPointer, i as normalizeHighlightRects, n as computePressureStrokeWidth, o as simplifyInkStroke, r as inkStrokeToSvgPath, t as computeInkStrokeBounds } from "./annotationGeometry-awbS-uSb.js";
 import { a as matchesPageTextQuery, i as detectReferenceOrIndexPage, s as normalizeSearchQuery, t as buildCleanIndexedPageTextFromSpans, u as sharedPageTextLruCache } from "./searchIndexEngine-Trvq3N8d.js";
 import { i as registerPlugin, t as Capacitor } from "./dist-BsfMueFZ.js";
-import { n as applyMarkdownSnippetToValue, t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-0Qep1t3l.js";
+import { n as applyMarkdownSnippetToValue, t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-DUCE2HRf.js";
 import { t as MarkdownRichText } from "./MarkdownRichText-0t0CgzPV.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 import { _ as resolveReadableWordRange, a as computePacerChunkDwellMs, b as splitTextIntoWordTokens, c as findLastReadableChunkStartIndex, d as findNextSentenceStartWordIndex, f as getPdfBionicThemeSpec, g as loadWordPacerConfig, h as loadBionicConfig, i as computeBionicSplit, l as findLastSentenceStartWordIndex, n as buildPdfBionicSvgRectPath, o as computePdfWordsBionicGeometry, p as getWordGlowThemeSpec, r as clampPacerWpm, s as findFirstReadableWordIndex, t as BIONIC_STRENGTH_LABELS, u as findNextReadableWordIndex, v as saveBionicConfig, y as saveWordPacerConfig } from "./bionicReading-BHPj6982.js";
@@ -2441,7 +2441,7 @@ var ReaderTopBar = import_react.memo(({ visible, activeBookId, bookTitle, curren
 			}),
 			showTabStrip && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				"data-testid": "reader-volume-tabs",
-				className: "relative h-[40px] px-2 sm:px-4 py-1 border-t border-slate-100 dark:border-[#1B222A] eink:border-black eink-dark:border-white/40 flex items-center gap-1.5",
+				className: "relative min-h-[44px] h-[44px] px-2 sm:px-4 py-1 border-t border-slate-100 dark:border-[#1B222A] eink:border-black eink-dark:border-white/40 flex items-center gap-1.5",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					role: "tablist",
 					"aria-label": "Open textbook volumes",
@@ -2449,7 +2449,7 @@ var ReaderTopBar = import_react.memo(({ visible, activeBookId, bookTitle, curren
 					children: openTabs.map((tab) => {
 						const isActive = tab.bookId === activeBookId;
 						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: `group relative h-full inline-flex items-center gap-1 max-w-[200px] sm:max-w-[230px] shrink-0 rounded-xl border transition-colors ${isActive ? "border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black" : "border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-[#1C232C] hover:text-slate-900 dark:hover:text-slate-100"}`,
+							className: `group relative h-full inline-flex items-center gap-1 max-w-[200px] sm:max-w-[230px] shrink-0 rounded-xl border transition-colors ${isActive ? "border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black" : "border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 hover:text-slate-900 dark:hover:text-slate-100"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
 								role: "tab",
@@ -2473,7 +2473,7 @@ var ReaderTopBar = import_react.memo(({ visible, activeBookId, bookTitle, curren
 									e.stopPropagation();
 									onCloseTab(tab.bookId);
 								},
-								className: "min-w-[36px] min-h-[36px] mr-0.5 rounded-xl flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-slate-200/70 dark:hover:bg-white/10 eink:hover:bg-neutral-200 shrink-0",
+								className: "min-w-[36px] min-h-[36px] mr-0.5 rounded-xl flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-slate-200/70 dark:hover:bg-white/10 eink:hover:bg-neutral-200 eink-dark:hover:bg-white/15 shrink-0",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
 									className: "w-3 h-3",
 									"aria-hidden": "true"
@@ -2503,7 +2503,7 @@ var ReaderTopBar = import_react.memo(({ visible, activeBookId, bookTitle, curren
 						role: "menu",
 						"aria-label": "Open textbook volume",
 						"data-testid": "reader-volume-picker-menu",
-						className: "absolute right-0 top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-20px)] max-h-[300px] overflow-y-auto rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl p-1.5 vade-popover-in",
+						className: "absolute right-0 top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-20px)] max-h-[min(300px,calc(var(--vade-vv-height,100dvh)-120px))] overflow-y-auto rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl p-1.5 vade-popover-in",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300",
 							children: "Open Textbook in Tab"
@@ -2562,7 +2562,7 @@ var ReaderTopBar = import_react.memo(({ visible, activeBookId, bookTitle, curren
 								"aria-label": `${tool === "pen" ? "Pen" : tool === "underline" ? "Underline" : "Highlight"} color ${HIGHLIGHT_STYLES[col].label}`,
 								"aria-pressed": highlightColor === col,
 								onClick: () => onSelectColor(col),
-								className: `w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${highlightColor === col ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-105" : "opacity-75 hover:opacity-100"}`
+								className: `w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${highlightColor === col ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-105" : "opacity-75 hover:opacity-100"}`
 							}, col))
 						}),
 						reflowMode && (tool === "highlight" || tool === "underline") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -3924,7 +3924,7 @@ var ReaderSelectionActionBar = ({ selectedText, anchorRect, highlightColor, isSe
 						type: "button",
 						"aria-label": "Dismiss selection actions",
 						onClick: onDismiss,
-						className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white shrink-0",
+						className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 					})]
 				})]
@@ -3946,7 +3946,7 @@ var ReaderSelectionActionBar = ({ selectedText, anchorRect, highlightColor, isSe
 							}
 						},
 						placeholder: "Write clinical note (Gboard suggestions & Markdown supported)…",
-						className: "w-full h-full min-h-[60px] rounded-xl px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[#4DA897]"
+						className: "w-full h-full min-h-[60px] rounded-xl px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[#4DA897]"
 					})
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "col-span-4 flex flex-col justify-between gap-1.5 min-w-0",
@@ -4018,7 +4018,7 @@ var ReaderSelectionActionBar = ({ selectedText, anchorRect, highlightColor, isSe
 					type: "button",
 					"aria-label": "Dismiss selection actions",
 					onClick: onDismiss,
-					className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 hover:text-white shrink-0",
+					className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 				})]
 			}),
@@ -4124,7 +4124,7 @@ var ReaderSelectionActionBar = ({ selectedText, anchorRect, highlightColor, isSe
 						}
 					},
 					placeholder: "Add takeaway (Markdown & | tables | supported)…",
-					className: "w-full min-w-[min(240px,100%)] rounded-xl px-2.5 py-2 text-xs bg-white/10 dark:bg-black/35 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 border border-white/15 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-1 focus:ring-[#4DA897]"
+					className: "w-full min-w-[min(240px,100%)] rounded-xl px-2.5 py-2 text-xs bg-white/10 dark:bg-black/35 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/15 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-1 focus:ring-[#4DA897]"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex items-center justify-between gap-2",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -4249,7 +4249,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 									"aria-label": `Change color to ${HIGHLIGHT_STYLES[col].label}`,
 									"aria-pressed": selected,
 									onClick: () => handleRecolor(col),
-									className: `w-6 h-6 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${selected ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-110" : "opacity-75 hover:opacity-100"}`
+									className: `w-6 h-6 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${selected ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-110" : "opacity-75 hover:opacity-100"}`
 								}, col);
 							})
 						}),
@@ -4260,7 +4260,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 									type: "button",
 									"data-testid": "inspector-edit-note-btn",
 									onClick: () => setEditingNote(true),
-									className: "inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] whitespace-nowrap",
+									className: "inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StickyNote, {
 										className: "w-3.5 h-3.5",
 										"aria-hidden": "true"
@@ -4272,7 +4272,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 										onCreateFlashcard(annotation.noteText ? `${resolvedText}\n\nNote: ${annotation.noteText}` : resolvedText, annotation.pageNumber);
 										onClose();
 									},
-									className: "inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] whitespace-nowrap",
+									className: "inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquarePlus, {
 										className: "w-3.5 h-3.5",
 										"aria-hidden": "true"
@@ -4284,7 +4284,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 										onDeleteAnnotation(annotation.id);
 										onClose();
 									},
-									className: "inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 whitespace-nowrap",
+									className: "inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
 										className: "w-3.5 h-3.5",
 										"aria-hidden": "true"
@@ -4304,7 +4304,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 							type: "button",
 							"aria-label": "Close annotation detail",
 							onClick: onClose,
-							className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink-dark:text-white shrink-0",
+							className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink:hover:bg-neutral-100 eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 						})]
 					}), editingNote && canEdit ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
@@ -4326,7 +4326,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 									text: noteDraft,
 									variant: "note"
 								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-slate-400 dark:text-slate-500 italic",
+									className: "text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 									children: "Nothing to preview yet."
 								})
 							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
@@ -4349,7 +4349,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 										setPreviewNote(false);
 										setEditingNote(false);
 									},
-									className: "min-h-[38px] px-3 rounded-lg text-xs text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white/80 hover:bg-slate-100 dark:hover:bg-[#1D252F] whitespace-nowrap",
+									className: "min-h-[38px] px-3 rounded-lg text-xs text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white/80 hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap",
 									children: "Cancel"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "submit",
@@ -4370,7 +4370,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 							variant: "note"
 						})
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "rounded-xl border border-dashed border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white px-3 py-3 text-xs text-slate-500 dark:text-slate-400",
+						className: "rounded-xl border border-dashed border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white px-3 py-3 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300",
 						children: canEdit ? "Tap Add Note on the left to attach a clinical pearl or Markdown table." : "Embedded PDF highlight (read-only)."
 					})]
 				})]
@@ -4401,7 +4401,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 					type: "button",
 					"aria-label": "Close annotation detail",
 					onClick: onClose,
-					className: "min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0",
+					className: "min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 				})]
 			}),
@@ -4420,7 +4420,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 							"aria-label": `Change color to ${HIGHLIGHT_STYLES[col].label}`,
 							"aria-pressed": selected,
 							onClick: () => handleRecolor(col),
-							className: `w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${selected ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-110" : "opacity-75 hover:opacity-100"}`
+							className: `w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${selected ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-110" : "opacity-75 hover:opacity-100"}`
 						}, col);
 					})
 				})]
@@ -4444,7 +4444,7 @@ var ReaderAnnotationInspector = import_react.memo(({ annotation, resolvedText, a
 							text: noteDraft,
 							variant: "note"
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "text-slate-400 dark:text-slate-500 italic",
+							className: "text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 							children: "Nothing to preview yet."
 						})
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
@@ -6103,7 +6103,7 @@ var ReaderToolsSheet = ({ open, sheetRef, readerHandedness, scrollMode, reflowMo
 									className: `min-h-[44px] px-3 rounded-xl border flex items-center justify-between gap-2 text-xs font-medium transition-colors ${wordPacer.enabled ? "border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white" : "border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B222B]"}`,
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 										className: "inline-flex items-center gap-1.5 truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AudioLines, {
 											className: "w-3.5 h-3.5 shrink-0",
 											"aria-hidden": "true"
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -6512,7 +6512,7 @@ var ReaderToolsSheet = ({ open, sheetRef, readerHandedness, scrollMode, reflowMo
 									"aria-label": `Default highlight color ${HIGHLIGHT_STYLES[col].label}`,
 									"aria-pressed": highlightColor === col,
 									onClick: () => onSelectColor(col),
-									className: `w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${highlightColor === col ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-105" : "opacity-75 hover:opacity-100"}`
+									className: `w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} eink:border eink:border-black/40 eink-dark:border eink-dark:border-white/50 transition-transform ${highlightColor === col ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#14191F] eink:ring-black eink-dark:ring-white eink-dark:ring-offset-black scale-105" : "opacity-75 hover:opacity-100"}`
 								}, col))
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
@@ -8489,7 +8489,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 							type: "button",
 							"data-testid": "reflow-select-underline",
 							onClick: () => commitReflowAnnotation(selectionPrompt.pageNumber, "underline", highlightColor, selectionPrompt.text, selectionPrompt.contextText, false),
-							className: `inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
+							className: `inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Underline, {
 								className: "w-3.5 h-3.5 shrink-0",
 								"aria-hidden": "true"
@@ -8499,7 +8499,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 							type: "button",
 							"data-testid": "reflow-select-note",
 							onClick: () => commitReflowAnnotation(selectionPrompt.pageNumber, "highlight", highlightColor, selectionPrompt.text, selectionPrompt.contextText, true),
-							className: `inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
+							className: `inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StickyNote, {
 								className: "w-3.5 h-3.5 shrink-0",
 								"aria-hidden": "true"
@@ -8512,7 +8512,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 								onCreateCardFromText(selectionPrompt.pageNumber, selectionPrompt.text);
 								clearCustomSelection();
 							},
-							className: `inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 ${isEinkDark ? "bg-white text-black" : isEinkLight ? "bg-black text-white" : "bg-[#4DA897] text-[#0B0E11] hover:opacity-90"}`,
+							className: `inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 ${isEinkDark ? "bg-white text-black" : isEinkLight ? "bg-black text-white" : "bg-[#4DA897] text-[#0B0E11] hover:opacity-90"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layers, {
 								className: "w-3.5 h-3.5 shrink-0",
 								"aria-hidden": "true"
@@ -8525,7 +8525,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 								onCompareAcrossBooks(selectionPrompt.text);
 								clearCustomSelection();
 							},
-							className: `inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
+							className: `inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Library, {
 								className: "w-3.5 h-3.5 shrink-0",
 								"aria-hidden": "true"
@@ -8537,7 +8537,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 							"aria-label": isSpeakingSelection ? "Stop reading selection aloud" : "Read selection aloud",
 							"aria-pressed": isSpeakingSelection,
 							onClick: () => onListenSelection(selectionPrompt.text, selectionPrompt.pageNumber),
-							className: `inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isSpeakingSelection ? isEinkDark ? "bg-white text-black" : isEinkLight ? "bg-black text-white" : "bg-[#4DA897]/25 text-[#7CD0BF]" : isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
+							className: `inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${isSpeakingSelection ? isEinkDark ? "bg-white text-black" : isEinkLight ? "bg-black text-white" : "bg-[#4DA897]/25 text-[#7CD0BF]" : isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "bg-white/12 hover:bg-white/20 text-white"}`,
 							children: [isSpeakingSelection ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, {
 								className: "w-3.5 h-3.5 shrink-0",
 								"aria-hidden": "true"
@@ -8556,7 +8556,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 									if (copied) onCopyPassage?.(textToCopy);
 								});
 							},
-							className: `inline-flex items-center justify-center min-h-[38px] min-w-[38px] rounded-xl shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`,
+							className: `inline-flex items-center justify-center min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] rounded-xl shrink-0 ${isEinkDark ? "border border-white text-white hover:bg-white hover:text-black" : isEinkLight ? "border border-black text-black hover:bg-black hover:text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`,
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
 								className: "w-3.5 h-3.5",
 								"aria-hidden": "true"
@@ -8742,7 +8742,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 										end: prev.end
 									}));
 								},
-								className: "rounded-xl border border-current/25 px-3.5 py-1.5 text-xs font-medium hover:bg-current/10",
+								className: "min-h-[44px] rounded-xl border border-current/25 px-3.5 py-2 text-xs font-medium hover:bg-current/10",
 								children: [
 									"Load earlier pages (p. ",
 									Math.max(1, windowRange.start - 3),
@@ -8782,7 +8782,7 @@ var ReaderReflowView = import_react.memo(({ pdfDoc, bookId, bookTitle, totalPage
 										end: Math.min(totalPages, prev.end + 4)
 									}));
 								},
-								className: "rounded-xl border border-current/25 px-4 py-2 text-xs font-semibold hover:bg-current/10",
+								className: "min-h-[44px] rounded-xl border border-current/25 px-4 py-2 text-xs font-semibold hover:bg-current/10",
 								children: [
 									"Continue to page ",
 									windowRange.end + 1,
@@ -10034,7 +10034,7 @@ var ReaderVerticalScrollView = import_react.memo(({ pdfDoc, bookId, bookTitle, n
 				opacity: 0,
 				...topChromeOffsetPx && topChromeOffsetPx > 0 ? { top: `${topChromeOffsetPx + 8}px` } : {}
 			},
-			className: `pointer-events-none fixed left-1/2 -translate-x-1/2 ${topChromeOffsetPx && topChromeOffsetPx > 0 ? "" : "top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]"} z-40 px-3 py-1 rounded-full bg-[#14191F]/90 text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`
+			className: `pointer-events-none fixed left-1/2 -translate-x-1/2 ${topChromeOffsetPx && topChromeOffsetPx > 0 ? "" : "top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]"} z-40 px-3 py-1 rounded-full bg-[#14191F]/90 eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "w-fit min-w-full flex flex-col",
 			children: [
@@ -10787,7 +10787,7 @@ var ReaderFocusRuler = ({ config, paperMode, readerHandedness, reflowMode, zoom,
 						role: "toolbar",
 						"aria-label": "Reading ruler quick controls",
 						"data-testid": "reader-focus-ruler-controls",
-						className: `pointer-events-auto inline-flex items-center gap-0.5 p-1 max-w-[calc(100vw-76px)] overflow-x-auto ${clipFlushClass} ${chromeCardClass}`,
+						className: `pointer-events-auto inline-flex items-center gap-0.5 p-1 min-w-0 max-w-[calc(100%-64px)] overflow-x-auto ${clipFlushClass} ${chromeCardClass}`,
 						children: [
 							[
 								1,
@@ -10924,7 +10924,7 @@ var ReaderWordPacerDock = ({ config, paperMode, isPlaying, chromeVisible, active
 		const wrapperRect = wrapperEl.getBoundingClientRect();
 		const btnRect = btnEl.getBoundingClientRect();
 		const rawRight = Math.max(0, Math.round(wrapperRect.right - btnRect.right));
-		const maxSafeRight = Math.max(0, Math.round(wrapperRect.width - 172));
+		const maxSafeRight = Math.max(0, Math.round(wrapperRect.width - 180));
 		setSpeedMenuRightPx(Math.min(rawRight, maxSafeRight));
 	}, []);
 	(0, import_react.useEffect)(() => {
@@ -10984,7 +10984,7 @@ var ReaderWordPacerDock = ({ config, paperMode, isPlaying, chromeVisible, active
 					role: "menu",
 					"aria-label": "Follow or Listen mode",
 					"data-testid": "pacer-mode-menu",
-					className: `absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] rounded-2xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
+					className: `absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] max-w-[calc(100vw-16px)] rounded-2xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: `flex flex-col divide-y ${menuDivideClass}`,
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -11035,7 +11035,7 @@ var ReaderWordPacerDock = ({ config, paperMode, isPlaying, chromeVisible, active
 					"aria-label": "Playback speed controls",
 					"data-testid": "speech-rate-menu",
 					style: { right: `${speedMenuRightPx}px` },
-					className: `absolute bottom-[calc(100%+8px)] z-50 w-[178px] rounded-2xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
+					className: `absolute bottom-[calc(100%+8px)] z-50 w-[178px] max-w-[calc(100vw-16px)] rounded-2xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${isEinkLight || isEinkDark ? "" : "vade-popover-in"}`,
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: `p-1.5 border-b ${menuDivideClass} flex items-center justify-between gap-1`,
 						children: [
@@ -11761,7 +11761,7 @@ var VirtualizedTocList = ({ topics, visitedPages, activeTopicId, onSelectTopic, 
 				className: "relative flex items-center",
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, {
-						className: "w-3.5 h-3.5 text-slate-400 eink:text-black eink-dark:text-white absolute left-3 pointer-events-none",
+						className: "w-3.5 h-3.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3 pointer-events-none",
 						"aria-hidden": "true"
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
@@ -11775,7 +11775,7 @@ var VirtualizedTocList = ({ topics, visitedPages, activeTopicId, onSelectTopic, 
 						},
 						placeholder: `Filter ${topics.length} sections...`,
 						"aria-label": "Filter table of contents",
-						className: "w-full min-h-[44px] pl-8 pr-10 rounded-xl border border-slate-200/90 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35"
+						className: "w-full min-h-[44px] pl-8 pr-10 rounded-xl border border-slate-200/90 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35"
 					}),
 					filterQuery && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
@@ -11872,7 +11872,7 @@ var VirtualizedTocList = ({ topics, visitedPages, activeTopicId, onSelectTopic, 
 										e.stopPropagation();
 										onToggleTopicComplete(t);
 									},
-									className: `min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center rounded-xl transition-colors ${isCompleted ? "text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white bg-[#1E4D45]/10 dark:bg-[#4DA897]/15" : "text-slate-300 dark:text-slate-600 eink:text-neutral-500 eink-dark:text-neutral-500 hover:text-[#1E4D45] dark:hover:text-[#66BFAF] hover:bg-slate-100 dark:hover:bg-[#1E2630]"}`,
+									className: `min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center rounded-xl transition-colors ${isCompleted ? "text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-neutral-100 eink-dark:bg-neutral-900" : "text-slate-300 dark:text-slate-600 eink:text-neutral-500 eink-dark:text-neutral-500 hover:text-[#1E4D45] dark:hover:text-[#66BFAF] eink:hover:text-black eink-dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"}`,
 									children: isCompleted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, {
 										className: "w-5 h-5",
 										"aria-hidden": "true"
@@ -12192,7 +12192,7 @@ var ReaderTocPanel = ({ open, book, currentTopic, bookProgress, onClose, onSelec
 };
 var ReaderCardComposerModal = ({ open, bookTitle, currentTopicTitle, pageNumber, snipDraft, occlusionMasks, onChangeOcclusionMasks, occlusionCardMode, onChangeOcclusionCardMode, cardFront, onChangeCardFront, cardBack, onChangeCardBack, cardError, onClearCardError, cardSaving, onClose, onSubmit }) => {
 	const isCompactViewport = useIsCompactViewport();
-	const { isCompactLandscape } = useKeyboardViewport();
+	const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
 	const formRef = (0, import_react.useRef)(null);
 	const frontTextareaRef = (0, import_react.useRef)(null);
 	const backTextareaRef = (0, import_react.useRef)(null);
@@ -12234,7 +12234,7 @@ var ReaderCardComposerModal = ({ open, bookTitle, currentTopicTitle, pageNumber,
 					variant: "compact",
 					clozeMode: "masked"
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "text-xs text-slate-400 dark:text-slate-500 italic",
+					className: "text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 					children: "Nothing to preview yet."
 				})
 			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
@@ -12279,7 +12279,7 @@ var ReaderCardComposerModal = ({ open, bookTitle, currentTopicTitle, pageNumber,
 					variant: "compact",
 					clozeMode: "plain"
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "text-xs text-slate-400 dark:text-slate-500 italic",
+					className: "text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic",
 					children: "Nothing to preview yet."
 				})
 			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
@@ -12334,6 +12334,7 @@ var ReaderCardComposerModal = ({ open, bookTitle, currentTopicTitle, pageNumber,
 		onClick: (e) => {
 			if (e.target === e.currentTarget && isCompactViewport) onClose();
 		},
+		style: isCompactViewport && isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : void 0,
 		className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-3 lg:static lg:inset-auto lg:z-20 lg:w-96 lg:shrink-0 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:block lg:h-full vade-backdrop-in lg:animate-none",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 			ref: formRef,
@@ -12439,7 +12440,7 @@ var ReaderCardComposerModal = ({ open, bookTitle, currentTopicTitle, pageNumber,
 };
 var ReaderCompleteSectionModal = ({ open, currentTopic, topicCardsCount, quickPearlFront, onChangeQuickPearlFront, quickPearlBack, onChangeQuickPearlBack, selectedConfidence, onSelectConfidence, completeError, onClearCompleteError, onClose, onConfirm }) => {
 	const panelRef = (0, import_react.useRef)(null);
-	const { isCompactLandscape } = useKeyboardViewport();
+	const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
 	useScrollLock(Boolean(open && currentTopic));
 	useDialogFocus(Boolean(open && currentTopic), { containerRef: panelRef });
 	if (!open || !currentTopic) return null;
@@ -12552,6 +12553,7 @@ var ReaderCompleteSectionModal = ({ open, currentTopic, topicCardsCount, quickPe
 		"aria-modal": "true",
 		"aria-labelledby": "complete-topic-title",
 		onClick: onClose,
+		style: isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : void 0,
 		className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-3 vade-backdrop-in",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: panelRef,
@@ -12617,15 +12619,15 @@ var ReaderSavePdfModal = ({ open, book, unsavedAnnotCount, saveBusy, onClose, on
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: panelRef,
 			onClick: (e) => e.stopPropagation(),
-			className: "w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white px-6 pt-6 pb-safe-sheet space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in",
+			className: "w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white px-6 pt-6 pb-safe-sheet space-y-4 shadow-2xl vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "sm:hidden flex justify-center -mt-3 pb-1",
+					className: "sm:hidden flex justify-center -mt-3 pb-1 shrink-0",
 					"aria-hidden": "true",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" })
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-start justify-between gap-3",
+					className: "flex items-start justify-between gap-3 shrink-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 						id: "save-pdf-title",
 						className: "font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white",
@@ -16448,7 +16450,7 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 												onPointerCancel: handleOverlayPointerUp,
 												className: `absolute inset-0 z-20 cursor-crosshair ${palmRejection && !isActiveAnnotationStroke ? "touch-pan-x touch-pan-y" : "touch-none"}`,
 												children: dragBox && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: `absolute border-2 ${tool === "snip" ? "border-[#1E4D45] bg-[#1E4D45]/12" : tool === "underline" ? "border-b-2 border-t-0 border-x-0 border-[#0F766E] bg-transparent" : "border-amber-600 bg-amber-400/20"}`,
+													className: `absolute border-2 ${tool === "snip" ? isEinkDark ? "border-white bg-white/15" : isEinkLight ? "border-black bg-black/10" : "border-[#1E4D45] bg-[#1E4D45]/12" : tool === "underline" ? isEinkDark ? "border-b-2 border-t-0 border-x-0 border-white bg-transparent" : isEinkLight ? "border-b-2 border-t-0 border-x-0 border-black bg-transparent" : "border-b-2 border-t-0 border-x-0 border-[#0F766E] bg-transparent" : isEinkDark ? "border-white bg-white/20" : isEinkLight ? "border-black bg-black/15" : "border-amber-600 bg-amber-400/20"}`,
 													style: {
 														left: `${Math.min(dragBox.x1, dragBox.x2)}px`,
 														top: `${Math.min(dragBox.y1, dragBox.y2)}px`,
@@ -16500,16 +16502,16 @@ var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScro
 									opacity: 0,
 									...effectiveChromeVisible && measuredTopBarHeight !== null ? { top: `${measuredTopBarHeight + 8}px` } : {}
 								},
-								className: `pointer-events-none fixed left-1/2 -translate-x-1/2 ${effectiveChromeVisible && measuredTopBarHeight !== null ? "" : "top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]"} z-40 px-3 py-1 rounded-full bg-[#14191F]/90 text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`
+								className: `pointer-events-none fixed left-1/2 -translate-x-1/2 ${effectiveChromeVisible && measuredTopBarHeight !== null ? "" : "top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]"} z-40 px-3 py-1 rounded-full bg-[#14191F]/90 eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`
 							}),
 							swipeHint && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								"aria-live": "polite",
 								"data-testid": "swipe-page-hint",
-								className: `pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-[#14191F]/92 text-white border border-[#4DA897]/45 text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${swipeHint.direction === "prev" ? "left-3" : "right-3"}`,
+								className: `pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-[#14191F]/92 text-white border border-[#4DA897]/45 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${swipeHint.direction === "prev" ? "left-3" : "right-3"}`,
 								children: [
-									swipeHint.direction === "prev" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-4 h-4 text-[#7CD0BF]" }),
+									swipeHint.direction === "prev" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-4 h-4 text-[#7CD0BF] eink:text-black eink-dark:text-white" }),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["p. ", swipeHint.targetPage] }),
-									swipeHint.direction === "next" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4 text-[#7CD0BF]" })
+									swipeHint.direction === "next" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4 text-[#7CD0BF] eink:text-black eink-dark:text-white" })
 								]
 							}),
 							!loadError && pdfDoc && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReaderFocusRuler, {

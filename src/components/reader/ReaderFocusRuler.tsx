@@ -456,7 +456,7 @@ export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = ({
               role="toolbar"
               aria-label="Reading ruler quick controls"
               data-testid="reader-focus-ruler-controls"
-              className={`pointer-events-auto inline-flex items-center gap-0.5 p-1 max-w-[calc(100vw-76px)] overflow-x-auto ${clipFlushClass} ${chromeCardClass}`}
+              className={`pointer-events-auto inline-flex items-center gap-0.5 p-1 min-w-0 max-w-[calc(100%-64px)] overflow-x-auto ${clipFlushClass} ${chromeCardClass}`}
             >
               {([1, 2, 3] as RulerLineCount[]).map((lineCount) => {
                 const active = config.lines === lineCount;

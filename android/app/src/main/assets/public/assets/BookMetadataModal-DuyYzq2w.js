@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { Ct as CircleCheck, It as BookMarked, mt as Download, r as X, wt as CircleAlert } from "./ui-vendor-BQKcZcJ4.js";
-import { A as buildInitialBookDraft, F as PROSE_IME_PROPS, R as useBackHandler, j as cleanTextbookFileName } from "./index-DbRBUi7z.js";
+import { Ct as CircleAlert, Ft as BookMarked, St as CircleCheck, pt as Download, r as X } from "./ui-vendor-_HhSxmPp.js";
+import { A as buildInitialBookDraft, F as PROSE_IME_PROPS, I as useKeyboardViewport, R as useBackHandler, j as cleanTextbookFileName } from "./index-BJfFmuLk.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/components/BookMetadataModal.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -37,6 +37,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 	]);
 	useScrollLock(open && Boolean(book));
 	useDialogFocus(open && Boolean(book), { containerRef: dialogRef });
+	const { isKeyboardOpen, bottomInset } = useKeyboardViewport();
 	useBackHandler(() => {
 		if (open && !saving && !exportStatus) {
 			onClose();
@@ -107,6 +108,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 		onClick: (e) => {
 			if (e.target === e.currentTarget && !saving && !exportStatus) onClose();
 		},
+		style: isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : void 0,
 		className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 			ref: dialogRef,
@@ -114,11 +116,11 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 			className: "w-full sm:max-w-xl vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "sm:hidden flex justify-center pt-2.5 pb-0.5",
+					className: "sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" })
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-start justify-between gap-3",
+					className: "px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-start justify-between gap-3 shrink-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex items-start gap-2.5 min-w-0",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -227,7 +229,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 											title: e.target.value
 										})),
 										placeholder: "e.g., Miller's Anesthesia",
-										className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+										className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
 									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -236,7 +238,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 										htmlFor: "book-meta-authors",
 										className: "block text-xs font-medium text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white mb-1",
 										children: ["Authors ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-normal text-slate-400",
+											className: "font-normal text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400",
 											children: "(comma-separated)"
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
@@ -250,7 +252,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 											authorsText: e.target.value
 										})),
 										placeholder: "e.g., Michael A. Gropper, Ronald D. Miller",
-										className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+										className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
 									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
@@ -267,7 +269,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 										edition: e.target.value
 									})),
 									placeholder: "e.g., 10th ed.",
-									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
 								})] }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 									htmlFor: "book-meta-publisher",
@@ -283,7 +285,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 										publisher: e.target.value
 									})),
 									placeholder: "e.g., Elsevier",
-									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
 								})] }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 									htmlFor: "book-meta-year",
@@ -301,7 +303,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 										publishYearText: e.target.value.replace(/[^0-9]/g, "").slice(0, 4)
 									})),
 									placeholder: "e.g., 2025",
-									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
 								})] }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 									htmlFor: "book-meta-isbn",
@@ -317,7 +319,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 										isbn: e.target.value
 									})),
 									placeholder: "e.g., 9780323935920",
-									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+									className: "w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
 								})] }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "sm:col-span-2",
@@ -336,7 +338,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 											overview: e.target.value
 										})),
 										placeholder: "Concise study note for this volume…",
-										className: "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50 resize-y"
+										className: "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50 resize-y"
 									})]
 								})
 							]
@@ -384,7 +386,7 @@ var BookMetadataModal = ({ open, mode, book, embeddedMetadata, queuePosition, on
 					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "px-5 sm:px-6 pt-3.5 pb-[calc(0.875rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black flex flex-wrap items-center justify-between gap-2",
+					className: "px-5 sm:px-6 pt-3.5 pb-[calc(0.875rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black flex flex-wrap items-center justify-between gap-2 shrink-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: mode === "import" && hasMoreInQueue && onSkipRemaining && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						disabled: saving || Boolean(exportStatus),

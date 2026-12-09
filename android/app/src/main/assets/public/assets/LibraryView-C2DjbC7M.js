@@ -1,11 +1,12 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
-import { i as require_react, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
-import { A as RotateCcw, C as ShieldCheck, D as ScanText, Ft as BookOpen, I as Pencil, T as SearchCheck, Y as Link2, at as FolderSearch, b as SlidersHorizontal, ct as FilePlus2, d as Trash2, et as HardDrive, ht as Database, jt as Check, pt as Ellipsis, r as X, u as TriangleAlert, v as Square, w as Search } from "./ui-vendor-BQKcZcJ4.js";
-import { N as formatTextbookByline, R as useBackHandler } from "./index-DbRBUi7z.js";
+import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-tkdAD2fG.js";
+import { $ as HardDrive, At as Check, C as Search, E as ScanText, F as Pencil, J as Link2, Pt as BookOpen, S as ShieldCheck, d as Trash2, ft as Ellipsis, it as FolderSearch, k as RotateCcw, mt as Database, r as X, st as FilePlus2, u as TriangleAlert, v as Square, w as SearchCheck, y as SlidersHorizontal } from "./ui-vendor-_HhSxmPp.js";
+import { N as formatTextbookByline, R as useBackHandler } from "./index-BJfFmuLk.js";
 import { d as hasTopicReadingActivity, f as markAllTopicsUnreadInBook, l as formatFileSize, p as markTopicUnreadInBook, t as applyCorePageRange, u as formatQuarantineReason } from "./topicEngine-BJ-TaYnp.js";
 import { n as useDialogFocus, t as useScrollLock } from "./scrollLock-l72molDD.js";
 // src/components/LibraryView.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
+var import_react_dom = require_react_dom();
 var import_jsx_runtime = require_jsx_runtime();
 var LIBRARY_PAGE_STEP = 24;
 var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, libraryStatusMessage, missingPdfBookIds, savedTextbookFolderName, indexedCountsByBook, indexingBookId, indexingProgressLabel, onEditBookInfo, onDeepScanStructure, onRelinkPdf, onAutoRelinkMissingPdfs, onIndexBookOffline, onCancelIndexing, onImportFiles, onNativeImport, onOpenBook, onUpdateBook, onDeleteBook, onOpenBackup, onOpenSetup }) => {
@@ -606,7 +607,7 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 				const indexedPct = actionSheetBook.totalPages > 0 ? Math.round(indexedPages / actionSheetBook.totalPages * 100) : 0;
 				const isIndexingThis = indexingBookId === actionSheetBook.id;
 				const closeSheet = () => setActionSheetBookId(null);
-				return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				const sheetContent = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					role: "dialog",
 					"aria-modal": "true",
 					"aria-labelledby": "book-actions-sheet-title",
@@ -616,15 +617,15 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						ref: actionSheetRef,
 						onClick: (e) => e.stopPropagation(),
-						className: "w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
+						className: "w-full sm:max-w-md max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "sm:hidden flex justify-center pt-2.5 pb-1",
+								className: "sm:hidden flex justify-center pt-2.5 pb-1 shrink-0",
 								"aria-hidden": "true",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" })
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "px-5 py-3.5 border-b border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3",
+								className: "px-5 py-3.5 border-b border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "min-w-0",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
@@ -649,7 +650,8 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "p-3 overflow-y-auto overscroll-contain space-y-1",
+								"data-vade-scroll-container": "true",
+								className: "min-h-0 flex-1 p-3 overflow-y-auto overscroll-contain space-y-1",
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
@@ -750,235 +752,240 @@ var LibraryView = ({ books, importingStatus, storageInfo, scanBusyBookId, librar
 						]
 					})
 				});
+				return typeof document !== "undefined" ? (0, import_react_dom.createPortal)(sheetContent, document.body) : sheetContent;
 			})(),
-			inspectingBook && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				role: "dialog",
-				"aria-modal": "true",
-				"aria-labelledby": "inspector-title",
-				onClick: () => setInspectingBookId(null),
-				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					ref: inspectorRef,
-					onClick: (e) => e.stopPropagation(),
-					className: "w-full sm:max-w-2xl max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "sm:hidden flex justify-center pt-2.5 pb-0.5",
-							"aria-hidden": "true",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "min-w-0",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-									id: "inspector-title",
-									className: "font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate",
-									children: inspectingBook.title
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate",
-									children: "Topics, offline structure scan & core page range"
+			inspectingBook && (() => {
+				const inspectorContent = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					role: "dialog",
+					"aria-modal": "true",
+					"aria-labelledby": "inspector-title",
+					onClick: () => setInspectingBookId(null),
+					className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						ref: inspectorRef,
+						onClick: (e) => e.stopPropagation(),
+						className: "w-full sm:max-w-2xl max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0",
+								"aria-hidden": "true",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" })
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+										id: "inspector-title",
+										className: "font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate",
+										children: inspectingBook.title
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate",
+										children: "Topics, offline structure scan & core page range"
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"aria-label": "Close topic inspector",
+									onClick: () => setInspectingBookId(null),
+									className: "min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								"aria-label": "Close topic inspector",
-								onClick: () => setInspectingBookId(null),
-								className: "min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
-							})]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-wrap items-center justify-between gap-2.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "min-w-0 flex-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white",
-											children: "Offline Deep Scan Structure"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300",
-											children: "Parses printed Table of Contents and chapter headings for PDFs without bookmarks."
-										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										disabled: scanBusyBookId === inspectingBook.id,
-										"data-testid": "deep-scan-structure-btn",
-										onClick: () => onDeepScanStructure(inspectingBook.id),
-										className: "inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScanText, {
-											className: `w-3.5 h-3.5 ${scanBusyBookId === inspectingBook.id ? "animate-pulse" : ""}`,
-											"aria-hidden": "true"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: scanBusyBookId === inspectingBook.id ? "Scanning…" : "Deep Scan Structure" })]
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
-									onSubmit: handleApplyCoreRange,
-									className: "rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-										className: "text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white",
-										children: [
-											"Core Reading Range (1–",
-											inspectingBook.totalPages,
-											")"
-										]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "mt-3 flex flex-wrap items-end gap-2.5",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												htmlFor: "core-start-page",
-												className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
-												children: "First Page"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												id: "core-start-page",
-												type: "number",
-												min: 1,
-												max: inspectingBook.totalPages,
-												value: rangeStart,
-												onChange: (e) => setRangeStart(Number(e.target.value)),
-												className: "mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-												htmlFor: "core-end-page",
-												className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
-												children: "Last Page"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												id: "core-end-page",
-												type: "number",
-												min: rangeStart,
-												max: inspectingBook.totalPages,
-												value: rangeEnd,
-												onChange: (e) => setRangeEnd(Number(e.target.value)),
-												className: "mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-											})] }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-												type: "submit",
-												className: "min-h-[40px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors",
-												children: "Apply"
-											})
-										]
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex flex-wrap items-center justify-between gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
-										className: "text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white",
-										children: [
-											"Active Topics (",
-											inspectingTopicBuckets.active.length,
-											")"
-										]
-									}), inspectingTopicBuckets.hasAnyActivity && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										"data-testid": "inspector-mark-all-unread-btn",
-										onClick: () => onUpdateBook(markAllTopicsUnreadInBook(inspectingBook)),
-										className: "inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, {
-											className: "w-3 h-3 shrink-0",
-											"aria-hidden": "true"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mark all unread" })]
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "mt-2 divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-2xl overflow-hidden",
-									children: inspectingTopicBuckets.active.map((topic) => {
-										const hasActivity = hasTopicReadingActivity(topic, inspectingBook.visitedPages);
-										const isDone = topic.status === "completed";
-										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setInspectingBookId(null);
-													onOpenBook(inspectingBook.id, topic.startPage, topic.id);
-												},
-												className: "min-w-0 flex-1 text-left group",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-													className: "text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] truncate",
-													children: topic.title
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-													className: "text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 font-mono-num",
-													children: [
-														"pp. ",
-														topic.startPage,
-														"–",
-														topic.endPage,
-														" (",
-														topic.pageCount,
-														"p)",
-														isDone ? ` · Done${topic.confidence ? ` (${topic.confidence})` : ""}` : hasActivity ? " · In progress" : ""
-													]
-												})]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-1 shrink-0",
-												children: [hasActivity && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-													type: "button",
-													"data-testid": `inspector-unread-${topic.id}`,
-													onClick: () => onUpdateBook(markTopicUnreadInBook(inspectingBook, topic.id)),
-													className: "inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, {
-														className: "w-3 h-3 shrink-0",
-														"aria-hidden": "true"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Unread" })]
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													onClick: () => handleToggleTopicExcluded(inspectingBook, topic.id),
-													className: "min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]",
-													children: "Hide"
-												})]
-											})]
-										}, topic.id);
-									})
-								})] }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
-									className: "text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white",
-									children: [
-										"Hidden (",
-										inspectingTopicBuckets.excluded.length,
-										")"
-									]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "mt-2 divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white border border-slate-200/70 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl overflow-hidden",
-									children: inspectingTopicBuckets.excluded.map((topic) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/50 dark:bg-[#0E1217]/50 eink:bg-white eink-dark:bg-black",
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								"data-vade-scroll-container": "true",
+								className: "min-h-0 flex-1 p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-wrap items-center justify-between gap-2.5",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "min-w-0",
+											className: "min-w-0 flex-1",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-												className: "text-xs sm:text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-through truncate",
-												children: topic.title
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-												className: "text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-600 eink-dark:text-neutral-400 truncate",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "font-mono-num",
+												className: "text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white",
+												children: "Offline Deep Scan Structure"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300",
+												children: "Parses printed Table of Contents and chapter headings for PDFs without bookmarks."
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											disabled: scanBusyBookId === inspectingBook.id,
+											"data-testid": "deep-scan-structure-btn",
+											onClick: () => onDeepScanStructure(inspectingBook.id),
+											className: "inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScanText, {
+												className: `w-3.5 h-3.5 ${scanBusyBookId === inspectingBook.id ? "animate-pulse" : ""}`,
+												"aria-hidden": "true"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: scanBusyBookId === inspectingBook.id ? "Scanning…" : "Deep Scan Structure" })]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+										onSubmit: handleApplyCoreRange,
+										className: "rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white",
+											children: [
+												"Core Reading Range (1–",
+												inspectingBook.totalPages,
+												")"
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "mt-3 flex flex-wrap items-end gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													htmlFor: "core-start-page",
+													className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
+													children: "First Page"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													id: "core-start-page",
+													type: "number",
+													min: 1,
+													max: inspectingBook.totalPages,
+													value: rangeStart,
+													onChange: (e) => setRangeStart(Number(e.target.value)),
+													className: "mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													htmlFor: "core-end-page",
+													className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
+													children: "Last Page"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													id: "core-end-page",
+													type: "number",
+													min: rangeStart,
+													max: inspectingBook.totalPages,
+													value: rangeEnd,
+													onChange: (e) => setRangeEnd(Number(e.target.value)),
+													className: "mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "submit",
+													className: "min-h-[40px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors",
+													children: "Apply"
+												})
+											]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+											className: "text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white",
+											children: [
+												"Active Topics (",
+												inspectingTopicBuckets.active.length,
+												")"
+											]
+										}), inspectingTopicBuckets.hasAnyActivity && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											"data-testid": "inspector-mark-all-unread-btn",
+											onClick: () => onUpdateBook(markAllTopicsUnreadInBook(inspectingBook)),
+											className: "inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, {
+												className: "w-3 h-3 shrink-0",
+												"aria-hidden": "true"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mark all unread" })]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "mt-2 divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-2xl overflow-hidden",
+										children: inspectingTopicBuckets.active.map((topic) => {
+											const hasActivity = hasTopicReadingActivity(topic, inspectingBook.visitedPages);
+											const isDone = topic.status === "completed";
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													onClick: () => {
+														setInspectingBookId(null);
+														onOpenBook(inspectingBook.id, topic.startPage, topic.id);
+													},
+													className: "min-w-0 flex-1 text-left group",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+														className: "text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] truncate",
+														children: topic.title
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+														className: "text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 font-mono-num",
 														children: [
 															"pp. ",
 															topic.startPage,
 															"–",
-															topic.endPage
+															topic.endPage,
+															" (",
+															topic.pageCount,
+															"p)",
+															isDone ? ` · Done${topic.confidence ? ` (${topic.confidence})` : ""}` : hasActivity ? " · In progress" : ""
 														]
-													}),
-													" ",
-													"· ",
-													formatQuarantineReason(topic.quarantineReason)
-												]
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-1 shrink-0",
+													children: [hasActivity && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														"data-testid": `inspector-unread-${topic.id}`,
+														onClick: () => onUpdateBook(markTopicUnreadInBook(inspectingBook, topic.id)),
+														className: "inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, {
+															className: "w-3 h-3 shrink-0",
+															"aria-hidden": "true"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Unread" })]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => handleToggleTopicExcluded(inspectingBook, topic.id),
+														className: "min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]",
+														children: "Hide"
+													})]
+												})]
+											}, topic.id);
+										})
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+										className: "text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white",
+										children: [
+											"Hidden (",
+											inspectingTopicBuckets.excluded.length,
+											")"
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "mt-2 divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white border border-slate-200/70 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl overflow-hidden",
+										children: inspectingTopicBuckets.excluded.map((topic) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/50 dark:bg-[#0E1217]/50 eink:bg-white eink-dark:bg-black",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "min-w-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-xs sm:text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-through truncate",
+													children: topic.title
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+													className: "text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-600 eink-dark:text-neutral-400 truncate",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "font-mono-num",
+															children: [
+																"pp. ",
+																topic.startPage,
+																"–",
+																topic.endPage
+															]
+														}),
+														" ",
+														"· ",
+														formatQuarantineReason(topic.quarantineReason)
+													]
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => handleToggleTopicExcluded(inspectingBook, topic.id),
+												className: "inline-flex items-center gap-1 min-h-[44px] sm:min-h-[40px] px-2.5 rounded-lg text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D] shrink-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+													className: "w-3.5 h-3.5",
+													"aria-hidden": "true"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Include" })]
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: () => handleToggleTopicExcluded(inspectingBook, topic.id),
-											className: "inline-flex items-center gap-1 min-h-[44px] sm:min-h-[40px] px-2.5 rounded-lg text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D] shrink-0",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
-												className: "w-3.5 h-3.5",
-												"aria-hidden": "true"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Include" })]
-										})]
-									}, topic.id))
-								})] })
-							]
-						})
-					]
-				})
-			})
+										}, topic.id))
+									})] })
+								]
+							})
+						]
+					})
+				});
+				return typeof document !== "undefined" ? (0, import_react_dom.createPortal)(inspectorContent, document.body) : inspectorContent;
+			})()
 		]
 	});
 };

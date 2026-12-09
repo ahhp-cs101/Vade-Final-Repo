@@ -576,7 +576,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   {manualFront.trim() ? (
                     <MarkdownRichText text={manualFront} variant="compact" clozeMode="masked" />
                   ) : (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
                   )}
                 </div>
               ) : (
@@ -619,7 +619,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   {manualBack.trim() ? (
                     <MarkdownRichText text={manualBack} variant="compact" clozeMode="plain" />
                   ) : (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
                   )}
                 </div>
               ) : (
