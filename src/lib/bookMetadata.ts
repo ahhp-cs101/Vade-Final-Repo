@@ -351,7 +351,7 @@ export function applyBookDraftToMeta(
         overview:
           overview ||
           book.bookInfo?.overview ||
-          `${book.topics.filter((t) => !t.excluded).length} active sections across ${book.totalPages} pages.`,
+          `${book.topics.filter((t) => !t.excluded && !t.isContainerNode).length} active sections across ${book.totalPages} pages.`,
         edition,
         editionContext,
         clinicalScope,

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, X } from 'lucide-react';
+import { ArrowLeftRight, Pencil, RefreshCw, X } from 'lucide-react';
 import type {
   ConfidenceLevel,
   ImageOcclusionMask,
@@ -50,6 +50,9 @@ export interface ReaderTocPanelProps {
   onToggleTopicComplete?: (topic: TopicSection) => void;
   onMarkTopicUnread?: (topic: TopicSection) => void;
   onExcludeTopic: (bookId: string, topicId: string) => void;
+  onRefreshToc?: () => void;
+  onEditToc?: () => void;
+  refreshingToc?: boolean;
   onNotice: (msg: string) => void;
 }
 
@@ -63,6 +66,9 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
   onToggleTopicComplete,
   onMarkTopicUnread,
   onExcludeTopic,
+  onRefreshToc,
+  onEditToc,
+  refreshingToc = false,
   onNotice,
 }) => {
   const isCompactViewport = useIsCompactViewport();
@@ -88,8 +94,8 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
         className="w-full max-w-sm lg:max-w-none h-full rounded-l-2xl lg:rounded-l-none lg:rounded-r-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-l lg:border-l-0 lg:border-r border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex flex-col overflow-hidden vade-drawer-right lg:vade-drawer-left"
       >
         <div className="pt-safe border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white">
-          <div className="px-5 py-4 flex items-center justify-between">
-            <h2 className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate pr-2">
+          <div className="px-5 pt-4 pb-2.5 flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate pr-1">
               Contents · {book.title}
             </h2>
             <button
@@ -101,29 +107,63 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
-          {bookProgress.totalTopics > 0 && (
-            <div className="px-5 pb-3.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
-                <span className="font-mono-num">
-                  {bookProgress.completedCount} / {bookProgress.totalTopics} topics completed
-                </span>
-                <span className="font-mono-num font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white">
-                  {bookProgress.overallPercent}% complete
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label="Overall textbook completion"
-                aria-valuenow={bookProgress.overallPercent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-[#1E252D] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white overflow-hidden"
-              >
-                <div
-                  className="h-full rounded-full bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white transition-all duration-300"
-                  style={{ width: `${bookProgress.overallPercent}%` }}
-                />
-              </div>
+          {(bookProgress.totalTopics > 0 || onRefreshToc || onEditToc) && (
+            <div className="px-5 pb-3.5 space-y-2.5">
+              {bookProgress.totalTopics > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
+                    <span className="font-mono-num">
+                      {bookProgress.completedCount} / {bookProgress.totalTopics} topics completed
+                    </span>
+                    <span className="font-mono-num font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white">
+                      {bookProgress.overallPercent}% complete
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Overall textbook completion"
+                    aria-valuenow={bookProgress.overallPercent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-[#1E252D] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white overflow-hidden"
+                  >
+                    <div
+                      className="h-full rounded-full bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white transition-all duration-300"
+                      style={{ width: `${bookProgress.overallPercent}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              {(onRefreshToc || onEditToc) && (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {onEditToc && (
+                    <button
+                      type="button"
+                      data-testid="edit-toc-btn"
+                      onClick={onEditToc}
+                      className="min-h-[44px] px-3 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#192028] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#212A34] transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Edit TOC</span>
+                    </button>
+                  )}
+                  {onRefreshToc && (
+                    <button
+                      type="button"
+                      data-testid="refresh-toc-btn"
+                      disabled={refreshingToc}
+                      onClick={onRefreshToc}
+                      className="min-h-[44px] px-3 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#192028] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#212A34] disabled:opacity-60 transition-colors"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 shrink-0 ${refreshingToc ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{refreshingToc ? 'Refreshing…' : 'Refresh TOC'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

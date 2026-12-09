@@ -6,6 +6,7 @@ import {
   ENRICHMENT_SCHEMA_ID,
   parseAndValidateEnrichmentPayload,
   suggestDefaultMergeMode,
+  suggestPrintedPage1FromBook,
 } from './bookEnrichment.ts';
 import { mergeVadeBackup, parseAndValidateVadeBackup, serializeVadeBackup } from './backupRestore.ts';
 import type { TextbookMeta } from '../types/vade.ts';
@@ -118,6 +119,55 @@ test('parseAndValidateEnrichmentPayload strips markdown code fences and rejects 
 
   const unsafe = parseAndValidateEnrichmentPayload('{"schema":"vade-book-enrichment/v1","__proto__":{}}');
   assert.equal(unsafe.ok, false);
+});
+
+test('parseAndValidateEnrichmentPayload supports LLM JSON variations and auto-infers omitted endPages', () => {
+  const relaxed = JSON.stringify({
+    pageType: 'printed',
+    pageNumberType: 'printed',
+    chapters: [
+      { title: 'Front Preface', page: 1, isExcluded: true },
+      {
+        title: 'Chapter 1: Preoperative Evaluation',
+        page: 1,
+        children: [
+          { title: '1.1 Cardiac Risk', page: 1 },
+          { title: '1.2 Airway Exam', page: 8 },
+        ],
+      },
+      { title: 'Chapter 2: Pharmacology', page: 21 },
+    ],
+  });
+
+  const parsed = parseAndValidateEnrichmentPayload(relaxed);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+
+  assert.equal(parsed.payload.topics.length, 3);
+  assert.equal(parsed.payload.topics[0].excluded, true);
+  // Sequential endPage inferred from next chapter's startPage - 1
+  assert.equal(parsed.payload.topics[1].endPage, 20);
+  assert.equal(parsed.payload.topics[1].subtopics?.[0].endPage, 7);
+  assert.equal(parsed.payload.topics[1].subtopics?.[1].endPage, 20);
+  assert.ok(parsed.warnings.some((w) => w.includes('Missing "schema"')));
+
+  // Title-match anchor suggestion when payload lacks printedPage1PdfPage
+  const book = makeSampleBook();
+  assert.equal(suggestPrintedPage1FromBook(book, parsed.payload), 15);
+
+  // Replace mode converts subtopics into collapsible parentId/isContainerNode hierarchy
+  const { updatedBook } = applyBookEnrichment(book, parsed.payload, {
+    mergeMode: 'replace',
+    printedPage1PdfPage: 15,
+  });
+  const container = updatedBook.topics.find((t) => t.title.includes('Preoperative Evaluation'));
+  assert.ok(container);
+  assert.equal(container.isContainerNode, true);
+  assert.equal(container.hasChildren, true);
+  const children = updatedBook.topics.filter((t) => t.parentId === container.id);
+  assert.equal(children.length, 2);
+  assert.equal(children[0].startPage, 15);
+  assert.equal(children[1].startPage, 22);
 });
 
 test('applyBookEnrichment shifts printed page numbers and preserves progress, bookmarks, and subtopics', () => {

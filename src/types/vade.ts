@@ -173,6 +173,12 @@ export interface TopicSection {
   endPage: number;   // 1-based inclusive
   pageCount: number;
   depth: number;
+  /** Optional parent topic ID when rendered inside a nested collapsible outline tree. */
+  parentId?: string;
+  /** True when this topic node has one or more direct child outline entries. */
+  hasChildren?: boolean;
+  /** True for structural wrapper/container nodes whose children hold the study topics. */
+  isContainerNode?: boolean;
   excluded: boolean;
   quarantineReason?: QuarantineReason;
   status: 'unread' | 'completed';

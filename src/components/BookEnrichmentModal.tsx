@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
+  Wand2,
   X,
 } from 'lucide-react';
 import type { TextbookMeta } from '../types/vade';
@@ -19,6 +20,7 @@ import {
   ENRICHMENT_SCHEMA_ID,
   parseAndValidateEnrichmentPayload,
   suggestDefaultMergeMode,
+  suggestPrintedPage1FromBook,
   type EnrichmentMergeMode,
   type LlmPromptMode,
 } from '../lib/bookEnrichment';
@@ -33,6 +35,10 @@ interface BookEnrichmentModalProps {
   open: boolean;
   book: TextbookMeta | null;
   onUpdateBook: (updated: TextbookMeta) => void;
+  onAutoDetectPrintedPage1?: (
+    book: TextbookMeta,
+    sampleTopics?: Array<{ title: string; printedPage: number }>
+  ) => Promise<{ pdfPage: number; sourceLabel?: string } | null>;
   onNotify?: (opts: {
     message: string;
     tone?: 'info' | 'success' | 'warning' | 'error';
@@ -56,6 +62,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
   open,
   book,
   onUpdateBook,
+  onAutoDetectPrintedPage1,
   onNotify,
   onClose,
 }) => {
@@ -73,6 +80,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
   const [printedPage1Input, setPrintedPage1Input] = useState<string>('');
   const [printedAnchorTouched, setPrintedAnchorTouched] = useState(false);
   const [downloadBusy, setDownloadBusy] = useState(false);
+  const [detectOffsetBusy, setDetectOffsetBusy] = useState(false);
 
   useScrollLock(open && Boolean(book));
   useDialogFocus(open && Boolean(book), { containerRef: modalRef });
@@ -126,14 +134,8 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
       setMergeMode(suggestDefaultMergeMode(book, parsedResult.payload));
     }
     if (!printedAnchorTouched) {
-      const payloadAnchor = parsedResult.payload.pageMapping.printedPage1PdfPage;
-      if (payloadAnchor && payloadAnchor >= 1) {
-        setPrintedPage1Input(String(payloadAnchor));
-      } else if (parsedResult.payload.pageMapping.pageNumberType === 'printed') {
-        setPrintedPage1Input(book.coreStartPage > 1 ? String(book.coreStartPage) : '');
-      } else {
-        setPrintedPage1Input('');
-      }
+      const suggested = suggestPrintedPage1FromBook(book, parsedResult.payload);
+      setPrintedPage1Input(suggested && suggested >= 1 ? String(suggested) : '');
     }
   }, [book, parsedResult, mergeModeTouched, printedAnchorTouched]);
 
@@ -231,6 +233,38 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
         message: 'Could not read the selected file.',
         tone: 'error',
       });
+    }
+  };
+
+  const handleDetectOffsetClick = async () => {
+    if (!onAutoDetectPrintedPage1 || detectOffsetBusy || !parsedResult || !parsedResult.ok) return;
+    setDetectOffsetBusy(true);
+    try {
+      const sampleTopics = parsedResult.payload.topics
+        .filter((t) => !t.excluded)
+        .slice(0, 6)
+        .map((t) => ({ title: t.title, printedPage: t.startPage }));
+      const detected = await onAutoDetectPrintedPage1(book, sampleTopics);
+      if (detected && detected.pdfPage >= 1) {
+        setPrintedAnchorTouched(true);
+        setPrintedPage1Input(String(detected.pdfPage));
+        onNotify?.({
+          message: detected.sourceLabel || `Detected Printed p. 1 = PDF p. ${detected.pdfPage}`,
+          tone: 'success',
+        });
+      } else {
+        onNotify?.({
+          message: 'Could not auto-detect Printed Page 1 from PDF — adjust manually.',
+          tone: 'warning',
+        });
+      }
+    } catch {
+      onNotify?.({
+        message: 'Could not inspect local PDF for page offset detection.',
+        tone: 'warning',
+      });
+    } finally {
+      setDetectOffsetBusy(false);
     }
   };
 
@@ -584,7 +618,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                             : 'Optional: adjust Printed Page 1 anchor only if this PDF has shifted front-matter.'}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <label
                           htmlFor="printed-page1-anchor"
                           className="text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
@@ -605,6 +639,18 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                           placeholder="1"
                           className="w-20 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                         />
+                        {onAutoDetectPrintedPage1 && (
+                          <button
+                            type="button"
+                            disabled={detectOffsetBusy}
+                            data-testid="enrichment-auto-detect-offset-btn"
+                            onClick={() => void handleDetectOffsetClick()}
+                            className="inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] disabled:opacity-50 whitespace-nowrap"
+                          >
+                            <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{detectOffsetBusy ? 'Detecting…' : 'Auto-Detect'}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 

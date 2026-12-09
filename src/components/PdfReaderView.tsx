@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFPageProxy } from 'pdfjs-dist';
 import {
   ArrowLeft,
@@ -57,6 +57,8 @@ import { copyTextWithFallback } from '../lib/clipboard';
 import {
   computeBookProgress,
   findTopicForPage,
+  isActiveStudyTopic,
+  mergeRefreshedOutlineTopics,
 } from '../lib/topicEngine';
 import { buildTopicBreakIndex } from '../lib/topicBreaks';
 import { useBackHandler } from '../lib/backNavigation';
@@ -148,6 +150,10 @@ import {
   ReaderTocPanel,
   type ReaderSnipDraft,
 } from './reader/ReaderOverlays';
+
+const TocEditorModal = lazy(() =>
+  import('./TocEditorModal').then((m) => ({ default: m.TocEditorModal }))
+);
 import {
   DEFAULT_READING_RULER_CONFIG,
   loadReadingRulerConfig,
@@ -196,7 +202,10 @@ import {
   type SpeechSessionHandle,
   type SpeechUnavailableInfo,
 } from '../lib/hybridSpeechEngine';
-import { extractPdfPageReflowContent } from '../lib/pdfReaderEngine';
+import {
+  analyzeOpenPdfStructure,
+  extractPdfPageReflowContent,
+} from '../lib/pdfReaderEngine';
 import { extractReflowPageWordTokens } from '../lib/pdfReflowEngine';
 
 export interface CrossBookReturnEntry {
@@ -266,6 +275,10 @@ interface PdfReaderViewProps {
   onRequestLoadIndexedPages?: () => void;
   onOpenIndexSettings?: () => void;
   onOpenBookAbbreviations?: (bookId: string) => void;
+  onOpenBookEnrichment?: (bookId: string) => void;
+  onGetPdfSource?: (
+    book: TextbookMeta
+  ) => Promise<Blob | { safUri: string; fileSizeBytes: number } | null>;
   onPassivePageIndexed?: (bookId: string, pageNumber: number) => void;
   onJobError?: (alert: JobAlertItem) => void;
 }
@@ -317,6 +330,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   onRequestLoadIndexedPages,
   onOpenIndexSettings,
   onOpenBookAbbreviations,
+  onOpenBookEnrichment,
+  onGetPdfSource,
   onPassivePageIndexed,
   onJobError,
 }) => {
@@ -1276,6 +1291,10 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
   useBackHandler(
     () => {
+      if (showTocEditor) {
+        setShowTocEditor(false);
+        return true;
+      }
       if (showOverflowMenu) {
         setShowOverflowMenu(false);
         return true;
@@ -2888,6 +2907,47 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     },
     [book, onUpdateBook, flashNotice]
   );
+
+  const [refreshingToc, setRefreshingToc] = useState(false);
+  const [showTocEditor, setShowTocEditor] = useState(false);
+  const refreshingTocRef = useRef(false);
+
+  const handleRefreshBookToc = useCallback(async () => {
+    if (refreshingTocRef.current) return;
+    if (!pdfDoc) {
+      flashNotice('Open or relink this PDF first to refresh its Table of Contents.');
+      return;
+    }
+    refreshingTocRef.current = true;
+    setRefreshingToc(true);
+    try {
+      const analyzed = await analyzeOpenPdfStructure(
+        pdfDoc,
+        book.id,
+        undefined,
+        book.fileName
+      );
+      if (analyzed.topics.length === 0) {
+        flashNotice('No Table of Contents outline found in this PDF.');
+        return;
+      }
+      const updatedBook = mergeRefreshedOutlineTopics(
+        book,
+        analyzed.topics,
+        analyzed.detectionMethod,
+        analyzed.coreStartPage,
+        analyzed.coreEndPage
+      );
+      onUpdateBook(updatedBook);
+      const activeCount = updatedBook.topics.filter(isActiveStudyTopic).length;
+      flashNotice(`Table of Contents refreshed · ${activeCount} sections`);
+    } catch {
+      flashNotice('Could not refresh Table of Contents from this PDF.');
+    } finally {
+      refreshingTocRef.current = false;
+      setRefreshingToc(false);
+    }
+  }, [pdfDoc, book, onUpdateBook, flashNotice]);
 
   const handleToggleTwoPageSpread = useCallback(() => {
     setTwoPageSpread((prev) => {
@@ -4757,6 +4817,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             : undefined
         }
         onExcludeTopic={onExcludeTopic}
+        onRefreshToc={() => void handleRefreshBookToc()}
+        onEditToc={() => setShowTocEditor(true)}
+        refreshingToc={refreshingToc}
         onNotice={flashNotice}
       />
 
@@ -6144,6 +6207,23 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         onDeleteRule={handleDeleteSpeechRule}
         onClose={() => setShowSpeechRuleModal(false)}
       />
+
+      {showTocEditor && (
+        <Suspense fallback={null}>
+          <TocEditorModal
+            open={showTocEditor}
+            book={book}
+            pdfDoc={pdfDoc}
+            onGetPdfSource={onGetPdfSource}
+            onApplyBook={(updated) => {
+              onUpdateBook(updated);
+            }}
+            onOpenEnrichment={onOpenBookEnrichment}
+            onNotify={(opts) => flashNotice(opts.message)}
+            onClose={() => setShowTocEditor(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -217,7 +217,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     if (!recent) return null;
     const page = recent.lastViewedPage ?? recent.coreStartPage;
     const topic =
-      findTopicForPage(recent.topics, page) ?? recent.topics.find((t) => !t.excluded);
+      findTopicForPage(recent.topics, page) ??
+      recent.topics.find((t) => !t.excluded && !t.isContainerNode);
     const progress = computeBookProgress(recent);
     return { book: recent, page, topic, progress };
   }, [books]);
@@ -264,7 +265,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const bookTopicCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const b of books) {
-      map.set(b.id, b.topics.filter((t) => !t.excluded).length);
+      map.set(b.id, b.topics.filter((t) => !t.excluded && !t.isContainerNode).length);
     }
     return map;
   }, [books]);

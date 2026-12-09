@@ -761,7 +761,7 @@ export function buildCrossTextbookLookup(params: {
       if (onlyOtherBooks && !isOtherBook) continue;
 
       for (const topic of book.topics) {
-        if (topic.excluded) continue;
+        if (topic.excluded || topic.isContainerNode) continue;
         if (book.id === activeBookId && activeTopicId && topic.id === activeTopicId) continue;
 
         const titleField = `${topic.title} ${topic.chapterTitle ?? ''} ${topic.subject ?? ''} ${(topic.subSections ?? []).map((s) => s.title).join(' ')} ${(topic.contextBreadcrumb ?? []).join(' ')}`;
@@ -961,7 +961,7 @@ export function buildCrossTextbookLookup(params: {
         );
 
         const enclosingTopic = book.topics.find(
-          (t) => !t.excluded && entry.pageNumber >= t.startPage && entry.pageNumber <= t.endPage
+          (t) => !t.excluded && !t.isContainerNode && entry.pageNumber >= t.startPage && entry.pageNumber <= t.endPage
         );
         const { snippet, segments } = buildClinicalMatchSnippet(
           entry.text,

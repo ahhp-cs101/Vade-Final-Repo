@@ -10,6 +10,7 @@ import {
   FolderSearch,
   HardDrive,
   Link2,
+  ListTree,
   MoreHorizontal,
   Pencil,
   RotateCcw,
@@ -49,6 +50,7 @@ interface LibraryViewProps {
   indexingBookId: string | null;
   indexingProgressLabel: string | null;
   onEditBookInfo: (bookId: string) => void;
+  onOpenTocEditor?: (bookId: string) => void;
   onOpenBookEnrichment?: (bookId: string) => void;
   onOpenBookAbbreviations?: (bookId: string) => void;
   onDeepScanStructure: (bookId: string) => void;
@@ -82,6 +84,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   indexingBookId,
   indexingProgressLabel,
   onEditBookInfo,
+  onOpenTocEditor,
   onOpenBookEnrichment,
   onOpenBookAbbreviations,
   onDeepScanStructure,
@@ -163,7 +166,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   };
 
   const handleToggleTopicExcluded = (book: TextbookMeta, topicId: string) => {
-    const updatedTopics = book.topics.map((t) => {
+    const toggled = book.topics.map((t) => {
       if (t.id !== topicId) return t;
       const nextExcluded = !t.excluded;
       return {
@@ -171,6 +174,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         excluded: nextExcluded,
         quarantineReason: nextExcluded ? ('user_excluded' as const) : undefined,
       };
+    });
+    const activeParentIds = new Set<string>();
+    const byId = new Map(toggled.map((t) => [t.id, t]));
+    for (const t of toggled) {
+      if (t.isContainerNode || t.excluded) continue;
+      let cur = t.parentId;
+      while (cur) {
+        activeParentIds.add(cur);
+        cur = byId.get(cur)?.parentId;
+      }
+    }
+    const updatedTopics = toggled.map((t) => {
+      if (!t.isContainerNode) return t;
+      return activeParentIds.has(t.id)
+        ? { ...t, excluded: false, quarantineReason: undefined }
+        : { ...t, excluded: true, quarantineReason: t.quarantineReason ?? ('user_excluded' as const) };
     });
     onUpdateBook({ ...book, topics: updatedTopics });
   };
@@ -197,6 +216,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       let quarantinedCount = 0;
       let completedCount = 0;
       for (const topic of book.topics) {
+        if (topic.isContainerNode) continue;
         if (topic.excluded) {
           quarantinedCount++;
         } else {
@@ -222,6 +242,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const excluded: TextbookMeta['topics'] = [];
     let hasAnyActivity = false;
     for (const topic of inspectingBook.topics) {
+      if (topic.isContainerNode) continue;
       if (topic.excluded) {
         excluded.push(topic);
       } else {
@@ -670,7 +691,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     }
                     const targetPage = book.lastViewedPage ?? book.coreStartPage;
                     const matchedTopic = book.topics.find(
-                      (t) => !t.excluded && targetPage >= t.startPage && targetPage <= t.endPage
+                      (t) =>
+                        !t.excluded &&
+                        !t.isContainerNode &&
+                        targetPage >= t.startPage &&
+                        targetPage <= t.endPage
                     );
                     onOpenBook(book.id, targetPage, matchedTopic?.id);
                   }}
@@ -792,6 +817,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <Pencil className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
                   <span className="truncate">Edit Book Info &amp; Export Fixed PDF</span>
                 </button>
+
+                {onOpenTocEditor && (
+                  <button
+                    type="button"
+                    data-testid={`sheet-edit-toc-${actionSheetBook.id}`}
+                    onClick={() => {
+                      const id = actionSheetBook.id;
+                      closeSheet();
+                      onOpenTocEditor(id);
+                    }}
+                    className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  >
+                    <ListTree className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                    <span className="truncate">Fix &amp; Edit Table of Contents</span>
+                  </button>
+                )}
 
                 {onOpenBookEnrichment && (
                   <button
@@ -978,6 +1019,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onOpenTocEditor && (
+                    <button
+                      type="button"
+                      data-testid="inspector-edit-toc-btn"
+                      onClick={() => {
+                        const id = inspectingBook.id;
+                        setInspectingBookId(null);
+                        onOpenTocEditor(id);
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] whitespace-nowrap"
+                    >
+                      <ListTree className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Fix / Edit TOC</span>
+                    </button>
+                  )}
                   {onOpenBookEnrichment && (
                     <button
                       type="button"

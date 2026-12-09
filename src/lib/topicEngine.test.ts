@@ -12,9 +12,11 @@ import {
   detectTopicTransition,
   findTopicForPage,
   hasTopicReadingActivity,
+  isActiveStudyTopic,
   markAllTopicsUnreadInBook,
   markTopicUnread,
   markTopicUnreadInBook,
+  mergeRefreshedOutlineTopics,
   pickBalancedRandomTopics,
   pickTodaysRead,
   recordVisitedPage,
@@ -85,14 +87,205 @@ test('buildTopicsFromOutline splits huge chapters into subsections and quarantin
   ];
 
   const { topics, coreStartPage, coreEndPage } = buildTopicsFromOutline('book1', outline, 50);
-  const active = topics.filter((t) => !t.excluded);
+  const active = topics.filter(isActiveStudyTopic);
+  const containers = topics.filter((t) => !t.excluded && Boolean(t.isContainerNode));
   const quarantined = topics.filter((t) => t.excluded);
 
-  assert.equal(active.length, 4); // 3 subsections of Ch1 (>16p split) + Ch2
+  assert.equal(active.length, 4); // 3 subsections of Ch1 + Ch2
+  assert.equal(containers.length, 1); // Chapter 1 preserved as collapsible parent container
+  assert.equal(containers[0].title, 'Chapter 1: Inhaled Anesthetics');
+  assert.equal(containers[0].hasChildren, true);
   assert.equal(quarantined.length, 5); // Cover, Preface, TOC, References, Index
   assert.equal(coreStartPage, 10);
   assert.equal(coreEndPage, 44);
   assert.ok(active.every((t) => !/preface|contents|index|references|cover/i.test(t.title)));
+  assert.ok(
+    active
+      .slice(0, 3)
+      .every((t) => t.parentId === containers[0].id && t.depth === 1)
+  );
+});
+
+test('buildTopicsFromOutline combines child titles onto bare numbered parents, drops page-0 duplicates, and quarantines front-matter Roman stubs', () => {
+  const outline: RawOutlineNode[] = [
+    { title: 'iii', pageNumber: 1, children: [] },
+    { title: 'iv', pageNumber: 2, children: [] },
+    { title: 'v', pageNumber: 3, children: [] },
+    {
+      title: '1',
+      pageNumber: 36,
+      children: [{ title: 'Anemia, Chronic Disease/Inflammation', pageNumber: 36, children: [] }],
+    },
+    {
+      title: '2',
+      pageNumber: 37,
+      children: [{ title: 'Abruptio Placentae', pageNumber: 37, children: [] }],
+    },
+    {
+      title: '15',
+      pageNumber: 0,
+      children: [{ title: 'Amniotic Fluid Embolism', pageNumber: 0, children: [] }],
+    },
+    {
+      title: '17',
+      pageNumber: 53,
+      children: [{ title: 'Amniotic Fluid Embolism', pageNumber: 53, children: [] }],
+    },
+  ];
+
+  const { topics, coreStartPage, coreEndPage } = buildTopicsFromOutline('consult', outline, 120);
+  const studyLeaves = topics.filter(isActiveStudyTopic);
+  const containers = topics.filter((t) => !t.excluded && Boolean(t.isContainerNode));
+  const quarantined = topics.filter((t) => t.excluded);
+
+  // iii, iv, v are quarantined as front-matter Roman stubs
+  assert.equal(quarantined.length, 3);
+  assert.ok(quarantined.every((t) => ['iii', 'iv', 'v'].includes(t.title)));
+
+  // Page-0 broken entry '15' and its child 'Amniotic Fluid Embolism (p. 0)' are completely dropped
+  assert.ok(!topics.some((t) => t.startPage < 1 || t.title.startsWith('15')));
+
+  // Parents 1, 2, 17 inherit descriptive child titles and link children cleanly
+  assert.deepEqual(
+    containers.map((c) => c.title),
+    [
+      '1 · Anemia, Chronic Disease/Inflammation',
+      '2 · Abruptio Placentae',
+      '17 · Amniotic Fluid Embolism',
+    ]
+  );
+  assert.deepEqual(
+    studyLeaves.map((s) => s.title),
+    [
+      'Anemia, Chronic Disease/Inflammation',
+      'Abruptio Placentae',
+      'Amniotic Fluid Embolism',
+    ]
+  );
+  assert.equal(studyLeaves[0].parentId, containers[0].id);
+  assert.equal(studyLeaves[0].depth, 1);
+  assert.equal(coreStartPage, 36);
+  assert.equal(coreEndPage, 120);
+
+  // Progress counts leaf study topics (3, NOT 6!) and page lookup returns the child leaf topic
+  const mockBook: TextbookMeta = {
+    id: 'consult',
+    title: '5-Minute Consult',
+    fileName: 'consult.pdf',
+    fileSizeBytes: 10_000_000,
+    totalPages: 120,
+    addedAt: 1,
+    detectionMethod: 'outline',
+    coreStartPage,
+    coreEndPage,
+    topics: topics.map((t) =>
+      t.id === studyLeaves[0].id ? { ...t, status: 'completed', readCount: 1 } : t
+    ),
+    unsavedAnnotationCount: 0,
+  };
+
+  assert.deepEqual(computeBookProgress(mockBook), {
+    completedCount: 1,
+    totalTopics: 3,
+    overallPercent: 33,
+  });
+  assert.equal(findTopicForPage(mockBook.topics, 36)?.id, studyLeaves[0].id);
+});
+
+test('mergeRefreshedOutlineTopics upgrades legacy flat TOCs to collapsible trees while preserving read progress and user exclusions', () => {
+  const legacyBook: TextbookMeta = {
+    id: 'consult',
+    title: '5-Minute Consult',
+    fileName: 'consult.pdf',
+    fileSizeBytes: 10_000_000,
+    totalPages: 120,
+    addedAt: 100,
+    detectionMethod: 'outline',
+    coreStartPage: 36,
+    coreEndPage: 120,
+    unsavedAnnotationCount: 0,
+    visitedPages: [36, 37],
+    topics: [
+      {
+        id: 'legacy_t_1',
+        bookId: 'consult',
+        title: '1',
+        startPage: 36,
+        endPage: 36,
+        pageCount: 1,
+        depth: 0,
+        excluded: false,
+        status: 'completed',
+        confidence: 'mastered',
+        lastReadAt: 5000,
+        nextDueAt: 999999,
+        readCount: 3,
+      },
+      {
+        id: 'legacy_t_2',
+        bookId: 'consult',
+        title: '2',
+        startPage: 37,
+        endPage: 52,
+        pageCount: 16,
+        depth: 0,
+        excluded: true,
+        quarantineReason: 'user_excluded',
+        status: 'unread',
+        readCount: 0,
+      },
+    ],
+  };
+
+  const fresh = buildTopicsFromOutline(
+    'consult',
+    [
+      {
+        title: '1',
+        pageNumber: 36,
+        children: [{ title: 'Anemia, Chronic Disease/Inflammation', pageNumber: 36, children: [] }],
+      },
+      {
+        title: '2',
+        pageNumber: 37,
+        children: [{ title: 'Abruptio Placentae', pageNumber: 37, children: [] }],
+      },
+      {
+        title: '17',
+        pageNumber: 53,
+        children: [{ title: 'Amniotic Fluid Embolism', pageNumber: 53, children: [] }],
+      },
+    ],
+    120
+  );
+
+  const refreshed = mergeRefreshedOutlineTopics(
+    legacyBook,
+    fresh.topics,
+    fresh.detectionMethod,
+    fresh.coreStartPage,
+    fresh.coreEndPage
+  );
+
+  const anemiaLeaf = refreshed.topics.find(
+    (t) => !t.isContainerNode && t.title === 'Anemia, Chronic Disease/Inflammation'
+  );
+  assert.ok(anemiaLeaf);
+  assert.equal(anemiaLeaf.id, 'legacy_t_1');
+  assert.equal(anemiaLeaf.status, 'completed');
+  assert.equal(anemiaLeaf.confidence, 'mastered');
+  assert.equal(anemiaLeaf.readCount, 3);
+
+  const abruptioLeaf = refreshed.topics.find(
+    (t) => !t.isContainerNode && t.title === 'Abruptio Placentae'
+  );
+  const abruptioParent = refreshed.topics.find(
+    (t) => t.isContainerNode && t.title === '2 · Abruptio Placentae'
+  );
+  assert.equal(abruptioLeaf?.excluded, true);
+  assert.equal(abruptioLeaf?.quarantineReason, 'user_excluded');
+  assert.equal(abruptioParent?.excluded, true);
+  assert.deepEqual(refreshed.visitedPages, [36, 37]);
 });
 
 test('buildTopicsFromHeadings builds topics for bookmark-less PDFs and applyCorePageRange trims cleanly', () => {

@@ -97,7 +97,7 @@ export function searchWorkspace(params: {
     for (const book of params.books) {
       const bookSubjects = book.subjects?.join(' ') ?? '';
       for (const topic of book.topics) {
-        if (topic.excluded) continue;
+        if (topic.excluded || topic.isContainerNode) continue;
         const subTitles = topic.subSections?.map((s) => s.title).join(' ') ?? '';
         const concepts = topic.keyConcepts?.join(' ') ?? '';
         const combined = [

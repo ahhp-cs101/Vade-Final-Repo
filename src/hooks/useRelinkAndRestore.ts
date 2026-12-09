@@ -15,7 +15,11 @@ import {
   chooseBestInitialTitle,
   type BookMetadataDraft,
 } from '../lib/bookMetadata';
-import { mergeDeepScannedTopics } from '../lib/topicEngine';
+import {
+  isActiveStudyTopic,
+  mergeDeepScannedTopics,
+  mergeRefreshedOutlineTopics,
+} from '../lib/topicEngine';
 import {
   clearAllPageTextIndexes,
   deleteBookWithOptions,
@@ -287,14 +291,28 @@ export function useRelinkAndRestore({
         setBooks((prev) =>
           prev.map((b) => {
             if (b.id !== bookId) return b;
-            const updated = mergeDeepScannedTopics(b, scanned.sections);
+            const updated =
+              scanned.topics.length > 0
+                ? mergeRefreshedOutlineTopics(
+                    b,
+                    scanned.topics,
+                    scanned.usedPrintedToc ? 'deep_scan' : 'typography',
+                    scanned.coreStartPage,
+                    scanned.coreEndPage
+                  )
+                : mergeDeepScannedTopics(b, scanned.sections);
             void saveBookMeta(updated);
             return updated;
           })
         );
-        const activeCount = scanned.sections.filter((s) => !s.excluded).length;
+        const activeCount =
+          scanned.topics.length > 0
+            ? scanned.topics.filter(isActiveStudyTopic).length
+            : scanned.sections.filter((s) => !s.excluded).length;
         const sourceNote = scanned.usedPrintedToc
-          ? ' from printed TOC'
+          ? scanned.offsetDetection
+            ? ` from printed TOC (Printed p.1 = PDF p.${scanned.offsetDetection.printedPage1PdfPage})`
+            : ' from printed TOC'
           : ' from typography headings';
         setLibraryStatusMessage(`Deep scan mapped ${activeCount} sections offline${sourceNote}.`);
         window.setTimeout(() => setLibraryStatusMessage(null), 4000);

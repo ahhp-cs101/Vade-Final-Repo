@@ -470,7 +470,7 @@ export function useStudyWorkspace() {
       ? findTopicForPage(
           recentBook.topics,
           recentBook.lastViewedPage ?? recentBook.coreStartPage
-        ) ?? recentBook.topics.find((t) => !t.excluded)
+        ) ?? recentBook.topics.find((t) => !t.excluded && !t.isContainerNode)
       : undefined;
 
     const topicTitle = currentTopic
@@ -1118,13 +1118,30 @@ export function useStudyWorkspace() {
     setBooks((prev) =>
       prev.map((b) => {
         if (b.id !== bookId) return b;
+        const toggled = b.topics.map((t) =>
+          t.id === topicId
+            ? { ...t, excluded: true, quarantineReason: 'user_excluded' as const }
+            : t
+        );
+        const activeParentIds = new Set<string>();
+        const byId = new Map(toggled.map((t) => [t.id, t]));
+        for (const t of toggled) {
+          if (t.isContainerNode || t.excluded) continue;
+          let cur = t.parentId;
+          while (cur) {
+            activeParentIds.add(cur);
+            cur = byId.get(cur)?.parentId;
+          }
+        }
+        const synced = toggled.map((t) => {
+          if (!t.isContainerNode || t.excluded) return t;
+          return activeParentIds.has(t.id)
+            ? t
+            : { ...t, excluded: true, quarantineReason: 'user_excluded' as const };
+        });
         const updated = {
           ...b,
-          topics: b.topics.map((t) =>
-            t.id === topicId
-              ? { ...t, excluded: true, quarantineReason: 'user_excluded' as const }
-              : t
-          ),
+          topics: synced,
         };
         void saveBookMeta(updated);
         return updated;

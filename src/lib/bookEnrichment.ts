@@ -3,6 +3,7 @@ import {
   inferAbbreviationMatchCase,
   mergeBookAbbreviationEntries,
 } from './bookAbbreviationExtractor';
+import { isActiveStudyTopic } from './topicEngine';
 import type {
   BookAbbreviationEntry,
   BookBibliographicInfo,
@@ -293,19 +294,27 @@ export function extractJsonObjectText(raw: string): string {
 
   // 1. Prefer an explicit markdown code fence if present
   const fenceMatch = trimmed.match(/```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```/i);
-  if (fenceMatch && fenceMatch[1]?.trim().startsWith('{')) {
+  if (
+    fenceMatch &&
+    (fenceMatch[1]?.trim().startsWith('{') || fenceMatch[1]?.trim().startsWith('['))
+  ) {
     return fenceMatch[1].trim();
   }
 
-  // 2. Otherwise walk balanced braces while respecting JSON strings/escapes
+  // 2. Check if array starts before object
   const firstBrace = trimmed.indexOf('{');
-  if (firstBrace === -1) return trimmed;
+  const firstBracket = trimmed.indexOf('[');
+  const startChar =
+    firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace) ? '[' : '{';
+  const endChar = startChar === '[' ? ']' : '}';
+  const startIdx = startChar === '[' ? firstBracket : firstBrace;
+  if (startIdx === -1) return trimmed;
 
   let depth = 0;
   let inString = false;
   let escaped = false;
 
-  for (let i = firstBrace; i < trimmed.length; i++) {
+  for (let i = startIdx; i < trimmed.length; i++) {
     const ch = trimmed[i];
     if (inString) {
       if (escaped) {
@@ -320,17 +329,17 @@ export function extractJsonObjectText(raw: string): string {
 
     if (ch === '"') {
       inString = true;
-    } else if (ch === '{') {
+    } else if (ch === startChar) {
       depth += 1;
-    } else if (ch === '}') {
+    } else if (ch === endChar) {
       depth -= 1;
       if (depth === 0) {
-        return trimmed.slice(firstBrace, i + 1);
+        return trimmed.slice(startIdx, i + 1);
       }
     }
   }
 
-  return trimmed.slice(firstBrace);
+  return trimmed.slice(startIdx);
 }
 
 function containsUnsafePrototypeKey(obj: unknown): boolean {
@@ -362,14 +371,17 @@ export function parseAndValidateEnrichmentPayload(rawInput: string):
     return { ok: false, error: `Could not parse JSON: ${msg}` };
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: 'Enrichment JSON must be a single JSON object.' };
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, error: 'Enrichment JSON must be a JSON object or topic list.' };
   }
   if (containsUnsafePrototypeKey(parsed)) {
     return { ok: false, error: 'Rejected JSON containing unsafe prototype keys.' };
   }
 
-  const root = parsed as Record<string, unknown>;
+  const root: Record<string, unknown> = Array.isArray(parsed)
+    ? { schema: ENRICHMENT_SCHEMA_ID, topics: parsed }
+    : (parsed as Record<string, unknown>);
+
   if (typeof root.schemaVersion === 'number' && root.libraryMeta && root.books) {
     return {
       ok: false,
@@ -377,8 +389,13 @@ export function parseAndValidateEnrichmentPayload(rawInput: string):
     };
   }
 
+  const warnings: string[] = [];
   const rawSchema = cleanStr(root.schema, 64);
-  if (
+  if (Array.isArray(parsed)) {
+    warnings.push('Imported top-level topic array without wrapper metadata; defaulted to PDF page mapping.');
+  } else if (!rawSchema) {
+    warnings.push(`Missing "schema" field; assumed "${ENRICHMENT_SCHEMA_ID}".`);
+  } else if (
     rawSchema !== ENRICHMENT_SCHEMA_ID &&
     rawSchema !== 'vade-book-enrichment/1'
   ) {
@@ -387,8 +404,6 @@ export function parseAndValidateEnrichmentPayload(rawInput: string):
       error: `Expected "schema": "${ENRICHMENT_SCHEMA_ID}"${rawSchema ? `, got "${rawSchema}"` : ''}.`,
     };
   }
-
-  const warnings: string[] = [];
 
   // Book metadata block
   const rawBook =
@@ -402,7 +417,7 @@ export function parseAndValidateEnrichmentPayload(rawInput: string):
       : undefined;
 
   const bookBlock: VadeBookEnrichmentPayload['book'] = {
-    title: cleanStr(rawBook.title, 220),
+    title: cleanStr(rawBook.title ?? root.bookTitle, 220),
     authors: cleanStrList(rawBook.authors, 16, 120),
     edition: cleanStr(rawBook.edition, 80),
     publisher: cleanStr(rawBook.publisher, 140),
@@ -419,9 +434,12 @@ export function parseAndValidateEnrichmentPayload(rawInput: string):
     root.pageMapping && typeof root.pageMapping === 'object' && !Array.isArray(root.pageMapping)
       ? (root.pageMapping as Record<string, unknown>)
       : {};
+  const rawPageType = cleanStr(rawMap.pageNumberType ?? rawMap.pageType ?? root.pageNumberType, 24);
   const pageNumberType: 'pdf' | 'printed' =
-    rawMap.pageNumberType === 'printed' ? 'printed' : 'pdf';
-  const printedPage1PdfPage = toPositiveInt(rawMap.printedPage1PdfPage);
+    rawPageType?.toLowerCase() === 'printed' ? 'printed' : 'pdf';
+  const printedPage1PdfPage = toPositiveInt(
+    rawMap.printedPage1PdfPage ?? rawMap.printedPageOnePdfPage ?? root.printedPage1PdfPage
+  );
   const pageNotes = cleanStr(rawMap.notes, 320);
 
   // Abbreviations array
@@ -454,55 +472,126 @@ export function parseAndValidateEnrichmentPayload(rawInput: string):
     }
   }
 
-  // Topics array
-  const rawTopics = Array.isArray(root.topics) ? root.topics : [];
-  const topics: EnrichmentTopicInput[] = [];
+  // Topics array (supports topics | chapters | sections | outline aliases)
+  const rawTopics = Array.isArray(root.topics)
+    ? root.topics
+    : Array.isArray(root.chapters)
+      ? root.chapters
+      : Array.isArray(root.sections)
+        ? root.sections
+        : Array.isArray(root.outline)
+          ? root.outline
+          : [];
+
+  interface PendingTopicParse {
+    topic: EnrichmentTopicInput;
+    hadExplicitEnd: boolean;
+    subHadExplicitEnd: boolean[];
+  }
+  const pendingTopics: PendingTopicParse[] = [];
+
   for (const item of rawTopics) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     const rec = item as Record<string, unknown>;
-    const title = cleanStr(rec.title, 220);
-    const startPage = toPositiveInt(rec.startPage);
+    const title = cleanStr(rec.title ?? rec.name, 220);
+    const startPage = toPositiveInt(rec.startPage ?? rec.page ?? rec.pdfPage ?? rec.start_page);
     if (!title || startPage === null) continue;
-    const endPageRaw = toPositiveInt(rec.endPage);
-    const endPage = endPageRaw !== null && endPageRaw >= startPage ? endPageRaw : startPage;
+    const endPageRaw = toPositiveInt(rec.endPage ?? rec.end_page);
+    const hadExplicitEnd = endPageRaw !== null && endPageRaw >= startPage;
+    const endPage = hadExplicitEnd ? endPageRaw : startPage;
 
-    const rawSubtopics = Array.isArray(rec.subtopics) ? rec.subtopics : [];
+    const rawSubtopics = Array.isArray(rec.subtopics)
+      ? rec.subtopics
+      : Array.isArray(rec.subSections)
+        ? rec.subSections
+        : Array.isArray(rec.children)
+          ? rec.children
+          : [];
     const subtopics: EnrichmentSubtopicInput[] = [];
+    const subHadExplicitEnd: boolean[] = [];
     for (const sub of rawSubtopics) {
       if (!sub || typeof sub !== 'object' || Array.isArray(sub)) continue;
       const srec = sub as Record<string, unknown>;
-      const stitle = cleanStr(srec.title, 200);
-      const sStart = toPositiveInt(srec.startPage);
+      const stitle = cleanStr(srec.title ?? srec.name, 200);
+      const sStart = toPositiveInt(srec.startPage ?? srec.page ?? srec.pdfPage ?? srec.start_page);
       if (!stitle || sStart === null) continue;
-      const sEndRaw = toPositiveInt(srec.endPage);
-      const sEnd = sEndRaw !== null && sEndRaw >= sStart ? sEndRaw : sStart;
+      const sEndRaw = toPositiveInt(srec.endPage ?? srec.end_page);
+      const sHadEnd = sEndRaw !== null && sEndRaw >= sStart;
+      const sEnd = sHadEnd ? sEndRaw : sStart;
       subtopics.push({
         title: stitle,
         startPage: sStart,
         endPage: sEnd,
       });
+      subHadExplicitEnd.push(sHadEnd);
       if (subtopics.length >= 60) break;
     }
 
-    topics.push({
-      existingTopicId: cleanStr(rec.existingTopicId, 160),
-      title,
-      chapterTitle: cleanStr(rec.chapterTitle, 200),
-      startPage,
-      endPage,
-      excluded: typeof rec.excluded === 'boolean' ? rec.excluded : false,
-      subject: cleanStr(rec.subject, 80),
-      summary: cleanStr(rec.summary, 600),
-      keyConcepts: cleanStrList(rec.keyConcepts, 14, 100),
-      rotationTags: cleanStrList(rec.rotationTags, 10, 80),
-      ...(subtopics.length > 0 ? { subtopics } : {}),
+    const excludedFlag =
+      typeof rec.excluded === 'boolean'
+        ? rec.excluded
+        : typeof rec.isExcluded === 'boolean'
+          ? rec.isExcluded
+          : false;
+
+    pendingTopics.push({
+      topic: {
+        existingTopicId: cleanStr(rec.existingTopicId, 160),
+        title,
+        chapterTitle: cleanStr(rec.chapterTitle, 200),
+        startPage,
+        endPage,
+        excluded: excludedFlag,
+        subject: cleanStr(rec.subject, 80),
+        summary: cleanStr(rec.summary, 600),
+        keyConcepts: cleanStrList(rec.keyConcepts, 14, 100),
+        rotationTags: cleanStrList(rec.rotationTags, 10, 80),
+        ...(subtopics.length > 0 ? { subtopics } : {}),
+      },
+      hadExplicitEnd,
+      subHadExplicitEnd,
     });
 
-    if (topics.length >= 600) {
+    if (pendingTopics.length >= 600) {
       warnings.push('Topics list exceeded 600 items and was truncated.');
       break;
     }
   }
+
+  // Infer omitted endPage sequentially from next chapter/subtopic startPage
+  let inferredEndCount = 0;
+  for (let i = 0; i < pendingTopics.length; i++) {
+    const cur = pendingTopics[i];
+    if (!cur.hadExplicitEnd) {
+      const next = pendingTopics[i + 1];
+      if (next && next.topic.startPage > cur.topic.startPage) {
+        cur.topic.endPage = Math.max(cur.topic.startPage, next.topic.startPage - 1);
+        inferredEndCount += 1;
+      }
+    }
+    if (cur.topic.subtopics && cur.topic.subtopics.length > 0) {
+      for (let j = 0; j < cur.topic.subtopics.length; j++) {
+        if (!cur.subHadExplicitEnd[j]) {
+          const nextSub = cur.topic.subtopics[j + 1];
+          if (nextSub && nextSub.startPage > cur.topic.subtopics[j].startPage) {
+            cur.topic.subtopics[j].endPage = Math.max(
+              cur.topic.subtopics[j].startPage,
+              nextSub.startPage - 1
+            );
+          } else if (cur.topic.endPage > cur.topic.subtopics[j].startPage) {
+            cur.topic.subtopics[j].endPage = cur.topic.endPage;
+          }
+        }
+      }
+    }
+  }
+  if (inferredEndCount > 0) {
+    warnings.push(
+      `Auto-inferred ending pages for ${inferredEndCount} ${inferredEndCount === 1 ? 'chapter' : 'chapters'} from sequential start pages.`
+    );
+  }
+
+  const topics = pendingTopics.map((p) => p.topic);
 
   if (topics.length === 0 && abbreviations.length === 0 && !bookBlock.overview && !bookBlock.subjects?.length) {
     return {
@@ -526,6 +615,43 @@ export function parseAndValidateEnrichmentPayload(rawInput: string):
     },
     warnings,
   };
+}
+
+export function suggestPrintedPage1FromBook(
+  book: TextbookMeta,
+  payload: VadeBookEnrichmentPayload
+): number | null {
+  if (payload.pageMapping.printedPage1PdfPage && payload.pageMapping.printedPage1PdfPage >= 1) {
+    return payload.pageMapping.printedPage1PdfPage;
+  }
+  if (payload.pageMapping.pageNumberType !== 'printed') {
+    return null;
+  }
+  if (book.enrichmentMeta?.printedPage1PdfPage && book.enrichmentMeta.printedPage1PdfPage >= 1) {
+    return book.enrichmentMeta.printedPage1PdfPage;
+  }
+
+  // Try title matching against non-fallback existing book topics
+  if (book.detectionMethod !== 'scanned_fallback') {
+    for (const incoming of payload.topics) {
+      if (incoming.excluded) continue;
+      const incKey = normalizeTitleKey(incoming.title);
+      if (incKey.length < 5) continue;
+      const existing = book.topics.find((t) => {
+        if (t.excluded) return false;
+        const exKey = normalizeTitleKey(t.title);
+        return exKey === incKey || (incKey.length >= 8 && (exKey.includes(incKey) || incKey.includes(exKey)));
+      });
+      if (existing) {
+        const candidateAnchor = existing.startPage - incoming.startPage + 1;
+        if (candidateAnchor >= 1 && candidateAnchor <= book.totalPages) {
+          return candidateAnchor;
+        }
+      }
+    }
+  }
+
+  return book.coreStartPage > 1 ? book.coreStartPage : null;
 }
 
 export function suggestDefaultMergeMode(
@@ -840,6 +966,8 @@ export function applyBookEnrichment(
 
       const startPage = useIncomingPages ? mapped.startPage : match.startPage;
       const endPage = useIncomingPages ? mapped.endPage : match.endPage;
+      const hasHierarchyChildren =
+        options.mergeMode === 'replace' && Boolean(subSections && subSections.length > 0);
       const mergedTopic: TopicSection = {
         ...match,
         title: incoming.title || match.title,
@@ -856,13 +984,46 @@ export function applyBookEnrichment(
         keyConcepts: mergeUniqueStrings(match.keyConcepts, incoming.keyConcepts, 16),
         rotationTags: mergeUniqueStrings(match.rotationTags, incoming.rotationTags, 12),
         subSections: subSections ?? match.subSections,
+        ...(hasHierarchyChildren ? { hasChildren: true, isContainerNode: true } : {}),
       };
       matchedReplacements.set(match.id, mergedTopic);
       replacedOrderTopics.push(mergedTopic);
+
+      if (hasHierarchyChildren && subSections) {
+        for (const sub of subSections) {
+          const existingChild = matchExistingTopic(
+            { title: sub.title, startPage: sub.startPage, endPage: sub.endPage },
+            book.topics,
+            usedExistingIds,
+            sub.startPage
+          );
+          if (existingChild) usedExistingIds.add(existingChild.id);
+          replacedOrderTopics.push({
+            ...(existingChild ?? {}),
+            id: existingChild?.id ?? `${mergedTopic.id}__child_${sub.id}`,
+            bookId: book.id,
+            parentId: mergedTopic.id,
+            title: sub.title,
+            chapterTitle: mergedTopic.title,
+            contextBreadcrumb: [...(mergedTopic.contextBreadcrumb ?? []), mergedTopic.title],
+            startPage: sub.startPage,
+            endPage: sub.endPage,
+            pageCount: Math.max(1, sub.endPage - sub.startPage + 1),
+            depth: Math.min(2, (mergedTopic.depth || 0) + 1),
+            excluded: existingChild ? existingChild.excluded : Boolean(mergedTopic.excluded),
+            status: existingChild?.status ?? 'unread',
+            readCount: existingChild?.readCount ?? 0,
+            subject: existingChild?.subject ?? mergedTopic.subject,
+          });
+        }
+      }
       return;
     }
 
     const newId = `${book.id}__llm_topic_${idx}_${now.toString(36).slice(-4)}`;
+    const newSubSections = buildIncomingSubsections(newId, incoming.subtopics, pageOffset, book.totalPages);
+    const newHasHierarchyChildren =
+      options.mergeMode === 'replace' && Boolean(newSubSections && newSubSections.length > 0);
     const newTopic: TopicSection = {
       id: newId,
       bookId: book.id,
@@ -880,10 +1041,33 @@ export function applyBookEnrichment(
       summary: incoming.summary,
       keyConcepts: incoming.keyConcepts,
       rotationTags: incoming.rotationTags,
-      subSections: buildIncomingSubsections(newId, incoming.subtopics, pageOffset, book.totalPages),
+      subSections: newSubSections,
+      ...(newHasHierarchyChildren ? { hasChildren: true, isContainerNode: true } : {}),
     };
     createdTopics.push(newTopic);
     replacedOrderTopics.push(newTopic);
+
+    if (newHasHierarchyChildren && newSubSections) {
+      for (const sub of newSubSections) {
+        replacedOrderTopics.push({
+          id: `${newId}__child_${sub.id}`,
+          bookId: book.id,
+          parentId: newId,
+          title: sub.title,
+          chapterTitle: newTopic.title,
+          contextBreadcrumb: [newTopic.title],
+          startPage: sub.startPage,
+          endPage: sub.endPage,
+          pageCount: Math.max(1, sub.endPage - sub.startPage + 1),
+          depth: Math.min(2, newTopic.depth + 1),
+          excluded: Boolean(newTopic.excluded),
+          quarantineReason: newTopic.quarantineReason,
+          status: 'unread',
+          readCount: 0,
+          subject: newTopic.subject,
+        });
+      }
+    }
   });
 
   let nextTopics: TopicSection[];
@@ -897,14 +1081,15 @@ export function applyBookEnrichment(
   }
 
   // Recompute core page bounds cleanly from active topics
-  const activeTopics = nextTopics.filter((t) => !t.excluded);
+  const activeTopics = nextTopics.filter(isActiveStudyTopic);
+  const boundPool = activeTopics.length > 0 ? activeTopics : nextTopics.filter((t) => !t.excluded);
   const nextCoreStart =
-    activeTopics.length > 0
-      ? Math.min(...activeTopics.map((t) => t.startPage))
+    boundPool.length > 0
+      ? Math.min(...boundPool.map((t) => t.startPage))
       : book.coreStartPage;
   const nextCoreEnd =
-    activeTopics.length > 0
-      ? Math.max(...activeTopics.map((t) => t.endPage))
+    boundPool.length > 0
+      ? Math.max(...boundPool.map((t) => t.endPage))
       : book.coreEndPage;
 
   // Merge abbreviations cleanly without overwriting manual edits

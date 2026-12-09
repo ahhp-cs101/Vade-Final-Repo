@@ -26,7 +26,7 @@ export function buildTopicBreakIndex(
 
   const candidatePages = new Set<number>();
   for (const t of topics) {
-    if (t.excluded) continue;
+    if (t.excluded || t.isContainerNode) continue;
     const start = Math.floor(t.startPage);
     if (!Number.isFinite(start) || start < 1) continue;
     if (typeof totalPages === 'number' && start > totalPages) continue;

@@ -48,7 +48,7 @@ export function selectRecentBooks(
   }
 
   const enriched: RecentBookTile[] = books.map((book) => {
-    const nonExcluded = book.topics.filter((t) => !t.excluded);
+    const nonExcluded = book.topics.filter((t) => !t.excluded && !t.isContainerNode);
     const completedTopics = nonExcluded.filter((t) => t.status === 'completed').length;
     const activeTopics = nonExcluded.length;
     const completionPct =

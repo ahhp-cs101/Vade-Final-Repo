@@ -53,6 +53,20 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             {
+              urlPattern: /\.wasm$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'mupdf-wasm-cache',
+                expiration: {
+                  maxEntries: 2,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
@@ -86,6 +100,34 @@ export default defineConfig(() => {
           enabled: false,
         },
       }),
+      // Serve and bundle MuPDF's WASM binary cleanly at /mupdf-wasm.wasm for web PWA + Capacitor Android
+      {
+        name: 'vade-mupdf-wasm-asset',
+        configureServer(server) {
+          server.middlewares.use('/mupdf-wasm.wasm', (_req, res, next) => {
+            const wasmPath = path.resolve(
+              import.meta.dirname,
+              'node_modules/mupdf/dist/mupdf-wasm.wasm'
+            );
+            if (!fs.existsSync(wasmPath)) {
+              next();
+              return;
+            }
+            res.setHeader('Content-Type', 'application/wasm');
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            fs.createReadStream(wasmPath).pipe(res);
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const rootDir = import.meta.dirname;
+          const wasmSrc = path.resolve(rootDir, 'node_modules/mupdf/dist/mupdf-wasm.wasm');
+          const distDir = path.resolve(rootDir, 'dist');
+          if (fs.existsSync(wasmSrc) && fs.existsSync(distDir)) {
+            fs.copyFileSync(wasmSrc, path.resolve(distDir, 'mupdf-wasm.wasm'));
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -111,12 +153,16 @@ export default defineConfig(() => {
         },
       },
     ],
+    optimizeDeps: {
+      exclude: ['mupdf'],
+    },
     build: {
-      target: ['es2020', 'chrome91', 'safari15'],
+      target: ['es2022', 'chrome91', 'safari15'],
       rolldownOptions: {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
+            if (id.includes('mupdf')) return 'mupdf-vendor';
             if (id.includes('pdfjs-dist')) return 'pdfjs-vendor';
             if (id.includes('pdf-lib') || id.includes('@pdf-lib')) return 'pdf-lib-vendor';
             if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {

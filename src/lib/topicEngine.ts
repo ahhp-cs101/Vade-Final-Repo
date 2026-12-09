@@ -309,24 +309,109 @@ export function classifyPageLayout(
 }
 
 interface FlattenedOutlineEntry {
+  tempId: string;
+  parentTempId?: string;
   title: string;
   chapterTitle?: string;
   contextBreadcrumb?: string[];
   startPage: number;
   endPage: number;
   depth: number;
+  hasChildren: boolean;
+  isContainerNode: boolean;
   quarantineReason?: QuarantineReason;
 }
 
-const MAX_COHERENT_CHAPTER_PAGES = 16;
+const ROMAN_NUMERAL_RX = /^(?=[ivxlcdm]+$)[ivxlcdm]{1,7}$/i;
+
+export function isActiveStudyTopic(topic: TopicSection): boolean {
+  return !topic.excluded && !topic.isContainerNode;
+}
+
+export function isBareNumberedWrapperTitle(cleanTitle: string): boolean {
+  if (!cleanTitle) return false;
+  return (
+    /^\d{1,4}\.?$/.test(cleanTitle) ||
+    /^(?:chapter|section|part|unit|module|appendix|volume)\s+[ivxlcdm\d]+[.:]?$/i.test(cleanTitle)
+  );
+}
+
+export function formatBareNumberedParentTitle(parentTitle: string, childTitle: string): string {
+  const cleanParent = sanitizeOutlineTitle(parentTitle).replace(/[.:]+$/, '').trim();
+  const cleanChild = sanitizeOutlineTitle(childTitle);
+  if (!cleanParent) return cleanChild;
+  if (!cleanChild) return cleanParent;
+  if (cleanChild.toLowerCase().startsWith(cleanParent.toLowerCase())) {
+    return cleanChild;
+  }
+  return `${cleanParent} · ${cleanChild}`;
+}
+
+export function isFrontMatterRomanStubTitle(
+  cleanTitle: string,
+  pageNumber: number,
+  totalPages: number
+): boolean {
+  if (!cleanTitle || !ROMAN_NUMERAL_RX.test(cleanTitle)) return false;
+  // Single lowercase Roman numeral or multi-character Roman numeral in front matter
+  if (cleanTitle.length === 1 && cleanTitle === cleanTitle.toUpperCase()) return false;
+  const frontLimit = Math.max(25, Math.ceil(totalPages * 0.12));
+  return pageNumber >= 1 && pageNumber <= frontLimit;
+}
+
+export function filterValidRawOutlineNodes(
+  nodes: RawOutlineNode[],
+  totalPages: number
+): RawOutlineNode[] {
+  const out: RawOutlineNode[] = [];
+  for (const node of nodes) {
+    const cleanTitle = sanitizeOutlineTitle(node.title);
+    const validChildren = filterValidRawOutlineNodes(node.children ?? [], totalPages);
+    const hasValidPage =
+      Number.isFinite(node.pageNumber) && node.pageNumber >= 1 && node.pageNumber <= totalPages;
+
+    if (!hasValidPage || !cleanTitle) {
+      // Strictly reject invalid/page-0 nodes; only rescue already-valid grandchildren if any exist
+      if (validChildren.length > 0) {
+        out.push(...validChildren);
+      }
+      continue;
+    }
+
+    out.push({
+      title: cleanTitle,
+      pageNumber: Math.round(node.pageNumber),
+      children: validChildren,
+    });
+  }
+  return out;
+}
+
+function findFirstDescriptiveChildTitle(nodes: RawOutlineNode[]): string {
+  for (const child of nodes) {
+    const clean = sanitizeOutlineTitle(child.title);
+    if (!clean) continue;
+    const nested = findFirstDescriptiveChildTitle(child.children ?? []);
+    if (!isBareNumberedWrapperTitle(clean)) {
+      return clean;
+    }
+    if (nested) {
+      return nested;
+    }
+    return clean;
+  }
+  return '';
+}
 
 function normalizePage(page: number, totalPages: number): number {
   return Math.max(1, Math.min(totalPages, Math.round(page)));
 }
 
 /**
- * Resolves a hierarchical PDF Outline tree into balanced, coherent study topics.
- * Drops boilerplate subtrees (Preface, TOC, per-chapter References, Index, A-Z dividers).
+ * Resolves a hierarchical PDF Outline tree into a collapsible study topic tree.
+ * Drops invalid page-0 outline links, enriches bare numbered parents with descriptive child labels,
+ * quarantines boilerplate/front-matter Roman stubs, and marks wrapper containers so leaf study counts
+ * remain accurate.
  */
 export function buildTopicsFromOutline(
   bookId: string,
@@ -339,29 +424,24 @@ export function buildTopicsFromOutline(
   coreEndPage: number;
   detectionMethod: DetectionMethod;
 } {
-  const maxCoherentPages = MAX_COHERENT_CHAPTER_PAGES;
+  const validRoots = filterValidRawOutlineNodes(outlineNodes, totalPages);
   const entries: FlattenedOutlineEntry[] = [];
+  let seq = 0;
 
   function walk(
     nodes: RawOutlineNode[],
     depth: number,
     parentEndPage: number,
+    parentTempId?: string,
     inheritedChapter?: string,
     inheritedQuarantine?: QuarantineReason,
     ancestorTrail: string[] = []
   ) {
-    const valid = nodes
-      .filter(
-        (n) =>
-          sanitizeOutlineTitle(n.title).length > 0 &&
-          n.pageNumber >= 1 &&
-          n.pageNumber <= totalPages
-      )
-      .sort((a, b) => a.pageNumber - b.pageNumber);
+    const sorted = nodes.slice().sort((a, b) => a.pageNumber - b.pageNumber);
 
-    for (let i = 0; i < valid.length; i++) {
-      const node = valid[i];
-      const nextSibling = valid[i + 1];
+    for (let i = 0; i < sorted.length; i++) {
+      const node = sorted[i];
+      const nextSibling = sorted[i + 1];
       const startPage = normalizePage(node.pageNumber, totalPages);
       const rawEnd = nextSibling
         ? Math.max(
@@ -371,16 +451,17 @@ export function buildTopicsFromOutline(
           )
         : parentEndPage;
       const endPage = Math.max(startPage, Math.min(parentEndPage, rawEnd));
-      const span = endPage - startPage + 1;
 
       const cleanTitle = sanitizeOutlineTitle(node.title);
+      const hasChildren = node.children.length > 0;
       const isAlphaLetterWrapper = isAlphaLetterDividerTitle(cleanTitle);
 
-      if (isAlphaLetterWrapper && node.children.length > 0 && !inheritedQuarantine) {
+      if (isAlphaLetterWrapper && hasChildren && !inheritedQuarantine) {
         walk(
           node.children,
-          depth + 1,
+          depth,
           endPage,
+          parentTempId,
           inheritedChapter,
           undefined,
           ancestorTrail
@@ -388,52 +469,74 @@ export function buildTopicsFromOutline(
         continue;
       }
 
-      const titleReason = inheritedQuarantine ?? classifyBoilerplateTitle(cleanTitle) ?? undefined;
-      const isPartWrapper =
-        (depth === 0 || isAlphaLetterWrapper) &&
-        node.children.length > 0 &&
-        (isAlphaLetterWrapper ||
-          /^(part|section|unit|volume)\b/i.test(cleanTitle) ||
-          span > maxCoherentPages);
+      let titleReason: QuarantineReason | undefined =
+        inheritedQuarantine ?? classifyBoilerplateTitle(cleanTitle) ?? undefined;
 
-      const effectiveChapter = inheritedChapter;
-      const effectiveBreadcrumb = ancestorTrail;
+      // Preserve structural Part / Section containers when they wrap real child chapters
+      if (
+        !inheritedQuarantine &&
+        hasChildren &&
+        !isAlphaLetterWrapper &&
+        titleReason === 'divider_or_wrapper'
+      ) {
+        titleReason = undefined;
+      }
 
-      const shouldDescend =
-        !titleReason &&
-        node.children.length > 0 &&
-        (isPartWrapper || span > maxCoherentPages);
+      if (!titleReason && !hasChildren && isFrontMatterRomanStubTitle(cleanTitle, startPage, totalPages)) {
+        titleReason = 'front_matter_title';
+      }
 
-      if (shouldDescend) {
+      const shouldEmitChildren = !titleReason && hasChildren;
+      let displayTitle = cleanTitle;
+      if (shouldEmitChildren && isBareNumberedWrapperTitle(cleanTitle)) {
+        const descriptiveChild = findFirstDescriptiveChildTitle(node.children);
+        if (descriptiveChild) {
+          displayTitle = formatBareNumberedParentTitle(cleanTitle, descriptiveChild);
+        }
+      }
+
+      const tempId = `node_${++seq}`;
+      entries.push({
+        tempId,
+        parentTempId,
+        title: displayTitle,
+        chapterTitle: inheritedChapter,
+        contextBreadcrumb: ancestorTrail.length > 0 ? ancestorTrail : undefined,
+        startPage,
+        endPage,
+        depth,
+        hasChildren: shouldEmitChildren,
+        isContainerNode: shouldEmitChildren,
+        quarantineReason: titleReason,
+      });
+
+      if (shouldEmitChildren) {
         walk(
           node.children,
           depth + 1,
           endPage,
-          isPartWrapper ? cleanTitle : effectiveChapter ?? cleanTitle,
-          titleReason,
-          [...effectiveBreadcrumb, cleanTitle]
+          tempId,
+          displayTitle,
+          undefined,
+          [...ancestorTrail, displayTitle]
         );
-      } else {
-        entries.push({
-          title: cleanTitle,
-          chapterTitle: effectiveChapter,
-          contextBreadcrumb: effectiveBreadcrumb.length > 0 ? effectiveBreadcrumb : undefined,
-          startPage,
-          endPage,
-          depth,
-          quarantineReason: titleReason,
-        });
       }
     }
   }
 
-  walk(outlineNodes, 0, totalPages, undefined, undefined, []);
+  walk(validRoots, 0, totalPages, undefined, undefined, undefined, []);
 
-  // Post-pass: verify sampled page layouts and convert into TopicSections
+  // Build tempId -> final Topic ID mapping
+  const tempToId = new Map<string, string>();
+  entries.forEach((entry, idx) => {
+    tempToId.set(entry.tempId, `${bookId}_t_${idx + 1}`);
+  });
+
+  // Post-pass 1: verify sampled page layouts on leaf/standalone entries
   const topics: TopicSection[] = entries.map((entry, idx) => {
     const pageCount = Math.max(1, entry.endPage - entry.startPage + 1);
     let reason = entry.quarantineReason;
-    if (!reason) {
+    if (!reason && !entry.isContainerNode) {
       const sample = pageSamples.get(entry.startPage);
       if (sample) {
         reason = classifyPageLayout(sample, totalPages) ?? undefined;
@@ -443,14 +546,20 @@ export function buildTopicsFromOutline(
       }
     }
 
+    const id = `${bookId}_t_${idx + 1}`;
+    const parentId = entry.parentTempId ? tempToId.get(entry.parentTempId) : undefined;
+
     return {
-      id: `${bookId}_t_${idx + 1}`,
+      id,
       bookId,
       title: entry.title,
       chapterTitle: entry.chapterTitle,
       ...(entry.contextBreadcrumb && entry.contextBreadcrumb.length > 0
         ? { contextBreadcrumb: entry.contextBreadcrumb }
         : {}),
+      ...(parentId ? { parentId } : {}),
+      ...(entry.hasChildren ? { hasChildren: true } : {}),
+      ...(entry.isContainerNode ? { isContainerNode: true } : {}),
       startPage: entry.startPage,
       endPage: entry.endPage,
       pageCount,
@@ -462,9 +571,29 @@ export function buildTopicsFromOutline(
     };
   });
 
-  const active = topics.filter((t) => !t.excluded);
-  const coreStartPage = active.length > 0 ? Math.min(...active.map((t) => t.startPage)) : 1;
-  const coreEndPage = active.length > 0 ? Math.max(...active.map((t) => t.endPage)) : totalPages;
+  // Post-pass 2: if every descendant leaf of a container node was excluded, exclude the container too
+  const childrenByParent = new Map<string, TopicSection[]>();
+  for (const t of topics) {
+    if (t.parentId) {
+      const list = childrenByParent.get(t.parentId);
+      if (list) list.push(t);
+      else childrenByParent.set(t.parentId, [t]);
+    }
+  }
+  for (let i = topics.length - 1; i >= 0; i--) {
+    const t = topics[i];
+    if (!t.isContainerNode) continue;
+    const children = childrenByParent.get(t.id) ?? [];
+    if (children.length > 0 && children.every((c) => c.excluded)) {
+      t.excluded = true;
+      t.quarantineReason = t.quarantineReason ?? children[0].quarantineReason ?? 'front_matter_title';
+    }
+  }
+
+  const active = topics.filter(isActiveStudyTopic);
+  const nonExcluded = active.length > 0 ? active : topics.filter((t) => !t.excluded);
+  const coreStartPage = nonExcluded.length > 0 ? Math.min(...nonExcluded.map((t) => t.startPage)) : 1;
+  const coreEndPage = nonExcluded.length > 0 ? Math.max(...nonExcluded.map((t) => t.endPage)) : totalPages;
 
   return {
     topics,
@@ -639,6 +768,9 @@ export function applyCorePageRange(
   const safeEnd = Math.max(safeStart, Math.min(book.totalPages, coreEndPage));
 
   const topics = book.topics.map((topic) => {
+    if (topic.isContainerNode) {
+      return topic;
+    }
     if (topic.startPage < safeStart) {
       return { ...topic, excluded: true, quarantineReason: topic.quarantineReason ?? ('front_matter_title' as QuarantineReason) };
     }
@@ -650,6 +782,41 @@ export function applyCorePageRange(
     }
     return { ...topic, excluded: false, quarantineReason: undefined };
   });
+
+  // Sync container nodes from their direct/descendant leaves
+  const childrenByParent = new Map<string, TopicSection[]>();
+  for (const t of topics) {
+    if (t.parentId) {
+      const list = childrenByParent.get(t.parentId);
+      if (list) list.push(t);
+      else childrenByParent.set(t.parentId, [t]);
+    }
+  }
+  for (let i = topics.length - 1; i >= 0; i--) {
+    const t = topics[i];
+    if (!t.isContainerNode) continue;
+    const children = childrenByParent.get(t.id) ?? [];
+    if (children.length > 0) {
+      const allExcluded = children.every((c) => c.excluded);
+      topics[i] = allExcluded
+        ? {
+            ...t,
+            excluded: true,
+            quarantineReason: t.quarantineReason ?? children[0].quarantineReason ?? 'front_matter_title',
+          }
+        : {
+            ...t,
+            excluded: false,
+            quarantineReason: undefined,
+          };
+    } else if (t.startPage < safeStart || t.startPage > safeEnd) {
+      topics[i] = {
+        ...t,
+        excluded: true,
+        quarantineReason: t.quarantineReason ?? (t.startPage < safeStart ? 'front_matter_title' : 'back_matter_index'),
+      };
+    }
+  }
 
   return {
     ...book,
@@ -780,6 +947,202 @@ export function mergeAiDetectedTopics(
   return mergeDetectedSections(book, detected, 'ai_detected', 'ai');
 }
 
+function normalizeTopicRefreshMatchKey(rawTitle: string): string {
+  return sanitizeOutlineTitle(rawTitle)
+    .toLowerCase()
+    .replace(/^(?:appendix\s+[a-z0-9]+|chapter\s+\d+|section\s+[ivxlcdm\d]+|part\s+[ivxlcdm\d]+|\d{1,4})\s*[·:.\-–—]\s*/i, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Re-applies freshly parsed outline topics onto an existing textbook non-destructively:
+ * - Preserves topic IDs (preferring leaf study topics), completion status, confidence,
+ *   read counts, spaced-resurface timestamps, rotation tags, enrichment metadata, and user_excluded marks.
+ * - Remaps child parentId links safely when parent container IDs are preserved or regenerated.
+ */
+export function mergeRefreshedOutlineTopics(
+  book: TextbookMeta,
+  freshTopics: TopicSection[],
+  detectionMethod: DetectionMethod,
+  coreStartPage?: number,
+  coreEndPage?: number
+): TextbookMeta {
+  if (freshTopics.length === 0) return book;
+
+  const usedOldIds = new Set<string>();
+  const matchedOldByFreshIndex = new Map<number, TopicSection>();
+
+  const oldKeyCache = new Map<string, string>();
+  const getOldKey = (old: TopicSection): string => {
+    let k = oldKeyCache.get(old.id);
+    if (k === undefined) {
+      k = normalizeTopicRefreshMatchKey(old.title);
+      oldKeyCache.set(old.id, k);
+    }
+    return k;
+  };
+
+  const findMatchForFresh = (fresh: TopicSection, isContainerPass: boolean): TopicSection | undefined => {
+    const freshKey = normalizeTopicRefreshMatchKey(fresh.title);
+    const freshLower = sanitizeOutlineTitle(fresh.title).toLowerCase();
+    const candidates = book.topics.filter((old) => !usedOldIds.has(old.id));
+    if (candidates.length === 0) return undefined;
+
+    // 1. Exact lower title + same startPage
+    let match = candidates.find(
+      (old) =>
+        Boolean(old.isContainerNode) === isContainerPass &&
+        sanitizeOutlineTitle(old.title).toLowerCase() === freshLower &&
+        old.startPage === fresh.startPage
+    );
+    if (match) return match;
+
+    // 2. Normalized key + same startPage
+    if (freshKey.length >= 2) {
+      match = candidates.find(
+        (old) => getOldKey(old) === freshKey && old.startPage === fresh.startPage
+      );
+      if (match) return match;
+    }
+
+    // 3. Normalized key across close pages (or anywhere if unique)
+    if (freshKey.length >= 3) {
+      match = candidates.find(
+        (old) => getOldKey(old) === freshKey && Math.abs(old.startPage - fresh.startPage) <= 4
+      );
+      if (match) return match;
+
+      match = candidates.find((old) => getOldKey(old) === freshKey);
+      if (match) return match;
+    }
+
+    // 4. Same-page fallback (upgrades legacy bare-numbered topics like "1" / "2" onto their leaf study topic)
+    if (!isContainerPass && !fresh.excluded) {
+      match = candidates.find(
+        (old) =>
+          !old.isContainerNode &&
+          old.startPage === fresh.startPage &&
+          (!old.excluded || old.quarantineReason === 'user_excluded')
+      );
+      if (match) return match;
+    }
+
+    return undefined;
+  };
+
+  // Pass 1: Match active/leaf non-container topics first so legacy flat topics re-bind to study leaves
+  freshTopics.forEach((fresh, idx) => {
+    if (fresh.isContainerNode) return;
+    const matched = findMatchForFresh(fresh, false);
+    if (matched) {
+      usedOldIds.add(matched.id);
+      matchedOldByFreshIndex.set(idx, matched);
+    }
+  });
+
+  // Pass 2: Match container topics against any remaining old topics
+  freshTopics.forEach((fresh, idx) => {
+    if (!fresh.isContainerNode) return;
+    const matched = findMatchForFresh(fresh, true);
+    if (matched) {
+      usedOldIds.add(matched.id);
+      matchedOldByFreshIndex.set(idx, matched);
+    }
+  });
+
+  const idRemap = new Map<string, string>();
+  const usedFinalIds = new Set<string>();
+
+  const provisionallyMerged: TopicSection[] = freshTopics.map((fresh, idx) => {
+    const prior = matchedOldByFreshIndex.get(idx);
+    let finalId = prior?.id ?? fresh.id;
+    if (usedFinalIds.has(finalId)) {
+      finalId = `${book.id}_ref_${idx + 1}`;
+    }
+    usedFinalIds.add(finalId);
+    idRemap.set(fresh.id, finalId);
+
+    const preserveUserExclusion =
+      prior?.quarantineReason === 'user_excluded' && prior.excluded;
+
+    return {
+      ...fresh,
+      id: finalId,
+      bookId: book.id,
+      ...(preserveUserExclusion
+        ? { excluded: true, quarantineReason: 'user_excluded' as QuarantineReason }
+        : {}),
+      status: prior?.status ?? fresh.status,
+      confidence: prior?.confidence ?? fresh.confidence,
+      lastReadAt: prior?.lastReadAt ?? fresh.lastReadAt,
+      nextDueAt: prior?.nextDueAt ?? fresh.nextDueAt,
+      readCount: prior?.readCount ?? fresh.readCount,
+      rotationTags: prior?.rotationTags ?? fresh.rotationTags,
+      localExcerpt: prior?.localExcerpt ?? fresh.localExcerpt,
+      subject: prior?.subject ?? fresh.subject,
+      summary: prior?.summary ?? fresh.summary,
+      keyConcepts: prior?.keyConcepts ?? fresh.keyConcepts,
+      subSections: prior?.subSections ?? fresh.subSections,
+      passages: prior?.passages ?? fresh.passages,
+      medicalContext: prior?.medicalContext ?? fresh.medicalContext,
+      clinicalDensityScore: prior?.clinicalDensityScore ?? fresh.clinicalDensityScore,
+      aimedPickReason: prior?.aimedPickReason ?? fresh.aimedPickReason,
+      aiBrief: prior?.aiBrief ?? fresh.aiBrief,
+      aiPriorityScore: prior?.aiPriorityScore ?? fresh.aiPriorityScore,
+      aiPickReason: prior?.aiPickReason ?? fresh.aiPickReason,
+    };
+  });
+
+  // Remap parentId links after ID inheritance
+  const merged = provisionallyMerged.map((t) =>
+    t.parentId ? { ...t, parentId: idRemap.get(t.parentId) ?? t.parentId } : t
+  );
+
+  // Sync container exclusion if all direct/descendant leaves are excluded (e.g. user_excluded)
+  const childrenByParent = new Map<string, TopicSection[]>();
+  for (const t of merged) {
+    if (t.parentId) {
+      const list = childrenByParent.get(t.parentId);
+      if (list) list.push(t);
+      else childrenByParent.set(t.parentId, [t]);
+    }
+  }
+  for (let i = merged.length - 1; i >= 0; i--) {
+    const t = merged[i];
+    if (!t.isContainerNode) continue;
+    const children = childrenByParent.get(t.id) ?? [];
+    if (children.length > 0 && children.every((c) => c.excluded)) {
+      merged[i] = {
+        ...t,
+        excluded: true,
+        quarantineReason: t.quarantineReason ?? children[0].quarantineReason ?? 'front_matter_title',
+      };
+    }
+  }
+
+  const active = merged.filter(isActiveStudyTopic);
+  const fallbackNonExcluded = active.length > 0 ? active : merged.filter((t) => !t.excluded);
+  const nextCoreStart =
+    coreStartPage ??
+    (fallbackNonExcluded.length > 0
+      ? Math.min(...fallbackNonExcluded.map((t) => t.startPage))
+      : book.coreStartPage);
+  const nextCoreEnd =
+    coreEndPage ??
+    (fallbackNonExcluded.length > 0
+      ? Math.max(...fallbackNonExcluded.map((t) => t.endPage))
+      : book.coreEndPage);
+
+  return {
+    ...book,
+    detectionMethod,
+    coreStartPage: nextCoreStart,
+    coreEndPage: nextCoreEnd,
+    topics: merged,
+  };
+}
+
 /**
  * Anti-paralysis clinical topic picker.
  * When `activeBookId` is provided, draws strictly from that single selected textbook.
@@ -815,7 +1178,7 @@ export function pickTodaysRead(
   const allActive: { book: TextbookMeta; topic: TopicSection }[] = [];
   for (const book of scopedBooks) {
     for (const topic of book.topics) {
-      if (!topic.excluded) {
+      if (isActiveStudyTopic(topic)) {
         allActive.push({ book, topic });
       }
     }
@@ -1024,9 +1387,24 @@ export function markTopicUnreadInBook(book: TextbookMeta, topicId: string): Text
   const target = book.topics.find((t) => t.id === topicId);
   if (!target) return book;
 
-  const updatedTopics = book.topics.map((t) => (t.id === topicId ? markTopicUnread(t) : t));
+  // If resetting a structural container, reset all descendant topics inside it too
+  const targetIds = new Set<string>([topicId]);
+  if (target.isContainerNode) {
+    let added = true;
+    while (added) {
+      added = false;
+      for (const t of book.topics) {
+        if (t.parentId && targetIds.has(t.parentId) && !targetIds.has(t.id)) {
+          targetIds.add(t.id);
+          added = true;
+        }
+      }
+    }
+  }
+
+  const updatedTopics = book.topics.map((t) => (targetIds.has(t.id) ? markTopicUnread(t) : t));
   const otherCompleted = updatedTopics.filter(
-    (t) => t.id !== topicId && !t.excluded && (t.status as string) === 'completed'
+    (t) => !targetIds.has(t.id) && isActiveStudyTopic(t) && (t.status as string) === 'completed'
   );
   const nextVisited = (book.visitedPages ?? []).filter((p) => {
     if (p < target.startPage || p > target.endPage) return true;
@@ -1264,7 +1642,7 @@ export function computeBookProgress(book: TextbookMeta): {
   totalTopics: number;
   overallPercent: number;
 } {
-  const activeTopics = book.topics.filter((t) => !t.excluded);
+  const activeTopics = book.topics.filter(isActiveStudyTopic);
   if (activeTopics.length === 0) {
     return { completedCount: 0, totalTopics: 0, overallPercent: 0 };
   }
@@ -1286,7 +1664,7 @@ export function computeBookProgress(book: TextbookMeta): {
 
 interface TopicPageLookupIndex {
   byId: Map<string, TopicSection>;
-  /** Active (non-excluded) topics sorted by startPage ASC, preserving original order on ties */
+  /** Active (non-excluded, non-container) study topics sorted by startPage ASC */
   activeSorted: TopicSection[];
   /** prefixMaxEnd[i] = max(activeSorted[0..i].endPage) for early termination during binary search */
   prefixMaxEnd: number[];
@@ -1303,7 +1681,7 @@ function getTopicPageLookupIndex(topics: TopicSection[]): TopicPageLookupIndex {
   for (let i = 0; i < topics.length; i++) {
     const t = topics[i];
     byId.set(t.id, t);
-    if (!t.excluded) {
+    if (isActiveStudyTopic(t)) {
       activeWithOrder.push({ topic: t, order: i });
     }
   }
@@ -1331,7 +1709,8 @@ function getTopicPageLookupIndex(topics: TopicSection[]): TopicPageLookupIndex {
 /**
  * Finds the active study topic covering `pageNumber` in O(log N) via a WeakMap-cached
  * sorted startPage + prefix-max-endPage index (eliminating linear scans on 2,600+ topic books).
- * If `preferredTopicId` is provided AND still covers `pageNumber`, it is preferred in O(1).
+ * If `preferredTopicId` is provided AND still covers `pageNumber` as an active study topic,
+ * it is preferred in O(1).
  */
 export function findTopicForPage(
   topics: TopicSection[],
@@ -1345,6 +1724,7 @@ export function findTopicForPage(
     const preferred = index.byId.get(preferredTopicId);
     if (
       preferred &&
+      isActiveStudyTopic(preferred) &&
       pageNumber >= preferred.startPage &&
       pageNumber <= preferred.endPage
     ) {
@@ -1595,7 +1975,7 @@ export function buildExploreTopicFeed(
     const bookSubjectsLower = (book.subjects ?? []).join(' ').toLowerCase();
 
     for (const topic of book.topics) {
-      if (topic.excluded) continue;
+      if (!isActiveStudyTopic(topic)) continue;
       totalActiveTopics += 1;
 
       if (!matchesTopicQuery(bookTitleLower, bookSubjectsLower, topic, queryTokens)) {
@@ -1716,7 +2096,7 @@ export function pickBalancedRandomTopics(
     const fallbackItems: ExploreTopicFeedItem[] = [];
 
     for (const topic of book.topics) {
-      if (topic.excluded) continue;
+      if (!isActiveStudyTopic(topic)) continue;
       if (!matchesTopicQuery(bookTitleLower, bookSubjectsLower, topic, queryTokens)) continue;
 
       const isCompleted = (topic.status as string) === 'completed';
