@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AudioLines,
   Check,
+  ChevronLeft,
   Copy,
   Highlighter,
   Library,
@@ -20,6 +21,7 @@ import {
   applyMarkdownSnippetToValue,
   type MarkdownInsertKind,
 } from '../MarkdownFormatToolbar';
+import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
 
 interface ReaderSelectionActionBarProps {
   selectedText: string;
@@ -45,8 +47,8 @@ const ANCHOR_GAP = 12;
 
 /**
  * Context-anchored floating selection popover with 6 color swatches, instant Highlight/Underline,
- * inline + Note capture, + Card, Compare, and Copy. Auto-flips above/below selected text and
- * stays clamped inside viewport bounds across all 4 display themes.
+ * inline + Note capture (auto-switching to a keyboard-cleared Docked Note Bar in phone landscape),
+ * + Card, Compare, Listen, + Rule, and Copy.
  */
 export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> = ({
   selectedText,
@@ -71,6 +73,16 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
   const [showNoteComposer, setShowNoteComposer] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
+  const {
+    visualWidth,
+    visualHeight,
+    visualOffsetTop,
+    bottomInset,
+    isCompactLandscape,
+    isKeyboardOpen,
+  } = useKeyboardViewport();
+
+  const useLandscapeDockedNote = showNoteComposer && isCompactLandscape;
 
   // Reset note composer whenever selected text changes
   useEffect(() => {
@@ -82,12 +94,16 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     if (showNoteComposer) {
       window.setTimeout(() => noteInputRef.current?.focus(), 20);
     }
-  }, [showNoteComposer]);
+  }, [showNoteComposer, useLandscapeDockedNote]);
 
   useLayoutEffect(() => {
-    if (typeof window === 'undefined') return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    if (typeof window === 'undefined' || useLandscapeDockedNote) {
+      setCoords(null);
+      return;
+    }
+    const vw = visualWidth || window.innerWidth;
+    const vh = visualHeight || window.innerHeight;
+    const vTop = visualOffsetTop || 0;
     const el = barRef.current;
     const barW = el ? el.offsetWidth : Math.min(vw - 20, 360);
     const barH = el ? el.offsetHeight : showNoteComposer ? 176 : 92;
@@ -95,8 +111,8 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     if (
       !anchorRect ||
       anchorRect.width <= 0 ||
-      anchorRect.bottom < 0 ||
-      anchorRect.top > vh
+      anchorRect.bottom < vTop ||
+      anchorRect.top > vTop + vh
     ) {
       setCoords(null);
       return;
@@ -110,15 +126,17 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
 
     const aboveTop = anchorRect.top - barH - ANCHOR_GAP;
     const belowTop = anchorRect.bottom + ANCHOR_GAP + 22; // extra clearance below teardrop handles
-    const topSafeMin = chromeVisible ? 62 : 16;
-    const bottomClearance = wordPacerEnabled
+    const topSafeMin = vTop + (isKeyboardOpen ? 8 : chromeVisible ? 62 : 16);
+    const bottomClearance = isKeyboardOpen
+      ? 10
+      : wordPacerEnabled
       ? chromeVisible
         ? 140
         : 86
       : chromeVisible
       ? 76
       : 20;
-    const bottomSafeMax = vh - barH - bottomClearance;
+    const bottomSafeMax = vTop + vh - barH - bottomClearance;
 
     let top: number;
     if (aboveTop >= topSafeMin) {
@@ -130,7 +148,18 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     }
 
     setCoords({ left, top });
-  }, [anchorRect, showNoteComposer, selectedText, chromeVisible, wordPacerEnabled]);
+  }, [
+    anchorRect,
+    showNoteComposer,
+    useLandscapeDockedNote,
+    selectedText,
+    chromeVisible,
+    wordPacerEnabled,
+    visualWidth,
+    visualHeight,
+    visualOffsetTop,
+    isKeyboardOpen,
+  ]);
 
   const handleSaveNoteHighlight = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -154,8 +183,122 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     }, 15);
   };
 
+  // Docked Landscape Note Bar: full-width ergonomic bar anchored cleanly above the Android soft keyboard
+  if (useLandscapeDockedNote) {
+    const dockedBottom = isKeyboardOpen ? bottomInset + 6 : chromeVisible ? 64 : 10;
+    return (
+      <div
+        ref={barRef}
+        data-testid="landscape-docked-note-bar"
+        data-dragging-hidden={isSelectionDragging ? 'true' : 'false'}
+        aria-hidden={isSelectionDragging || undefined}
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        style={{ bottom: `${dockedBottom}px` }}
+        className="fixed left-2 right-2 z-50 mx-auto max-w-4xl vade-vv-sheet-max-h overflow-y-auto overscroll-contain rounded-2xl bg-[#14191F]/97 dark:bg-[#1C242E]/97 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white shadow-2xl border border-slate-700/90 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white backdrop-blur-md px-3 py-2.5 space-y-2 vade-popover-in"
+      >
+        {/* Compact Header: Back + Passage Context + Color Swatches + Dismiss */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setShowNoteComposer(false)}
+              aria-label="Back to selection actions"
+              className="inline-flex items-center gap-1 min-h-[36px] px-2 rounded-lg bg-white/10 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap shrink-0"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Actions</span>
+            </button>
+            <p className="text-[11px] text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300 truncate min-w-0">
+              {selectedText}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
+              <button
+                key={col}
+                type="button"
+                aria-label={`Select ${HIGHLIGHT_STYLES[col].label} highlight color`}
+                onClick={() => onSelectColor(col)}
+                className={`w-5 h-5 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
+                  highlightColor === col
+                    ? 'ring-2 ring-white ring-offset-1 ring-offset-[#14191F] eink:ring-black eink:ring-offset-white eink-dark:ring-white eink-dark:ring-offset-black scale-110'
+                    : 'opacity-75 hover:opacity-100'
+                }`}
+              />
+            ))}
+            <button
+              type="button"
+              aria-label="Dismiss selection actions"
+              onClick={onDismiss}
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Two-part horizontal editor row: textarea on left, Markdown chips + Save on right */}
+        <form onSubmit={handleSaveNoteHighlight} className="grid grid-cols-12 gap-2 items-stretch">
+          <div className="col-span-8 min-w-0">
+            <textarea
+              ref={noteInputRef}
+              {...PROSE_IME_PROPS}
+              rows={2}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSaveNoteHighlight();
+                }
+              }}
+              placeholder="Write clinical note (Gboard suggestions & Markdown supported)…"
+              className="w-full h-full min-h-[60px] rounded-xl px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[#4DA897]"
+            />
+          </div>
+          <div className="col-span-4 flex flex-col justify-between gap-1.5 min-w-0">
+            <div className="grid grid-cols-2 gap-1">
+              <button
+                type="button"
+                data-testid="selection-note-insert-list"
+                onClick={() => handleInsertMarkdown('list')}
+                aria-label="Insert bullet list in note"
+                className="inline-flex items-center justify-center gap-1 min-h-[34px] px-2 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+              >
+                <List className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>List</span>
+              </button>
+              <button
+                type="button"
+                data-testid="selection-note-insert-table"
+                onClick={() => handleInsertMarkdown('table')}
+                aria-label="Insert Markdown table in note"
+                className="inline-flex items-center justify-center gap-1 min-h-[34px] px-2 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+              >
+                <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Table</span>
+              </button>
+            </div>
+            <button
+              type="submit"
+              data-testid="selection-save-note-btn"
+              className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 rounded-xl bg-[#4DA897] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold hover:opacity-90"
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Save Note</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   const positionStyle: React.CSSProperties | undefined = coords
     ? { left: `${coords.left}px`, top: `${coords.top}px` }
+    : isKeyboardOpen
+    ? { bottom: `${bottomInset + 8}px`, left: '50%', transform: 'translateX(-50%)' }
     : undefined;
 
   const fallbackBottomClass = wordPacerEnabled
@@ -175,8 +318,8 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       style={positionStyle}
-      className={`fixed z-50 max-w-[calc(100vw-20px)] flex flex-col gap-1.5 px-2.5 py-2 rounded-2xl bg-[#14191F]/96 dark:bg-[#1C242E]/96 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white shadow-2xl border border-slate-700/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white backdrop-blur-md vade-popover-in transition-[opacity,transform] duration-150 ease-out ${
-        coords ? '' : fallbackBottomClass
+      className={`fixed z-50 max-w-[calc(100vw-20px)] vade-vv-modal-max-h overflow-y-auto flex flex-col gap-1.5 px-2.5 py-2 rounded-2xl bg-[#14191F]/96 dark:bg-[#1C242E]/96 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white shadow-2xl border border-slate-700/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white backdrop-blur-md vade-popover-in transition-[opacity,transform] duration-150 ease-out ${
+        positionStyle ? '' : fallbackBottomClass
       } ${
         isSelectionDragging
           ? 'opacity-0 translate-y-1.5 pointer-events-none'
@@ -324,7 +467,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
         </button>
       </div>
 
-      {/* Inline Clinical Note Composer (saves highlight + note in one step) */}
+      {/* Inline Clinical Note Composer (Portrait & Desktop) */}
       {showNoteComposer && (
         <form
           onSubmit={handleSaveNoteHighlight}
@@ -332,6 +475,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
         >
           <textarea
             ref={noteInputRef}
+            {...PROSE_IME_PROPS}
             rows={noteDraft.includes('\n') ? 3 : 2}
             value={noteDraft}
             onChange={(e) => setNoteDraft(e.target.value)}

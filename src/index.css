@@ -63,7 +63,7 @@
   }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 520px) {
   .vade-fluid-hero {
     font-size: clamp(1.15rem, 2.6vw + 0.4rem, 1.55rem);
   }
@@ -71,6 +71,15 @@
     padding-top: 0.75rem !important;
     padding-bottom: calc(5.5rem + max(0.5rem, env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))) !important;
   }
+}
+
+/* Visual-viewport-aware modal/sheet bounds for Android soft keyboards */
+@utility vade-vv-modal-max-h {
+  max-height: calc(var(--vade-vv-height, 100dvh) - 0.75rem);
+}
+
+@utility vade-vv-sheet-max-h {
+  max-height: calc(var(--vade-vv-height, 100dvh) - 0.35rem);
 }
 
 /* Safe area padding for Android 15/16 Edge-to-Edge (Capacitor 8 SystemBars) & iOS notches */

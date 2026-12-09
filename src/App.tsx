@@ -25,6 +25,7 @@ import {
   type ToastTone,
 } from './lib/toastQueue';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useVisualViewportSync } from './lib/keyboardViewport';
 import { loadSpeechPreferences } from './lib/speechPreferences';
 import { useStudyWorkspace } from './hooks/useStudyWorkspace';
 import { useIndexingController } from './hooks/useIndexingController';
@@ -153,6 +154,7 @@ export default function App() {
   );
 
   const isOnline = useOnlineStatus();
+  useVisualViewportSync();
   const workspace = useStudyWorkspace();
 
   const resolvedSmartClozeSeed = useMemo<SmartCardSeed | null>(() => {

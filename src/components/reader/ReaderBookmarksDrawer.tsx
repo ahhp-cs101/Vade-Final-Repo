@@ -13,6 +13,7 @@ import { BOOKMARK_CATEGORY_META, findBookmarkForPage } from '../../lib/readerBoo
 import { useBackHandler } from '../../lib/backNavigation';
 import { useDialogFocus } from '../../lib/focusManagement';
 import { useScrollLock } from '../../lib/scrollLock';
+import { PROSE_IME_PROPS } from '../../lib/keyboardViewport';
 
 interface ReaderBookmarksDrawerProps {
   open: boolean;
@@ -183,6 +184,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                {...PROSE_IME_PROPS}
                 value={labelDraft}
                 onChange={(e) => setLabelDraft(e.target.value)}
                 placeholder={BOOKMARK_CATEGORY_META[categoryDraft].placeholder}

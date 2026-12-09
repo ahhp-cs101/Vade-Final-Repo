@@ -9,6 +9,7 @@ import {
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
+import { PROSE_IME_PROPS } from '../lib/keyboardViewport';
 
 interface BookMetadataModalProps {
   open: boolean;
@@ -162,7 +163,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
       <form
         ref={dialogRef}
         onSubmit={(e) => void handleSubmit(e)}
-        className="w-full sm:max-w-xl max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-xl vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in"
       >
         {/* Mobile sheet drag handle */}
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5">
@@ -269,6 +270,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 id="book-meta-title"
                 data-testid="book-meta-title-input"
                 type="text"
+                {...PROSE_IME_PROPS}
                 required
                 value={draft.title}
                 onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
@@ -288,6 +290,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 id="book-meta-authors"
                 data-testid="book-meta-authors-input"
                 type="text"
+                {...PROSE_IME_PROPS}
                 value={draft.authorsText}
                 onChange={(e) => setDraft((prev) => ({ ...prev, authorsText: e.target.value }))}
                 placeholder="e.g., Michael A. Gropper, Ronald D. Miller"
@@ -384,6 +387,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
               <textarea
                 id="book-meta-overview"
                 data-testid="book-meta-overview-input"
+                {...PROSE_IME_PROPS}
                 rows={2}
                 value={draft.overview}
                 onChange={(e) => setDraft((prev) => ({ ...prev, overview: e.target.value }))}

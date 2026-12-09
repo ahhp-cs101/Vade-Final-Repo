@@ -20,6 +20,7 @@ import type { DisplayTheme } from '../types/vade';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
+import { PROSE_IME_PROPS } from '../lib/keyboardViewport';
 import {
   UI_TEXT_SCALE_OPTIONS,
   type ReaderHandedness,
@@ -205,7 +206,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
     >
       <div
         ref={drawerRef}
-        className="w-full md:max-w-md max-h-[88dvh] md:max-h-none md:h-full flex flex-col rounded-t-3xl md:rounded-tr-none md:rounded-l-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t md:border-t-0 md:border-l border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up md:vade-drawer-right"
+        className="w-full md:max-w-md vade-vv-sheet-max-h md:max-h-none md:h-full flex flex-col rounded-t-3xl md:rounded-tr-none md:rounded-l-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t md:border-t-0 md:border-l border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up md:vade-drawer-right"
       >
         {/* Mobile Sheet Grab Handle */}
         <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0" aria-hidden="true">
@@ -811,6 +812,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                   />
                   <input
                     type="text"
+                    {...PROSE_IME_PROPS}
                     value={newRuleSpoken}
                     onChange={(e) => {
                       setNewRuleSpoken(e.target.value);

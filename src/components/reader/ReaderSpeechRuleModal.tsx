@@ -12,6 +12,7 @@ import type {
   CustomPronunciationRule,
   SpeechPreferences,
 } from '../../lib/speechPreferences';
+import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
 
 interface ReaderSpeechRuleModalProps {
   open: boolean;
@@ -45,6 +46,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
 
   useScrollLock(open);
   useDialogFocus(open, { containerRef: modalRef });
+  const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
 
   useBackHandler(
     () => {
@@ -173,6 +175,9 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
     onClose();
   };
 
+  const hasSavedRules = speechPrefs.customPronunciations.length > 0;
+  const useLandscapeSplit = isCompactLandscape && hasSavedRules;
+
   return (
     <div
       role="dialog"
@@ -182,18 +187,31 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
+      style={
+        isKeyboardOpen && bottomInset > 0
+          ? { paddingBottom: `${bottomInset}px` }
+          : undefined
+      }
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in"
     >
       <div
         ref={modalRef}
-        className="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className={`w-full ${
+          useLandscapeSplit ? 'sm:max-w-2xl' : isCompactLandscape ? 'sm:max-w-lg' : 'sm:max-w-md'
+        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in`}
       >
-        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5" aria-hidden="true">
-          <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
-        </div>
+        {!isCompactLandscape && (
+          <div className="sm:hidden flex justify-center pt-2.5 pb-0.5" aria-hidden="true">
+            <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
+          </div>
+        )}
 
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+        <div
+          className={`${
+            isCompactLandscape ? 'px-4 py-2' : 'px-5 py-3.5'
+          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <AudioLines
               className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
@@ -206,9 +224,11 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
               >
                 Reading Pronunciation Rule
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                Applies immediately to Follow &amp; Listen read-aloud
-              </p>
+              {!isCompactLandscape && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                  Applies immediately to Follow &amp; Listen read-aloud
+                </p>
+              )}
             </div>
           </div>
 
@@ -225,51 +245,62 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
         {/* Body */}
         <div
           data-vade-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4"
+          className={`flex-1 overflow-y-auto overscroll-contain ${
+            isCompactLandscape ? 'px-4 py-3' : 'px-5 py-4'
+          } ${useLandscapeSplit ? 'grid grid-cols-12 gap-4 items-start' : 'space-y-4'}`}
         >
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="reader-rule-pattern"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
-              >
-                Written term in PDF
-              </label>
-              <input
-                ref={patternInputRef}
-                id="reader-rule-pattern"
-                data-testid="reader-rule-pattern-input"
-                type="text"
-                value={pattern}
-                onChange={(e) => {
-                  setPattern(e.target.value);
-                  setErrorMsg('');
-                }}
-                placeholder="e.g. ROTEM, q.d., SpO2"
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
-              />
-            </div>
+          <form
+            onSubmit={handleSubmit}
+            className={`${useLandscapeSplit ? 'col-span-7' : ''} space-y-3`}
+          >
+            <div className={isCompactLandscape ? 'grid grid-cols-2 gap-2.5' : 'space-y-3'}>
+              <div className="space-y-1.5 min-w-0">
+                <label
+                  htmlFor="reader-rule-pattern"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
+                >
+                  Written term in PDF
+                </label>
+                <input
+                  ref={patternInputRef}
+                  id="reader-rule-pattern"
+                  data-testid="reader-rule-pattern-input"
+                  type="text"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={pattern}
+                  onChange={(e) => {
+                    setPattern(e.target.value);
+                    setErrorMsg('');
+                  }}
+                  placeholder="e.g. ROTEM, q.d., SpO2"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                />
+              </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="reader-rule-spoken"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
-              >
-                Read aloud as
-              </label>
-              <input
-                ref={spokenInputRef}
-                id="reader-rule-spoken"
-                data-testid="reader-rule-spoken-input"
-                type="text"
-                value={spoken}
-                onChange={(e) => {
-                  setSpoken(e.target.value);
-                  setErrorMsg('');
-                }}
-                placeholder="e.g. row-tem, once daily"
-                className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
-              />
+              <div className="space-y-1.5 min-w-0">
+                <label
+                  htmlFor="reader-rule-spoken"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
+                >
+                  Read aloud as
+                </label>
+                <input
+                  ref={spokenInputRef}
+                  id="reader-rule-spoken"
+                  data-testid="reader-rule-spoken-input"
+                  type="text"
+                  {...PROSE_IME_PROPS}
+                  value={spoken}
+                  onChange={(e) => {
+                    setSpoken(e.target.value);
+                    setErrorMsg('');
+                  }}
+                  placeholder="e.g. row-tem, once daily"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -339,12 +370,22 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
             </div>
           </form>
 
-          {speechPrefs.customPronunciations.length > 0 && (
-            <div className="pt-3 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-2">
+          {hasSavedRules && (
+            <div
+              className={`${
+                useLandscapeSplit
+                  ? 'col-span-5 pl-4 border-l border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white'
+                  : 'pt-3 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white'
+              } space-y-2 min-w-0`}
+            >
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white">
                 Saved Rules ({speechPrefs.customPronunciations.length})
               </p>
-              <div className="max-h-44 overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white">
+              <div
+                className={`${
+                  useLandscapeSplit ? 'max-h-52' : 'max-h-44'
+                } overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white`}
+              >
                 {speechPrefs.customPronunciations.map((rule) => (
                   <div
                     key={rule.id}

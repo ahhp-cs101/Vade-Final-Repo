@@ -29,6 +29,7 @@ import {
   stripClozeSyntax,
 } from '../lib/smartClozeEngine';
 import { saveTextFileWithAndroidSafFallback } from '../lib/nativeSafBridge';
+import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
 
 import type { EnqueueToastOptions } from '../lib/toastQueue';
 import { loadSpeechPreferences, type SpeechPreferences } from '../lib/speechPreferences';
@@ -128,6 +129,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const speechSessionRef = useRef<SpeechSessionHandle | null>(null);
   const speechRunNonceRef = useRef<number>(0);
   const autoReadCardIdRef = useRef<string | null>(null);
+  const { isCompactLandscape } = useKeyboardViewport();
 
   const effectiveSpeechPrefs = useMemo(
     () => speechPreferences ?? loadSpeechPreferences(),
@@ -519,7 +521,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       {showAddForm && (
         <form
           onSubmit={handleManualSubmit}
-          className="mt-5 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
+          className={`mt-4 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white ${
+            isCompactLandscape ? 'p-3.5 space-y-3' : 'mt-5 p-5 space-y-4'
+          }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -547,89 +551,93 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               </button>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="manual-card-front"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
-            >
-              Clinical Question / Cue
-            </label>
-            <MarkdownFormatToolbar
-              textareaRef={manualFrontRef}
-              value={manualFront}
-              onChange={(next) => {
-                setManualFront(next);
-                setFormError('');
-              }}
-              preview={previewManualFront}
-              onTogglePreview={() => setPreviewManualFront((p) => !p)}
-              compact
-              testIdPrefix="manual-card-front-md"
-            />
-            {previewManualFront ? (
-              <div className="min-h-[72px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                {manualFront.trim() ? (
-                  <MarkdownRichText text={manualFront} variant="compact" clozeMode="masked" />
-                ) : (
-                  <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
-                )}
-              </div>
-            ) : (
-              <textarea
-                id="manual-card-front"
-                ref={manualFrontRef}
-                rows={manualFront.includes('\n') ? 4 : 2}
+          <div className={isCompactLandscape ? 'grid grid-cols-12 gap-3 items-start' : 'space-y-4'}>
+            <div className={`${isCompactLandscape ? 'col-span-6' : ''} space-y-1.5 min-w-0`}>
+              <label
+                htmlFor="manual-card-front"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+              >
+                Clinical Question / Cue
+              </label>
+              <MarkdownFormatToolbar
+                textareaRef={manualFrontRef}
                 value={manualFront}
-                onChange={(e) => {
-                  setManualFront(e.target.value);
+                onChange={(next) => {
+                  setManualFront(next);
                   setFormError('');
                 }}
-                placeholder="Prompt (supports Markdown, {{c1::cloze}}, & | tables |)..."
-                className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+                preview={previewManualFront}
+                onTogglePreview={() => setPreviewManualFront((p) => !p)}
+                compact
+                testIdPrefix="manual-card-front-md"
               />
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="manual-card-back"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
-            >
-              Answer / Mechanism
-            </label>
-            <MarkdownFormatToolbar
-              textareaRef={manualBackRef}
-              value={manualBack}
-              onChange={(next) => {
-                setManualBack(next);
-                setFormError('');
-              }}
-              preview={previewManualBack}
-              onTogglePreview={() => setPreviewManualBack((p) => !p)}
-              compact
-              testIdPrefix="manual-card-back-md"
-            />
-            {previewManualBack ? (
-              <div className="min-h-[84px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                {manualBack.trim() ? (
-                  <MarkdownRichText text={manualBack} variant="compact" clozeMode="plain" />
-                ) : (
-                  <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
-                )}
-              </div>
-            ) : (
-              <textarea
-                id="manual-card-back"
-                ref={manualBackRef}
-                rows={manualBack.includes('\n') ? 4 : 3}
+              {previewManualFront ? (
+                <div className="min-h-[72px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                  {manualFront.trim() ? (
+                    <MarkdownRichText text={manualFront} variant="compact" clozeMode="masked" />
+                  ) : (
+                    <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+                  )}
+                </div>
+              ) : (
+                <textarea
+                  id="manual-card-front"
+                  ref={manualFrontRef}
+                  rows={isCompactLandscape ? 3 : manualFront.includes('\n') ? 4 : 2}
+                  {...PROSE_IME_PROPS}
+                  value={manualFront}
+                  onChange={(e) => {
+                    setManualFront(e.target.value);
+                    setFormError('');
+                  }}
+                  placeholder="Prompt (supports Markdown, {{c1::cloze}}, & | tables |)..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+                />
+              )}
+            </div>
+            <div className={`${isCompactLandscape ? 'col-span-6' : ''} space-y-1.5 min-w-0`}>
+              <label
+                htmlFor="manual-card-back"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+              >
+                Answer / Mechanism
+              </label>
+              <MarkdownFormatToolbar
+                textareaRef={manualBackRef}
                 value={manualBack}
-                onChange={(e) => {
-                  setManualBack(e.target.value);
+                onChange={(next) => {
+                  setManualBack(next);
                   setFormError('');
                 }}
-                placeholder="Answer, Markdown list, or | comparison | table |..."
-                className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+                preview={previewManualBack}
+                onTogglePreview={() => setPreviewManualBack((p) => !p)}
+                compact
+                testIdPrefix="manual-card-back-md"
               />
-            )}
+              {previewManualBack ? (
+                <div className="min-h-[84px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                  {manualBack.trim() ? (
+                    <MarkdownRichText text={manualBack} variant="compact" clozeMode="plain" />
+                  ) : (
+                    <p className="text-xs text-slate-400 dark:text-slate-500 italic">Nothing to preview yet.</p>
+                  )}
+                </div>
+              ) : (
+                <textarea
+                  id="manual-card-back"
+                  ref={manualBackRef}
+                  rows={isCompactLandscape ? 3 : manualBack.includes('\n') ? 4 : 3}
+                  {...PROSE_IME_PROPS}
+                  value={manualBack}
+                  onChange={(e) => {
+                    setManualBack(e.target.value);
+                    setFormError('');
+                  }}
+                  placeholder="Answer, Markdown list, or | comparison | table |..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+                />
+              )}
+            </div>
           </div>
           {formError && (
             <p className="text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white">

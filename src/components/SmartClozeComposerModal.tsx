@@ -14,6 +14,7 @@ import { MarkdownFormatToolbar } from './MarkdownFormatToolbar';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
+import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
 
 export interface SmartCardSeed {
   sourceText: string;
@@ -61,6 +62,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
   const frontInputRef = useRef<HTMLTextAreaElement>(null);
   const backInputRef = useRef<HTMLTextAreaElement>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const { isCompactLandscape } = useKeyboardViewport();
 
   useEffect(() => {
     return () => {
@@ -177,6 +179,215 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
     }, 320);
   };
 
+  const contextPanel = (
+    <div className="space-y-3 min-w-0">
+      {/* Format Mode Switch */}
+      <div
+        role="tablist"
+        aria-label="Card format"
+        className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'cloze'}
+          data-testid="cloze-mode-cloze"
+          onClick={() => {
+            setMode('cloze');
+            setCustomFront(null);
+            setCustomBack(null);
+          }}
+          className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
+            mode === 'cloze'
+              ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
+          }`}
+        >
+          Cloze Deletion
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'qa'}
+          data-testid="cloze-mode-qa"
+          onClick={() => {
+            setMode('qa');
+            setCustomFront(null);
+            setCustomBack(null);
+          }}
+          className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
+            mode === 'qa'
+              ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
+          }`}
+        >
+          Clinical Q&amp;A
+        </button>
+      </div>
+
+      {/* Detected Terms to Blank */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
+            Tap clinical terms to test
+          </span>
+          <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
+            {selectedIds.size} selected
+          </span>
+        </div>
+
+        {candidates.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5" data-testid="cloze-candidate-list">
+            {candidates.map((cand) => {
+              const active = selectedIds.has(cand.id);
+              return (
+                <button
+                  key={cand.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleCandidate(cand.id)}
+                  className={`min-h-[40px] sm:min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
+                      : 'border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]'
+                  }`}
+                >
+                  <span className="font-mono-num">{cand.text}</span>
+                  <span className="text-[10px] opacity-75">· {cand.categoryLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            No doses, thresholds, or drugs detected automatically—edit the prompt below directly.
+          </p>
+        )}
+      </div>
+
+      {/* Live Front Preview */}
+      <div className="p-3 rounded-xl border border-slate-200/85 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black space-y-1 min-w-0">
+        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
+          Recall Preview (Before Reveal)
+        </div>
+        <div
+          data-testid="cloze-front-preview"
+          className="text-xs sm:text-sm leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white min-w-0"
+        >
+          <MarkdownRichText
+            text={effectiveFront}
+            variant="compact"
+            clozeMode={mode === 'cloze' ? 'masked' : 'none'}
+          />
+        </div>
+      </div>
+
+      {/* Near-Duplicate Card Warning */}
+      {duplicateWarnings.length > 0 && (
+        <div
+          data-testid="cloze-duplicate-warning"
+          className="p-3 rounded-xl border border-amber-300/90 dark:border-amber-700/60 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-amber-50/75 dark:bg-amber-950/25 eink:bg-white eink-dark:bg-black space-y-1.5"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300 eink:text-black eink-dark:text-white">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Similar card already in your deck</span>
+          </div>
+          {duplicateWarnings.map((w) => (
+            <p
+              key={w.card.id}
+              className="text-[11px] text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2"
+            >
+              <span className="font-mono-num font-semibold">{w.overlapPercent}% match:</span>{' '}
+              {w.card.front}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const editFieldsPanel = (
+    <div className="space-y-2.5 min-w-0">
+      <div className="space-y-1.5">
+        <label
+          htmlFor="cloze-front-textarea"
+          className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+        >
+          Front Prompt {mode === 'cloze' ? '(uses {{c1::answer}} syntax · Markdown & tables)' : '(Markdown & tables)'}
+        </label>
+        <MarkdownFormatToolbar
+          textareaRef={frontInputRef}
+          value={effectiveFront}
+          onChange={(next) => setCustomFront(next)}
+          preview={previewFront}
+          onTogglePreview={() => setPreviewFront((p) => !p)}
+          compact
+          testIdPrefix="cloze-front-md"
+        />
+        {previewFront ? (
+          <div className="min-h-[78px] p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+            {effectiveFront.trim() ? (
+              <MarkdownRichText
+                text={effectiveFront}
+                variant="compact"
+                clozeMode={mode === 'cloze' ? 'masked' : 'none'}
+              />
+            ) : (
+              <p className="text-slate-400 italic">Nothing to preview yet.</p>
+            )}
+          </div>
+        ) : (
+          <textarea
+            id="cloze-front-textarea"
+            ref={frontInputRef}
+            {...PROSE_IME_PROPS}
+            rows={isCompactLandscape ? 3 : effectiveFront.includes('\n') ? 4 : 3}
+            value={effectiveFront}
+            onChange={(e) => setCustomFront(e.target.value)}
+            className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
+          />
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor="cloze-back-textarea"
+          className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+        >
+          Back Answer &amp; Context (Markdown &amp; tables)
+        </label>
+        <MarkdownFormatToolbar
+          textareaRef={backInputRef}
+          value={effectiveBack}
+          onChange={(next) => setCustomBack(next)}
+          preview={previewBack}
+          onTogglePreview={() => setPreviewBack((p) => !p)}
+          compact
+          testIdPrefix="cloze-back-md"
+        />
+        {previewBack ? (
+          <div className="min-h-[78px] p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+            {effectiveBack.trim() ? (
+              <MarkdownRichText text={effectiveBack} variant="compact" clozeMode="plain" />
+            ) : (
+              <p className="text-slate-400 italic">Nothing to preview yet.</p>
+            )}
+          </div>
+        ) : (
+          <textarea
+            id="cloze-back-textarea"
+            ref={backInputRef}
+            {...PROSE_IME_PROPS}
+            rows={isCompactLandscape ? 3 : effectiveBack.includes('\n') ? 4 : 3}
+            value={effectiveBack}
+            onChange={(e) => setCustomBack(e.target.value)}
+            className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
+          />
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div
       role="dialog"
@@ -186,20 +397,28 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-4 overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-3 overscroll-none vade-backdrop-in"
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in"
+        className={`w-full ${
+          isCompactLandscape ? 'sm:max-w-4xl' : 'sm:max-w-xl'
+        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in`}
       >
-        {/* Grab handle on mobile */}
-        <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
-          <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
-        </div>
+        {/* Grab handle on mobile portrait */}
+        {!isCompactLandscape && (
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
+            <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
+          </div>
+        )}
 
         {/* Header */}
-        <div className="px-4 sm:px-5 pt-2.5 sm:pt-4 pb-3 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-2">
-          <div className="min-w-0">
+        <div
+          className={`px-4 sm:px-5 ${
+            isCompactLandscape ? 'py-2' : 'pt-2.5 sm:pt-4 pb-3'
+          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-2`}
+        >
+          <div className="min-w-0 flex items-baseline gap-2">
             <h2 className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
               Flashcard Builder
             </h2>
@@ -218,216 +437,34 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           </button>
         </div>
 
-        {/* Body */}
+        {/* Body: Side-by-Side Two Columns in Compact Landscape, Single Stack Otherwise */}
         <div
           data-vade-scroll-container="true"
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 space-y-4"
+          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${
+            isCompactLandscape ? 'px-4 py-3' : 'px-4 sm:px-5 py-4 space-y-4'
+          }`}
         >
-          {/* Format Mode Switch */}
-          <div
-            role="tablist"
-            aria-label="Card format"
-            className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'cloze'}
-              data-testid="cloze-mode-cloze"
-              onClick={() => {
-                setMode('cloze');
-                setCustomFront(null);
-                setCustomBack(null);
-              }}
-              className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
-                mode === 'cloze'
-                  ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
-              }`}
-            >
-              Cloze Deletion
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'qa'}
-              data-testid="cloze-mode-qa"
-              onClick={() => {
-                setMode('qa');
-                setCustomFront(null);
-                setCustomBack(null);
-              }}
-              className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
-                mode === 'qa'
-                  ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
-              }`}
-            >
-              Clinical Q&amp;A
-            </button>
-          </div>
-
-          {/* Detected Terms to Blank */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
-                Tap clinical terms to test
-              </span>
-              <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
-                {selectedIds.size} selected
-              </span>
+          {isCompactLandscape ? (
+            <div className="grid grid-cols-12 gap-3.5 items-start">
+              <div className="col-span-5 min-w-0">{contextPanel}</div>
+              <div className="col-span-7 min-w-0">{editFieldsPanel}</div>
             </div>
-
-            {candidates.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5" data-testid="cloze-candidate-list">
-                {candidates.map((cand) => {
-                  const active = selectedIds.has(cand.id);
-                  return (
-                    <button
-                      key={cand.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleCandidate(cand.id)}
-                      className={`min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
-                        active
-                          ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
-                          : 'border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]'
-                      }`}
-                    >
-                      <span className="font-mono-num">{cand.text}</span>
-                      <span className="text-[10px] opacity-75">· {cand.categoryLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No doses, thresholds, or drugs detected automatically—edit the prompt below directly.
-              </p>
-            )}
-          </div>
-
-          {/* Live Front Preview */}
-          <div className="p-3.5 rounded-xl border border-slate-200/85 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black space-y-1.5 min-w-0">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
-              Recall Preview (Before Reveal)
-            </div>
-            <div
-              data-testid="cloze-front-preview"
-              className="text-sm leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white min-w-0"
-            >
-              <MarkdownRichText
-                text={effectiveFront}
-                variant="compact"
-                clozeMode={mode === 'cloze' ? 'masked' : 'none'}
-              />
-            </div>
-          </div>
-
-          {/* Near-Duplicate Card Warning */}
-          {duplicateWarnings.length > 0 && (
-            <div
-              data-testid="cloze-duplicate-warning"
-              className="p-3 rounded-xl border border-amber-300/90 dark:border-amber-700/60 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-amber-50/75 dark:bg-amber-950/25 eink:bg-white eink-dark:bg-black space-y-1.5"
-            >
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300 eink:text-black eink-dark:text-white">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Similar card already in your deck</span>
-              </div>
-              {duplicateWarnings.map((w) => (
-                <p
-                  key={w.card.id}
-                  className="text-[11px] text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2"
-                >
-                  <span className="font-mono-num font-semibold">{w.overlapPercent}% match:</span>{' '}
-                  {w.card.front}
-                </p>
-              ))}
-            </div>
+          ) : (
+            <>
+              {contextPanel}
+              {editFieldsPanel}
+            </>
           )}
-
-          {/* Direct Edit Fields */}
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="cloze-front-textarea"
-                className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
-              >
-                Front Prompt {mode === 'cloze' ? '(uses {{c1::answer}} syntax · Markdown & tables)' : '(Markdown & tables)'}
-              </label>
-              <MarkdownFormatToolbar
-                textareaRef={frontInputRef}
-                value={effectiveFront}
-                onChange={(next) => setCustomFront(next)}
-                preview={previewFront}
-                onTogglePreview={() => setPreviewFront((p) => !p)}
-                compact
-                testIdPrefix="cloze-front-md"
-              />
-              {previewFront ? (
-                <div className="min-h-[78px] p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  {effectiveFront.trim() ? (
-                    <MarkdownRichText
-                      text={effectiveFront}
-                      variant="compact"
-                      clozeMode={mode === 'cloze' ? 'masked' : 'none'}
-                    />
-                  ) : (
-                    <p className="text-slate-400 italic">Nothing to preview yet.</p>
-                  )}
-                </div>
-              ) : (
-                <textarea
-                  id="cloze-front-textarea"
-                  ref={frontInputRef}
-                  rows={effectiveFront.includes('\n') ? 4 : 3}
-                  value={effectiveFront}
-                  onChange={(e) => setCustomFront(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
-                />
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="cloze-back-textarea"
-                className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
-              >
-                Back Answer &amp; Context (Markdown &amp; tables)
-              </label>
-              <MarkdownFormatToolbar
-                textareaRef={backInputRef}
-                value={effectiveBack}
-                onChange={(next) => setCustomBack(next)}
-                preview={previewBack}
-                onTogglePreview={() => setPreviewBack((p) => !p)}
-                compact
-                testIdPrefix="cloze-back-md"
-              />
-              {previewBack ? (
-                <div className="min-h-[78px] p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  {effectiveBack.trim() ? (
-                    <MarkdownRichText text={effectiveBack} variant="compact" clozeMode="plain" />
-                  ) : (
-                    <p className="text-slate-400 italic">Nothing to preview yet.</p>
-                  )}
-                </div>
-              ) : (
-                <textarea
-                  id="cloze-back-textarea"
-                  ref={backInputRef}
-                  rows={effectiveBack.includes('\n') ? 4 : 3}
-                  value={effectiveBack}
-                  onChange={(e) => setCustomBack(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
-                />
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Thumb-Zone Pinned Save Bar */}
-        <div className="px-4 sm:px-5 pt-3 pb-[calc(0.75rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black">
+        <div
+          className={`px-4 sm:px-5 ${
+            isCompactLandscape
+              ? 'py-2'
+              : 'pt-3 pb-[calc(0.75rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
+          } border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black`}
+        >
           <button
             type="button"
             onClick={onClose}
