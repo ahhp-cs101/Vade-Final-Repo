@@ -339,7 +339,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close AI enrichment dialog"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -350,7 +350,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
           <div
             role="tablist"
             aria-label="Enrichment workflow step"
-            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white"
+            className="vade-segmented-track grid grid-cols-2 gap-1"
           >
             <button
               type="button"
@@ -358,7 +358,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
               aria-selected={activeTab === 'export'}
               data-testid="enrichment-tab-export"
               onClick={() => setActiveTab('export')}
-              className={`min-h-[42px] px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                 activeTab === 'export'
                   ? 'bg-white dark:bg-[#1C232C] text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -372,7 +372,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
               aria-selected={activeTab === 'import'}
               data-testid="enrichment-tab-import"
               onClick={() => setActiveTab('import')}
-              className={`min-h-[42px] px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                 activeTab === 'import'
                   ? 'bg-white dark:bg-[#1C232C] text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -401,7 +401,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                     aria-pressed={promptMode === 'full_pdf'}
                     data-testid="prompt-mode-full-pdf"
                     onClick={() => setPromptMode('full_pdf')}
-                    className={`min-h-[56px] px-4 py-3 rounded-xl border text-left transition-colors ${
+                    className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                       promptMode === 'full_pdf'
                         ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
                         : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white hover:bg-slate-50 dark:hover:bg-[#192029]'
@@ -432,7 +432,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                     aria-pressed={promptMode === 'toc_and_online'}
                     data-testid="prompt-mode-toc-online"
                     onClick={() => setPromptMode('toc_and_online')}
-                    className={`min-h-[56px] px-4 py-3 rounded-xl border text-left transition-colors ${
+                    className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                       promptMode === 'toc_and_online'
                         ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
                         : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white hover:bg-slate-50 dark:hover:bg-[#192029]'
@@ -504,7 +504,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                   disabled={downloadBusy}
                   data-testid="download-enrichment-prompt-btn"
                   onClick={handleDownloadPrompt}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] disabled:opacity-50"
+                  className="vade-btn-secondary text-xs font-semibold"
                 >
                   <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{downloadBusy ? 'Saving…' : 'Download .txt'}</span>
@@ -514,7 +514,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                   type="button"
                   data-testid="copy-enrichment-prompt-btn"
                   onClick={handleCopyPrompt}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                  className="vade-btn-primary text-xs"
                 >
                   {copiedPrompt ? (
                     <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -548,7 +548,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                       type="button"
                       data-testid="upload-enrichment-file-btn"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029]"
+                      className="vade-btn-secondary !min-h-[34px] !px-3.5 !py-1 text-xs"
                     >
                       <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Load File</span>
@@ -566,7 +566,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                   autoCapitalize="none"
                   spellCheck={false}
                   placeholder={`Paste the JSON returned by Gemini or ChatGPT (starts with { "schema": "${ENRICHMENT_SCHEMA_ID}" ... }). Code fences are stripped automatically.`}
-                  className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black p-3 font-mono text-[11px] leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black p-3 font-mono text-[11px] leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
 
@@ -637,7 +637,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                             setPrintedPage1Input(e.target.value);
                           }}
                           placeholder="1"
-                          className="w-20 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                          className="w-20 min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                         />
                         {onAutoDetectPrintedPage1 && (
                           <button
@@ -645,7 +645,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                             disabled={detectOffsetBusy}
                             data-testid="enrichment-auto-detect-offset-btn"
                             onClick={() => void handleDetectOffsetClick()}
-                            className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] disabled:opacity-50 whitespace-nowrap"
+                            className="vade-btn-secondary !min-h-[34px] !px-3 !py-1 text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
                           >
                             <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                             <span>{detectOffsetBusy ? 'Detecting…' : 'Auto-Detect'}</span>
@@ -676,7 +676,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                         setMergeModeTouched(true);
                         setMergeMode('enrich');
                       }}
-                      className={`min-h-[52px] px-4 py-3 rounded-xl border text-left transition-colors ${
+                      className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                         mergeMode === 'enrich'
                           ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
                           : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white'
@@ -710,7 +710,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                         setMergeModeTouched(true);
                         setMergeMode('replace');
                       }}
-                      className={`min-h-[52px] px-4 py-3 rounded-xl border text-left transition-colors ${
+                      className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                         mergeMode === 'replace'
                           ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
                           : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white'
@@ -757,7 +757,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                       type="button"
                       data-testid="apply-enrichment-btn"
                       onClick={handleApplyTemplate}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                      className="vade-btn-primary text-xs"
                     >
                       <FileCode2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Apply Enrichment</span>

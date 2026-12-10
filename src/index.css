@@ -59,7 +59,296 @@
   }
 
   .vade-fluid-btn {
-    font-size: clamp(0.72rem, 0.8vw + 0.56rem, 0.85rem);
+    font-size: clamp(0.75rem, 0.7vw + 0.56rem, 0.85rem);
+  }
+
+  /* Accessible high-contrast keyboard focus outlines (inside @layer base so focus:outline-hidden works on borderless inputs) */
+  :focus-visible {
+    outline: 2px solid #1E4D45;
+    outline-offset: 2px;
+  }
+
+  html.dark :focus-visible {
+    outline: 2px solid #66BFAF;
+    outline-offset: 2px;
+  }
+
+  html.eink :focus-visible {
+    outline: 2px solid #000000;
+    outline-offset: 2px;
+  }
+
+  html.eink-dark :focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Unified Vade Button & Segmented Control Primitives
+ * Crisp horizontal rectangle proportions (h 36px, rounded-lg, horizontal padding > 2x vertical)
+ * paired with an invisible 44px mobile touch expansion halo.
+ */
+@layer components {
+  .vade-btn-primary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4375rem;
+    min-height: 36px;
+    padding: 0.4375rem 1.0625rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    flex-shrink: 0;
+    touch-action: manipulation;
+    background-color: #1E4D45;
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 150ms ease;
+  }
+  .vade-btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .vade-btn-primary:hover:not(:disabled) {
+    background-color: #173D37;
+  }
+  .vade-btn-primary:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .vade-btn-primary:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  html.dark .vade-btn-primary {
+    background-color: #3E9B89;
+    color: #071310;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  }
+  html.dark .vade-btn-primary:hover:not(:disabled) {
+    background-color: #4EB19E;
+  }
+  html.eink .vade-btn-primary {
+    background-color: #000000;
+    color: #ffffff;
+    border: 1.5px solid #000000;
+    box-shadow: none;
+  }
+  html.eink .vade-btn-primary:hover:not(:disabled) {
+    background-color: #262626;
+  }
+  html.eink-dark .vade-btn-primary {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1.5px solid #ffffff;
+    box-shadow: none;
+  }
+  html.eink-dark .vade-btn-primary:hover:not(:disabled) {
+    background-color: #e5e5e5;
+  }
+
+  .vade-btn-secondary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4375rem;
+    min-height: 36px;
+    padding: 0.4375rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+    touch-action: manipulation;
+    background-color: #ffffff;
+    color: #334155;
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    box-shadow: 0 1px 1.5px rgba(15, 23, 42, 0.04);
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 150ms ease,
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .vade-btn-secondary::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .vade-btn-secondary:hover:not(:disabled) {
+    background-color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.7);
+  }
+  .vade-btn-secondary:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .vade-btn-secondary:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  html.dark .vade-btn-secondary {
+    background-color: #161C24;
+    color: #E2E8F0;
+    border-color: #2A3440;
+    box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.22);
+  }
+  html.dark .vade-btn-secondary:hover:not(:disabled) {
+    background-color: #1D2530;
+    border-color: #384554;
+  }
+  html.eink .vade-btn-secondary {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1.5px solid #000000;
+    box-shadow: none;
+  }
+  html.eink .vade-btn-secondary:hover:not(:disabled) {
+    background-color: #f5f5f5;
+  }
+  html.eink-dark .vade-btn-secondary {
+    background-color: #000000;
+    color: #ffffff;
+    border: 1.5px solid #ffffff;
+    box-shadow: none;
+  }
+  html.eink-dark .vade-btn-secondary:hover:not(:disabled) {
+    background-color: #171717;
+  }
+
+  .vade-btn-ghost {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 36px;
+    padding: 0.4375rem 0.875rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+    touch-action: manipulation;
+    color: #475569;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 150ms ease,
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .vade-btn-ghost::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .vade-btn-ghost:hover:not(:disabled) {
+    background-color: rgba(241, 245, 249, 0.9);
+    color: #0f172a;
+  }
+  .vade-btn-ghost:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .vade-btn-ghost:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  html.dark .vade-btn-ghost {
+    color: #CBD5E1;
+  }
+  html.dark .vade-btn-ghost:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.07);
+    color: #F8FAFC;
+  }
+  html.eink .vade-btn-ghost {
+    color: #000000;
+  }
+  html.eink .vade-btn-ghost:hover:not(:disabled) {
+    background-color: #f5f5f5;
+  }
+  html.eink-dark .vade-btn-ghost {
+    color: #ffffff;
+  }
+  html.eink-dark .vade-btn-ghost:hover:not(:disabled) {
+    background-color: #171717;
+  }
+
+  .vade-icon-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 0.5rem;
+    flex-shrink: 0;
+    touch-action: manipulation;
+    color: #475569;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 150ms ease,
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .vade-icon-btn::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .vade-icon-btn:hover:not(:disabled) {
+    background-color: rgba(241, 245, 249, 0.9);
+    color: #0f172a;
+  }
+  .vade-icon-btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .vade-icon-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  html.dark .vade-icon-btn {
+    color: #CBD5E1;
+  }
+  html.dark .vade-icon-btn:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #F8FAFC;
+  }
+  html.eink .vade-icon-btn {
+    color: #000000;
+    border: 1px solid #000000;
+  }
+  html.eink .vade-icon-btn:hover:not(:disabled) {
+    background-color: #f5f5f5;
+  }
+  html.eink-dark .vade-icon-btn {
+    color: #ffffff;
+    border: 1px solid #ffffff;
+  }
+  html.eink-dark .vade-icon-btn:hover:not(:disabled) {
+    background-color: #171717;
+  }
+
+  .vade-segmented-track {
+    padding: 3px;
+    border-radius: 0.6875rem;
+    background-color: rgba(241, 245, 249, 0.95);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+  }
+  html.dark .vade-segmented-track {
+    background-color: #10151B;
+    border-color: #222B35;
+  }
+  html.eink .vade-segmented-track {
+    background-color: #ffffff;
+    border: 1.5px solid #000000;
+  }
+  html.eink-dark .vade-segmented-track {
+    background-color: #000000;
+    border: 1.5px solid #ffffff;
   }
 }
 
@@ -395,27 +684,7 @@ html[data-ui-scale='large'] {
   font-size: 112.5%;
 }
 
-/* Accessible high-contrast keyboard focus outlines across all 4 display themes */
-:focus-visible {
-  outline: 2px solid #1E4D45;
-  outline-offset: 2px;
-}
-
-html.dark :focus-visible {
-  outline: 2px solid #66BFAF;
-  outline-offset: 2px;
-}
-
-/* Crisp black / white focus outline for E-Ink hardware D-pad / keyboard / stylus navigation */
-html.eink :focus-visible {
-  outline: 2px solid #000000;
-  outline-offset: 2px;
-}
-
-html.eink-dark :focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-}
+/* Keyboard focus rules live in @layer base above so borderless editor inputs can opt out via focus:outline-hidden */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -560,3 +829,133 @@ html.eink-dark .vade-mathjax g[data-mml-node='merror'] > g {
 html.eink-dark .vade-mathjax g[data-mml-node='merror'] > rect[data-background] {
   fill: #262626;
 }
+
+/*
+ * Material Design 3 & Android Dynamic Color (Mobile & Tablets Only)
+ * Strictly scoped to html[data-md3="true"]:not(.eink):not(.eink-dark)
+ * so E-Ink Light/Dark and Desktop retain their exact original rendering.
+ */
+html[data-md3="true"]:not(.eink):not(.eink-dark) body,
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-shell {
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) :focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-topbar,
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-bottomnav {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container) 94%, transparent);
+  border-color: var(--md-sys-color-outline-variant);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-sheet {
+  background-color: var(--md-sys-color-surface-container-low);
+  border-color: var(--md-sys-color-outline-variant);
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-nav-btn {
+  border-radius: 16px;
+  background-color: transparent !important;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-nav-btn[aria-current="page"] {
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 28px;
+  border-radius: 9999px;
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+    color 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-nav-btn[aria-current="page"] .vade-nav-pill {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-tab-active {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+  border-radius: 9999px;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-btn-primary {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border-radius: 9999px;
+  padding-inline: 1.25rem;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-btn-primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 90%, var(--md-sys-color-on-primary));
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-btn-secondary {
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  border-color: var(--md-sys-color-outline-variant);
+  border-radius: 9999px;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-btn-secondary:hover:not(:disabled) {
+  background-color: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-btn-ghost {
+  color: var(--md-sys-color-on-surface-variant);
+  border-radius: 9999px;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-btn-ghost:hover:not(:disabled) {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-icon-btn {
+  border-radius: 9999px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-icon-btn:hover:not(:disabled) {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-segmented-track {
+  background-color: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline-variant);
+  border-radius: 9999px;
+  padding: 4px;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-segmented-track [aria-checked="true"] {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-radius: 9999px;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-accent {
+  color: var(--md-sys-color-primary);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-tonal-badge {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-radius: 9999px;
+}
+

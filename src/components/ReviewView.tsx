@@ -501,13 +501,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/70 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white max-w-full">
+          <div className="vade-segmented-track inline-flex items-center gap-1 max-w-full">
             <button
               type="button"
               onClick={() => setSubMode('queue')}
-              className={`min-h-[40px] px-3.5 py-2 vade-fluid-btn font-medium rounded-xl transition-colors whitespace-nowrap ${
+              className={`relative min-h-[34px] px-3.5 py-1.5 vade-fluid-btn font-medium rounded-lg transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 subMode === 'queue'
-                  ? 'bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                  ? 'bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
                   : 'text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
@@ -516,9 +516,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <button
               type="button"
               onClick={() => setSubMode('archive')}
-              className={`min-h-[40px] px-3.5 py-2 vade-fluid-btn font-medium rounded-xl transition-colors whitespace-nowrap ${
+              className={`relative min-h-[34px] px-3.5 py-1.5 vade-fluid-btn font-medium rounded-lg transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 subMode === 'archive'
-                  ? 'bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                  ? 'bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
                   : 'text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
@@ -541,7 +541,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   ? `Undo last ${lastGradedRating} rating`
                   : 'Undo last rating'
               }
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink:bg-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 whitespace-nowrap"
+              className="vade-btn-secondary vade-fluid-btn"
             >
               <Undo2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Undo</span>
@@ -554,7 +554,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink:bg-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 whitespace-nowrap"
+            className="vade-btn-secondary vade-fluid-btn"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>New</span>
@@ -581,7 +581,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     setShowAddForm(false);
                     onOpenSmartCloze(manualFront.trim() || manualBack.trim() || undefined);
                   }}
-                  className="min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white"
+                  className="vade-btn-secondary text-xs font-semibold border-[#1E4D45]/35 dark:border-[#4DA897]/40 text-[#1E4D45] dark:text-[#7CD0BF]"
                 >
                   Auto-Cloze Builder
                 </button>
@@ -589,7 +589,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
+                className="vade-btn-ghost text-xs"
               >
                 Cancel
               </button>
@@ -691,7 +691,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           <div className="flex justify-end">
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink:hover:bg-neutral-800 eink-dark:bg-white eink-dark:hover:bg-neutral-200 text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-sm font-semibold transition-colors"
+              className="vade-btn-primary text-sm"
             >
               Save Card
             </button>
@@ -714,10 +714,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       data-testid="review-listen-front-btn"
                       onClick={() => speakCardSection('front')}
                       aria-label={speakingSection === 'front' ? 'Stop reading prompt aloud' : 'Read clinical prompt aloud'}
-                      className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors ${
+                      className={`vade-btn-secondary text-xs ${
                         speakingSection === 'front'
                           ? 'border-[#1E4D45] dark:border-[#4DA897] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/20 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
-                          : 'border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B222B]'
+                          : ''
                       }`}
                     >
                       {speakingSection === 'front' ? (
@@ -735,7 +735,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                           stopCardSpeech();
                           onJumpToSource(activeCard.bookId, activeCard.pageNumber, activeCard.topicId);
                         }}
-                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 -mr-1.5 rounded-xl text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white eink:underline eink-dark:underline font-medium hover:underline shrink-0"
+                        className="vade-btn-ghost -mr-1.5 text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF]"
                       >
                         <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                         <span className="font-mono-num">
@@ -767,7 +767,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                           onClick={() => {
                             void openAndroidTtsSettings();
                           }}
-                          className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-[11px] font-semibold whitespace-nowrap"
+                          className="vade-btn-primary text-[11px]"
                         >
                           Open Android TTS Settings
                         </button>
@@ -775,7 +775,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setTtsPrompt(null)}
-                        className="min-h-[36px] px-3 py-1.5 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                        className="vade-btn-ghost text-[11px]"
                       >
                         Dismiss
                       </button>
@@ -836,10 +836,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         data-testid="review-listen-back-btn"
                         onClick={() => speakCardSection('back')}
                         aria-label={speakingSection === 'back' ? 'Stop reading answer aloud' : 'Read clinical answer aloud'}
-                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-medium transition-colors ${
+                        className={`vade-btn-secondary text-xs ${
                           speakingSection === 'back'
                             ? 'border-[#1E4D45] dark:border-[#4DA897] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/20 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
-                            : 'border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B222B]'
+                            : ''
                         }`}
                       >
                         {speakingSection === 'back' ? (
@@ -870,7 +870,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         type="button"
                         data-testid={`rate-${btn.rating}-btn`}
                         onClick={() => handleGrade(btn.rating)}
-                        className={`relative flex flex-col items-center justify-center min-h-[56px] px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${btn.toneClass}`}
+                        className={`relative flex flex-col items-center justify-center min-h-[48px] px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${btn.toneClass}`}
                       >
                         <span className="inline-flex items-center gap-1.5">
                           <span>{btn.label}</span>
@@ -889,7 +889,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     type="button"
                     data-testid="review-show-answer-btn"
                     onClick={() => setRevealed(true)}
-                    className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-5 py-3 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink:hover:bg-neutral-800 eink-dark:bg-white eink-dark:hover:bg-neutral-200 text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-sm font-semibold transition-colors"
+                    className="w-full vade-btn-primary !min-h-[42px] !py-2.5"
                   >
                     <Eye className="w-4 h-4" aria-hidden="true" />
                     <span>Show Answer</span>
@@ -919,7 +919,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAddForm(true)}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors"
+                    className="vade-btn-primary text-xs"
                   >
                     <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Create Flashcard</span>
@@ -928,7 +928,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenSmartCloze()}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B222B] transition-colors"
+                      className="vade-btn-secondary text-xs font-semibold"
                     >
                       <span>Cloze Builder</span>
                     </button>
@@ -951,7 +951,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       setEarlyReviewCardId(nextUpcomingCard.id);
                       setRevealed(false);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 sm:px-5 py-2.5 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/15 eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-[#1E4D45]/10 dark:hover:bg-[#4DA897]/25"
+                    className="vade-btn-secondary text-xs font-semibold border-[#1E4D45]/35 dark:border-[#4DA897]/45 bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/15 text-[#1E4D45] dark:text-[#7CD0BF]"
                   >
                     <span>
                       Again card due in {nextUpcomingMinutes}m · Review early
@@ -965,7 +965,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     type="button"
                     data-testid="review-empty-undo-btn"
                     onClick={handleUndo}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129]"
+                    className="vade-btn-secondary text-xs font-semibold"
                   >
                     <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Undo Last Rating</span>
@@ -997,7 +997,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <button
                 type="button"
                 onClick={handleExportMarkdown}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 whitespace-nowrap"
+                className="vade-btn-secondary text-xs"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Export Markdown Backup</span>
@@ -1014,7 +1014,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:underline"
+                  className="vade-btn-ghost text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
                 >
                   Clear search
                 </button>
@@ -1056,7 +1056,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                               ? `Open study note ${card.topicTitle}`
                               : `Open page ${card.pageNumber} for ${card.topicTitle}`
                           }
-                          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                          className="vade-btn-ghost text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF]"
                         >
                           {card.bookId === '__study_note__' ? 'Open Note' : `Open p. ${card.pageNumber}`}
                         </button>
@@ -1065,7 +1065,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         type="button"
                         onClick={() => onDeleteCard(card.id)}
                         aria-label={`Delete card "${card.front}"`}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 eink:text-black eink-dark:text-white hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                        className="vade-icon-btn text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1079,7 +1079,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setArchiveVisibleLimit((lim) => lim + ARCHIVE_PAGE_STEP)}
-                    className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B222B] transition-colors font-mono-num"
+                    className="vade-btn-secondary text-xs sm:text-sm font-mono-num"
                   >
                     Show more cards ({filteredArchive.length - archiveVisibleLimit} remaining)
                   </button>

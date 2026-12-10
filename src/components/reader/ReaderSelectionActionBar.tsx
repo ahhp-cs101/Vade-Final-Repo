@@ -207,7 +207,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
               type="button"
               onClick={() => setShowNoteComposer(false)}
               aria-label="Back to selection actions"
-              className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap shrink-0"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap shrink-0"
             >
               <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Actions</span>
@@ -235,7 +235,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
               type="button"
               aria-label="Dismiss selection actions"
               onClick={onDismiss}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
+              className="relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -258,7 +258,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 }
               }}
               placeholder="Write clinical note (Gboard suggestions & Markdown supported)…"
-              className="w-full h-full min-h-[60px] rounded-xl px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[#4DA897]"
+              className="w-full h-full min-h-[60px] rounded-lg px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[#4DA897]"
             />
           </div>
           <div className="col-span-4 flex flex-col justify-between gap-1.5 min-w-0">
@@ -268,7 +268,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 data-testid="selection-note-insert-list"
                 onClick={() => handleInsertMarkdown('list')}
                 aria-label="Insert bullet list in note"
-                className="inline-flex items-center justify-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center justify-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
               >
                 <List className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>List</span>
@@ -278,7 +278,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 data-testid="selection-note-insert-table"
                 onClick={() => handleInsertMarkdown('table')}
                 aria-label="Insert Markdown table in note"
-                className="inline-flex items-center justify-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center justify-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
               >
                 <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>Table</span>
@@ -287,7 +287,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
             <button
               type="submit"
               data-testid="selection-save-note-btn"
-              className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#4DA897] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold hover:opacity-90"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 w-full inline-flex items-center justify-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-[#4DA897] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold hover:opacity-90"
             >
               <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Save Note</span>
@@ -350,7 +350,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
           type="button"
           aria-label="Dismiss selection actions"
           onClick={onDismiss}
-          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
+          className="relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -361,7 +361,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
         <button
           type="button"
           onClick={() => onHighlight()}
-          className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
         >
           <Highlighter
             className="w-3.5 h-3.5 text-[#F5D142] eink:text-current eink-dark:text-current"
@@ -373,7 +373,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
         <button
           type="button"
           onClick={() => onUnderline()}
-          className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
         >
           <UnderlineIcon
             className="w-3.5 h-3.5 text-[#7DD3FC] eink:text-current eink-dark:text-current"
@@ -387,7 +387,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
           data-testid="selection-inline-note-btn"
           aria-expanded={showNoteComposer}
           onClick={() => setShowNoteComposer((open) => !open)}
-          className={`inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+          className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
             showNoteComposer
               ? 'bg-amber-400/25 text-amber-200 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
               : 'bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black'
@@ -400,7 +400,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
         <button
           type="button"
           onClick={onCreateCard}
-          className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#4DA897] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black hover:opacity-90 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
+          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-[#4DA897] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black hover:opacity-90 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
         >
           <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>+ Card</span>
@@ -412,7 +412,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
             data-testid="page-select-send-to-note"
             aria-label="Send selected passage and citation to Study Note"
             onClick={onSendToStudyNote}
-            className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
           >
             <NotebookPen
               className="w-3.5 h-3.5 text-[#7CD0BF] eink:text-current eink-dark:text-current"
@@ -426,7 +426,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
           type="button"
           data-testid="page-select-compare"
           onClick={onCompare}
-          className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
         >
           <Library
             className="w-3.5 h-3.5 text-[#7CD0BF] eink:text-current eink-dark:text-current"
@@ -442,7 +442,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
             aria-label={isSpeaking ? 'Stop reading selection aloud' : 'Read selection aloud'}
             aria-pressed={isSpeaking}
             onClick={onListen}
-            className={`inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+            className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
               isSpeaking
                 ? 'bg-[#4DA897]/25 text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                 : 'bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black'
@@ -466,7 +466,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
             data-testid="page-select-add-rule"
             aria-label="Add pronunciation reading rule for selected text"
             onClick={onAddSpeechRule}
-            className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
           >
             <AudioLines
               className="w-3.5 h-3.5 text-[#7CD0BF] eink:text-current eink-dark:text-current shrink-0"
@@ -480,7 +480,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
           type="button"
           aria-label="Copy selected text"
           onClick={onCopy}
-          className="inline-flex items-center justify-center min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] rounded-xl text-slate-300 eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black hover:bg-white/10 hover:text-white shrink-0 transition-colors"
+          className="relative before:content-[''] before:absolute before:-inset-1 inline-flex items-center justify-center min-h-[34px] min-w-[34px] rounded-lg text-slate-300 eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black hover:bg-white/10 hover:text-white shrink-0 transition-colors"
         >
           <Copy className="w-3.5 h-3.5" />
         </button>
@@ -505,7 +505,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
               }
             }}
             placeholder="Add takeaway (Markdown & | tables | supported)…"
-            className="w-full min-w-[min(240px,100%)] rounded-xl px-2.5 py-2 text-xs bg-white/10 dark:bg-black/35 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/15 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-1 focus:ring-[#4DA897]"
+            className="w-full min-w-[min(240px,100%)] rounded-lg px-2.5 py-2 text-xs bg-white/10 dark:bg-black/35 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/15 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-1 focus:ring-[#4DA897]"
           />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1 min-w-0">
@@ -514,7 +514,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 data-testid="selection-note-insert-list"
                 onClick={() => handleInsertMarkdown('list')}
                 aria-label="Insert bullet list in note"
-                className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
               >
                 <List className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>List</span>
@@ -524,7 +524,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 data-testid="selection-note-insert-table"
                 onClick={() => handleInsertMarkdown('table')}
                 aria-label="Insert Markdown table in note"
-                className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
               >
                 <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>Table</span>
@@ -533,7 +533,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
             <button
               type="submit"
               data-testid="selection-save-note-btn"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-[#4DA897] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold hover:opacity-90 shrink-0"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-[#4DA897] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold hover:opacity-90 shrink-0"
             >
               <Check className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Save Note</span>

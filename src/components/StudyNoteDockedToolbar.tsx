@@ -56,15 +56,15 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
   };
 
   const iconBtnCls =
-    'min-h-[44px] min-w-[44px] lg:min-h-[36px] lg:min-w-[36px] px-2 inline-flex items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 active:scale-[0.97] transition-colors disabled:opacity-35 disabled:pointer-events-none shrink-0';
+    'relative min-h-[36px] min-w-[36px] px-2 inline-flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 active:scale-[0.96] transition-colors disabled:opacity-35 disabled:pointer-events-none shrink-0 touch-manipulation before:content-[""] before:absolute before:-inset-y-1 before:inset-x-0';
 
   const labelBtnCls =
-    'min-h-[44px] lg:min-h-[36px] px-3.5 lg:px-3 py-2 lg:py-1.5 inline-flex items-center gap-1.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 active:scale-[0.97] transition-colors whitespace-nowrap shrink-0';
+    'vade-btn-secondary min-h-[34px] px-3 py-1.5 text-xs';
 
   const divider = (
     <span
       aria-hidden="true"
-      className="h-5 w-px bg-slate-200 dark:bg-[#26303B] eink:bg-black/40 eink-dark:bg-white/40 mx-0.5 shrink-0"
+      className="h-4 w-px bg-slate-200 dark:bg-[#26303B] eink:bg-black/40 eink-dark:bg-white/40 mx-1 shrink-0"
     />
   );
 
@@ -87,7 +87,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
           : 'border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black'
       }
     >
-      <div className="flex flex-nowrap items-center gap-0.5 px-2 py-1 lg:px-2 lg:py-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar">
+      <div className="flex flex-nowrap items-center gap-1 px-2.5 py-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar">
         {/* Undo / Redo */}
         <button
           type="button"

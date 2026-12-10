@@ -334,7 +334,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close book abbreviations"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -366,14 +366,14 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                 onChange={(e) => setPageRangeInput(e.target.value)}
                 placeholder={`Pages optional (e.g. 9-12 of ${book.totalPages})`}
                 disabled={scanning || isMissingPdf}
-                className="flex-1 min-w-[160px] min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden disabled:opacity-50"
+                className="flex-1 min-w-[160px] min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden disabled:opacity-50"
               />
               <button
                 type="button"
                 disabled={scanning || isMissingPdf}
                 data-testid="scan-book-abbreviations-btn"
                 onClick={handleScanPdf}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-50 shrink-0 whitespace-nowrap"
+                className="vade-btn-primary text-xs shrink-0"
               >
                 <ScanText
                   className={`w-3.5 h-3.5 ${scanning ? 'animate-pulse' : ''}`}
@@ -416,7 +416,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                     setFormError('');
                   }}
                   placeholder="e.g. BP, MAP"
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
 
@@ -438,7 +438,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                     setFormError('');
                   }}
                   placeholder="e.g. blood pressure, mean arterial pressure"
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
             </div>
@@ -451,7 +451,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                   setMatchCaseTouched(true);
                   setMatchCaseInput((v) => !v);
                 }}
-                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-[11px] font-medium transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                   matchCaseInput
                     ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
                     : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -463,7 +463,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
               <button
                 type="submit"
                 data-testid="book-abbr-add-btn"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                className="vade-btn-primary text-xs"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Add Entry</span>
@@ -493,7 +493,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                       type="button"
                       data-testid="clear-pdf-abbreviations-btn"
                       onClick={handleClearPdfExtracted}
-                      className="min-h-[36px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                      className="vade-btn-secondary !min-h-[30px] !px-2.5 !py-1 text-[11px]"
                     >
                       Clear PDF scan ({pdfExtractedCount})
                     </button>
@@ -502,7 +502,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                     type="button"
                     data-testid="clear-all-abbreviations-btn"
                     onClick={handleClearAll}
-                    className="min-h-[36px] px-3.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-rose-700 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[30px] px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-900/60 eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-rose-700 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30"
                   >
                     Clear {pdfExtractedCount === entries.length ? `PDF scan (${entries.length})` : 'All'}
                   </button>
@@ -521,7 +521,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                   value={filterQuery}
                   onChange={(e) => setFilterQuery(e.target.value)}
                   placeholder="Filter saved abbreviations…"
-                  className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[36px] pl-9 pr-3 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
             )}
@@ -549,7 +549,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                       aria-checked={entry.enabled}
                       aria-label={`Toggle ${entry.abbr} expansion`}
                       onClick={() => handleToggleEnabled(entry.id)}
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl shrink-0"
+                      className="vade-icon-btn !w-8 !h-8 shrink-0"
                     >
                       <span
                         className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
@@ -585,11 +585,11 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                         aria-label={`Toggle case sensitivity for ${entry.abbr}`}
                         title={entry.matchCase ? 'Case-sensitive (tap to match any case)' : 'Any case (tap to match case)'}
                         onClick={() => handleToggleMatchCase(entry.id)}
-                        className={`min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-lg text-[11px] font-mono-num font-semibold transition-colors ${
+                        className={`vade-icon-btn !w-8 !h-8 text-[11px] font-mono-num font-semibold ${
                           entry.matchCase
-                            ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
-                            : 'text-slate-400 dark:text-slate-500 eink:text-neutral-600 eink-dark:text-neutral-400'
-                        } hover:bg-slate-100 dark:hover:bg-[#1D252F]`}
+                            ? '!text-[#1E4D45] dark:!text-[#7CD0BF]'
+                            : '!text-slate-400 dark:!text-slate-500'
+                        }`}
                       >
                         Aa
                       </button>
@@ -598,7 +598,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                         type="button"
                         aria-label={`Delete ${entry.abbr}`}
                         onClick={() => handleDeleteEntry(entry.id)}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white"
+                        className="vade-icon-btn !w-8 !h-8 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>

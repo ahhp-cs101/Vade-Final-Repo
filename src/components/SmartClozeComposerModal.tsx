@@ -185,7 +185,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
       <div
         role="tablist"
         aria-label="Card format"
-        className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white"
+        className="vade-segmented-track grid grid-cols-2 gap-1"
       >
         <button
           type="button"
@@ -197,7 +197,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             setCustomFront(null);
             setCustomBack(null);
           }}
-          className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+          className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
             mode === 'cloze'
               ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
               : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
@@ -215,7 +215,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             setCustomFront(null);
             setCustomBack(null);
           }}
-          className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+          className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
             mode === 'qa'
               ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
               : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
@@ -246,7 +246,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleCandidate(cand.id)}
-                  className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
                     active
                       ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
                       : 'border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]'
@@ -325,7 +325,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           testIdPrefix="cloze-front-md"
         />
         {previewFront ? (
-          <div className="min-h-[78px] p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+          <div className="min-h-[78px] p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
             {effectiveFront.trim() ? (
               <MarkdownRichText
                 text={effectiveFront}
@@ -344,7 +344,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             rows={isCompactLandscape ? 3 : effectiveFront.includes('\n') ? 4 : 3}
             value={effectiveFront}
             onChange={(e) => setCustomFront(e.target.value)}
-            className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
+            className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
           />
         )}
       </div>
@@ -366,7 +366,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           testIdPrefix="cloze-back-md"
         />
         {previewBack ? (
-          <div className="min-h-[78px] p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+          <div className="min-h-[78px] p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
             {effectiveBack.trim() ? (
               <MarkdownRichText text={effectiveBack} variant="compact" clozeMode="plain" />
             ) : (
@@ -381,7 +381,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             rows={isCompactLandscape ? 3 : effectiveBack.includes('\n') ? 4 : 3}
             value={effectiveBack}
             onChange={(e) => setCustomBack(e.target.value)}
-            className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
+            className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
           />
         )}
       </div>
@@ -432,7 +432,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             type="button"
             aria-label="Close flashcard builder"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -469,7 +469,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
+            className="vade-btn-secondary text-xs"
           >
             Cancel
           </button>
@@ -478,7 +478,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             data-testid="cloze-save-btn"
             disabled={effectiveFront.trim().length < 4 || savedNotice}
             onClick={handleSave}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
+            className="vade-btn-primary text-xs"
           >
             {savedNotice ? (
               <>

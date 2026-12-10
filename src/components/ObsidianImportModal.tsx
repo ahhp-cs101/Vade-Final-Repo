@@ -201,7 +201,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             disabled={importing}
             onClick={onClose}
             aria-label="Close Obsidian vault importer"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] disabled:opacity-50"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -244,7 +244,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               disabled={readingFiles || importing}
               onClick={handlePickDirectory}
               data-testid="pick-obsidian-folder-btn"
-              className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[#1E4D45]/40 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/8 dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#1E4D45]/15 transition-colors disabled:opacity-50"
+              className="vade-btn-secondary w-full !min-h-[40px] !border-[#1E4D45]/40 dark:!border-[#4DA897]/45 !bg-[#1E4D45]/8 dark:!bg-[#4DA897]/12 !text-[#1E4D45] dark:!text-[#7CD0BF] text-xs font-semibold"
             >
               <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{readingFiles ? 'Scanning Vault…' : 'Choose Vault Folder'}</span>
@@ -255,7 +255,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               disabled={readingFiles || importing}
               onClick={() => filesInputRef.current?.click()}
               data-testid="pick-obsidian-files-btn"
-              className="min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white text-xs font-medium flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors disabled:opacity-50"
+              className="vade-btn-secondary w-full !min-h-[40px] text-xs"
             >
               <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Pick .md Files</span>
@@ -334,7 +334,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                   type="text"
                   value={fallbackNotebookName}
                   onChange={(e) => setFallbackNotebookName(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
               </div>
 
@@ -342,7 +342,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                 <span className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
                   Duplicate Title Handling
                 </span>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="vade-segmented-track grid grid-cols-3 gap-1">
                   {(
                     [
                       { id: 'skip', label: 'Skip Existing' },
@@ -357,10 +357,10 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                         type="button"
                         onClick={() => setDuplicateResolution(mode.id)}
                         aria-pressed={active}
-                        className={`min-h-[40px] px-3 py-2 rounded-xl border text-[11px] font-semibold transition-colors ${
+                        className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
                           active
-                            ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                            : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-200 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
+                            ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         {mode.label}
@@ -377,7 +377,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               type="button"
               disabled={importing}
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+              className="vade-btn-ghost text-xs"
             >
               Cancel
             </button>
@@ -386,7 +386,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               disabled={!plan || totalPendingChanges === 0 || importing}
               onClick={handleConfirm}
               data-testid="confirm-obsidian-import-btn"
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
+              className="vade-btn-primary text-xs"
             >
               <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>

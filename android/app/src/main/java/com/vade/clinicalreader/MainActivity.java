@@ -3,6 +3,7 @@ package com.vade.clinicalreader;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.ActionMode;
@@ -35,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeSearchPlugin.class);
         registerPlugin(NativePdfPlugin.class);
         registerPlugin(NativeTtsPlugin.class);
+        registerPlugin(NativeThemePlugin.class);
         super.onCreate(savedInstanceState);
 
         if (upgradedVersion && bridge != null && bridge.getWebView() != null) {
@@ -121,6 +123,12 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleIncomingIntent(intent);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        dispatchJsEvent("if (typeof window.__vadeDynamicThemeChanged === 'function') { window.__vadeDynamicThemeChanged(); }");
     }
 
     private void handleIncomingIntent(Intent intent) {

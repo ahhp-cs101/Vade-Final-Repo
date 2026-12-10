@@ -39,6 +39,7 @@ import { extractPdfPageReflowContent } from '../../lib/pdfReaderEngine';
 import { isNativeAndroid } from '../../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../../lib/clipboard';
 import { getEinkHighlightStyle } from '../../lib/displayTheme';
+import { evaluateReaderTapZone } from '../../lib/pdfSwipe';
 import { computeGrabOffsetY } from '../../lib/pdfWordSelection';
 import {
   computeReflowHandleAnchors,
@@ -686,7 +687,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               });
             }}
             aria-label={`Peek original PDF page ${p}`}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D45] ${
+            className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D45] ${
               isEinkDark
                 ? 'border-white text-white hover:bg-white hover:text-black'
                 : isEinkLight
@@ -2018,7 +2019,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
               data-testid="reflow-font-dec"
               onClick={() => setFontSize((s) => Math.max(14, s - 1))}
               aria-label="Decrease reading font size"
-              className="min-h-[36px] min-w-[36px] px-2 flex items-center justify-center hover:bg-current/10"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -2030,7 +2031,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
               data-testid="reflow-font-inc"
               onClick={() => setFontSize((s) => Math.min(26, s + 1))}
               aria-label="Increase reading font size"
-              className="min-h-[36px] min-w-[36px] px-2 flex items-center justify-center hover:bg-current/10"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -2040,7 +2041,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
             type="button"
             data-testid="reflow-font-family-btn"
             onClick={() => setFontFamily((f) => (f === 'serif' ? 'sans' : 'serif'))}
-            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-current/25 px-3 py-1.5 text-[11px] font-medium hover:bg-current/10 whitespace-nowrap"
+            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 whitespace-nowrap"
             title="Switch font family"
           >
             <Type className="w-3 h-3" />
@@ -2051,7 +2052,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
             type="button"
             data-testid="reflow-spacing-btn"
             onClick={cycleLineSpacing}
-            className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-current/25 px-3 py-1.5 text-[11px] font-medium hover:bg-current/10 capitalize whitespace-nowrap"
+            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 capitalize whitespace-nowrap"
             title="Cycle line spacing"
           >
             <AlignJustify className="w-3 h-3" />
@@ -2123,7 +2124,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                 type="button"
                 aria-label="Dismiss selection toolbar"
                 onClick={clearCustomSelection}
-                className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg shrink-0 ${
+                className={`relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg shrink-0 ${
                   isEinkDark
                     ? 'text-white hover:bg-white/15'
                     : isEinkLight
@@ -2151,7 +2152,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                       false
                     )
                   }
-                  className={`inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
                     isEinkDark
                       ? 'border border-white text-white hover:bg-white hover:text-black'
                       : isEinkLight
@@ -2178,7 +2179,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                       true
                     )
                   }
-                  className={`inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
                     isEinkDark
                       ? 'border border-white text-white hover:bg-white hover:text-black'
                       : isEinkLight
@@ -2199,7 +2200,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                     onCreateCardFromText(selectionPrompt.pageNumber, selectionPrompt.text);
                     clearCustomSelection();
                   }}
-                  className={`inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${
                     isEinkDark
                       ? 'bg-white text-black'
                       : isEinkLight
@@ -2220,7 +2221,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                     onCompareAcrossBooks(selectionPrompt.text);
                     clearCustomSelection();
                   }}
-                  className={`inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
                     isEinkDark
                       ? 'border border-white text-white hover:bg-white hover:text-black'
                       : isEinkLight
@@ -2240,7 +2241,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                   aria-label={isSpeakingSelection ? 'Stop reading selection aloud' : 'Read selection aloud'}
                   aria-pressed={isSpeakingSelection}
                   onClick={() => onListenSelection(selectionPrompt.text, selectionPrompt.pageNumber)}
-                  className={`inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
                     isSpeakingSelection
                       ? isEinkDark
                         ? 'bg-white text-black'
@@ -2275,7 +2276,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                     });
                   }
                 }}
-                className={`inline-flex items-center justify-center min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] rounded-xl shrink-0 ${
+                className={`relative before:content-[''] before:absolute before:-inset-1 inline-flex items-center justify-center min-h-[34px] min-w-[34px] rounded-lg shrink-0 ${
                   isEinkDark
                     ? 'border border-white text-white hover:bg-white hover:text-black'
                     : isEinkLight
@@ -2341,6 +2342,16 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
               }
             }
           }
+          const rect = e.currentTarget.getBoundingClientRect();
+          const xFraction = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+          const yFraction = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+          const tapAction = evaluateReaderTapZone({
+            xFraction,
+            yFraction,
+            isEinkTapZonesEnabled: false,
+            mode: 'reflow',
+          });
+          if (tapAction !== 'center') return;
           onToggleChrome();
         }}
         className={`flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-8 py-6 ${
@@ -2508,7 +2519,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                     end: prev.end,
                   }));
                 }}
-                className="min-h-[44px] rounded-xl border border-current/25 px-4 py-2.5 text-xs font-medium hover:bg-current/10"
+                className="min-h-[38px] rounded-lg border border-current/25 px-4 py-2 text-xs font-medium hover:bg-current/10"
               >
                 Load earlier pages (p. {Math.max(1, windowRange.start - 3)}–{windowRange.start - 1})
               </button>
@@ -2549,7 +2560,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                     end: Math.min(totalPages, prev.end + 4),
                   }));
                 }}
-                className="min-h-[44px] rounded-xl border border-current/25 px-5 py-2.5 text-xs font-semibold hover:bg-current/10"
+                className="min-h-[38px] rounded-lg border border-current/25 px-4 py-2 text-xs font-semibold hover:bg-current/10"
               >
                 Continue to page {windowRange.end + 1}…
               </button>

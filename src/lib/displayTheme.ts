@@ -43,7 +43,10 @@ export function getThemeHtmlClasses(theme: DisplayTheme): {
 /**
  * Browser / Android WebView status bar theme-color value for each display mode.
  */
-export function getThemeMetaColor(theme: DisplayTheme): string {
+export function getThemeMetaColor(theme: DisplayTheme, md3MetaColor?: string | null): string {
+  if (!isAnyEinkTheme(theme) && md3MetaColor) {
+    return md3MetaColor;
+  }
   switch (theme) {
     case 'dark':
       return '#0B0E11';

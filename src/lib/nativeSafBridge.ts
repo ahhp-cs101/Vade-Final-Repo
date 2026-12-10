@@ -73,6 +73,48 @@ interface SafPdfPluginInterface {
 
 const SafPdfPlugin = registerPlugin<SafPdfPluginInterface>('SafPdf');
 
+export interface NativeMd3Scheme {
+  primary: string;
+  onPrimary: string;
+  primaryContainer: string;
+  onPrimaryContainer: string;
+  secondary: string;
+  onSecondary: string;
+  secondaryContainer: string;
+  onSecondaryContainer: string;
+  tertiary: string;
+  tertiaryContainer: string;
+  onTertiaryContainer: string;
+  surface: string;
+  surfaceContainerLowest: string;
+  surfaceContainerLow: string;
+  surfaceContainer: string;
+  surfaceContainerHigh: string;
+  surfaceContainerHighest: string;
+  onSurface: string;
+  onSurfaceVariant: string;
+  outline: string;
+  outlineVariant: string;
+}
+
+export interface NativeDynamicThemePalette {
+  supported: boolean;
+  isSystemDark: boolean;
+  light?: NativeMd3Scheme;
+  dark?: NativeMd3Scheme;
+}
+
+interface NativeThemePluginInterface {
+  getDynamicPalette(): Promise<NativeDynamicThemePalette>;
+  setSystemBarAppearance(options: {
+    statusBarColor?: string;
+    navigationBarColor?: string;
+    isDarkIcons: boolean;
+  }): Promise<void>;
+}
+
+const NativeThemePlugin = registerPlugin<NativeThemePluginInterface>('NativeTheme');
+
 const CHUNK_SIZE_BYTES = 1024 * 1024; // 1 MB chunks to stay well under WebView bridge payload limits
 
 export function isNativeAndroid(): boolean {
@@ -91,6 +133,36 @@ export async function syncNativeSystemBarsStyle(isDark: boolean): Promise<void> 
     });
   } catch {
     // Fallback gracefully on older runtimes
+  }
+}
+
+export async function getNativeDynamicThemePalette(): Promise<NativeDynamicThemePalette | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const res = await NativeThemePlugin.getDynamicPalette();
+    if (!res || !res.supported || !res.light || !res.dark) {
+      return null;
+    }
+    return res;
+  } catch {
+    return null;
+  }
+}
+
+export async function syncNativeMd3SystemBars(options: {
+  statusBarColor: string;
+  navigationBarColor: string;
+  isDark: boolean;
+}): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await NativeThemePlugin.setSystemBarAppearance({
+      statusBarColor: options.statusBarColor,
+      navigationBarColor: options.navigationBarColor,
+      isDarkIcons: !options.isDark,
+    });
+  } catch {
+    // Fallback cleanly on web or older APK builds
   }
 }
 

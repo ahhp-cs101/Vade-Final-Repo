@@ -118,7 +118,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
             <button
               type="button"
               onClick={() => onChangeMasks([])}
-              className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg text-[11px] font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:underline"
+              className="vade-btn-ghost !min-h-[30px] !px-2.5 !py-1 text-[11px] text-rose-600 dark:text-rose-400"
             >
               <Trash2 className="w-3 h-3" aria-hidden="true" />
               <span>Clear ({masks.length})</span>
@@ -206,7 +206,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
             role="radio"
             aria-checked={cardMode === 'all_in_one'}
             onClick={() => onChangeCardMode('all_in_one')}
-            className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-left transition-colors ${
+            className={`min-h-[42px] px-3.5 py-2 rounded-lg border text-left transition-colors ${
               cardMode === 'all_in_one'
                 ? 'border-[#1E4D45] bg-[#1E4D45]/8 dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:border-2 eink:border-black eink:bg-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-white'
                 : 'border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink:bg-white eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black'
@@ -237,7 +237,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
             role="radio"
             aria-checked={cardMode === 'one_per_mask'}
             onClick={() => onChangeCardMode('one_per_mask')}
-            className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-left transition-colors ${
+            className={`min-h-[42px] px-3.5 py-2 rounded-lg border text-left transition-colors ${
               cardMode === 'one_per_mask'
                 ? 'border-[#1E4D45] bg-[#1E4D45]/8 dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:border-2 eink:border-black eink:bg-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-white'
                 : 'border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink:bg-white eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black'

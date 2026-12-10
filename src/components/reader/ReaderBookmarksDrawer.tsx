@@ -279,7 +279,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                 type="button"
                 aria-label="Close pinned bookmarks"
                 onClick={onClose}
-                className="min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                className="vade-icon-btn shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -319,7 +319,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                     window.setTimeout(() => labelInputRef.current?.focus(), 0);
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${
                   formMode === 'folder'
                     ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black border-transparent'
                     : 'bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white'
@@ -341,7 +341,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setCategoryDraft(cat)}
-                      className={`min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] font-medium border flex items-center justify-center gap-1 transition-colors ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-2 py-1.5 rounded-lg text-[11px] font-medium border flex items-center justify-center gap-1 transition-colors ${
                         selected
                           ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black border-transparent'
                           : 'bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white'
@@ -378,7 +378,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                       setEditingBookmarkId(undefined);
                     }
                   }}
-                  className="flex-1 min-w-0 min-h-[38px] px-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="flex-1 min-w-0 min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 >
                   <option value="">Top level (no parent)</option>
                   {parentSelectOptions
@@ -406,12 +406,12 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                 }
                 aria-label={formMode === 'folder' ? 'Folder name' : 'Bookmark label'}
                 data-testid="bookmark-label-input"
-                className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/35 eink:focus:ring-black eink-dark:focus:ring-white"
+                className="flex-1 min-w-0 min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/35 eink:focus:ring-black eink-dark:focus:ring-white"
               />
               <button
                 type="submit"
                 data-testid="pin-current-page-submit"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink:hover:bg-neutral-800 eink-dark:bg-white eink-dark:hover:bg-neutral-200 text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors shrink-0"
+                className="vade-btn-primary text-xs"
               >
                 {formMode === 'folder' ? (
                   <>
@@ -434,7 +434,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
               <button
                 type="button"
                 onClick={() => setFilterCategory('all')}
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-medium whitespace-nowrap transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
                   filterCategory === 'all'
                     ? 'bg-slate-900 dark:bg-slate-100 eink:bg-black eink-dark:bg-white text-white dark:text-slate-900 eink:text-white eink-dark:text-black'
                     : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'
@@ -450,7 +450,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                     key={cat}
                     type="button"
                     onClick={() => setFilterCategory(cat)}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-medium whitespace-nowrap transition-colors ${
+                    className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
                       filterCategory === cat
                         ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
                         : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'
@@ -503,7 +503,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                         aria-label={row.isExpanded ? `Collapse ${bm.label}` : `Expand ${bm.label}`}
                         aria-expanded={row.isExpanded}
                         onClick={() => toggleExpand(bm.id)}
-                        className="min-h-[44px] min-w-[36px] shrink-0 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630]"
+                        className="vade-icon-btn shrink-0"
                       >
                         {row.isExpanded ? (
                           <ChevronDown className="w-4 h-4" aria-hidden="true" />
@@ -579,7 +579,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                         aria-label={`Pin nested bookmark inside ${bm.label}`}
                         title={`Pin p. ${currentPage} inside ${bm.label}`}
                         onClick={() => handleStartPinUnder(bm)}
-                        className="min-h-[44px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-400 dark:text-slate-400 hover:text-[#1E4D45] dark:hover:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                        className="vade-icon-btn hover:text-[#1E4D45] dark:hover:text-[#7CD0BF]"
                       >
                         <CornerDownRight className="w-3.5 h-3.5" />
                       </button>
@@ -587,7 +587,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                         type="button"
                         aria-label={`Remove ${isFolder ? 'folder' : 'bookmark'} ${bm.label}`}
                         onClick={() => onDeleteBookmark(bm.id)}
-                        className="min-h-[44px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                        className="vade-icon-btn hover:text-rose-600 dark:hover:text-rose-400"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

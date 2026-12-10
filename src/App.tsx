@@ -593,7 +593,7 @@ export default function App() {
   return (
     <div
       data-display-theme={workspace.displayTheme}
-      className="min-h-screen flex flex-col touch-manipulation bg-[#F7F8FA] text-[#14191F] dark:bg-[#0B0E11] dark:text-[#E8EDF2] eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white"
+      className="vade-md3-shell min-h-screen flex flex-col touch-manipulation bg-[#F7F8FA] text-[#14191F] dark:bg-[#0B0E11] dark:text-[#E8EDF2] eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white"
     >
       {/* Keyboard Accessibility Skip Link */}
       <a
@@ -685,6 +685,10 @@ export default function App() {
             <FirstRunSetupView
               displayTheme={workspace.displayTheme}
               onChangeDisplayTheme={workspace.handleChangeDisplayTheme}
+              md3ColorPreset={workspace.md3ColorPreset}
+              onChangeMd3ColorPreset={workspace.handleChangeMd3ColorPreset}
+              nativeDynamicPalette={workspace.nativeDynamicPalette}
+              isMobileOrTablet={workspace.isMobileOrTablet}
               books={workspace.books}
               annotations={workspace.allAnnotations}
               cards={workspace.cards}
@@ -714,21 +718,21 @@ export default function App() {
           <header
             className={`${
               activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:block ' : ''
-            }sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md rounded-b-2xl border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white overflow-hidden`}
+            }vade-md3-topbar sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`}
           >
-            <div className="mx-auto min-h-[56px] md:min-h-[60px] py-1.5 max-w-6xl px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-6">
+            <div className="mx-auto min-h-[54px] md:min-h-[58px] py-1.5 max-w-6xl px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-6">
               {/* Brand */}
               <button
                 type="button"
                 onClick={() => setActiveTab('today')}
-                className="flex items-center gap-2.5 min-h-[44px] text-left min-w-0 group rounded-xl px-1 -ml-1"
+                className="relative flex items-center gap-2.5 min-h-[38px] text-left min-w-0 group rounded-lg px-1.5 -ml-1.5 hover:bg-slate-100/70 dark:hover:bg-white/[0.04] transition-colors before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 md:before:hidden"
               >
                 <img
                   src={getAppIconSrc(workspace.displayTheme)}
                   alt=""
                   aria-hidden="true"
                   data-testid="app-brand-icon"
-                  className="w-8 h-8 md:w-9 md:h-9 rounded-xl shrink-0 object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15 eink:ring-0 eink:border-[1.5px] eink:border-black eink-dark:ring-0 eink-dark:border-[1.5px] eink-dark:border-white eink-monochrome-media"
+                  className="w-8 h-8 md:w-9 md:h-9 rounded-lg shrink-0 object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15 eink:ring-0 eink:border-[1.5px] eink:border-black eink-dark:ring-0 eink-dark:border-[1.5px] eink-dark:border-white eink-monochrome-media"
                 />
                 <span className="font-display text-lg md:text-xl font-semibold tracking-tight text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white leading-none">
                   Vade
@@ -738,7 +742,7 @@ export default function App() {
               {/* Desktop Navigation */}
               <nav
                 aria-label="Primary navigation"
-                className="hidden md:flex items-center gap-2 text-sm font-medium"
+                className="hidden md:flex items-center gap-1.5 text-sm font-medium"
               >
                 {(
                   [
@@ -755,10 +759,10 @@ export default function App() {
                       type="button"
                       onClick={() => setActiveTab(item.id)}
                       aria-current={active ? 'page' : undefined}
-                      className={`min-h-[40px] px-4 py-2 rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
+                      className={`min-h-[36px] px-4 py-1.5 rounded-lg border transition-colors whitespace-nowrap shrink-0 text-[13px] ${
                         active
-                          ? 'border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-white eink:text-white eink-dark:text-black font-semibold'
-                          : 'border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-[#192029] hover:text-slate-900 dark:hover:text-slate-100'
+                          ? 'vade-md3-tab-active border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.09] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#86DAC9] eink:text-white eink-dark:text-black font-semibold'
+                          : 'border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-slate-100'
                       }`}
                     >
                       {item.label}
@@ -774,7 +778,7 @@ export default function App() {
                   onClick={() => setShowGlobalSearch(true)}
                   aria-label="Global search"
                   title="Search textbooks, highlights & flashcards (Ctrl+K)"
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:px-4 sm:py-2 rounded-xl border border-slate-200 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
+                  className="vade-btn-secondary w-9 sm:w-auto px-0 sm:px-3.5 text-xs"
                 >
                   <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Search</span>
@@ -785,7 +789,7 @@ export default function App() {
                   onClick={() => setShowPreferencesDrawer(true)}
                   aria-label="Display and settings"
                   title="Display themes, ergonomics & backups"
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:px-4 sm:py-2 rounded-xl border border-slate-200 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
+                  className="vade-btn-secondary w-9 sm:w-auto px-0 sm:px-3.5 text-xs"
                 >
                   <SlidersHorizontal
                     className="w-4 h-4 shrink-0 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
@@ -957,56 +961,68 @@ export default function App() {
           {!workspace.activeReaderBook && !(activeTab === 'notebook' && isMobileNoteFocused) && (
             <nav
               aria-label="Mobile navigation"
-              className="md:hidden fixed bottom-0 left-0 right-0 z-30 rounded-t-2xl bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border-t border-x border-slate-200 dark:border-[#1E252D] eink:border-t-[1.5px] eink:border-x-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-x-[1.5px] eink-dark:border-white pb-safe overflow-hidden"
+              className="vade-md3-bottomnav md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border-t border-slate-200/90 dark:border-[#1E252D] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white pb-safe overflow-hidden"
             >
-              <div className="grid grid-cols-4 gap-1 px-1.5 py-1 h-[60px]">
+              <div className="grid grid-cols-4 gap-1 px-2 py-1.5 h-[56px]">
                 <button
                   type="button"
+                  aria-current={activeTab === 'today' ? 'page' : undefined}
                   onClick={() => setActiveTab('today')}
-                  className={`min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'today'
-                      ? 'bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#66BFAF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
+                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  <Compass className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-full px-1">Explore</span>
+                  <span className="vade-nav-pill">
+                    <Compass className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  </span>
+                  <span className="truncate max-w-full px-1 leading-none">Explore</span>
                 </button>
                 <button
                   type="button"
+                  aria-current={activeTab === 'library' ? 'page' : undefined}
                   onClick={() => setActiveTab('library')}
-                  className={`min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'library'
-                      ? 'bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#66BFAF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
+                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  <BookMarked className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-full px-1">Library</span>
+                  <span className="vade-nav-pill">
+                    <BookMarked className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  </span>
+                  <span className="truncate max-w-full px-1 leading-none">Library</span>
                 </button>
                 <button
                   type="button"
+                  aria-current={activeTab === 'notebook' ? 'page' : undefined}
                   onClick={() => setActiveTab('notebook')}
-                  className={`min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'notebook'
-                      ? 'bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#66BFAF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
+                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  <BookText className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-full px-1">Notebook</span>
+                  <span className="vade-nav-pill">
+                    <BookText className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  </span>
+                  <span className="truncate max-w-full px-1 leading-none">Notebook</span>
                 </button>
                 <button
                   type="button"
+                  aria-current={activeTab === 'review' ? 'page' : undefined}
                   onClick={() => setActiveTab('review')}
-                  className={`min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'review'
-                      ? 'bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#66BFAF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
+                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  <Layers className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-full px-1">
+                  <span className="vade-nav-pill">
+                    <Layers className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  </span>
+                  <span className="truncate max-w-full px-1 leading-none">
                     Review ({workspace.dueCards.length})
                   </span>
                 </button>
@@ -1292,6 +1308,10 @@ export default function App() {
             onClose={handleClosePreferences}
             displayTheme={workspace.displayTheme}
             onChangeDisplayTheme={workspace.handleChangeDisplayTheme}
+            md3ColorPreset={workspace.md3ColorPreset}
+            onChangeMd3ColorPreset={workspace.handleChangeMd3ColorPreset}
+            nativeDynamicPalette={workspace.nativeDynamicPalette}
+            isMobileOrTablet={workspace.isMobileOrTablet}
             uiTextScale={workspace.uiTextScale}
             onChangeUiTextScale={workspace.handleChangeUiTextScale}
             readerHandedness={workspace.readerHandedness}
@@ -1355,7 +1375,7 @@ export default function App() {
                 data-testid="global-speech-toggle-btn"
                 aria-label={globalSpeech.status === 'paused' ? 'Resume speech' : 'Pause speech'}
                 onClick={globalSpeech.togglePause}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                className="vade-icon-btn text-[#1E4D45] dark:text-[#66BFAF]"
               >
                 {globalSpeech.status === 'paused' ? (
                   <Play className="w-4 h-4" aria-hidden="true" />
@@ -1369,7 +1389,7 @@ export default function App() {
                   data-testid="global-speech-next-btn"
                   aria-label="Skip to next sentence"
                   onClick={globalSpeech.skipNext}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                  className="vade-icon-btn"
                 >
                   <SkipForward className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -1379,7 +1399,7 @@ export default function App() {
                 data-testid="global-speech-stop-btn"
                 aria-label="Stop read aloud"
                 onClick={globalSpeech.stop}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 eink:text-black eink-dark:text-white"
+                className="vade-icon-btn text-slate-400"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1398,7 +1418,7 @@ export default function App() {
             aria-live="polite"
             className={`${
               activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:flex' : 'flex'
-            } fixed bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4 right-3 left-3 md:left-auto md:max-w-sm z-40 px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2.5`}
+            } fixed bottom-[calc(64px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4 right-3 left-3 md:left-auto md:max-w-sm z-40 px-3.5 py-2.5 rounded-xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2.5`}
           >
             <div className="min-w-0 flex items-center gap-2">
               {!indexing.autoIndexPaused && (
@@ -1423,7 +1443,7 @@ export default function App() {
                 type="button"
                 aria-label={indexing.autoIndexPaused ? 'Resume auto-indexing' : 'Pause auto-indexing'}
                 onClick={indexing.togglePauseAutoIndexing}
-                className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                className="vade-icon-btn"
               >
                 {indexing.autoIndexPaused ? (
                   <Play className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1435,7 +1455,7 @@ export default function App() {
                 type="button"
                 aria-label="Dismiss background indexing indicator"
                 onClick={indexing.dismissAutoIndexBanner}
-                className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 eink:text-black eink-dark:text-white"
+                className="vade-icon-btn text-slate-400"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>

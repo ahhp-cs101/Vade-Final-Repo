@@ -2,6 +2,8 @@ export type ActiveTab = 'today' | 'library' | 'notebook' | 'review';
 
 export type DisplayTheme = 'light' | 'dark' | 'eink' | 'eink-dark';
 
+export type Md3ColorPreset = 'system' | 'teal' | 'indigo' | 'amber' | 'sage' | 'rose';
+
 export type ReaderPaperMode = 'paper' | 'night' | 'eink' | 'eink-dark';
 
 export type ReaderScrollMode = 'horizontal' | 'vertical';

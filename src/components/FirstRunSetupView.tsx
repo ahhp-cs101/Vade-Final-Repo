@@ -25,12 +25,15 @@ import type {
   AutoBackupFrequency,
   AutoBackupSettings,
   DisplayTheme,
+  Md3ColorPreset,
   PdfAnnotation,
   StudyCard,
   TextbookMeta,
 } from '../types/vade';
 import type { RelinkCandidateFile } from '../lib/batchRelink';
-import { getAppIconSrc } from '../lib/displayTheme';
+import { getAppIconSrc, isAnyEinkTheme } from '../lib/displayTheme';
+import { getMd3PresetPreviewSwatch, MD3_COLOR_PRESETS } from '../lib/md3Theme';
+import type { NativeDynamicThemePalette } from '../lib/nativeSafBridge';
 import {
   getNotificationPermissionStatus,
   requestStudyNotificationPermission,
@@ -61,6 +64,10 @@ import type {
 interface FirstRunSetupViewProps {
   displayTheme: DisplayTheme;
   onChangeDisplayTheme: (theme: DisplayTheme) => void;
+  md3ColorPreset?: Md3ColorPreset;
+  onChangeMd3ColorPreset?: (preset: Md3ColorPreset) => void;
+  nativeDynamicPalette?: NativeDynamicThemePalette | null;
+  isMobileOrTablet?: boolean;
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
   cards: StudyCard[];
@@ -123,6 +130,10 @@ const FREQUENCY_OPTIONS: { id: AutoBackupFrequency; label: string }[] = [
 export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
   displayTheme,
   onChangeDisplayTheme,
+  md3ColorPreset = 'system',
+  onChangeMd3ColorPreset,
+  nativeDynamicPalette = null,
+  isMobileOrTablet = false,
   books,
   annotations,
   cards,
@@ -617,7 +628,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
           <div
             role="radiogroup"
             aria-label="Display theme"
-            className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shrink-0"
+            className="vade-segmented-track grid grid-cols-4 gap-1 shrink-0"
           >
             {THEME_OPTIONS.map(({ id, label, Icon }) => {
               const active = displayTheme === id;
@@ -631,7 +642,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   title={label}
                   data-testid={`setup-theme-${id}`}
                   onClick={() => onChangeDisplayTheme(id)}
-                  className={`min-h-[40px] px-3 py-2 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-2.5 sm:px-3.5 py-1 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
                       : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
@@ -644,6 +655,57 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             })}
           </div>
         </div>
+
+        {isMobileOrTablet && !isAnyEinkTheme(displayTheme) && onChangeMd3ColorPreset && (
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 pb-3 flex items-center gap-2 overflow-x-auto vade-no-scrollbar">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+              Material 3 Palette:
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Material Design 3 color theme"
+              className="flex items-center gap-1.5"
+            >
+              {MD3_COLOR_PRESETS.map((preset) => {
+                const active = md3ColorPreset === preset.id;
+                const swatch = getMd3PresetPreviewSwatch(
+                  preset.id,
+                  displayTheme === 'dark',
+                  nativeDynamicPalette
+                );
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onChangeMd3ColorPreset(preset.id)}
+                    style={
+                      active
+                        ? {
+                            borderColor: swatch.primary,
+                            backgroundColor: `${swatch.container}66`,
+                          }
+                        : undefined
+                    }
+                    className={`min-h-[32px] px-2.5 py-1 rounded-full border text-[11px] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                      active
+                        ? 'font-semibold text-slate-900 dark:text-white'
+                        : 'border-slate-200 dark:border-[#26303B] text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-3 h-3 rounded-full shrink-0"
+                      style={{ backgroundColor: swatch.primary }}
+                    />
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
@@ -721,11 +783,11 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     disabled={isBusy || storageInfo.persisted}
                     data-testid="setup-grant-storage-btn"
                     onClick={() => void handleGrantStorage()}
-                    className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    className={
                       storageInfo.persisted
-                        ? 'border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black'
-                        : 'bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black disabled:opacity-50'
-                    }`}
+                        ? 'vade-btn-secondary text-xs font-semibold border-[#1E4D45]/30 dark:border-[#4DA897]/40 text-[#1E4D45] dark:text-[#7CD0BF] bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12'
+                        : 'vade-btn-primary text-xs'
+                    }
                   >
                     {storageInfo.persisted ? 'Granted' : 'Grant Storage'}
                   </button>
@@ -757,11 +819,11 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       disabled={isBusy || notificationStatus === 'granted'}
                       data-testid="setup-grant-notifications-btn"
                       onClick={() => void handleGrantNotifications()}
-                      className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                      className={
                         notificationStatus === 'granted'
-                          ? 'border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black'
-                          : 'border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] disabled:opacity-50'
-                      }`}
+                          ? 'vade-btn-secondary text-xs font-semibold border-[#1E4D45]/30 dark:border-[#4DA897]/40 text-[#1E4D45] dark:text-[#7CD0BF] bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12'
+                          : 'vade-btn-secondary text-xs font-semibold'
+                      }
                     >
                       {notificationStatus === 'granted'
                         ? 'Enabled'
@@ -799,7 +861,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   disabled={isBusy}
                   data-testid="setup-grant-folder-btn"
                   onClick={() => void handleScanTextbookFolder()}
-                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+                  className="vade-btn-primary text-xs"
                 >
                   <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
@@ -812,7 +874,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   disabled={isBusy}
                   data-testid="setup-import-individual-btn"
                   onClick={() => void handlePickIndividualPdfs()}
-                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors disabled:opacity-50 whitespace-nowrap"
+                  className="vade-btn-secondary text-xs font-semibold"
                 >
                   <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Import PDF Files</span>
@@ -869,7 +931,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                               role="checkbox"
                               aria-checked={checked}
                               onClick={() => handleToggleCandidate(cand.id)}
-                              className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border text-left flex items-center justify-between gap-2.5 text-xs transition-colors ${
+                              className={`w-full min-h-[40px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2.5 text-xs transition-colors ${
                                 checked
                                   ? 'border-[#1E4D45]/45 dark:border-[#4DA897]/50 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[#1E4D45]/[0.07] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-medium'
                                   : 'border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -899,7 +961,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                         disabled={isBusy || selectedCandidateIds.size === 0}
                         data-testid="setup-import-selected-folder-btn"
                         onClick={() => void handleImportSelectedFromFolder()}
-                        className="w-full min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-45"
+                        className="vade-btn-primary w-full !min-h-[38px] text-xs"
                       >
                         Import {selectedCandidateIds.size} Selected PDF
                         {selectedCandidateIds.size === 1 ? '' : 's'}
@@ -933,7 +995,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   disabled={isBusy}
                   data-testid="setup-restore-backup-btn"
                   onClick={() => void handlePickBackupFile()}
-                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors disabled:opacity-50 whitespace-nowrap"
+                  className="vade-btn-secondary !min-h-[38px] text-xs font-semibold"
                 >
                   <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Restore Backup</span>
@@ -944,7 +1006,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   disabled={isBusy}
                   data-testid="setup-restore-index-btn"
                   onClick={() => void handlePickIndexFile()}
-                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors disabled:opacity-50 whitespace-nowrap"
+                  className="vade-btn-secondary !min-h-[38px] text-xs font-semibold"
                 >
                   <SearchCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Restore Index (.gz)</span>
@@ -968,7 +1030,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   </div>
 
                   {books.length > 0 && (
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="vade-segmented-track grid grid-cols-2 gap-1">
                       {(
                         [
                           { id: 'merge', label: 'Merge with library' },
@@ -979,10 +1041,10 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setRestoreMode(opt.id)}
-                          className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                          className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs transition-colors ${
                             restoreMode === opt.id
-                              ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                              : 'border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
+                              ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-semibold shadow-xs'
+                              : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white font-medium'
                           }`}
                         >
                           {opt.label}
@@ -996,7 +1058,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => setPendingBackupPayload(null)}
-                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                      className="vade-btn-ghost text-xs"
                     >
                       Cancel
                     </button>
@@ -1005,7 +1067,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       disabled={isBusy}
                       data-testid="setup-confirm-restore-backup-btn"
                       onClick={() => void handleConfirmRestoreBackup()}
-                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                      className="vade-btn-primary text-xs"
                     >
                       Confirm Restore
                     </button>
@@ -1025,7 +1087,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="vade-segmented-track grid grid-cols-2 gap-1">
                     {(
                       [
                         { id: 'merge', label: 'Fill missing pages' },
@@ -1036,10 +1098,10 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                         key={opt.id}
                         type="button"
                         onClick={() => setIndexRestoreMode(opt.id)}
-                        className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                        className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs transition-colors ${
                           indexRestoreMode === opt.id
-                            ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                            : 'border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
+                            ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-semibold shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white font-medium'
                         }`}
                       >
                         {opt.label}
@@ -1052,7 +1114,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => setPendingIndexPayload(null)}
-                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                      className="vade-btn-ghost text-xs"
                     >
                       Cancel
                     </button>
@@ -1061,7 +1123,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       disabled={isBusy}
                       data-testid="setup-confirm-restore-index-btn"
                       onClick={() => void handleConfirmRestoreIndex()}
-                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                      className="vade-btn-primary text-xs"
                     >
                       Restore Index
                     </button>
@@ -1090,7 +1152,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     disabled={isBusy}
                     data-testid="setup-relink-restored-btn"
                     onClick={() => void handleAutoRelinkFromSetup()}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold shrink-0 whitespace-nowrap disabled:opacity-50"
+                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center justify-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold shrink-0 whitespace-nowrap disabled:opacity-50"
                   >
                     <FolderSearch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Auto-Relink PDFs</span>
@@ -1140,7 +1202,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                 Choose where Vade saves automatic `.json` backups of your highlights, study logs, and FSRS flashcards.
               </p>
 
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white">
+              <div className="vade-segmented-track grid grid-cols-3 gap-1">
                 {FREQUENCY_OPTIONS.map((opt) => {
                   const active = autoBackupSettings.frequency === opt.id;
                   return (
@@ -1153,9 +1215,9 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                           frequency: opt.id,
                         })
                       }
-                      className={`min-h-[42px] px-3 py-2 rounded-xl text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                          ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black font-semibold shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -1177,7 +1239,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                 disabled={isBusy}
                 data-testid="setup-pick-backup-folder-btn"
                 onClick={() => void handleLinkBackupFolder()}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors disabled:opacity-50"
+                className="vade-btn-secondary w-full !min-h-[38px] text-xs font-semibold"
               >
                 {autoBackupSettings.folderName
                   ? 'Change Auto-Backup Folder'
@@ -1246,7 +1308,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   onClick={() =>
                     onCompleteSetup(books.length > 0 ? 'today' : 'library')
                   }
-                  className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-sm font-semibold transition-colors disabled:opacity-50"
+                  className="vade-btn-primary w-full !min-h-[40px] text-sm"
                 >
                   <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
@@ -1263,7 +1325,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     disabled={isBusy}
                     data-testid="setup-skip-btn"
                     onClick={() => onCompleteSetup('today')}
-                    className="w-full min-h-[42px] px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] transition-colors"
+                    className="vade-btn-ghost w-full !min-h-[36px] text-xs"
                   >
                     Skip setup for now
                   </button>

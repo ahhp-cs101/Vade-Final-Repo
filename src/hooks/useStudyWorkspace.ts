@@ -3,6 +3,7 @@ import type {
   AutoBackupSettings,
   ConfidenceLevel,
   DisplayTheme,
+  Md3ColorPreset,
   PdfAnnotation,
   ReadingSessionLog,
   ReviewRating,
@@ -19,6 +20,13 @@ import {
   parseSavedDisplayTheme,
   THEME_STORAGE_KEY,
 } from '../lib/displayTheme';
+import {
+  applyMd3ThemeToDocument,
+  isMobileOrTabletViewport,
+  loadMd3ColorPreset,
+  resolveActiveMd3Tokens,
+  saveMd3ColorPreset,
+} from '../lib/md3Theme';
 import {
   findTopicForPage,
   markAllTopicsUnreadInBook,
@@ -101,9 +109,12 @@ import {
 } from '../lib/firstRunSetup';
 import {
   checkNativeSafUriAccessible,
+  getNativeDynamicThemePalette,
   isNativeAndroid,
+  syncNativeMd3SystemBars,
   syncNativeStudyWidget,
   syncNativeSystemBarsStyle,
+  type NativeDynamicThemePalette,
 } from '../lib/nativeSafBridge';
 import type { CrossBookReturnEntry } from '../components/PdfReaderView';
 import { sharedPdfDocumentPool, type OpenReaderTab } from '../lib/pdfDocumentPool';
@@ -207,6 +218,14 @@ export function useStudyWorkspace() {
       return 'light';
     }
   });
+  const [md3ColorPreset, setMd3ColorPreset] = useState<Md3ColorPreset>(() =>
+    loadMd3ColorPreset()
+  );
+  const [nativeDynamicPalette, setNativeDynamicPalette] =
+    useState<NativeDynamicThemePalette | null>(null);
+  const [isMobileOrTablet, setIsMobileOrTablet] = useState<boolean>(() =>
+    isMobileOrTabletViewport()
+  );
 
   const booksRef = useRef<TextbookMeta[]>(books);
   booksRef.current = books;
@@ -232,13 +251,64 @@ export function useStudyWorkspace() {
   openReaderTabsRef.current = openReaderTabs;
 
   useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileOrTablet(isMobileOrTabletViewport());
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    const mq = window.matchMedia?.('(pointer: coarse)');
+    mq?.addEventListener?.('change', syncViewport);
+
+    let cancelled = false;
+    const refreshNativePalette = async () => {
+      if (!isNativeAndroid()) return;
+      const palette = await getNativeDynamicThemePalette();
+      if (!cancelled) {
+        setNativeDynamicPalette(palette);
+      }
+    };
+    void refreshNativePalette();
+
+    const win = window as Window & { __vadeDynamicThemeChanged?: () => void };
+    win.__vadeDynamicThemeChanged = () => {
+      void refreshNativePalette();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshNativePalette();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', syncViewport);
+      mq?.removeEventListener?.('change', syncViewport);
+      document.removeEventListener('visibilitychange', onVisibility);
+      delete win.__vadeDynamicThemeChanged;
+    };
+  }, []);
+
+  useEffect(() => {
     const classes = getThemeHtmlClasses(displayTheme);
     document.documentElement.classList.toggle('dark', classes.dark);
     document.documentElement.classList.toggle('eink', classes.eink);
     document.documentElement.classList.toggle('eink-dark', classes.einkDark);
+
+    const resolvedMd3 = resolveActiveMd3Tokens({
+      displayTheme,
+      preset: md3ColorPreset,
+      nativeDynamicPalette,
+      isMobileOrTablet,
+    });
+    applyMd3ThemeToDocument(resolvedMd3);
+
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', getThemeMetaColor(displayTheme));
+      metaTheme.setAttribute(
+        'content',
+        getThemeMetaColor(displayTheme, resolvedMd3?.tokens.surfaceContainer)
+      );
     }
     const dynamicFavicon = document.getElementById('vade-dynamic-favicon');
     if (dynamicFavicon) {
@@ -249,8 +319,26 @@ export function useStudyWorkspace() {
     } catch {
       // Ignore private browsing quota errors
     }
-    void syncNativeSystemBarsStyle(displayTheme === 'dark' || displayTheme === 'eink-dark');
-  }, [displayTheme]);
+
+    const isDarkBars = displayTheme === 'dark' || displayTheme === 'eink-dark';
+    void syncNativeSystemBarsStyle(isDarkBars);
+    if (isNativeAndroid()) {
+      if (resolvedMd3) {
+        void syncNativeMd3SystemBars({
+          statusBarColor: resolvedMd3.tokens.surfaceContainer,
+          navigationBarColor: resolvedMd3.tokens.surfaceContainer,
+          isDark: resolvedMd3.isDark,
+        });
+      } else {
+        const fallbackBar = getThemeMetaColor(displayTheme);
+        void syncNativeMd3SystemBars({
+          statusBarColor: fallbackBar,
+          navigationBarColor: fallbackBar,
+          isDark: isDarkBars,
+        });
+      }
+    }
+  }, [displayTheme, md3ColorPreset, nativeDynamicPalette, isMobileOrTablet]);
 
   useEffect(() => {
     applyUiTextScaleToDocument(uiTextScale);
@@ -259,6 +347,11 @@ export function useStudyWorkspace() {
 
   const handleChangeDisplayTheme = useCallback((next: DisplayTheme) => {
     setDisplayTheme(next);
+  }, []);
+
+  const handleChangeMd3ColorPreset = useCallback((next: Md3ColorPreset) => {
+    setMd3ColorPreset(next);
+    saveMd3ColorPreset(next);
   }, []);
 
   const handleChangeUiTextScale = useCallback((next: UiTextScale) => {
@@ -1614,6 +1707,11 @@ export function useStudyWorkspace() {
     // Display & Ergonomics
     displayTheme,
     handleChangeDisplayTheme,
+    md3ColorPreset,
+    nativeDynamicPalette,
+    hasNativeDynamicColors: Boolean(nativeDynamicPalette?.supported),
+    isMobileOrTablet,
+    handleChangeMd3ColorPreset,
     uiTextScale,
     handleChangeUiTextScale,
     readerHandedness,

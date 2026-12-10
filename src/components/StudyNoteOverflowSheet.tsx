@@ -132,7 +132,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close note options"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+            className="vade-icon-btn"
           >
             <X className="w-4 h-4" />
           </button>
@@ -352,7 +352,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#1D252F]"
+                    className="vade-btn-ghost"
                   >
                     Keep
                   </button>
@@ -363,7 +363,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                       onDeleteNote();
                       onClose();
                     }}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold"
+                    className="relative min-h-[36px] px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold whitespace-nowrap touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
                   >
                     Delete
                   </button>

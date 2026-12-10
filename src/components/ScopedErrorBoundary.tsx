@@ -91,7 +91,7 @@ export class ScopedErrorBoundary extends React.Component<
           <button
             type="button"
             onClick={this.handleRetry}
-            className="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="vade-btn-primary flex-1 text-xs"
           >
             <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Try Again</span>
@@ -101,7 +101,7 @@ export class ScopedErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={onExit}
-              className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="vade-btn-secondary flex-1 text-xs"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{exitLabel}</span>

@@ -16,6 +16,12 @@ import {
   formatZoomPercent,
 } from '../../lib/pdfZoom';
 import {
+  computeSmartDoubleTapZoom,
+  DOUBLE_TAP_MAX_SLOP_PX,
+  DOUBLE_TAP_WINDOW_MS,
+  evaluateReaderTapZone,
+} from '../../lib/pdfSwipe';
+import {
   buildTopicBreakIndex,
   computeVerticalZoomScrollTargetWithBreaks,
   countTopicBreaksAtOrBefore,
@@ -280,8 +286,6 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       clientY: number;
     } | null>(null);
     const activeSwipePointerRef = useRef<number | null>(null);
-    const suppressNextDoubleClickUntilRef = useRef<number>(0);
-    const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
     const nativeAndroid = useMemo(() => isNativeAndroid(), []);
 
     const isEinkLight = paperMode === 'eink';
@@ -854,57 +858,11 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       }
     };
 
-    const trySnapWordAtClientPoint = (clientX: number, clientY: number): boolean => {
-      const activeVp = displayViewport ?? viewportRef.current;
-      if (tool !== 'read' || !activeVp || !tileRef.current) return false;
-      cancelPendingLongPress();
-      const rect = tileRef.current.getBoundingClientRect();
-      const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
-      const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
-      const pdfX = relX / activeVp.scale;
-      const pdfY = activeVp.pdfHeight - relY / activeVp.scale;
-      const snapped = selectionOverlayRef.current?.selectWordAtPdfPoint(pdfX, pdfY, 22) ?? false;
-      if (snapped) {
-        onSuppressContainerTap(480);
-      }
-      return snapped;
-    };
-
-    const handleTileDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('button, a, [data-selection-handle]')) return;
-      if (Date.now() < suppressNextDoubleClickUntilRef.current) {
-        e.stopPropagation();
-        return;
-      }
-      lastTapRef.current = null;
-      if (trySnapWordAtClientPoint(e.clientX, e.clientY)) {
-        e.stopPropagation();
-      }
-    };
-
     const handleTileClick = (e: React.MouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, [data-selection-handle]')) {
         e.stopPropagation();
         return;
-      }
-      const now = Date.now();
-      const prevTap = lastTapRef.current;
-      const isDoubleTap =
-        prevTap !== null &&
-        now - prevTap.time <= 320 &&
-        Math.hypot(e.clientX - prevTap.x, e.clientY - prevTap.y) <= 44;
-
-      if (isDoubleTap) {
-        lastTapRef.current = null;
-        suppressNextDoubleClickUntilRef.current = now + 450;
-        if (trySnapWordAtClientPoint(e.clientX, e.clientY)) {
-          e.stopPropagation();
-          return;
-        }
-      } else {
-        lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
       }
 
       if (selectionOverlayRef.current?.isActive()) {
@@ -1098,7 +1056,6 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
         onPointerMove={handleTilePointerMove}
         onPointerUp={handleTilePointerEnd}
         onPointerCancel={handleTilePointerEnd}
-        onDoubleClick={handleTileDoubleClick}
         onClick={handleTileClick}
         onContextMenu={(e) => {
           if (nativeAndroid || selectionOverlayRef.current?.isActive()) {
@@ -1257,6 +1214,10 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
   const isPinchingRef = useRef(false);
   const isFastScrollingRef = useRef(false);
   const suppressTapUntilRef = useRef(0);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const pendingTapTimerRef = useRef<number | null>(null);
+  const smartZoomBadgeTimerRef = useRef<number | null>(null);
+  const smartZoomBadgeUntilRef = useRef(0);
   const ignoreChromeScrollUntilRef = useRef(0);
   const ignoreFastScrollUntilRef = useRef(0);
   const scrollRafRef = useRef<number | null>(null);
@@ -1320,9 +1281,20 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     tileLeftInViewport: number | null;
   } | null>(null);
 
-  const suppressContainerTap = useCallback((ms = 420) => {
-    suppressTapUntilRef.current = Math.max(suppressTapUntilRef.current, Date.now() + ms);
+  const cancelPendingSingleTap = useCallback(() => {
+    if (pendingTapTimerRef.current !== null) {
+      window.clearTimeout(pendingTapTimerRef.current);
+      pendingTapTimerRef.current = null;
+    }
   }, []);
+
+  const suppressContainerTap = useCallback(
+    (ms = 420) => {
+      suppressTapUntilRef.current = Math.max(suppressTapUntilRef.current, Date.now() + ms);
+      cancelPendingSingleTap();
+    },
+    [cancelPendingSingleTap]
+  );
 
   const handleTileDraggingChange = useCallback(
     (dragging: boolean) => {
@@ -1411,7 +1383,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       cluster.style.transformOrigin = '';
       cluster.style.willChange = '';
     }
-    if (pinchBadgeRef.current) {
+    if (pinchBadgeRef.current && Date.now() >= smartZoomBadgeUntilRef.current) {
       pinchBadgeRef.current.style.opacity = '0';
     }
 
@@ -1787,6 +1759,8 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     return () => {
       if (scrollRafRef.current !== null) window.cancelAnimationFrame(scrollRafRef.current);
       if (scrollSettleTimerRef.current !== null) window.clearTimeout(scrollSettleTimerRef.current);
+      if (pendingTapTimerRef.current !== null) window.clearTimeout(pendingTapTimerRef.current);
+      if (smartZoomBadgeTimerRef.current !== null) window.clearTimeout(smartZoomBadgeTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1794,6 +1768,8 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
   // O(1) passive rAF-throttled scroll tracker (zero React state churn during steady scroll!)
   const handleScroll = useCallback(() => {
     if (isPinchingRef.current) return;
+    cancelPendingSingleTap();
+    lastTapRef.current = null;
     if (Date.now() >= ignoreFastScrollUntilRef.current) {
       isFastScrollingRef.current = true;
       if (scrollSettleTimerRef.current !== null) {
@@ -1849,7 +1825,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
         onVisiblePageChange(nextPage);
       }
     });
-  }, [totalPages, onVisiblePageChange, onScrollTopChange, onScrollChromeIntent]);
+  }, [totalPages, onVisiblePageChange, onScrollTopChange, onScrollChromeIntent, cancelPendingSingleTap]);
 
   const { startPage, endPage } = useMemo(
     () => computeVerticalWindowRange(windowCenterPage, totalPages, 2),
@@ -1899,18 +1875,106 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       (totalBreaksInBook - breaksAtOrBeforeEnd) * VERTICAL_TOPIC_DIVIDER_HEIGHT_PX
   );
 
+  const findContainerTileLeftNearY = (container: HTMLElement, clientY: number): number | null => {
+    const containerRect = container.getBoundingClientRect();
+    const tiles = container.querySelectorAll<HTMLElement>('[data-vertical-page]');
+    for (const tile of tiles) {
+      const rect = tile.getBoundingClientRect();
+      if (clientY >= rect.top - 24 && clientY <= rect.bottom + 24) {
+        return rect.left - containerRect.left;
+      }
+    }
+    if (tiles.length > 0) {
+      return tiles[0].getBoundingClientRect().left - containerRect.left;
+    }
+    return null;
+  };
+
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.detail > 1) return;
     if (Date.now() < suppressTapUntilRef.current) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest('[data-selection-handle], button, a, input, textarea')) return;
+    if (target?.closest('[data-selection-handle], button, a, input, textarea')) {
+      cancelPendingSingleTap();
+      return;
+    }
+
+    const now = Date.now();
+    const prevTap = lastTapRef.current;
+    const isDoubleTap =
+      tool === 'read' &&
+      prevTap !== null &&
+      now - prevTap.time <= DOUBLE_TAP_WINDOW_MS &&
+      Math.hypot(e.clientX - prevTap.x, e.clientY - prevTap.y) <= DOUBLE_TAP_MAX_SLOP_PX;
+
+    if (isDoubleTap) {
+      cancelPendingSingleTap();
+      lastTapRef.current = null;
+      if (activeSelectionPage !== null) {
+        onSelectionCommit?.(null);
+      }
+      const container = containerRef.current;
+      if (container) {
+        const containerRect = container.getBoundingClientRect();
+        const focalX = e.clientX - containerRect.left;
+        const focalY = e.clientY - containerRect.top;
+        const nextZoom = computeSmartDoubleTapZoom(zoomRef.current);
+        pendingZoomFocalRef.current = {
+          focalX,
+          focalY,
+          tileLeftInViewport: findContainerTileLeftNearY(container, e.clientY),
+        };
+        smartZoomBadgeUntilRef.current = Date.now() + 700;
+        const badge = pinchBadgeRef.current;
+        if (badge) {
+          badge.textContent = formatZoomPercent(nextZoom);
+          badge.style.opacity = '1';
+          if (smartZoomBadgeTimerRef.current !== null) {
+            window.clearTimeout(smartZoomBadgeTimerRef.current);
+          }
+          smartZoomBadgeTimerRef.current = window.setTimeout(() => {
+            smartZoomBadgeTimerRef.current = null;
+            if (pinchBadgeRef.current) {
+              pinchBadgeRef.current.style.opacity = '0';
+            }
+          }, 680);
+        }
+        onPinchZoomCommitRef.current?.(nextZoom);
+      }
+      return;
+    }
+
+    if (e.detail > 1) return;
     if (activeSelectionPage !== null) {
+      cancelPendingSingleTap();
+      lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
       onSelectionCommit?.(null);
       return;
     }
     const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
-    onToggleChrome();
+    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+      cancelPendingSingleTap();
+      lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+      return;
+    }
+
+    lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xFraction = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    const yFraction = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+    const tapAction = evaluateReaderTapZone({
+      xFraction,
+      yFraction,
+      isEinkTapZonesEnabled: false,
+      mode: 'vertical',
+    });
+    if (tapAction !== 'center') return;
+
+    cancelPendingSingleTap();
+    pendingTapTimerRef.current = window.setTimeout(() => {
+      pendingTapTimerRef.current = null;
+      onToggleChrome();
+    }, DOUBLE_TAP_WINDOW_MS);
   };
 
   return (

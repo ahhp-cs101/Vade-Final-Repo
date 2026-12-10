@@ -247,7 +247,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close reading rule composer"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -286,7 +286,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                     setErrorMsg('');
                   }}
                   placeholder="e.g. ROTEM, q.d., SpO2"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[38px] rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
 
@@ -309,7 +309,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                     setErrorMsg('');
                   }}
                   placeholder="e.g. row-tem, once daily"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[38px] rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
             </div>
@@ -319,7 +319,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                 type="button"
                 aria-pressed={matchCase}
                 onClick={() => setMatchCase((v) => !v)}
-                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-[11px] font-medium transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                   matchCase
                     ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
                     : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -332,7 +332,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                 type="button"
                 aria-pressed={wholeWord}
                 onClick={() => setWholeWord((v) => !v)}
-                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-[11px] font-medium transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                   wholeWord
                     ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
                     : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -356,7 +356,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                 type="button"
                 data-testid="reader-rule-hear-btn"
                 onClick={handleTogglePreview}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029]"
+                className="vade-btn-secondary text-xs font-semibold"
               >
                 {isPreviewing ? (
                   <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -369,7 +369,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
               <button
                 type="submit"
                 data-testid="reader-rule-save-btn"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                className="vade-btn-primary text-xs"
               >
                 {pattern.trim() && spoken.trim() ? (
                   <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -392,7 +392,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                     onClose();
                     onOpenBookAbbreviations();
                   }}
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192029] shrink-0 whitespace-nowrap"
+                  className="vade-btn-secondary !min-h-[32px] !px-3 !py-1 text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
                 >
                   Book Abbreviations ({bookAbbreviationCount})
                 </button>
@@ -436,7 +436,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                       type="button"
                       aria-label={`Remove reading rule for ${rule.pattern}`}
                       onClick={() => onDeleteRule(rule.id)}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white shrink-0"
+                      className="vade-icon-btn hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>

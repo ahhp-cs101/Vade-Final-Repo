@@ -151,7 +151,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
             }}
             placeholder={`Filter ${topics.length} sections...`}
             aria-label="Filter table of contents"
-            className="w-full min-h-[44px] pl-8 pr-10 rounded-xl border border-slate-200/90 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35"
+            className="w-full min-h-[38px] pl-8 pr-9 rounded-lg border border-slate-200/90 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35"
           />
           {filterQuery && (
             <button
@@ -162,7 +162,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                 if (scrollRef.current) scrollRef.current.scrollTop = 0;
                 setScrollTop(0);
               }}
-              className="absolute right-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-600 dark:hover:text-slate-200"
+              className="absolute right-1 vade-icon-btn !w-7 !h-7"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -280,7 +280,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                             e.stopPropagation();
                             toggleBranchExpanded(t.id);
                           }}
-                          className="min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                          className="vade-icon-btn !w-8 !h-8 shrink-0"
                         >
                           {row.isExpanded ? (
                             <ChevronDown className="w-4 h-4" aria-hidden="true" />
@@ -339,7 +339,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                             e.stopPropagation();
                             onMarkTopicUnread(completionTarget);
                           }}
-                          className="min-h-[40px] px-3 py-1.5 shrink-0 flex items-center gap-1 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630]"
+                          className="vade-btn-secondary !min-h-[30px] !px-2.5 !py-1 shrink-0 text-[11px]"
                         >
                           <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Unread</span>
@@ -360,10 +360,10 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                           e.stopPropagation();
                           onToggleTopicComplete(completionTarget);
                         }}
-                        className={`min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center rounded-xl transition-colors ${
+                        className={`vade-icon-btn shrink-0 ${
                           isCompleted
-                            ? 'text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-neutral-100 eink-dark:bg-neutral-900'
-                            : 'text-slate-300 dark:text-slate-600 eink:text-neutral-500 eink-dark:text-neutral-500 hover:text-[#1E4D45] dark:hover:text-[#66BFAF] eink:hover:text-black eink-dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'
+                            ? '!text-[#1E4D45] dark:!text-[#66BFAF] eink:!text-black eink-dark:!text-white bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-neutral-100 eink-dark:bg-neutral-900'
+                            : '!text-slate-300 dark:!text-slate-600 eink:!text-neutral-500 eink-dark:!text-neutral-500 hover:!text-[#1E4D45] dark:hover:!text-[#66BFAF] eink:hover:!text-black eink-dark:hover:!text-white'
                         }`}
                       >
                         {isCompleted ? (

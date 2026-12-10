@@ -203,7 +203,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
             disabled={saving || Boolean(exportStatus)}
             onClick={onClose}
             aria-label="Close textbook metadata modal"
-            className="min-w-[44px] min-h-[44px] -mr-2 -mt-1.5 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+            className="vade-icon-btn -mr-1.5 -mt-1 shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -234,7 +234,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDraft((prev) => ({ ...prev, title: cleanedFilename }))}
-                  className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     draft.title.trim() === cleanedFilename
                       ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                       : 'border-slate-200 dark:border-[#2B3542] bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -246,7 +246,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setDraft((prev) => ({ ...prev, title: rawEmbeddedTitle }))}
-                    className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                    className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                       draft.title.trim() === rawEmbeddedTitle
                         ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                         : 'border-slate-200 dark:border-[#2B3542] bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -277,7 +277,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 value={draft.title}
                 onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
                 placeholder="e.g., Miller's Anesthesia"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
               />
             </div>
 
@@ -296,7 +296,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 value={draft.authorsText}
                 onChange={(e) => setDraft((prev) => ({ ...prev, authorsText: e.target.value }))}
                 placeholder="e.g., Michael A. Gropper, Ronald D. Miller"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
               />
             </div>
 
@@ -314,7 +314,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 value={draft.edition}
                 onChange={(e) => setDraft((prev) => ({ ...prev, edition: e.target.value }))}
                 placeholder="e.g., 10th ed."
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
               />
             </div>
 
@@ -332,7 +332,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 value={draft.publisher}
                 onChange={(e) => setDraft((prev) => ({ ...prev, publisher: e.target.value }))}
                 placeholder="e.g., Elsevier"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
               />
             </div>
 
@@ -357,7 +357,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                   }))
                 }
                 placeholder="e.g., 2025"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
               />
             </div>
 
@@ -375,7 +375,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 value={draft.isbn}
                 onChange={(e) => setDraft((prev) => ({ ...prev, isbn: e.target.value }))}
                 placeholder="e.g., 9780323935920"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm font-mono-num text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50"
               />
             </div>
 
@@ -394,7 +394,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 value={draft.overview}
                 onChange={(e) => setDraft((prev) => ({ ...prev, overview: e.target.value }))}
                 placeholder="Concise study note for this volume…"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50 resize-y"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/50 resize-y"
               />
             </div>
           </div>
@@ -415,7 +415,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                   data-testid="export-fixed-metadata-pdf-btn"
                   disabled={saving || Boolean(exportStatus)}
                   onClick={() => void handleExportPdf()}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 dark:border-[#2F3A47] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                  className="vade-btn-secondary text-xs font-semibold"
                 >
                   <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{exportStatus ?? 'Export Fixed PDF'}</span>
@@ -456,7 +456,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
                 type="button"
                 disabled={saving || Boolean(exportStatus)}
                 onClick={onSkipRemaining}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:underline"
+                className="vade-btn-ghost text-xs"
               >
                 Keep defaults for remaining
               </button>
@@ -467,7 +467,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
               type="button"
               disabled={saving || Boolean(exportStatus)}
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A3440] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
+              className="vade-btn-secondary text-xs"
             >
               {mode === 'import' ? 'Skip' : 'Cancel'}
             </button>
@@ -475,7 +475,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
               type="submit"
               data-testid="book-metadata-save-btn"
               disabled={saving || Boolean(exportStatus)}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-50"
+              className="vade-btn-primary text-xs"
             >
               {saving ? 'Saving…' : 'Save Info'}
             </button>

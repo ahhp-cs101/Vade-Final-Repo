@@ -150,7 +150,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close highlight picker"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -168,7 +168,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search highlight quotes or notes…"
-                className="w-full min-h-[40px] pl-8 pr-3 rounded-xl bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
               />
             </div>
 
@@ -176,7 +176,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
               value={selectedBookId}
               onChange={(e) => setSelectedBookId(e.target.value)}
               aria-label="Filter highlights by textbook"
-              className="w-full min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+              className="w-full min-h-[36px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
             >
               <option value="all">All Textbooks ({textualAnnotations.length})</option>
               {books.map((book) => (
@@ -191,7 +191,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
             <button
               type="button"
               onClick={() => setSelectedColor('all')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-[11px] font-medium transition-colors ${
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                 selectedColor === 'all'
                   ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                   : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-300 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -207,7 +207,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
                   key={color}
                   type="button"
                   onClick={() => setSelectedColor(color)}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors ${
                     active
                       ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/20 dark:text-[#7CD0BF] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                       : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-300 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -262,7 +262,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
                       type="button"
                       onClick={() => handleSelectAnnotation(ann)}
                       data-testid={`insert-highlight-btn-${ann.id}`}
-                      className="inline-flex items-center gap-1 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-[11px] font-semibold shrink-0"
+                      className="vade-btn-primary !min-h-[32px] !px-3 !py-1 text-[11px] shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Insert</span>

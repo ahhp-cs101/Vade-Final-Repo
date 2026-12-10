@@ -96,7 +96,7 @@ export const ToastRegion: React.FC<ToastRegionProps> = ({
                 toast.onAction?.();
                 onDismiss(toast.id);
               }}
-              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-[#1E4D45]/10 dark:hover:bg-[#4DA897]/15 shrink-0 whitespace-nowrap"
+              className="vade-btn-ghost !min-h-[32px] !px-3 !py-1 text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
             >
               {toast.actionLabel}
             </button>
@@ -105,7 +105,7 @@ export const ToastRegion: React.FC<ToastRegionProps> = ({
             type="button"
             onClick={() => onDismiss(toast.id)}
             aria-label="Dismiss notification"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-100 eink:text-black eink-dark:text-white shrink-0"
+            className="vade-icon-btn -mr-1 text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-100"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>

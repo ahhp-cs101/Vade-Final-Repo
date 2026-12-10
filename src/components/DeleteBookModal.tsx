@@ -86,7 +86,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
             disabled={busy}
             aria-label="Cancel textbook removal"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630] shrink-0"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -124,7 +124,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
                 aria-checked={!deleteLinkedCards}
                 data-testid="delete-choice-keep-cards"
                 onClick={() => setDeleteLinkedCards(false)}
-                className={`w-full text-left px-4 py-3 rounded-xl border transition-colors break-words ${
+                className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors break-words ${
                   !deleteLinkedCards
                     ? 'border-[#1E4D45] bg-[#1E4D45]/[0.05] dark:border-[#4DA897] dark:bg-[#4DA897]/10 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-black'
                     : 'border-slate-200 dark:border-[#2A333E] eink:border-neutral-400 eink-dark:border-neutral-600'
@@ -145,7 +145,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
                 aria-checked={deleteLinkedCards}
                 data-testid="delete-choice-delete-cards"
                 onClick={() => setDeleteLinkedCards(true)}
-                className={`w-full text-left px-4 py-3 rounded-xl border transition-colors break-words ${
+                className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors break-words ${
                   deleteLinkedCards
                     ? 'border-rose-500 bg-rose-50/70 dark:border-rose-400 dark:bg-rose-950/25 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-black'
                     : 'border-slate-200 dark:border-[#2A333E] eink:border-neutral-400 eink-dark:border-neutral-600'
@@ -175,7 +175,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
               type="button"
               disabled={busy}
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+              className="vade-btn-ghost text-xs"
             >
               Cancel
             </button>
@@ -184,7 +184,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
               disabled={busy}
               data-testid="confirm-delete-book-btn"
               onClick={() => void handleConfirm()}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-60"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-60"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>

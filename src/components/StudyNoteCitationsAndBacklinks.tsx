@@ -149,7 +149,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
             type="button"
             onClick={onClose}
             aria-label="Close textbook citation picker"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+            className="vade-icon-btn"
           >
             <X className="w-4 h-4" />
           </button>
@@ -173,7 +173,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                   id="cite-book-select"
                   value={selectedBookId}
                   onChange={(e) => handleBookChange(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 >
                   {books.map((book) => (
                     <option key={book.id} value={book.id}>
@@ -195,7 +195,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                     id="cite-topic-select"
                     value={selectedTopicId}
                     onChange={(e) => handleTopicChange(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                    className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                   >
                     <option value="">Custom page number</option>
                     {activeTopics.slice(0, 200).map((topic) => (
@@ -226,7 +226,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                   max={activeBook?.totalPages || 9999}
                   value={pageNumberInput}
                   onChange={(e) => setPageNumberInput(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl font-mono-num bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-3 rounded-lg font-mono-num bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
               </div>
 
@@ -244,14 +244,14 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  className="vade-btn-ghost"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   data-testid="confirm-cite-book-btn"
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                  className="vade-btn-primary"
                 >
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Attach Citation</span>
@@ -305,7 +305,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
             type="button"
             onClick={onOpenCitePicker}
             data-testid="study-note-add-citation-btn"
-            className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]"
+            className="vade-btn-secondary min-h-[34px] px-3.5 text-xs text-[#1E4D45] dark:text-[#7CD0BF]"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Cite Page</span>
@@ -354,7 +354,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                     type="button"
                     aria-label={`Remove citation ${cite.bookTitle} page ${cite.pageNumber}`}
                     onClick={() => onRemoveCitation(cite.id)}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
+                    className="vade-icon-btn !w-8 !h-8 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

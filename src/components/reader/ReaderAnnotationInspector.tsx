@@ -171,7 +171,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                     type="button"
                     data-testid="inspector-edit-note-btn"
                     onClick={() => setEditingNote(true)}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
+                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                   >
                     <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{annotation.noteText ? 'Edit Note' : 'Add Note'}</span>
@@ -189,7 +189,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                       );
                       onClose();
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
+                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                   >
                     <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Make Card</span>
@@ -200,7 +200,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                     type="button"
                     data-testid="inspector-send-to-note-btn"
                     onClick={() => onSendToStudyNote(annotation, resolvedText)}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
+                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                   >
                     <NotebookPen className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>To Study</span>
@@ -213,7 +213,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                       onDeleteAnnotation(annotation.id);
                       onClose();
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
+                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Remove</span>
@@ -232,7 +232,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   type="button"
                   aria-label="Close annotation detail"
                   onClick={onClose}
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink:hover:bg-neutral-100 eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0"
+                  className="vade-icon-btn shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -250,7 +250,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                     testIdPrefix="inspector-note-md"
                   />
                   {previewNote ? (
-                    <div className="min-h-[72px] max-h-32 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                    <div className="min-h-[72px] max-h-32 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                       {noteDraft.trim() ? (
                         <MarkdownRichText text={noteDraft} variant="note" />
                       ) : (
@@ -267,7 +267,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                       placeholder="Add clinical pearl, Markdown list, or | comparison | table |..."
                       aria-label="Clinical note for highlight"
                       data-testid="inspector-note-input"
-                      className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink-dark:placeholder:text-white/50 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 eink-dark:focus:ring-white/40"
+                      className="w-full rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink-dark:placeholder:text-white/50 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 eink-dark:focus:ring-white/40"
                     />
                   )}
                   <div className="flex items-center justify-end gap-2">
@@ -278,14 +278,14 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                         setPreviewNote(false);
                         setEditingNote(false);
                       }}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white/80 hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
+                      className="vade-btn-ghost text-xs"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       data-testid="inspector-note-save"
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold whitespace-nowrap"
+                      className="vade-btn-primary text-xs"
                     >
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Save Note</span>
@@ -347,7 +347,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
             type="button"
             aria-label="Close annotation detail"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white eink:text-black eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:text-white eink-dark:hover:bg-white/15 shrink-0"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -395,7 +395,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
               testIdPrefix="inspector-note-md"
             />
             {previewNote ? (
-              <div className="min-h-[76px] max-h-48 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
+              <div className="min-h-[76px] max-h-48 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                 {noteDraft.trim() ? (
                   <MarkdownRichText text={noteDraft} variant="note" />
                 ) : (
@@ -412,7 +412,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                 placeholder="Add clinical pearl, Markdown list, or | comparison | table |..."
                 aria-label="Clinical note for highlight"
                 data-testid="inspector-note-input"
-                className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink-dark:placeholder:text-white/50 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 eink-dark:focus:ring-white/40"
+                className="w-full rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink-dark:placeholder:text-white/50 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 eink-dark:focus:ring-white/40"
               />
             )}
             <div className="flex items-center justify-end gap-2">
@@ -423,14 +423,14 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   setPreviewNote(false);
                   setEditingNote(false);
                 }}
-                className="min-h-[40px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white/80 hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
+                className="vade-btn-ghost text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 data-testid="inspector-note-save"
-                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[38px] px-4 py-2 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold whitespace-nowrap"
+                className="vade-btn-primary text-xs"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Save Note</span>
@@ -457,7 +457,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                 type="button"
                 data-testid="inspector-edit-note-btn"
                 onClick={() => setEditingNote(true)}
-                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
               >
                 <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{annotation.noteText ? 'Edit Note' : 'Add Note'}</span>
@@ -475,7 +475,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   );
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
               >
                 <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Make Flashcard</span>
@@ -486,7 +486,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                 type="button"
                 data-testid="inspector-send-to-note-btn"
                 onClick={() => onSendToStudyNote(annotation, resolvedText)}
-                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
               >
                 <NotebookPen className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Study Note</span>
@@ -500,7 +500,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                 onDeleteAnnotation(annotation.id);
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink-dark:hover:bg-white/15 whitespace-nowrap"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink-dark:hover:bg-white/15 whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Remove</span>

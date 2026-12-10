@@ -550,7 +550,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Table of Contents editor"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -561,7 +561,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
           <div
             role="tablist"
             aria-label="Table of contents workflow"
-            className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black eink:border eink:border-black eink-dark:border eink-dark:border-white"
+            className="vade-segmented-track grid grid-cols-3 gap-1"
           >
             {(
               [
@@ -580,7 +580,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                   aria-selected={active}
                   data-testid={`toc-editor-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`min-h-[42px] px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-white dark:bg-[#1C232C] text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -629,7 +629,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     disabled={scanBusy}
                     data-testid="run-smart-toc-scan-btn"
                     onClick={() => void handleRunSmartScan()}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-50 shrink-0"
+                    className="vade-btn-primary w-full sm:w-auto text-xs"
                   >
                     <ScanText className={`w-4 h-4 shrink-0 ${scanBusy ? 'animate-pulse' : ''}`} aria-hidden="true" />
                     <span>{scanBusy ? 'Detecting…' : 'Detect TOC'}</span>
@@ -659,7 +659,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                           value={tocStartInput}
                           onChange={(e) => setTocStartInput(e.target.value)}
                           placeholder={forceBodyHeadingsOnly ? 'Skipped' : 'Auto'}
-                          className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
+                          className="mt-1 w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
                         />
                       </div>
                       <div>
@@ -679,7 +679,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                           value={tocEndInput}
                           onChange={(e) => setTocEndInput(e.target.value)}
                           placeholder={forceBodyHeadingsOnly ? 'Skipped' : 'Auto'}
-                          className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
+                          className="mt-1 w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white disabled:opacity-45"
                         />
                       </div>
                       <div>
@@ -698,7 +698,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                           value={scanPrintedPage1Input}
                           onChange={(e) => setScanPrintedPage1Input(e.target.value)}
                           placeholder="Auto-detect"
-                          className="mt-1 w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                          className="mt-1 w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                         />
                       </div>
                     </div>
@@ -744,14 +744,14 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setActiveTab('paste')}
-                      className="min-h-[40px] px-4 py-2 rounded-lg border border-amber-400/70 dark:border-amber-600 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white whitespace-nowrap"
+                      className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3.5 py-1.5 rounded-lg border border-amber-400/70 dark:border-amber-600 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white whitespace-nowrap"
                     >
                       Paste Text
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('manual')}
-                      className="min-h-[40px] px-4 py-2 rounded-lg border border-amber-400/70 dark:border-amber-600 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white whitespace-nowrap"
+                      className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3.5 py-1.5 rounded-lg border border-amber-400/70 dark:border-amber-600 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white whitespace-nowrap"
                     >
                       Edit Tree
                     </button>
@@ -796,7 +796,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                         );
                         setActiveTab('manual');
                       }}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white whitespace-nowrap"
+                      className="vade-btn-secondary !min-h-[34px] text-xs"
                     >
                       Edit in Tree
                     </button>
@@ -845,15 +845,15 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                         : 'Uses pasted page numbers directly as 1-based PDF pages.'}
                     </p>
                   </div>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shrink-0">
+                  <div className="vade-segmented-track grid grid-cols-2 gap-1 shrink-0">
                     <button
                       type="button"
                       aria-pressed={pastePageMode === 'printed'}
                       data-testid="paste-mode-printed"
                       onClick={() => setPastePageMode('printed')}
-                      className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[30px] px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap ${
                         pastePageMode === 'printed'
-                          ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
+                          ? 'bg-white dark:bg-[#232C37] text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
                       }`}
                     >
@@ -864,9 +864,9 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                       aria-pressed={pastePageMode === 'pdf'}
                       data-testid="paste-mode-pdf"
                       onClick={() => setPastePageMode('pdf')}
-                      className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[30px] px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap ${
                         pastePageMode === 'pdf'
-                          ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
+                          ? 'bg-white dark:bg-[#232C37] text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
                       }`}
                     >
@@ -896,7 +896,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                           setPasteOffsetLabel(null);
                         }}
                         placeholder="1"
-                        className="w-20 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                        className="w-20 min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                       />
                       {(pdfDoc || onGetPdfSource) && (
                         <button
@@ -904,7 +904,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                           disabled={detectPasteOffsetBusy}
                           data-testid="paste-auto-detect-offset-btn"
                           onClick={() => void handleDetectPasteOffset()}
-                          className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white whitespace-nowrap disabled:opacity-50"
+                          className="vade-btn-secondary !min-h-[34px] text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
                         >
                           <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>{detectPasteOffsetBusy ? 'Detecting…' : 'Auto-Detect'}</span>
@@ -948,7 +948,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     '  1.2 Airway Exam ......................... 11',
                     'Chapter 2: Inhaled Anesthetics ............ 21',
                   ].join('\n')}
-                  className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black p-3 font-mono text-xs leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40"
+                  className="w-full rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black p-3 font-mono text-xs leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40"
                 />
               </div>
 
@@ -961,7 +961,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     <button
                       type="button"
                       onClick={handleLoadParsedIntoManual}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white whitespace-nowrap"
+                      className="vade-btn-secondary !min-h-[34px] text-[11px]"
                     >
                       Edit in Manual Rows
                     </button>
@@ -1003,7 +1003,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     type="button"
                     data-testid="toc-add-chapter-btn"
                     onClick={() => handleAddDraftRow(0)}
-                    className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#192028] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white whitespace-nowrap"
+                    className="vade-btn-secondary text-xs font-semibold"
                   >
                     <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Add Chapter</span>
@@ -1012,7 +1012,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     type="button"
                     data-testid="toc-add-subtopic-btn"
                     onClick={() => handleAddDraftRow(1)}
-                    className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#192028] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white whitespace-nowrap"
+                    className="vade-btn-secondary text-xs"
                   >
                     <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Add Subtopic</span>
@@ -1024,14 +1024,14 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                     <button
                       type="button"
                       onClick={handleAutoFillEndPages}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white whitespace-nowrap"
+                      className="vade-btn-secondary !min-h-[32px] text-[11px]"
                     >
                       Auto-fill End Pages
                     </button>
                     <button
                       type="button"
                       onClick={() => setDraftRows([])}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-[11px] font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white whitespace-nowrap"
+                      className="vade-btn-ghost !min-h-[32px] text-[11px] text-rose-600 dark:text-rose-400"
                     >
                       Clear
                     </button>
@@ -1063,7 +1063,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                             aria-label="Outdent level"
                             disabled={row.depth === 0}
                             onClick={() => handleUpdateDraftRow(idx, { depth: Math.max(0, row.depth - 1) })}
-                            className="min-h-[40px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white disabled:opacity-30"
+                            className="vade-icon-btn !w-8 !h-8"
                           >
                             <ChevronLeft className="w-4 h-4" />
                           </button>
@@ -1080,7 +1080,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                                 depth: Math.min(MAX_TOC_NESTING_DEPTH, row.depth + 1),
                               })
                             }
-                            className="min-h-[40px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white disabled:opacity-30"
+                            className="vade-icon-btn !w-8 !h-8"
                           >
                             <ChevronRight className="w-4 h-4" />
                           </button>
@@ -1092,7 +1092,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                           aria-label={`Title for row ${idx + 1}`}
                           value={row.title}
                           onChange={(e) => handleUpdateDraftRow(idx, { title: e.target.value })}
-                          className="min-w-0 flex-1 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                          className="min-w-0 flex-1 min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                         />
 
                         <div className="flex items-center shrink-0">
@@ -1101,7 +1101,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                             aria-label="Move chapter up"
                             disabled={idx === 0}
                             onClick={() => handleMoveDraftRow(idx, -1)}
-                            className="min-h-[40px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white disabled:opacity-30"
+                            className="vade-icon-btn !w-8 !h-8"
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
@@ -1110,7 +1110,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                             aria-label="Move chapter down"
                             disabled={idx === draftRows.length - 1}
                             onClick={() => handleMoveDraftRow(idx, 1)}
-                            className="min-h-[40px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white disabled:opacity-30"
+                            className="vade-icon-btn !w-8 !h-8"
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
@@ -1118,7 +1118,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                             type="button"
                             aria-label={row.excluded ? 'Include in study outline' : 'Hide from study outline'}
                             onClick={() => handleUpdateDraftRow(idx, { excluded: !row.excluded })}
-                            className="min-h-[40px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white"
+                            className="vade-icon-btn !w-8 !h-8"
                           >
                             {row.excluded ? (
                               <EyeOff className="w-3.5 h-3.5" />
@@ -1130,7 +1130,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                             type="button"
                             aria-label="Delete chapter row"
                             onClick={() => setDraftRows((prev) => prev.filter((_, i) => i !== idx))}
-                            className="min-h-[40px] min-w-[34px] flex items-center justify-center rounded-lg text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white"
+                            className="vade-icon-btn !w-8 !h-8 text-rose-600 dark:text-rose-400"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1206,7 +1206,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
+              className="vade-btn-ghost text-xs"
             >
               Cancel
             </button>
@@ -1217,7 +1217,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                 disabled={!scanResult || scanResult.topics.length === 0}
                 data-testid="apply-scanned-toc-btn"
                 onClick={handleApplyScanResult}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45 whitespace-nowrap"
+                className="vade-btn-primary text-xs"
               >
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Apply Scanned TOC</span>
@@ -1230,7 +1230,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                 disabled={!pastePreviewBuilt || pastePreviewBuilt.topics.length === 0}
                 data-testid="apply-pasted-toc-btn"
                 onClick={handleApplyPastedToc}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45 whitespace-nowrap"
+                className="vade-btn-primary text-xs"
               >
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Apply Parsed TOC</span>
@@ -1243,7 +1243,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                 disabled={draftRows.length === 0}
                 data-testid="apply-manual-toc-btn"
                 onClick={handleApplyManualRows}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45 whitespace-nowrap"
+                className="vade-btn-primary text-xs"
               >
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Save TOC</span>

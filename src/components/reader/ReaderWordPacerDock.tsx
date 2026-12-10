@@ -304,7 +304,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             <button
               type="button"
               onClick={onSkipToNextReadablePage}
-              className={`min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${playBtnClass}`}
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${playBtnClass}`}
             >
               <SkipForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Skip to Text</span>
@@ -321,7 +321,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             role="menu"
             aria-label="Follow or Listen mode"
             data-testid="pacer-mode-menu"
-            className={`absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] max-w-[calc(100vw-16px)] rounded-2xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
+            className={`absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] max-w-[calc(100vw-16px)] rounded-xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
               isEinkLight || isEinkDark ? '' : 'vade-popover-in'
             }`}
           >
@@ -335,7 +335,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   onChangeDockMode('pacer');
                   closeMenus();
                 }}
-                className={`min-h-[44px] w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${
+                className={`min-h-[38px] w-full px-3.5 py-2 rounded-lg flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${
                   !isSpeechMode ? activeRowClass : ghostBtnClass
                 }`}
               >
@@ -355,7 +355,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   onChangeDockMode('speech');
                   closeMenus();
                 }}
-                className={`min-h-[44px] w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${
+                className={`min-h-[38px] w-full px-3.5 py-2 rounded-lg flex items-center justify-between gap-2.5 text-left text-xs transition-colors whitespace-nowrap ${
                   isSpeechMode ? activeRowClass : ghostBtnClass
                 }`}
               >
@@ -376,7 +376,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             aria-label="Playback speed controls"
             data-testid="speech-rate-menu"
             style={{ right: `${speedMenuRightPx}px` }}
-            className={`absolute bottom-[calc(100%+8px)] z-50 w-[178px] max-w-[calc(100vw-16px)] rounded-2xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${
+            className={`absolute bottom-[calc(100%+8px)] z-50 w-[178px] max-w-[calc(100vw-16px)] rounded-xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${
               isEinkLight || isEinkDark ? '' : 'vade-popover-in'
             }`}
           >
@@ -390,7 +390,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 onClick={() =>
                   onSetSpeechRate(adjustSpeechRate(speechPrefs.rate, -SPEECH_RATE_FINE_STEP))
                 }
-                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-30 ${ghostBtnClass}`}
+                className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-30 ${ghostBtnClass}`}
               >
                 <Minus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -415,7 +415,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 onClick={() =>
                   onSetSpeechRate(adjustSpeechRate(speechPrefs.rate, SPEECH_RATE_FINE_STEP))
                 }
-                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-30 ${ghostBtnClass}`}
+                className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-30 ${ghostBtnClass}`}
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -440,7 +440,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                       onSetSpeechRate(preset);
                       closeMenus();
                     }}
-                    className={`min-h-[40px] w-full px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 font-mono-num tabular-nums text-xs transition-colors whitespace-nowrap ${
+                    className={`min-h-[36px] w-full px-3.5 py-1.5 rounded-lg flex items-center justify-between gap-2 font-mono-num tabular-nums text-xs transition-colors whitespace-nowrap ${
                       isSelected ? activeRowClass : ghostBtnClass
                     }`}
                   >
@@ -455,7 +455,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
 
         {/* Main Horizontal Floating Dock Bar */}
         <div
-          className={`w-fit max-w-full overflow-x-auto vade-no-scrollbar flex items-center gap-0.5 sm:gap-1.5 px-1.5 py-1.5 sm:px-2.5 sm:py-2 rounded-2xl ${surfaceClass} ${
+          className={`w-fit max-w-full overflow-x-auto vade-no-scrollbar flex items-center gap-0.5 sm:gap-1.5 px-1.5 py-1.5 sm:px-2 sm:py-1.5 rounded-xl ${surfaceClass} ${
             isEinkLight || isEinkDark ? '' : 'vade-popover-in'
           }`}
         >
@@ -471,7 +471,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 : 'Mode: Follow (Visual Pace). Tap to switch mode'
             }
             onClick={() => setOpenMenu((prev) => (prev === 'mode' ? 'none' : 'mode'))}
-            className={`h-11 min-w-[44px] px-2.5 py-2 flex items-center justify-center gap-1 rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+            className={`h-9 min-h-[36px] min-w-[40px] px-2.5 py-1.5 flex items-center justify-center gap-1 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
               openMenu === 'mode' ? `border ${triggerOpenClass}` : subtleBtnClass
             }`}
           >
@@ -488,7 +488,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             />
           </button>
 
-          <div aria-hidden="true" className={`w-px h-6 mx-0.5 shrink-0 ${dividerClass}`} />
+          <div aria-hidden="true" className={`w-px h-5 mx-0.5 shrink-0 ${dividerClass}`} />
 
           {/* Unified 5-Button Transport: << Prev Sentence | < Prev Word | Play/Pause | Next Word > | Next Sentence >> */}
           <div className="flex items-center gap-0 sm:gap-0.5 shrink-0">
@@ -505,7 +505,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepPrevSentence();
               }}
               disabled={atBookStart}
-              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronsLeft className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -521,7 +521,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepPrev();
               }}
               disabled={atBookStart}
-              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -536,7 +536,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   closeMenus();
                   onToggleSpeechPlay();
                 }}
-                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-4 py-2 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
+                className={`h-9 min-h-[36px] min-w-[40px] sm:min-w-[44px] mx-0.5 px-3 sm:px-3.5 py-1.5 flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
               >
                 {speechStatus === 'loading' ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -563,7 +563,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   closeMenus();
                   onTogglePlay();
                 }}
-                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-4 py-2 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
+                className={`h-9 min-h-[36px] min-w-[40px] sm:min-w-[44px] mx-0.5 px-3 sm:px-3.5 py-1.5 flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
               >
                 {isPlaying ? (
                   <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -585,7 +585,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepNext();
               }}
               disabled={atBookEnd}
-              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -603,13 +603,13 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepNextSentence();
               }}
               disabled={atBookEnd}
-              className={`h-11 min-w-[32px] sm:min-w-[40px] flex items-center justify-center rounded-xl transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronsRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div aria-hidden="true" className={`w-px h-6 mx-0.5 shrink-0 ${dividerClass}`} />
+          <div aria-hidden="true" className={`w-px h-5 mx-0.5 shrink-0 ${dividerClass}`} />
 
           {isSpeechMode ? (
             <>
@@ -622,7 +622,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 aria-expanded={openMenu === 'speed'}
                 aria-label={`Playback speed ${formattedRate}. Tap for speed menu`}
                 onClick={() => setOpenMenu((prev) => (prev === 'speed' ? 'none' : 'speed'))}
-                className={`h-11 min-w-[48px] px-3 py-2 flex items-center justify-center gap-1 rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`h-9 min-h-[36px] min-w-[44px] px-3 py-1.5 flex items-center justify-center gap-1 rounded-lg font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   openMenu === 'speed' ? `border ${triggerOpenClass}` : subtleBtnClass
                 }`}
               >
@@ -645,7 +645,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                     closeMenus();
                     onOpenRuleComposer();
                   }}
-                  className={`h-11 min-w-[44px] flex items-center justify-center rounded-xl transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
+                  className={`h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
                 >
                   <AudioLines className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
@@ -655,7 +655,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             <>
               {/* Unified WPM Speed Segmented Control */}
               <div
-                className={`h-11 flex items-center rounded-xl overflow-hidden shrink-0 ${segmentTrackClass}`}
+                className={`h-9 flex items-center rounded-lg overflow-hidden shrink-0 ${segmentTrackClass}`}
               >
                 <button
                   type="button"
@@ -666,14 +666,14 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                     closeMenus();
                     onAdjustWpm(-25);
                   }}
-                  className={`h-full min-w-[30px] sm:min-w-[38px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
+                  className={`h-full min-w-[28px] sm:min-w-[34px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
                 >
                   <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
 
                 <div
                   data-testid="pacer-wpm-readout"
-                  className="px-1 sm:px-2 flex flex-col items-center justify-center leading-none select-none shrink-0 min-w-[34px] sm:min-w-[42px]"
+                  className="px-1 sm:px-2 flex flex-col items-center justify-center leading-none select-none shrink-0 min-w-[32px] sm:min-w-[40px]"
                 >
                   <span className="font-mono-num tabular-nums text-[11px] sm:text-xs font-bold leading-none">
                     {config.wpm}
@@ -692,7 +692,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                     closeMenus();
                     onAdjustWpm(25);
                   }}
-                  className={`h-full min-w-[30px] sm:min-w-[38px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
+                  className={`h-full min-w-[28px] sm:min-w-[34px] px-1 flex items-center justify-center transition-colors disabled:opacity-30 shrink-0 ${ghostBtnClass}`}
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -706,7 +706,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   closeMenus();
                   onCycleChunkSize();
                 }}
-                className={`h-11 min-w-[40px] sm:min-w-[44px] px-2.5 py-2 flex items-center justify-center rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
+                className={`h-9 min-h-[36px] min-w-[38px] px-2.5 py-1.5 flex items-center justify-center rounded-lg font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
               >
                 {chunkLabel[config.chunkSize]}
               </button>
@@ -721,7 +721,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
               closeMenus();
               onClose();
             }}
-            className={`h-11 min-w-[36px] sm:min-w-[42px] flex items-center justify-center rounded-xl transition-colors shrink-0 ${ghostBtnClass}`}
+            className={`h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors shrink-0 ${ghostBtnClass}`}
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>

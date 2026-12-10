@@ -366,7 +366,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={onOpenBackup}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
+            className="vade-btn-secondary vade-fluid-btn"
           >
             <Database className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
             <span>Backup</span>
@@ -375,7 +375,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             type="button"
             disabled={Boolean(importingStatus)}
             onClick={() => (onNativeImport ? onNativeImport() : fileInputRef.current?.click())}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black vade-fluid-btn font-semibold transition-colors disabled:opacity-50"
+            className="vade-btn-primary vade-fluid-btn"
           >
             <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Import PDF</span>
@@ -416,7 +416,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               type="button"
               onClick={() => (onNativeImport ? onNativeImport() : fileInputRef.current?.click())}
-              className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white eink:underline eink-dark:underline hover:underline shrink-0"
+              className="vade-btn-ghost text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
             >
               Browse files
             </button>
@@ -451,7 +451,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               disabled={Boolean(importingStatus)}
               data-testid="batch-relink-folder-btn"
               onClick={() => onAutoRelinkMissingPdfs('saved_or_pick')}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 eink:bg-black eink-dark:bg-white text-white dark:text-black eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+              className="relative inline-flex items-center justify-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 eink:bg-black eink-dark:bg-white text-white dark:text-black eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
             >
               <FolderSearch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
@@ -464,7 +464,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 disabled={Boolean(importingStatus)}
                 data-testid="batch-relink-change-folder-btn"
                 onClick={() => onAutoRelinkMissingPdfs('pick_new')}
-                className="inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl border border-amber-500/50 dark:border-amber-400/50 eink:border-black eink-dark:border-white text-xs font-medium text-amber-900 dark:text-amber-200 eink:text-black eink-dark:text-white whitespace-nowrap"
+                className="vade-btn-secondary text-xs border-amber-500/50 dark:border-amber-400/50 text-amber-900 dark:text-amber-200"
               >
                 <span>Choose Folder</span>
               </button>
@@ -489,7 +489,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             type="button"
             data-testid="library-cancel-indexing-btn"
             onClick={onCancelIndexing}
-            className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-700 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-rose-700 dark:text-rose-300 eink:text-black eink-dark:text-white shrink-0 whitespace-nowrap"
+            className="vade-btn-secondary text-xs font-semibold border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300"
           >
             <Square className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span>Stop</span>
@@ -529,7 +529,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+              className="vade-btn-secondary text-xs"
             >
               Clear
             </button>
@@ -555,7 +555,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               type="button"
               disabled={Boolean(importingStatus)}
               onClick={() => (onNativeImport ? onNativeImport() : fileInputRef.current?.click())}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-50"
+              className="vade-btn-primary text-xs"
             >
               <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Import PDF Textbooks</span>
@@ -565,7 +565,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 type="button"
                 data-testid="library-empty-setup-btn"
                 onClick={onOpenSetup}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
+                className="vade-btn-secondary text-xs font-semibold"
               >
                 <span>Folder Setup &amp; Restore</span>
               </button>
@@ -580,7 +580,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setSearchQuery('')}
-            className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+            className="vade-btn-secondary text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
           >
             Clear search
           </button>
@@ -646,10 +646,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     onClick={() => setActionSheetBookId(book.id)}
                     aria-label={`Manage ${book.title}`}
                     title="Manage textbook, indexing & metadata"
-                    className={`min-h-[44px] min-w-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-xl transition-colors shrink-0 ${
+                    className={`vade-icon-btn -mr-1.5 -mt-1 ${
                       isMissingPdf
-                        ? 'text-amber-700 dark:text-amber-300 eink:text-black eink-dark:text-white bg-amber-50 dark:bg-amber-950/35 eink:border eink:border-black eink-dark:border eink-dark:border-white'
-                        : 'text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-[#1E4D45] dark:hover:text-[#66BFAF] hover:bg-slate-100 dark:hover:bg-[#1E252D]'
+                        ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/35'
+                        : ''
                     }`}
                   >
                     <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
@@ -671,7 +671,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       type="button"
                       data-testid={`relink-pdf-btn-${book.id}`}
                       onClick={() => onRelinkPdf(book.id)}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold shrink-0"
+                      className="relative inline-flex items-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold shrink-0 whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
                     >
                       <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Relink PDF</span>
@@ -767,7 +767,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     );
                     onOpenBook(book.id, targetPage, matchedTopic?.id);
                   }}
-                  className="min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black vade-fluid-btn font-semibold transition-colors"
+                  className="vade-btn-primary w-full min-w-0 vade-fluid-btn"
                 >
                   {isMissingPdf ? (
                     <>
@@ -786,7 +786,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => openInspector(book)}
-                  className="min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
+                  className="vade-btn-secondary w-full min-w-0 vade-fluid-btn"
                 >
                   <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">Outline</span>
@@ -802,7 +802,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setVisibleBookLimit((lim) => lim + LIBRARY_PAGE_STEP)}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B222B] transition-colors font-mono-num"
+            className="vade-btn-secondary text-xs sm:text-sm font-mono-num"
           >
             Show more textbooks ({filteredBooks.length - visibleBookLimit} remaining)
           </button>
@@ -861,7 +861,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   type="button"
                   onClick={closeSheet}
                   aria-label="Close book actions"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+                  className="vade-icon-btn"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1032,7 +1032,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   type="button"
                   aria-label="Close topic inspector"
                   onClick={() => setInspectingBookId(null)}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+                  className="vade-icon-btn"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1060,7 +1060,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     setInspectingBookId(null);
                     onOpenTocEditor(id);
                   }}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors shrink-0"
+                  className="vade-btn-primary w-full sm:w-auto text-xs"
                 >
                   <ListTree className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Detect / Edit TOC</span>
@@ -1112,7 +1112,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </div>
                   <button
                     type="submit"
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors"
+                    className="vade-btn-primary text-xs"
                   >
                     Apply
                   </button>
@@ -1130,7 +1130,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       type="button"
                       data-testid="inspector-mark-all-unread-btn"
                       onClick={() => onUpdateBook(markAllTopicsUnreadInBook(inspectingBook))}
-                      className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                      className="vade-btn-secondary text-[11px] px-3"
                     >
                       <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>Mark all unread</span>
@@ -1168,7 +1168,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                 aria-label={row.isExpanded ? `Collapse ${topic.title}` : `Expand ${topic.title}`}
                                 aria-expanded={row.isExpanded}
                                 onClick={() => toggleInspectorBranch(topic.id)}
-                                className="min-h-[44px] min-w-[36px] shrink-0 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                                className="vade-icon-btn w-8 h-8"
                               >
                                 {row.isExpanded ? (
                                   <ChevronDown className="w-4 h-4" aria-hidden="true" />
@@ -1227,7 +1227,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                 type="button"
                                 data-testid={`inspector-unread-${leafTarget.id}`}
                                 onClick={() => onUpdateBook(markTopicUnreadInBook(inspectingBook, leafTarget.id))}
-                                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                                className="vade-btn-secondary text-[11px] px-3"
                               >
                                 <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
                                 <span>Unread</span>
@@ -1236,7 +1236,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleToggleTopicExcluded(inspectingBook, topic.id)}
-                              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D]"
+                              className="vade-btn-ghost text-[11px] px-3 hover:text-rose-600 dark:hover:text-rose-400"
                             >
                               Hide
                             </button>
@@ -1272,7 +1272,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleTopicExcluded(inspectingBook, topic.id)}
-                          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E252D] shrink-0"
+                          className="vade-btn-ghost text-xs text-[#1E4D45] dark:text-[#66BFAF]"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Include</span>

@@ -59,8 +59,9 @@ export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
     }, 15);
   };
 
-  const btnHeight = compact ? 'min-h-[36px] px-3 py-1.5' : 'min-h-[40px] px-3.5 py-2';
-  const btnCls = `${btnHeight} inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap shrink-0 transition-colors`;
+  const btnHeight = compact ? 'min-h-[32px] px-2.5 py-1' : 'min-h-[34px] px-3 py-1.5';
+  const touchHalo = "relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0";
+  const btnCls = `${btnHeight} ${touchHalo} inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap shrink-0 transition-colors`;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -148,7 +149,7 @@ export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
         data-testid={`${testIdPrefix}-preview`}
         aria-pressed={preview}
         onClick={onTogglePreview}
-        className={`${btnHeight} inline-flex items-center gap-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+        className={`${btnHeight} ${touchHalo} inline-flex items-center gap-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
           preview
             ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
             : 'border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]'
