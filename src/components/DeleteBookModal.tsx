@@ -62,9 +62,9 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-start justify-between gap-3 shrink-0">
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="mt-0.5 w-8 h-8 rounded-xl bg-rose-500/12 text-rose-700 dark:text-rose-400 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white flex items-center justify-center shrink-0">
               <AlertTriangle className="w-4 h-4" aria-hidden="true" />
@@ -72,7 +72,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
             <div className="min-w-0">
               <h2
                 id="delete-book-modal-title"
-                className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+                className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
               >
                 Remove Textbook
               </h2>
@@ -97,7 +97,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
           className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4"
         >
           {/* Impact Summary */}
-          <div className="rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border eink:border-black eink-dark:border eink-dark:border-white p-3.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white space-y-1 break-words">
+          <div className="rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border-subtle)] eink:border eink:border-black eink-dark:border eink-dark:border-white p-3.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white space-y-1 break-words">
             <p className="font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
               Removing this volume clears its local PDF cache, search index, and:
             </p>
@@ -126,8 +126,8 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
                 onClick={() => setDeleteLinkedCards(false)}
                 className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors break-words ${
                   !deleteLinkedCards
-                    ? 'border-[#1E4D45] bg-[#1E4D45]/[0.05] dark:border-[#4DA897] dark:bg-[#4DA897]/10 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-black'
-                    : 'border-slate-200 dark:border-[#2A333E] eink:border-neutral-400 eink-dark:border-neutral-600'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-black'
+                    : 'border-[var(--vade-border)] eink:border-neutral-400 eink-dark:border-neutral-600'
                 }`}
               >
                 <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -148,7 +148,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
                 className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors break-words ${
                   deleteLinkedCards
                     ? 'border-rose-500 bg-rose-50/70 dark:border-rose-400 dark:bg-rose-950/25 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-black'
-                    : 'border-slate-200 dark:border-[#2A333E] eink:border-neutral-400 eink-dark:border-neutral-600'
+                    : 'border-[var(--vade-border)] eink:border-neutral-400 eink-dark:border-neutral-600'
                 }`}
               >
                 <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -170,7 +170,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
           )}
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
             <button
               type="button"
               disabled={busy}

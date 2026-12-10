@@ -132,7 +132,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       {/* Compact filter input for large 500+ topic reference textbooks */}
-      <div className="px-4 py-2.5 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black">
+      <div className="px-4 py-2.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black">
         <div className="relative flex items-center">
           <Search
             className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3 pointer-events-none"
@@ -151,7 +151,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
             }}
             placeholder={`Filter ${topics.length} sections...`}
             aria-label="Filter table of contents"
-            className="w-full min-h-[38px] pl-8 pr-9 rounded-lg border border-slate-200/90 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35"
+ className="w-full min-h-[38px] pl-8 pr-9 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
           />
           {filterQuery && (
             <button
@@ -261,11 +261,11 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                       height: `${ITEM_HEIGHT}px`,
                       paddingLeft: `${12 + indentPx}px`,
                     }}
-                    className={`w-full pr-3 sm:pr-4 flex items-center gap-1.5 border-b border-slate-100 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/30 transition-colors hover:bg-slate-50 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 ${
+                    className={`w-full pr-3 sm:pr-4 flex items-center gap-1.5 border-b border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/30 transition-colors hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 ${
                       t.excluded ? 'opacity-50' : ''
                     } ${
                       isActive
-                        ? 'bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/[0.09] eink:bg-neutral-100 eink-dark:bg-neutral-900 font-semibold'
+                        ? 'bg-[var(--vade-accent-soft)] eink:bg-neutral-100 eink-dark:bg-neutral-900 font-semibold'
                         : ''
                     }`}
                   >
@@ -291,7 +291,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                       ) : row.depth > 0 ? (
                         <span
                           aria-hidden="true"
-                          className="w-4 shrink-0 self-stretch border-l border-slate-200/80 dark:border-[#26303B] eink:border-black/35 eink-dark:border-white/35 ml-2"
+                          className="w-4 shrink-0 self-stretch border-l border-[var(--vade-border)] eink:border-black/35 eink-dark:border-white/35 ml-2"
                         />
                       ) : (
                         <span aria-hidden="true" className="w-2 shrink-0" />
@@ -316,7 +316,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                           t.excluded
                             ? 'text-slate-400 dark:text-slate-500 eink:text-neutral-600 eink-dark:text-neutral-400'
                             : isCompleted
-                            ? 'text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white font-medium'
+                            ? 'text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white font-medium'
                             : isInProgress
                             ? 'text-amber-700 dark:text-amber-400 eink:text-black eink-dark:text-white font-medium'
                             : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300'
@@ -362,8 +362,8 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                         }}
                         className={`vade-icon-btn shrink-0 ${
                           isCompleted
-                            ? '!text-[#1E4D45] dark:!text-[#66BFAF] eink:!text-black eink-dark:!text-white bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-neutral-100 eink-dark:bg-neutral-900'
-                            : '!text-slate-300 dark:!text-slate-600 eink:!text-neutral-500 eink-dark:!text-neutral-500 hover:!text-[#1E4D45] dark:hover:!text-[#66BFAF] eink:hover:!text-black eink-dark:hover:!text-white'
+                            ? '!text-[var(--vade-accent-muted)] eink:!text-black eink-dark:!text-white bg-[var(--vade-accent-soft)] eink:bg-neutral-100 eink-dark:bg-neutral-900'
+                            : '!text-slate-300 dark:!text-slate-600 eink:!text-neutral-500 eink-dark:!text-neutral-500 hover:!text-[var(--vade-accent-text)] eink:hover:!text-black eink-dark:hover:!text-white'
                         }`}
                       >
                         {isCompleted ? (

@@ -181,17 +181,17 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-lg vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-lg vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <Upload
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <h2
               id="obsidian-import-title"
-              className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+              className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
             >
               Import Obsidian Vault
             </h2>
@@ -244,7 +244,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               disabled={readingFiles || importing}
               onClick={handlePickDirectory}
               data-testid="pick-obsidian-folder-btn"
-              className="vade-btn-secondary w-full !min-h-[40px] !border-[#1E4D45]/40 dark:!border-[#4DA897]/45 !bg-[#1E4D45]/8 dark:!bg-[#4DA897]/12 !text-[#1E4D45] dark:!text-[#7CD0BF] text-xs font-semibold"
+              className="vade-btn-secondary w-full !min-h-[40px] !border-[var(--vade-accent-border)] !bg-[var(--vade-accent-soft)] !text-[var(--vade-accent-text)] text-xs font-semibold"
             >
               <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{readingFiles ? 'Scanning Vault…' : 'Choose Vault Folder'}</span>
@@ -271,11 +271,11 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
           {collection && plan && (
             <div className="space-y-3.5 pt-1">
-              <div className="rounded-2xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3.5 space-y-2">
+              <div className="rounded-2xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
                   <span className="inline-flex items-center gap-1.5 truncate">
                     <CheckCircle2
-                      className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                      className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
                     <span className="truncate">{collection.vaultName}</span>
@@ -286,25 +286,25 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center pt-1">
-                  <div className="rounded-xl border border-slate-200/80 dark:border-[#232B35] bg-white dark:bg-[#14191F] px-2 py-2">
-                    <div className="font-mono-num text-base font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+                  <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
+                    <div className="font-mono-num text-base font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                       {plan.previewSummary.newNoteCount}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">New Notes</div>
                   </div>
-                  <div className="rounded-xl border border-slate-200/80 dark:border-[#232B35] bg-white dark:bg-[#14191F] px-2 py-2">
+                  <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                       {plan.previewSummary.updatedNoteCount}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">Updated</div>
                   </div>
-                  <div className="rounded-xl border border-slate-200/80 dark:border-[#232B35] bg-white dark:bg-[#14191F] px-2 py-2">
+                  <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                       {plan.previewSummary.notebookNames.length}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">Notebooks</div>
                   </div>
-                  <div className="rounded-xl border border-slate-200/80 dark:border-[#232B35] bg-white dark:bg-[#14191F] px-2 py-2">
+                  <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                       {plan.previewSummary.folderCount}
                     </div>
@@ -334,7 +334,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                   type="text"
                   value={fallbackNotebookName}
                   onChange={(e) => setFallbackNotebookName(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
               </div>
 

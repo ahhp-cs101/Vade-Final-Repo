@@ -33,24 +33,71 @@ type MuPdfModule = typeof import('mupdf');
 let mupdfModulePromise: Promise<MuPdfModule> | null = null;
 
 /**
+ * Identifies non-fatal MuPDF C font/spec diagnostic warnings (e.g., medical PDFs
+ * with subset font descriptors whose ascent/descent metadata triggers repeated
+ * stderr warnings) so they do not spam browser `console.error`.
+ */
+export function isBenignMuPdfWarning(message: unknown): boolean {
+  if (typeof message !== 'string') return false;
+  const trimmed = message.trim();
+  if (!trimmed) return false;
+  return (
+    /^warning:\s*/i.test(trimmed) ||
+    /\bbogus font\b/i.test(trimmed) ||
+    /^\.{3}\s*repeated\s+\d+\s+times/i.test(trimmed)
+  );
+}
+
+/**
  * Lazily loads MuPDF WASM once on demand and configures the browser/Android WebView
  * WASM path (`/mupdf-wasm.wasm`) without modifying Node unit-test resolution.
  */
 export async function loadMuPdfModule(): Promise<MuPdfModule> {
   if (!mupdfModulePromise) {
     mupdfModulePromise = (async () => {
-      if (typeof window !== 'undefined') {
-        const g = globalThis as typeof globalThis & {
-          $libmupdf_wasm_Module?: { locateFile?: (file: string) => string };
+      const g = globalThis as typeof globalThis & {
+        $libmupdf_wasm_Module?: {
+          locateFile?: (file: string) => string;
+          printErr?: (message: string) => void;
         };
-        if (!g.$libmupdf_wasm_Module) {
-          g.$libmupdf_wasm_Module = {
-            locateFile: (file: string) =>
-              file.endsWith('.wasm') ? '/mupdf-wasm.wasm' : file,
-          };
-        }
+      };
+      const isBrowserLike =
+        typeof window !== 'undefined' ||
+        (typeof self !== 'undefined' && typeof process === 'undefined');
+
+      const existing = g.$libmupdf_wasm_Module;
+      const prevPrintErr = existing?.printErr;
+      g.$libmupdf_wasm_Module = {
+        ...existing,
+        ...(isBrowserLike && !existing?.locateFile
+          ? {
+              locateFile: (file: string) =>
+                file.endsWith('.wasm') ? '/mupdf-wasm.wasm' : file,
+            }
+          : {}),
+        printErr: (message: string) => {
+          if (isBenignMuPdfWarning(message)) return;
+          if (prevPrintErr) {
+            prevPrintErr(message);
+          } else {
+            console.error(message);
+          }
+        },
+      };
+
+      const mod = await import('mupdf');
+      try {
+        mod.setLog?.({
+          warning: () => {},
+          error: (message: string) => {
+            if (isBenignMuPdfWarning(message)) return;
+            console.error('[MuPDF]', message);
+          },
+        });
+      } catch {
+        // Ignore if a mocked/custom MuPDF build does not expose setLog
       }
-      return import('mupdf');
+      return mod;
     })();
   }
   return mupdfModulePromise;

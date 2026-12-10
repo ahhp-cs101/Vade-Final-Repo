@@ -63,7 +63,7 @@ export class ScopedErrorBoundary extends React.Component<
     const card = (
       <div
         role="alert"
-        className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black p-6 space-y-4 shadow-sm"
+        className="w-full max-w-md rounded-2xl border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black p-6 space-y-4 shadow-sm"
       >
         <div className="flex items-start gap-3">
           <AlertTriangle
@@ -71,7 +71,7 @@ export class ScopedErrorBoundary extends React.Component<
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+            <h2 className="font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
               {fallbackTitle ?? `${scopeLabel} paused unexpectedly`}
             </h2>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 leading-relaxed">
@@ -82,7 +82,7 @@ export class ScopedErrorBoundary extends React.Component<
         </div>
 
         {this.state.errorMessage && (
-          <pre className="rounded-xl border border-slate-200/80 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 text-[11px] font-mono-num text-rose-700 dark:text-rose-300 eink:text-black eink-dark:text-white whitespace-pre-wrap break-words max-h-28 overflow-y-auto">
+          <pre className="rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black p-3 text-[11px] font-mono-num text-rose-700 dark:text-rose-300 eink:text-black eink-dark:text-white whitespace-pre-wrap break-words max-h-28 overflow-y-auto">
             {this.state.errorMessage}
           </pre>
         )}
@@ -113,7 +113,7 @@ export class ScopedErrorBoundary extends React.Component<
 
     if (fullScreen) {
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-5 bg-[#F7F8FA] dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-5 bg-[var(--vade-surface-canvas)] eink:bg-white eink-dark:bg-black">
           {card}
         </div>
       );

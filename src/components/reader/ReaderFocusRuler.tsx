@@ -323,8 +323,8 @@ export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = ({
     : isEink
     ? 'bg-white text-black border-[1.5px] border-black'
     : isNight
-    ? 'bg-[#14191F]/95 text-[#E6ECF2] border border-[#2B3744] shadow-lg backdrop-blur-md'
-    : 'bg-white/95 text-slate-800 border border-slate-200/90 shadow-lg backdrop-blur-md';
+    ? 'vade-focus-ruler-card bg-[#14191F]/95 text-[#E6ECF2] border border-[#2B3744] shadow-lg backdrop-blur-md'
+    : 'vade-focus-ruler-card bg-white/95 text-slate-800 border border-slate-200/90 shadow-lg backdrop-blur-md';
 
   const clipFlushClass = isAbove
     ? 'rounded-t-xl border-b-0'
@@ -335,21 +335,22 @@ export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = ({
     : isEink
     ? 'bg-black text-white font-semibold'
     : isNight
-    ? 'bg-[#4DA897]/25 text-[#7CD0BF] font-semibold'
-    : 'bg-[#1E4D45]/12 text-[#1E4D45] font-semibold';
+    ? 'vade-focus-ruler-chip-active bg-[#4DA897]/25 text-[#7CD0BF] font-semibold'
+    : 'vade-focus-ruler-chip-active bg-[#1E4D45]/12 text-[#1E4D45] font-semibold';
 
   const idleChipClass = isEinkDark
     ? 'text-white hover:bg-white/15'
     : isEink
     ? 'text-black hover:bg-black/10'
     : isNight
-    ? 'text-slate-300 hover:bg-white/10'
-    : 'text-slate-600 hover:bg-slate-100';
+    ? 'vade-focus-ruler-chip-idle text-slate-300 hover:bg-white/10'
+    : 'vade-focus-ruler-chip-idle text-slate-600 hover:bg-slate-100';
 
   return (
     <div
       ref={overlayRef}
       data-testid="reader-focus-ruler"
+      data-paper-mode={paperMode}
       data-ruler-lines={config.lines}
       data-ruler-dim={config.dimLevel}
       data-ruler-locked={config.locked ? 'true' : 'false'}
@@ -387,7 +388,7 @@ export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = ({
       <div
         ref={bandRef}
         data-testid="reader-focus-ruler-window"
-        className="pointer-events-none absolute left-0 right-0 top-0 will-change-transform"
+        className="vade-focus-ruler-window pointer-events-none absolute left-0 right-0 top-0 will-change-transform"
         style={{
           height: `${bounds.windowHeight}px`,
           transform: `translate3d(0, ${bounds.windowTop}px, 0)`,
@@ -424,7 +425,7 @@ export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = ({
             data-testid="reader-focus-ruler-handle"
             onPointerDown={handleGripPointerDown}
             onKeyDown={handleGripKeyDown}
-            className={`pointer-events-auto min-h-[44px] min-w-[52px] flex justify-center touch-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E4D45] dark:focus-visible:outline-[#5EEAD4] ${
+            className={`pointer-events-auto min-h-[44px] min-w-[52px] flex justify-center touch-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--vade-accent-text)] eink:focus-visible:outline-black eink-dark:focus-visible:outline-white ${
               isAbove ? 'items-end' : 'items-start'
             } ${
               config.locked

@@ -12,13 +12,13 @@ interface ToastRegionProps {
 function getToneClasses(tone: ToastTone): string {
   switch (tone) {
     case 'success':
-      return 'border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white';
+      return 'border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white';
     case 'warning':
-      return 'border-amber-400/70 dark:border-amber-600/60 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white';
+      return 'border-amber-400/70 dark:border-amber-600/60 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white';
     case 'error':
-      return 'border-rose-400/75 dark:border-rose-700/80 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white';
+      return 'border-rose-400/75 dark:border-rose-700/80 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white';
     default:
-      return 'border-slate-200/90 dark:border-[#28323D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white';
+      return 'border-slate-200/90 dark:border-[#28323D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white';
   }
 }
 
@@ -27,7 +27,7 @@ function renderToneIcon(tone: ToastTone) {
     case 'success':
       return (
         <CheckCircle2
-          className="w-4 h-4 shrink-0 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+          className="w-4 h-4 shrink-0 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
           aria-hidden="true"
         />
       );
@@ -48,7 +48,7 @@ function renderToneIcon(tone: ToastTone) {
     default:
       return (
         <Info
-          className="w-4 h-4 shrink-0 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+          className="w-4 h-4 shrink-0 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
           aria-hidden="true"
         />
       );
@@ -96,7 +96,7 @@ export const ToastRegion: React.FC<ToastRegionProps> = ({
                 toast.onAction?.();
                 onDismiss(toast.id);
               }}
-              className="vade-btn-ghost !min-h-[32px] !px-3 !py-1 text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
+              className="vade-btn-ghost !min-h-[32px] !px-3 !py-1 text-xs font-semibold text-[var(--vade-accent-muted)]"
             >
               {toast.actionLabel}
             </button>

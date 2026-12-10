@@ -297,7 +297,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
     >
       <div
         ref={modalRef}
-        className="w-full sm:max-w-xl max-h-[90dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-xl max-h-[90dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t sm:border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
         {!isCompactLandscape && (
           <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
@@ -309,17 +309,17 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
         <div
           className={`${
             isCompactLandscape ? 'px-4 py-2.5' : 'px-5 py-3.5'
-          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0`}
+          } border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <AudioLines
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <div className="min-w-0">
               <h2
                 id="book-abbreviations-title"
-                className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
               >
                 Book TTS Abbreviations
               </h2>
@@ -346,9 +346,9 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4"
         >
           {/* Offline PDF Abbreviation Table Scanner */}
-          <div className="rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 space-y-2.5">
+          <div className="rounded-xl bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 space-y-2.5">
             <div>
-              <p className="text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+              <p className="text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                 Extract from Textbook PDF
               </p>
               <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300">
@@ -366,7 +366,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                 onChange={(e) => setPageRangeInput(e.target.value)}
                 placeholder={`Pages optional (e.g. 9-12 of ${book.totalPages})`}
                 disabled={scanning || isMissingPdf}
-                className="flex-1 min-w-[160px] min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden disabled:opacity-50"
+                className="flex-1 min-w-[160px] min-h-[36px] px-3 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden disabled:opacity-50"
               />
               <button
                 type="button"
@@ -389,7 +389,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
           {/* Quick Manual Add Form */}
           <form
             onSubmit={handleAddEntry}
-            className="rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2.5"
+            className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2.5"
           >
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
               <div className="sm:col-span-4">
@@ -416,7 +416,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                     setFormError('');
                   }}
                   placeholder="e.g. BP, MAP"
-                  className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[36px] px-3 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
 
@@ -438,7 +438,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                     setFormError('');
                   }}
                   placeholder="e.g. blood pressure, mean arterial pressure"
-                  className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[36px] px-3 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
             </div>
@@ -453,8 +453,8 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                 }}
                 className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                   matchCaseInput
-                    ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
-                    : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
+                    : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
                 }`}
               >
                 Match case: {matchCaseInput ? 'On' : 'Off'}
@@ -521,13 +521,13 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                   value={filterQuery}
                   onChange={(e) => setFilterQuery(e.target.value)}
                   placeholder="Filter saved abbreviations…"
-                  className="w-full min-h-[36px] pl-9 pr-3 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[36px] pl-9 pr-3 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
             )}
 
             {filteredEntries.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white p-5 text-center">
+              <div className="rounded-xl border border-dashed border-[var(--vade-border)] eink:border-black eink-dark:border-white p-5 text-center">
                 <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                   {entries.length === 0
                     ? 'No book-specific abbreviations yet. Scan the PDF or import an LLM template to add them automatically.'
@@ -535,7 +535,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200/80 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden">
+              <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden">
                 {filteredEntries.map((entry) => (
                   <div
                     key={entry.id}
@@ -554,7 +554,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                       <span
                         className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
                           entry.enabled
-                            ? 'bg-[#1E4D45] border-[#1E4D45] dark:bg-[#4DA897] dark:border-[#4DA897] eink:bg-black eink:border-black eink-dark:bg-white eink-dark:border-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
+ ? 'bg-[var(--vade-accent)] border-[var(--vade-accent)] eink:bg-black eink:border-black eink-dark:bg-white eink-dark:border-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black'
                             : 'border-slate-300 dark:border-slate-600 eink:border-black eink-dark:border-white'
                         }`}
                       >
@@ -587,7 +587,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                         onClick={() => handleToggleMatchCase(entry.id)}
                         className={`vade-icon-btn !w-8 !h-8 text-[11px] font-mono-num font-semibold ${
                           entry.matchCase
-                            ? '!text-[#1E4D45] dark:!text-[#7CD0BF]'
+                            ? '!text-[var(--vade-accent-text)]'
                             : '!text-slate-400 dark:!text-slate-500'
                         }`}
                       >

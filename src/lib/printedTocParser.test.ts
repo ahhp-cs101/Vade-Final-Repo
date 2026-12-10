@@ -16,6 +16,7 @@ import {
   type StructuredPageLayout,
 } from './printedTocParser';
 import {
+  isBenignMuPdfWarning,
   openMuPdfFromBytes,
   runAnchorGuidedStructureExtraction,
 } from './anchorGuidedMupdf';
@@ -497,3 +498,14 @@ test('printedTocParser preserves 4+ levels of nested TOC hierarchy beyond depth 
   assert.equal(built.topics[2].parentId, built.topics[1].id);
 });
 
+test('isBenignMuPdfWarning suppresses MuPDF bogus-font and repeated-warning stderr messages', () => {
+  assert.equal(
+    isBenignMuPdfWarning('warning: bogus font (MPDGOM+AdvOT2bda31c3.B) ascent/descent values (0 / -209)'),
+    true
+  );
+  assert.equal(isBenignMuPdfWarning('warning: ... repeated 3 times...'), true);
+  assert.equal(isBenignMuPdfWarning('... repeated 5 times...'), true);
+  assert.equal(isBenignMuPdfWarning('bogus font (MMDGFP+AdvOT2bda31c3.B) ascent/descent values (0 / -209)'), true);
+  assert.equal(isBenignMuPdfWarning('error: cannot open document'), false);
+  assert.equal(isBenignMuPdfWarning(''), false);
+});

@@ -512,7 +512,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   ? 'border-black bg-white'
                   : isNight
                   ? 'border-[#334150] bg-[#182029]'
-                  : 'border-[#1E4D45]/25 bg-[#1E4D45]/[0.05]'
+                  : 'vade-reflow-callout-paper'
               }`}
             >
               {renderAnnotatedRuns(
@@ -546,8 +546,8 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   : isEinkLight
                   ? 'border-black bg-white'
                   : isNight
-                  ? 'border-[#2B3540] bg-[#171D24] hover:border-[#4DA897]/60'
-                  : 'border-slate-200 bg-white hover:border-[#1E4D45]/45'
+                  ? 'border-[#2B3540] bg-[#171D24] hover:border-[var(--vade-pacer-night-accent,#4DA897)]/60'
+                  : 'border-slate-200 bg-white hover:border-[var(--vade-pacer-paper-accent,#1E4D45)]/45'
               }`}
             >
               <button
@@ -566,7 +566,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   });
                 }}
                 aria-label={`Inspect ${visualLabel} in zoomable lightbox`}
-                className="group block w-full text-left p-2.5 sm:p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1E4D45]"
+                className="group block w-full text-left p-2.5 sm:p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--vade-accent-text)]"
               >
                 <img
                   src={fig.dataUrl}
@@ -687,7 +687,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               });
             }}
             aria-label={`Peek original PDF page ${p}`}
-            className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D45] ${
+            className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vade-accent-text)] ${
               isEinkDark
                 ? 'border-white text-white hover:bg-white hover:text-black'
                 : isEinkLight
@@ -1842,8 +1842,8 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       : isEinkLight
       ? '#000000'
       : isNight
-      ? '#5EEAD4'
-      : '#1E4D45';
+      ? 'var(--vade-pacer-night-accent, #5EEAD4)'
+      : 'var(--vade-pacer-paper-accent, #1E4D45)';
     const halo = isEinkDark ? '#000000' : '#FFFFFF';
     const opacity = isEinkLight || isEinkDark ? 0.36 : isNight ? 0.42 : 0.44;
     return { fill, stroke, accent, halo, opacity };
@@ -2205,7 +2205,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                       ? 'bg-white text-black'
                       : isEinkLight
                       ? 'bg-black text-white'
-                      : 'bg-[#4DA897] text-[#0B0E11] hover:opacity-90'
+                      : 'bg-[var(--vade-pacer-night-accent,#4DA897)] text-[#0B0E11] hover:opacity-90'
                   }`}
                 >
                   <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -2247,7 +2247,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                         ? 'bg-white text-black'
                         : isEinkLight
                         ? 'bg-black text-white'
-                        : 'bg-[#4DA897]/25 text-[#7CD0BF]'
+                        : 'bg-[var(--vade-pacer-night-accent,#4DA897)]/25 text-[var(--vade-pacer-night-accent,#7CD0BF)]'
                       : isEinkDark
                       ? 'border border-white text-white hover:bg-white hover:text-black'
                       : isEinkLight

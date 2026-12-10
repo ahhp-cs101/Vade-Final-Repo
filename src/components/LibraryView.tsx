@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Database,
   FilePlus2,
+  FileText,
   FolderSearch,
   HardDrive,
   Link2,
@@ -326,9 +327,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   return (
     <div className="vade-landscape-compact mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-5 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
         <div className="min-w-0">
-          <h1 className="font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+          <h1 className="font-display vade-fluid-heading font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
             Textbook Library
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
@@ -340,7 +341,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {storageInfo.persisted && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white">
+                <span className="inline-flex items-center gap-1 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white">
                   <HardDrive className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>Protected</span>
                 </span>
@@ -368,7 +369,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onClick={onOpenBackup}
             className="vade-btn-secondary vade-fluid-btn"
           >
-            <Database className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+            <Database className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
             <span>Backup</span>
           </button>
           <button
@@ -399,12 +400,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         }}
         className={`mt-4 rounded-2xl border border-dashed px-4 py-3.5 transition-colors ${
           dragOver
-            ? 'border-[#1E4D45] bg-[#1E4D45]/5 dark:border-[#4DA897] dark:bg-[#4DA897]/10 eink:border-2 eink:border-black eink:bg-neutral-100 eink-dark:border-2 eink-dark:border-white eink-dark:bg-neutral-900'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink:bg-neutral-100 eink-dark:border-2 eink-dark:border-white eink-dark:bg-neutral-900'
             : 'border-slate-300/90 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white/60 dark:bg-[#14191F]/60 eink:bg-white eink-dark:bg-black'
         }`}
       >
         {importingStatus ? (
-          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white font-medium min-w-0">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white font-medium min-w-0">
             <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" />
             <span className="truncate">{importingStatus}</span>
           </div>
@@ -416,7 +417,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               type="button"
               onClick={() => (onNativeImport ? onNativeImport() : fileInputRef.current?.click())}
-              className="vade-btn-ghost text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
+              className="vade-btn-ghost text-xs font-semibold text-[var(--vade-accent-muted)]"
             >
               Browse files
             </button>
@@ -477,9 +478,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div
           role="status"
           data-testid="library-indexing-banner"
-          className="mt-3 rounded-xl border border-[#1E4D45]/30 dark:border-[#4DA897]/35 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.07] dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 overflow-hidden"
+          className="mt-3 rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 overflow-hidden"
         >
-          <div className="flex items-center gap-2 min-w-0 flex-1 text-xs text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+          <div className="flex items-center gap-2 min-w-0 flex-1 text-xs text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
             <SearchCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="truncate font-mono-num">
               {indexingProgressLabel || 'Indexing full text…'}
@@ -501,7 +502,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div
           role="status"
           data-testid="library-status-banner"
-          className="mt-3 rounded-xl border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black px-3.5 py-2 text-xs text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white flex items-center gap-2 overflow-hidden"
+          className="mt-3 rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black px-3.5 py-2 text-xs text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white flex items-center gap-2 overflow-hidden"
         >
           <ScanText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{libraryStatusMessage}</span>
@@ -522,7 +523,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter textbooks by title, author, or filename..."
               aria-label="Filter textbooks"
-              className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
+              className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
             />
           </div>
           {searchQuery.trim().length > 0 && (
@@ -539,12 +540,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       {/* Book Cards Grid or Empty States */}
       {books.length === 0 ? (
-        <div className="mt-6 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center">
+        <div className="mt-6 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center">
           <BookOpen
             className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
-          <h2 className="mt-3 font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+          <h2 className="mt-3 font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
             Your textbook library is empty
           </h2>
           <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 max-w-md mx-auto">
@@ -573,14 +574,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         </div>
       ) : filteredBooks.length === 0 ? (
-        <div className="mt-6 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center space-y-3">
+        <div className="mt-6 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center space-y-3">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
             No textbooks match &ldquo;{searchQuery.trim()}&rdquo;
           </p>
           <button
             type="button"
             onClick={() => setSearchQuery('')}
-            className="vade-btn-secondary text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
+            className="vade-btn-secondary text-xs font-semibold text-[var(--vade-accent-muted)]"
           >
             Clear search
           </button>
@@ -617,12 +618,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <article
               key={book.id}
               data-testid={`library-book-card-${book.id}`}
-              className="min-w-0 overflow-hidden rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 flex flex-col justify-between"
+              className="min-w-0 overflow-hidden rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 flex flex-col justify-between"
             >
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-display vade-fluid-card-title font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white break-words">
+                    <h2 className="font-display vade-fluid-card-title font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words">
                       {book.title}
                     </h2>
                     {byline && (
@@ -693,9 +694,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       {pct}%
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#1E252D] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white overflow-hidden">
+                  <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--vade-surface-elevated)] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white transition-all"
+                      className="h-full rounded-full bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -703,7 +704,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
                 {/* Unboxed Metadata Line */}
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
-                  <span className="inline-flex items-center gap-1 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white">
+                  <span className="inline-flex items-center gap-1 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white">
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{detectionLabel}</span>
                   </span>
@@ -740,7 +741,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   {(indexedPages > 0 || isIndexingThis) && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono-num text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white">
+                      <span className="font-mono-num text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white">
                         {isIndexingThis ? 'Indexing…' : `${indexedPct}% searchable`}
                       </span>
                     </>
@@ -749,49 +750,104 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
 
               {/* Footer Actions */}
-              <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-[#1E252D] eink:border-neutral-300 eink-dark:border-neutral-700 grid grid-cols-[minmax(0,1.55fr)_minmax(0,0.95fr)] gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isMissingPdf) {
-                      onRelinkPdf(book.id);
-                      return;
-                    }
-                    const targetPage = book.lastViewedPage ?? book.coreStartPage;
-                    const matchedTopic = book.topics.find(
-                      (t) =>
-                        !t.excluded &&
-                        !t.isContainerNode &&
-                        targetPage >= t.startPage &&
-                        targetPage <= t.endPage
-                    );
-                    onOpenBook(book.id, targetPage, matchedTopic?.id);
-                  }}
-                  className="vade-btn-primary w-full min-w-0 vade-fluid-btn"
-                >
-                  {isMissingPdf ? (
-                    <>
-                      <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">Relink PDF</span>
-                    </>
-                  ) : (
-                    <>
-                      <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate tabular-nums">
-                        {book.lastViewedPage ? `Continue · p.${book.lastViewedPage}` : 'Open PDF'}
-                      </span>
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openInspector(book)}
-                  className="vade-btn-secondary w-full min-w-0 vade-fluid-btn"
-                >
-                  <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Outline</span>
-                </button>
-              </div>
+              {!isMissingPdf && book.lastViewedPage ? (
+                <div className="mt-4 pt-3.5 border-t border-[var(--vade-border-subtle)] eink:border-neutral-300 eink-dark:border-neutral-700 space-y-2 min-w-0">
+                  <button
+                    type="button"
+                    data-testid={`continue-reading-btn-${book.id}`}
+                    onClick={() => {
+                      const targetPage = book.lastViewedPage ?? book.coreStartPage;
+                      const matchedTopic = book.topics.find(
+                        (t) =>
+                          !t.excluded &&
+                          !t.isContainerNode &&
+                          targetPage >= t.startPage &&
+                          targetPage <= t.endPage
+                      );
+                      onOpenBook(book.id, targetPage, matchedTopic?.id);
+                    }}
+                    className="vade-btn-primary w-full min-w-0 vade-fluid-btn"
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate tabular-nums">
+                      Continue · p.{book.lastViewedPage}
+                    </span>
+                  </button>
+                  <div className="grid grid-cols-2 gap-2 min-w-0">
+                    <button
+                      type="button"
+                      data-testid={`open-pdf-btn-${book.id}`}
+                      aria-label={`Open ${book.title} from page 1`}
+                      title="Open PDF from page 1"
+                      onClick={() => {
+                        const page1Topic = book.topics.find(
+                          (t) =>
+                            !t.excluded &&
+                            !t.isContainerNode &&
+                            1 >= t.startPage &&
+                            1 <= t.endPage
+                        );
+                        onOpenBook(book.id, 1, page1Topic?.id);
+                      }}
+                      className="vade-btn-secondary w-full min-w-0 vade-fluid-btn"
+                    >
+                      <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Open PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openInspector(book)}
+                      className="vade-btn-secondary w-full min-w-0 vade-fluid-btn"
+                    >
+                      <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Outline</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 pt-3.5 border-t border-[var(--vade-border-subtle)] eink:border-neutral-300 eink-dark:border-neutral-700 grid grid-cols-[minmax(0,1.55fr)_minmax(0,0.95fr)] gap-2 min-w-0">
+                  <button
+                    type="button"
+                    data-testid={isMissingPdf ? undefined : `open-pdf-btn-${book.id}`}
+                    onClick={() => {
+                      if (isMissingPdf) {
+                        onRelinkPdf(book.id);
+                        return;
+                      }
+                      const targetPage = book.coreStartPage;
+                      const matchedTopic = book.topics.find(
+                        (t) =>
+                          !t.excluded &&
+                          !t.isContainerNode &&
+                          targetPage >= t.startPage &&
+                          targetPage <= t.endPage
+                      );
+                      onOpenBook(book.id, targetPage, matchedTopic?.id);
+                    }}
+                    className="vade-btn-primary w-full min-w-0 vade-fluid-btn"
+                  >
+                    {isMissingPdf ? (
+                      <>
+                        <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">Relink PDF</span>
+                      </>
+                    ) : (
+                      <>
+                        <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate tabular-nums">Open PDF</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openInspector(book)}
+                    className="vade-btn-secondary w-full min-w-0 vade-fluid-btn"
+                  >
+                    <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Outline</span>
+                  </button>
+                </div>
+              )}
             </article>
           );
         })}
@@ -838,17 +894,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div
               ref={actionSheetRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-md max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+              className="w-full sm:max-w-md max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
             >
               <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
                 <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
               </div>
 
-              <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
+              <div className="px-5 py-3.5 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
                 <div className="min-w-0">
                   <h2
                     id="book-actions-sheet-title"
-                    className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                    className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
                   >
                     {actionSheetBook.title}
                   </h2>
@@ -871,6 +927,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 data-vade-scroll-container="true"
                 className="min-h-0 flex-1 p-3 overflow-y-auto overscroll-contain space-y-1"
               >
+                {!isMissingPdf && (
+                  <button
+                    type="button"
+                    data-testid={`sheet-open-pdf-start-${actionSheetBook.id}`}
+                    onClick={() => {
+                      const targetBook = actionSheetBook;
+                      closeSheet();
+                      const page1Topic = targetBook.topics.find(
+                        (t) =>
+                          !t.excluded &&
+                          !t.isContainerNode &&
+                          1 >= t.startPage &&
+                          1 <= t.endPage
+                      );
+                      onOpenBook(targetBook.id, 1, page1Topic?.id);
+                    }}
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
+                  >
+                    <FileText className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                    <span className="truncate">Open PDF (from Page 1)</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   data-testid={`sheet-edit-book-info-${actionSheetBook.id}`}
@@ -879,7 +958,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     closeSheet();
                     onEditBookInfo(id);
                   }}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
                 >
                   <Pencil className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
                   <span className="truncate">Edit Book Info &amp; Export Fixed PDF</span>
@@ -893,9 +972,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     closeSheet();
                     onOpenTocEditor(id);
                   }}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
                 >
-                  <ListTree className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                  <ListTree className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
                   <span className="truncate">Detect / Edit Table of Contents</span>
                 </button>
 
@@ -908,7 +987,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       closeSheet();
                       onOpenBookAbbreviations(id);
                     }}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
                   >
                     <span className="inline-flex items-center gap-3 min-w-0">
                       <AudioLines className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
@@ -937,10 +1016,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           });
                         }
                       }}
-                      className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] disabled:opacity-50"
+                      className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] disabled:opacity-50"
                     >
                       <span className="inline-flex items-center gap-3 min-w-0">
-                        <SearchCheck className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                        <SearchCheck className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
                         <span className="truncate">
                           {isIndexingThis
                             ? 'Stop Indexing'
@@ -966,13 +1045,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     closeSheet();
                     onRelinkPdf(id);
                   }}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
                 >
                   <Link2 className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
                   <span className="truncate">Relink Local PDF File</span>
                 </button>
 
-                <div className="my-1.5 border-t border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white" />
+                <div className="my-1.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white" />
 
                 <button
                   type="button"
@@ -1010,17 +1089,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <div
               ref={inspectorRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-2xl max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+              className="w-full sm:max-w-2xl max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
             >
               <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
                 <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
               </div>
 
-              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
+              <div className="px-4 sm:px-6 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
                 <div className="min-w-0">
                   <h2
                     id="inspector-title"
-                    className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                    className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
                   >
                     {inspectingBook.title}
                   </h2>
@@ -1043,9 +1122,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 className="min-h-0 flex-1 p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5"
               >
               {/* Unified Table of Contents Detection & Editor Card */}
-              <div className="rounded-xl bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="rounded-xl bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+                  <p className="text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                     Table of Contents
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300 leading-relaxed">
@@ -1070,7 +1149,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               {/* Core Page Range Override */}
               <form
                 onSubmit={handleApplyCoreRange}
-                className="rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4"
+                className="rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border-subtle)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4"
               >
                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
                   Core Reading Range (1–{inspectingBook.totalPages})
@@ -1090,7 +1169,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       max={inspectingBook.totalPages}
                       value={rangeStart}
                       onChange={(e) => setRangeStart(Number(e.target.value))}
-                      className="mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                      className="mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                     />
                   </div>
                   <div>
@@ -1107,7 +1186,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       max={inspectingBook.totalPages}
                       value={rangeEnd}
                       onChange={(e) => setRangeEnd(Number(e.target.value))}
-                      className="mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                      className="mt-1 w-24 min-h-[40px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black font-mono-num text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                     />
                   </div>
                   <button
@@ -1137,7 +1216,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="mt-2 divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-2xl overflow-hidden">
+                <div className="mt-2 divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-2xl overflow-hidden">
                   {inspectingVisibleRows.map((row) => {
                       const topic = row.topic;
                       const leafTarget = row.singleLeaf ?? (!topic.isContainerNode ? topic : null);
@@ -1179,7 +1258,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             ) : row.depth > 0 ? (
                               <span
                                 aria-hidden="true"
-                                className="w-3 self-stretch border-l border-slate-200 dark:border-[#26303B] eink:border-black/35 eink-dark:border-white/35 ml-1 shrink-0"
+                                className="w-3 self-stretch border-l border-[var(--vade-border)] eink:border-black/35 eink-dark:border-white/35 ml-1 shrink-0"
                               />
                             ) : (
                               <span aria-hidden="true" className="w-1.5 shrink-0" />
@@ -1195,7 +1274,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             className="min-w-0 flex-1 text-left group py-1"
                           >
                             <p
-                              className={`text-xs sm:text-sm truncate group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] ${
+                              className={`text-xs sm:text-sm truncate group-hover:text-[var(--vade-accent-muted)] ${
                                 isContainer
                                   ? 'font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white'
                                   : 'font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
@@ -1252,7 +1331,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white">
                   Hidden ({inspectingTopicBuckets.excluded.length})
                 </h3>
-                <div className="mt-2 divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white border border-slate-200/70 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl overflow-hidden">
+                <div className="mt-2 divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white border border-slate-200/70 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl overflow-hidden">
                   {inspectingTopicBuckets.excluded.map((topic) => (
                       <div
                         key={topic.id}
@@ -1272,7 +1351,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleTopicExcluded(inspectingBook, topic.id)}
-                          className="vade-btn-ghost text-xs text-[#1E4D45] dark:text-[#66BFAF]"
+                          className="vade-btn-ghost text-xs text-[var(--vade-accent-muted)]"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Include</span>

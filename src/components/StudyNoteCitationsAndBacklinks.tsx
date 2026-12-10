@@ -130,17 +130,17 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <h2
               id="cite-book-modal-title"
-              className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+              className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
             >
               Cite Textbook Page
             </h2>
@@ -173,7 +173,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                   id="cite-book-select"
                   value={selectedBookId}
                   onChange={(e) => handleBookChange(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 >
                   {books.map((book) => (
                     <option key={book.id} value={book.id}>
@@ -195,7 +195,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                     id="cite-topic-select"
                     value={selectedTopicId}
                     onChange={(e) => handleTopicChange(e.target.value)}
-                    className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                    className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                   >
                     <option value="">Custom page number</option>
                     {activeTopics.slice(0, 200).map((topic) => (
@@ -226,7 +226,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                   max={activeBook?.totalPages || 9999}
                   value={pageNumberInput}
                   onChange={(e) => setPageNumberInput(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg font-mono-num bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-3 rounded-lg font-mono-num bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
               </div>
 
@@ -235,7 +235,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                   type="checkbox"
                   checked={insertQuoteBlock}
                   onChange={(e) => setInsertQuoteBlock(e.target.checked)}
-                  className="rounded border-slate-300 text-[#1E4D45] focus:ring-[#1E4D45]"
+ className="rounded border-slate-300 accent-[var(--vade-accent)] text-[var(--vade-accent-text)] focus:ring-[var(--vade-accent)]"
                 />
                 <span>Also insert source reference line into note text</span>
               </label>
@@ -291,7 +291,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
   const [backlinksExpanded, setBacklinksExpanded] = useState(true);
 
   return (
-    <div className="space-y-4 pt-4 border-t border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white">
+    <div className="space-y-4 pt-4 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white">
       {/* Textbook Page Citations */}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -305,7 +305,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
             type="button"
             onClick={onOpenCitePicker}
             data-testid="study-note-add-citation-btn"
-            className="vade-btn-secondary min-h-[34px] px-3.5 text-xs text-[#1E4D45] dark:text-[#7CD0BF]"
+            className="vade-btn-secondary min-h-[34px] px-3.5 text-xs text-[var(--vade-accent-text)]"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Cite Page</span>
@@ -317,7 +317,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
             No textbook pages cited yet. Link pages for one-tap jump into the PDF Reader.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black/30 eink-dark:divide-white/30 border border-slate-200/85 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white rounded-xl overflow-hidden bg-slate-50/50 dark:bg-[#0E1217]/60 eink:bg-white eink-dark:bg-black">
+          <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white rounded-xl overflow-hidden bg-slate-50/50 dark:bg-[#0E1217]/60 eink:bg-white eink-dark:bg-black">
             {note.bookCitations.map((cite) => {
               const bookExists = booksById.has(cite.bookId);
               return (
@@ -331,10 +331,10 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                     onClick={() =>
                       onOpenBookCitation(cite.bookId, cite.pageNumber, cite.topicId)
                     }
-                    className="flex-1 min-w-0 min-h-[40px] flex items-center gap-2 text-left text-xs text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white hover:text-[#1E4D45] dark:hover:text-[#7CD0BF] disabled:opacity-55"
+                    className="flex-1 min-w-0 min-h-[40px] flex items-center gap-2 text-left text-xs text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white hover:text-[var(--vade-accent-text)] disabled:opacity-55"
                   >
                     <BookOpen
-                      className="w-3.5 h-3.5 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                      className="w-3.5 h-3.5 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
                     <span className="truncate font-medium">{cite.bookTitle}</span>
@@ -410,10 +410,10 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                     type="button"
                     onClick={() => onOpenNoteById(entry.sourceNote.id)}
                     data-testid={`backlink-item-${entry.sourceNote.id}`}
-                    className="w-full text-left rounded-xl border border-slate-200/85 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 hover:border-[#1E4D45]/45 dark:hover:border-[#4DA897]/50 transition-colors"
+                    className="w-full text-left rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 hover:border-[var(--vade-accent-border)] transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white truncate">
+                      <span className="text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white truncate">
                         {entry.sourceNote.title}
                       </span>
                       <span className="text-[11px] font-mono-num text-slate-400 dark:text-slate-500 shrink-0">
@@ -443,7 +443,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                       onClick={() => onSelectOrCreateNoteByTitle(link.target)}
                       className={`inline-flex items-center gap-1 min-h-[32px] underline underline-offset-2 ${
                         link.resolvedNote
-                          ? 'text-[#1E4D45] dark:text-[#7CD0BF] decoration-[#1E4D45]/45 eink:text-black eink-dark:text-white'
+ ? 'text-[var(--vade-accent-text)] decoration-[var(--vade-accent-border)] eink:text-black eink-dark:text-white'
                           : 'text-slate-500 dark:text-slate-400 decoration-dashed decoration-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300'
                       }`}
                     >

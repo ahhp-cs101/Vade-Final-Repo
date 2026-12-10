@@ -82,7 +82,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
       <div
         ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#2A333E] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl vade-modal-in"
+        className="w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl vade-modal-in"
       >
         <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 border-b border-slate-100 dark:border-[#232B35] eink:border-black/25 eink-dark:border-white/30">
           <div className="flex items-start gap-3 min-w-0">
@@ -92,7 +92,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
                   ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/60 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white'
                   : isWarning
                   ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white'
-                  : 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 text-[#1E4D45] dark:text-[#66BFAF] border-[#1E4D45]/20 dark:border-[#4DA897]/30 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white'
+                  : 'bg-[var(--vade-accent-soft)] text-[var(--vade-accent-muted)] border-[var(--vade-accent-border)] eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white'
               }`}
             >
               {isError ? (
@@ -138,7 +138,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
           </p>
 
           {alert.details && alert.details.length > 0 && (
-            <div className="rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white bg-slate-50 dark:bg-[#0E1318] eink:bg-white eink-dark:bg-black p-3 space-y-2">
+ <div className="rounded-xl border border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#8E9CAC] eink:text-black eink-dark:text-white">
                   Diagnostics ({alert.details.length})
@@ -166,7 +166,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 dark:border-[#232B35] eink:border-black/25 eink-dark:border-white/30 bg-slate-50/70 dark:bg-[#0E1318] eink:bg-white eink-dark:bg-black">
+ <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--vade-border-subtle)] eink:border-black/25 eink-dark:border-white/30 bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black">
           {effectiveRetry && alert.retryLabel && (
             <button
               type="button"

@@ -124,7 +124,7 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
 
   if (lookup.bookGroups.length === 0) {
     return (
-      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/40 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
+      <div className="mt-3 pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
         No matching chapters found in your other textbooks for this topic yet.
       </div>
     );
@@ -133,13 +133,13 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
   return (
     <div
       data-testid={`explore-related-panel-${topic.id}`}
-      className="mt-3 pt-3 border-t border-slate-100 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/40 space-y-2"
+      className="mt-3 pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 space-y-2"
     >
-      <p className="text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+      <p className="text-[11px] font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
         Connected in {lookup.bookGroups.length}{' '}
         {lookup.bookGroups.length === 1 ? 'other textbook' : 'other textbooks'}
       </p>
-      <div className="divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black/30 eink-dark:divide-white/30 rounded-xl border border-slate-200/80 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black overflow-hidden">
+      <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black overflow-hidden">
         {lookup.bookGroups.slice(0, 5).map((group) => {
           const hit = group.topHit;
           return (
@@ -409,12 +409,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   if (books.length === 0) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 pt-12 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] text-center">
-        <div className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 sm:p-10 space-y-4">
+        <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 sm:p-10 space-y-4">
           <BookOpen
-            className="w-10 h-10 mx-auto text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+            className="w-10 h-10 mx-auto text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
-          <h1 className="font-display text-2xl font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+          <h1 className="font-display text-2xl font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
             Explore Your Medical Textbooks by Topic
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 leading-relaxed max-w-md mx-auto">
@@ -462,13 +462,13 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 continueReadingTarget.topic?.id
               )
             }
-            className="w-full min-h-[56px] p-3.5 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-left flex items-center justify-between gap-3 hover:border-[#1E4D45]/45 dark:hover:border-[#4DA897]/50 transition-colors"
+            className="w-full min-h-[56px] p-3.5 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-left flex items-center justify-between gap-3 hover:border-[var(--vade-accent-border)] transition-colors"
           >
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+              <p className="text-[11px] font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                 Continue Reading · <span className="font-mono-num">p. {continueReadingTarget.page}</span>
               </p>
-              <p className="mt-0.5 text-sm font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
+              <p className="mt-0.5 text-sm font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
                 {continueReadingTarget.topic?.title ?? continueReadingTarget.book.title}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
@@ -476,7 +476,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               </p>
             </div>
             <ChevronRight
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
           </button>
@@ -486,13 +486,13 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           type="button"
           data-testid="mobile-review-due-btn"
           onClick={onOpenReview}
-          className="w-full min-h-[56px] p-3.5 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-left flex items-center justify-between gap-3 hover:border-[#1E4D45]/45 dark:hover:border-[#4DA897]/50 transition-colors"
+          className="w-full min-h-[56px] p-3.5 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-left flex items-center justify-between gap-3 hover:border-[var(--vade-accent-border)] transition-colors"
         >
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
               Spaced Recall
             </p>
-            <p className="mt-0.5 text-sm font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
+            <p className="mt-0.5 text-sm font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
               {dueCards.length > 0
                 ? `${dueCards.length} flashcard${dueCards.length === 1 ? '' : 's'} due`
                 : 'All caught up'}
@@ -502,7 +502,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             </p>
           </div>
           <Layers
-            className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+            className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
             aria-hidden="true"
           />
         </button>
@@ -517,12 +517,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           className="min-w-0 space-y-4"
         >
           {/* Unified Scope, Search & Filter Panel */}
-          <div className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 sm:p-5 space-y-3.5">
+          <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 sm:p-5 space-y-3.5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h1
                   id="explore-topics-heading"
-                  className="font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+                  className="font-display vade-fluid-heading font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
                 >
                   Random Topics to Read
                 </h1>
@@ -610,7 +610,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     setExcludeRandomKeys(new Set());
                     setVisibleLimit(PAGE_STEP);
                   }}
-                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 >
                   {books.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -625,7 +625,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             {scopeMode === 'multi' && (
               <div
                 data-testid="explore-multi-book-picker"
-                className="rounded-2xl border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217]/80 eink:bg-white eink-dark:bg-black p-3 space-y-2"
+                className="rounded-2xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217]/80 eink:bg-white eink-dark:bg-black p-3 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2 px-0.5">
                   <span className="text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
@@ -639,7 +639,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         setExcludeRandomKeys(new Set());
                         setVisibleLimit(PAGE_STEP);
                       }}
-                      className="vade-btn-ghost px-2.5 text-[11px] text-[#1E4D45] dark:text-[#7CD0BF]"
+                      className="vade-btn-ghost px-2.5 text-[11px] text-[var(--vade-accent-text)]"
                     >
                       Select all
                     </button>
@@ -669,8 +669,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         onClick={() => handleToggleMultiBook(b.id)}
                         className={`min-h-[38px] px-3 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                           checked
-                            ? 'border-[#1E4D45]/45 dark:border-[#4DA897]/50 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-medium'
-                            : 'border-slate-200/80 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/70 dark:hover:bg-[#1A2129]'
+                            ? 'border-[var(--vade-accent-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-medium'
+                            : 'border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/70 dark:hover:bg-[#1A2129]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-2 min-w-0 flex-1">
@@ -692,7 +692,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             )}
 
             {/* Preserved Search Input + Status Filter Tabs inside the Unified Panel */}
-            <div className="pt-1 space-y-2.5 border-t border-slate-100 dark:border-[#1E252D] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white">
+            <div className="pt-1 space-y-2.5 border-t border-[var(--vade-border-subtle)] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white">
               <div className="relative min-w-0">
                 <Search
                   className="pointer-events-none w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -709,7 +709,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   }}
                   placeholder="Filter topics by title, chapter, or textbook…"
                   aria-label="Filter topics"
-                  className="w-full min-h-[44px] pl-10 pr-11 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/40"
+                  className="w-full min-h-[44px] pl-10 pr-11 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
                 />
                 {query && (
                   <button
@@ -749,7 +749,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         }}
                         className={`relative min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
                           active
-                            ? 'bg-[#1E4D45] text-white dark:bg-[#3E9B89] dark:text-[#071310] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                            ? 'bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
                             : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129]'
                         }`}
                       >
@@ -768,7 +768,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       setShowAllMatching((v) => !v);
                       setVisibleLimit(PAGE_STEP);
                     }}
-                    className="vade-btn-ghost text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF]"
+                    className="vade-btn-ghost text-xs font-medium text-[var(--vade-accent-text)]"
                   >
                     {showAllMatching
                       ? 'Show 6 random picks'
@@ -781,7 +781,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
           {/* Unified Topic Results List */}
           {displayedItems.length === 0 ? (
-            <div className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center space-y-2">
+            <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center space-y-2">
               <p className="text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                 {scopeMode === 'multi' && multiBookIds.length === 0
                   ? 'Select one or more textbooks above to view balanced random topics.'
@@ -796,7 +796,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   setSingleBookId(null);
                   setShowAllMatching(false);
                 }}
-                className="vade-btn-ghost text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                className="vade-btn-ghost text-xs font-semibold text-[var(--vade-accent-text)]"
               >
                 Clear filters
               </button>
@@ -804,7 +804,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           ) : (
             <div
               data-testid="explore-topic-feed"
-              className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white divide-y divide-slate-200/80 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white overflow-hidden"
+              className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white overflow-hidden"
             >
               {displayedItems.map((item) => {
                 const { book, topic, derivedStatus, hasReadingActivity, resumePage } = item;
@@ -844,7 +844,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                             </span>
                           )}
                           {derivedStatus === 'completed' ? (
-                            <span className="text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white font-semibold">
+                            <span className="text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white font-semibold">
                               {' · Done'}
                             </span>
                           ) : hasReadingActivity ? (
@@ -854,7 +854,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                           ) : null}
                         </p>
 
-                        <h2 className="mt-1 font-display text-base sm:text-[17px] font-medium leading-snug text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white group-hover:text-[#1E4D45] dark:group-hover:text-[#7CD0BF] transition-colors break-words">
+                        <h2 className="mt-1 font-display text-base sm:text-[17px] font-medium leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white group-hover:text-[var(--vade-accent-text)] transition-colors break-words">
                           {topic.title}
                         </h2>
 
@@ -978,12 +978,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
         <aside className="hidden lg:block space-y-4 lg:sticky lg:top-[76px]">
           {/* Continue Reading */}
           {continueReadingTarget && (
-            <div className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-3">
+            <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-3">
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                 Continue Reading
               </p>
               <div className="min-w-0">
-                <h2 className="font-display text-base font-medium leading-snug text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white line-clamp-2">
+                <h2 className="font-display text-base font-medium leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white line-clamp-2">
                   {continueReadingTarget.topic?.title ?? continueReadingTarget.book.title}
                 </h2>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
@@ -991,9 +991,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   <span className="font-mono-num">p. {continueReadingTarget.page}</span>
                 </p>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#1E252D] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-[var(--vade-surface-elevated)] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white"
+                  className="h-full rounded-full bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white"
                   style={{ width: `${continueReadingTarget.progress.overallPercent}%` }}
                 />
               </div>
@@ -1016,7 +1016,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           )}
 
           {/* Flashcards Due */}
-          <div className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-3">
+          <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                 Spaced Recall
@@ -1025,7 +1025,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 {allCards.length} total
               </span>
             </div>
-            <p className="font-display text-2xl font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white font-mono-num">
+            <p className="font-display text-2xl font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white font-mono-num">
               {dueCards.length}{' '}
               <span className="font-sans text-xs font-normal text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                 {dueCards.length === 1 ? 'card due' : 'cards due'}
@@ -1037,13 +1037,13 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               onClick={onOpenReview}
               className="vade-btn-secondary w-full text-xs font-semibold"
             >
-              <Layers className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+              <Layers className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
               <span>{dueCards.length > 0 ? 'Review Due Cards' : 'Open Recall Deck'}</span>
             </button>
           </div>
 
           {/* Filter by Textbook */}
-          <div className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 space-y-2">
+          <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 space-y-2">
             <div className="px-1 flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                 Textbooks
@@ -1051,7 +1051,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenLibrary}
-                className="text-[11px] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+                className="text-[11px] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline"
               >
                 Manage
               </button>
@@ -1062,7 +1062,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 onClick={() => handleSelectScopeMode('all')}
                 className={`w-full min-h-[36px] px-3 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                   scopeMode === 'all'
-                    ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
+                    ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black font-semibold'
                     : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#1A2129]'
                 }`}
               >
@@ -1094,7 +1094,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     }}
                     className={`w-full min-h-[36px] px-3 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                       active
-                        ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
+                        ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black font-semibold'
                         : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#1A2129]'
                     }`}
                   >

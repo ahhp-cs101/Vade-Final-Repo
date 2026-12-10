@@ -283,8 +283,8 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
     : isEinkLight
     ? 'bg-black text-white border border-black'
     : isNight
-    ? 'bg-[#4DA897] text-[#0B0E11] hover:bg-[#60baa9]'
-    : 'bg-[#1E4D45] text-white hover:bg-[#183f38]';
+    ? 'bg-[var(--vade-pacer-night-accent,#4DA897)] text-[#0B0E11] hover:opacity-90'
+    : 'bg-[var(--vade-pacer-paper-accent,#1E4D45)] text-white hover:opacity-90';
 
   const subtitleLabel =
     media.mode === 'full-page'
@@ -325,7 +325,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
           data-testid="lightbox-close-btn"
           onClick={onClose}
           aria-label="Close visual preview"
-          className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] min-w-[36px] px-3 sm:px-3.5 py-1.5 rounded-lg flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D45] ${subtleBtnClass}`}
+          className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] min-w-[36px] px-3 sm:px-3.5 py-1.5 rounded-lg flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vade-accent-text)] ${subtleBtnClass}`}
         >
           <X className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">Close</span>

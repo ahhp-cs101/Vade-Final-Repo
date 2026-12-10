@@ -74,7 +74,7 @@ export const CardDiagramView: React.FC<CardDiagramViewProps> = ({
 
   if (compact) {
     return (
-      <div className="mt-3 relative inline-block rounded-lg overflow-hidden border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black">
+      <div className="mt-3 relative inline-block rounded-lg overflow-hidden border border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black">
         <img
           src={resolvedUrl}
           alt={`Diagram for ${card.topicTitle}`}
@@ -122,7 +122,7 @@ export const CardDiagramView: React.FC<CardDiagramViewProps> = ({
 
   return (
     <div className="mt-5 space-y-2" data-testid="card-diagram-view">
-      <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black flex justify-center p-1.5">
+      <div className="rounded-xl overflow-hidden border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black flex justify-center p-1.5">
         <div className="relative inline-block max-w-full">
           <img
             src={resolvedUrl}
@@ -188,7 +188,7 @@ export const CardDiagramView: React.FC<CardDiagramViewProps> = ({
             <button
               type="button"
               onClick={() => setRehiddenAfterReveal((v) => !v)}
-              className="inline-flex items-center gap-1 font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:underline"
+              className="inline-flex items-center gap-1 font-medium text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white hover:underline"
             >
               {rehiddenAfterReveal ? (
                 <>

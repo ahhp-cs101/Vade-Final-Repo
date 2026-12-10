@@ -335,7 +335,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       case 'topic':
         return (
           <BookOpen
-            className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+            className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
         );
@@ -356,14 +356,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       case 'card':
         return (
           <Layers
-            className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+            className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
         );
       case 'study_note':
         return (
           <NotebookPen
-            className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+            className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
         );
@@ -398,10 +398,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-2xl vade-vv-modal-max-h flex flex-col rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in"
+        className="w-full max-w-2xl vade-vv-modal-max-h flex flex-col rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in"
       >
         {/* Search Input Header */}
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center gap-2.5 shrink-0">
+        <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center gap-2.5 shrink-0">
           <Search
             className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0"
             aria-hidden="true"
@@ -441,7 +441,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         </div>
 
         {/* Category Filter Tabs + Reference Toggle */}
-        <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black shrink-0">
+        <div className="px-4 py-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black shrink-0">
           <div className="flex items-center gap-1 overflow-x-auto min-w-0 py-0.5">
             {FILTER_TABS.map((tab) => {
               const active = filter === tab.id;
@@ -452,7 +452,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   onClick={() => setFilter(tab.id)}
                   className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[#1E4D45] text-white dark:bg-[#4DA897] dark:text-[#0B0E11] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+                      ? 'bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                       : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-200/70 dark:hover:bg-[#1D252F]'
                   }`}
                 >
@@ -475,7 +475,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             )}
 
             {scanningPages && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono-num text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white whitespace-nowrap shrink-0">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono-num text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white whitespace-nowrap shrink-0">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
                 <span>{scanProgressLabel ? `Scanning ${scanProgressLabel}…` : 'Scanning…'}</span>
               </span>
@@ -485,13 +485,13 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
         {/* Autocomplete Suggestions */}
         {query.trim().length >= 2 && suggestions.length > 0 && (
-          <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex items-center gap-1.5 overflow-x-auto shrink-0">
+          <div className="px-4 py-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex items-center gap-1.5 overflow-x-auto shrink-0">
             {suggestions.map((sug) => (
               <button
                 key={`${sug.kind}_${sug.label}`}
                 type="button"
                 onClick={() => setQuery(sug.label)}
-                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B232C] whitespace-nowrap shrink-0"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B232C] whitespace-nowrap shrink-0"
               >
                 {sug.label}
               </button>
@@ -501,9 +501,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
         {/* Typo Correction Notice */}
         {query.trim().length >= 2 && fuzzyCorrection && (
-          <div className="px-4 py-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/[0.08] eink:bg-white eink-dark:bg-black text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white shrink-0">
+          <div className="px-4 py-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white shrink-0">
             Showing closest match:{' '}
-            <strong className="font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+            <strong className="font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
               {fuzzyCorrection.corrected}
             </strong>{' '}
             <span className="text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
@@ -515,7 +515,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         {/* Results List */}
         <div
           data-vade-scroll-container="true"
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white/35"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white/35"
         >
           {(filter === 'all' || filter === 'textbooks') &&
             (unindexedBooksCount > 0 || indexingActive) && (
@@ -526,7 +526,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 <span className="text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white min-w-0">
                   {indexingActive ? (
                     <span className="inline-flex items-center gap-2 font-mono-num">
-                      <span className="h-3 w-3 rounded-full border-2 border-[#1E4D45] dark:border-[#66BFAF] eink:border-black eink-dark:border-white border-t-transparent animate-spin shrink-0" />
+                      <span className="h-3 w-3 rounded-full border-2 border-[var(--vade-accent)] eink:border-black eink-dark:border-white border-t-transparent animate-spin shrink-0" />
                       <span className="truncate">
                         {indexingProgressLabel || 'Indexing remaining textbooks…'}
                       </span>
@@ -545,7 +545,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                     type="button"
                     data-testid="global-search-index-remaining-btn"
                     onClick={onRequestIndexRemaining}
-                    className="vade-btn-secondary !min-h-[32px] !px-3 !py-1 !border-[#1E4D45]/35 dark:!border-[#4DA897]/45 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] shrink-0"
+                    className="vade-btn-secondary !min-h-[32px] !px-3 !py-1 !border-[var(--vade-accent-border)] text-xs font-semibold text-[var(--vade-accent-text)] shrink-0"
                   >
                     Index remaining
                   </button>
@@ -582,14 +582,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectResult(item)}
-                className="w-full px-4 py-3.5 text-left flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors group"
+                className="w-full px-4 py-3.5 text-left flex items-start gap-3 hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors group"
               >
-                <span className="mt-0.5 w-8 h-8 rounded-xl bg-slate-100 dark:bg-[#1C232C] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white flex items-center justify-center shrink-0">
+                <span className="mt-0.5 w-8 h-8 rounded-xl bg-[var(--vade-surface-elevated)] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white flex items-center justify-center shrink-0">
                   {renderKindIcon(item.kind)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 min-w-0">
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] min-w-0">
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate group-hover:text-[var(--vade-accent-muted)] min-w-0">
                       {item.title}
                     </p>
                     <span className="text-[11px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
@@ -606,7 +606,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   </p>
                 </div>
                 <ArrowRight
-                  className="w-4 h-4 mt-1 text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white group-hover:text-[#1E4D45] dark:group-hover:text-[#66BFAF] shrink-0"
+                  className="w-4 h-4 mt-1 text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white group-hover:text-[var(--vade-accent-muted)] shrink-0"
                   aria-hidden="true"
                 />
               </button>

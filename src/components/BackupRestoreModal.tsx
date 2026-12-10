@@ -723,23 +723,23 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
           <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
         </div>
 
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <Database
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <div className="min-w-0">
               <h2
                 id="backup-modal-title"
-                className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
               >
                 Backup &amp; Search Index
               </h2>
@@ -762,7 +762,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         </div>
 
         {/* Tab Switcher */}
-        <div className="px-5 pt-3 pb-2 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white shrink-0">
+        <div className="px-5 pt-3 pb-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white shrink-0">
           <div
             role="tablist"
             className="vade-segmented-track grid grid-cols-2 gap-1"
@@ -862,7 +862,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
           {successMsg && (
             <div
               role="status"
-              className="rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white"
+              className="rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 flex items-start gap-2 text-xs text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white"
             >
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span className="min-w-0 break-words">{successMsg}</span>
@@ -895,7 +895,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       data-testid="include-search-index-checkbox"
                       checked={includeSearchIndex}
                       onChange={(e) => setIncludeSearchIndex(e.target.checked)}
-                      className="rounded border-slate-300 text-[#1E4D45] focus:ring-[#1E4D45]"
+ className="rounded border-slate-300 accent-[var(--vade-accent)] text-[var(--vade-accent-text)] focus:ring-[var(--vade-accent)]"
                     />
                     <span>Include offline search index (compressed .vade.json.gz)</span>
                   </label>
@@ -937,7 +937,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 </div>
 
                 {pendingPayload && (
-                  <div className="rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black p-4 space-y-3">
+                  <div className="rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black p-4 space-y-3">
                     <div>
                       <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
                         Ready to restore: {pendingFileName}
@@ -998,11 +998,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
               </section>
 
               {/* Scheduled Auto-Backup */}
-              <section className="pt-5 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-3">
+              <section className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <FolderSync
-                      className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                      className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
                     <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -1019,7 +1019,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                           enabled: e.target.checked,
                         })
                       }
-                      className="rounded border-slate-300 text-[#1E4D45] focus:ring-[#1E4D45]"
+ className="rounded border-slate-300 accent-[var(--vade-accent)] text-[var(--vade-accent-text)] focus:ring-[var(--vade-accent)]"
                     />
                     <span>Enabled</span>
                   </label>
@@ -1085,7 +1085,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleRunAutoBackup()}
-                    className="vade-btn-secondary text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                    className="vade-btn-secondary text-xs font-semibold text-[var(--vade-accent-text)]"
                   >
                     Run Backup Now
                   </button>
@@ -1144,7 +1144,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <SearchCheck
-                      className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                      className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
                     <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -1164,7 +1164,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 </p>
 
                 {indexingBusy && indexingStatusLabel && (
-                  <p className="text-xs font-mono-num text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+                  <p className="text-xs font-mono-num text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                     {indexingStatusLabel}
                   </p>
                 )}
@@ -1205,7 +1205,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
                 {/* Per-book indexing status */}
                 {books.length > 0 && (
-                  <div className="divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white rounded-xl border border-slate-200/80 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden">
+                  <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden">
                     {books.map((book) => {
                       const indexed = storageHealth?.indexStatsByBook[book.id]?.total ?? 0;
                       const pct =
@@ -1245,11 +1245,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
               </section>
 
               {/* Standalone Portable Search Index Backup & Restore */}
-              <section className="pt-5 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-3">
+              <section className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Database
-                      className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                      className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
                     <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -1293,7 +1293,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 </div>
 
                 {pendingIndexPayload && pendingIndexPlan && (
-                  <div className="rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black p-4 space-y-3">
+                  <div className="rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black p-4 space-y-3">
                     <div>
                       <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
                         Ready to restore index: {pendingIndexFileName}
@@ -1306,7 +1306,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     </div>
 
                     {pendingIndexPlan.matches.length > 0 && (
-                      <div className="divide-y divide-slate-200/70 dark:divide-[#232B35] eink:divide-black eink-dark:divide-white rounded-xl border border-slate-200/80 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden bg-white/80 dark:bg-[#0E1217]/60 eink:bg-white eink-dark:bg-black">
+                      <div className="divide-y divide-slate-200/70 dark:divide-[#232B35] eink:divide-black eink-dark:divide-white rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden bg-white/80 dark:bg-[#0E1217]/60 eink:bg-white eink-dark:bg-black">
                         {pendingIndexPlan.matches.slice(0, 6).map((m) => (
                           <div
                             key={`${m.archiveBook.bookId}_${m.archiveBook.fileName}`}
@@ -1318,7 +1318,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                             <span
                               className={`shrink-0 font-mono-num ${
                                 m.targetBook
-                                  ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
+                                  ? 'text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
                                   : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300'
                               }`}
                             >
@@ -1392,11 +1392,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
               </section>
 
               {/* Local Storage & Cleanup */}
-              <section className="pt-5 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-3">
+              <section className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <HardDrive
-                      className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                      className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
                     <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -1414,7 +1414,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 </div>
 
                 {orphanCount > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black p-3">
                     <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200">
                       {orphanCount} unused diagram image{orphanCount === 1 ? '' : 's'} can be
                       removed.
@@ -1423,7 +1423,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => void handlePurgeOrphans()}
-                      className="vade-btn-secondary text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                      className="vade-btn-secondary text-xs font-semibold text-[var(--vade-accent-text)]"
                     >
                       Clean Up
                     </button>

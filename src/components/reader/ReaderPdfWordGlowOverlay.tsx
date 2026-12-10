@@ -93,12 +93,10 @@ export const ReaderPdfWordGlowOverlay: React.FC<ReaderPdfWordGlowOverlayProps> =
     return (
       <svg
         data-testid="pdf-word-glow-overlay"
+        data-paper-mode={paperMode}
         aria-hidden="true"
         viewBox={`0 0 ${pageViewport.width} ${pageViewport.height}`}
-        className="pointer-events-none select-none absolute inset-0 w-full h-full z-15 overflow-visible"
-        style={{
-          filter: spec.isEink || spec.shadowCss === 'none' ? undefined : spec.shadowCss,
-        }}
+        className="vade-pdf-word-glow-svg pointer-events-none select-none absolute inset-0 w-full h-full z-15 overflow-visible"
       >
         {glowBoxes.map((b, i) => {
           const left = b.x1 * pageViewport.scale - padX;
@@ -109,6 +107,7 @@ export const ReaderPdfWordGlowOverlay: React.FC<ReaderPdfWordGlowOverlayProps> =
             <rect
               key={`${b.lineIndex}_${i}`}
               data-testid="pdf-word-glow-rect"
+              className="vade-pdf-word-glow-rect"
               x={left.toFixed(1)}
               y={top.toFixed(1)}
               width={width.toFixed(1)}

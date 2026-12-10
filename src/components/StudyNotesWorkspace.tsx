@@ -1647,7 +1647,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             style={{ paddingLeft: `${Math.min(node.depth, 4) * 14 + 4}px` }}
             className={`group flex items-center gap-1 rounded-xl pr-1 transition-colors ${
               isSelected
-                ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                 : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
             }`}
           >
@@ -1745,13 +1745,13 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       {!isMobileNoteOpen && (
         <div className="space-y-3">
           {/* Action Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
             <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
               <button
                 type="button"
                 data-testid="daily-study-log-btn"
                 onClick={handleOpenDaily}
-                className="vade-btn-secondary border-[#1E4D45]/30 dark:border-[#4DA897]/40 bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12 text-[#1E4D45] dark:text-[#7CD0BF] font-semibold"
+                className="vade-btn-secondary border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold"
               >
                 <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">
@@ -1780,7 +1780,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               onClick={() => setShowVaultDrawer(true)}
               className={`lg:hidden vade-btn-secondary ${
                 activeFilterCount > 0
-                  ? 'border-[#1E4D45]/45 dark:border-[#4DA897]/50 bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+                  ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                   : ''
               }`}
             >
@@ -1828,7 +1828,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 placeholder="Search notes, #tags, citations..."
                 aria-label="Filter study notes"
                 data-testid="study-notes-mobile-search-input"
-                className="w-full min-h-[38px] pl-10 pr-10 rounded-lg bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400"
+                className="w-full min-h-[38px] pl-10 pr-10 rounded-lg bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400"
               />
               {searchQuery && (
                 <button
@@ -1867,8 +1867,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     }}
                     className={`relative inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
                       active
-                        ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#3E9B89] dark:bg-[#3E9B89] dark:text-[#071310] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                        : 'border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                        : 'border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
                     }`}
                   >
                     <span>{scope.label}</span>
@@ -1893,8 +1893,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     }}
                     className={`relative inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
                       active
-                        ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#3E9B89] dark:bg-[#3E9B89] dark:text-[#071310] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                        : 'border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                        : 'border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
                     }`}
                   >
                     <span
@@ -1951,10 +1951,10 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           data-testid="study-notes-rail"
           className={`${
             mobilePane === 'editor' ? 'hidden lg:block' : 'block'
-          } rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden`}
+          } rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden`}
         >
           {/* Desktop Search Input */}
-          <div className="hidden lg:block p-3 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+          <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
             <div className="relative flex items-center">
               <Search
                 className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3 pointer-events-none"
@@ -1967,7 +1967,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 placeholder="Filter notes, #tags, citations..."
                 aria-label="Filter study notes"
                 data-testid="study-notes-search-input"
-                className="w-full min-h-[36px] pl-9 pr-8 rounded-lg bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400"
+                className="w-full min-h-[36px] pl-9 pr-8 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400"
               />
               {searchQuery && (
                 <button
@@ -1983,7 +1983,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           </div>
 
           {/* Desktop Notebooks Section */}
-          <div className="hidden lg:block p-3 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-1.5">
+          <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-1.5">
             <div className="flex items-center justify-between px-1">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                 Notebooks
@@ -1993,7 +1993,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 data-testid="add-notebook-toggle-btn"
                 onClick={() => setShowNewNotebookForm((v) => !v)}
                 aria-label="Create color-coded study notebook"
-                className="vade-btn-ghost min-h-[32px] px-3 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                className="vade-btn-ghost min-h-[32px] px-3 text-xs font-semibold text-[var(--vade-accent-text)]"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Add</span>
@@ -2003,7 +2003,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             {showNewNotebookForm && (
               <form
                 onSubmit={handleCreateNotebookSubmit}
-                className="pt-1 pb-2 space-y-2 border-b border-slate-100 dark:border-[#1E252D]"
+                className="pt-1 pb-2 space-y-2 border-b border-[var(--vade-border-subtle)]"
               >
                 <input
                   type="text"
@@ -2012,7 +2012,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   placeholder="Notebook name (e.g. ICU Pearls)"
                   aria-label="New notebook name"
                   data-testid="new-notebook-name-input"
-                  className="w-full min-h-[38px] px-2.5 rounded-lg bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
                 <div className="flex flex-wrap gap-1" role="group" aria-label="Notebook color">
                   {NOTEBOOK_COLOR_ORDER.map((col) => {
@@ -2025,8 +2025,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         onClick={() => setNewNotebookColor(col)}
                         className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[30px] px-3 py-1 rounded-lg text-[11px] border ${
                           selected
-                            ? 'border-[#1E4D45] bg-[#1E4D45]/10 dark:border-[#4DA897] dark:bg-[#4DA897]/20 eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                            : 'border-slate-200 dark:border-[#26303B] text-slate-600 dark:text-slate-300'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                            : 'border-[var(--vade-border)] text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         <span
@@ -2077,7 +2077,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     }}
                     className={`w-full min-h-[38px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 text-xs transition-colors ${
                       active
-                        ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
+                        ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black font-semibold'
                         : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
                     }`}
                   >
@@ -2098,7 +2098,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     key={nb.id}
                     className={`group flex items-center gap-1 rounded-xl pr-1 transition-colors ${
                       active
-                        ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                        ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                         : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
                     }`}
                   >
@@ -2138,7 +2138,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           </div>
 
           {/* Desktop Nested Folders Section */}
-          <div className="hidden lg:block p-3 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-1.5">
+          <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-1.5">
             <div className="flex items-center justify-between px-1">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                 Folders
@@ -2161,7 +2161,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     setShowNewFolderForm((v) => !v);
                   }}
                   aria-label="Create folder"
-                  className="vade-btn-ghost min-h-[32px] px-3 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                  className="vade-btn-ghost min-h-[32px] px-3 text-xs font-semibold text-[var(--vade-accent-text)]"
                 >
                   <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Folder</span>
@@ -2172,7 +2172,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             {showNewFolderForm && (
               <form
                 onSubmit={handleCreateFolderSubmit}
-                className="pt-1 pb-2 space-y-2 border-b border-slate-100 dark:border-[#1E252D]"
+                className="pt-1 pb-2 space-y-2 border-b border-[var(--vade-border-subtle)]"
               >
                 {newFolderParentId && (
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -2189,7 +2189,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   placeholder="Folder name (e.g. Airway)"
                   aria-label="New folder name"
                   data-testid="new-folder-name-input"
-                  className="w-full min-h-[38px] px-2.5 rounded-lg bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
                 <div className="flex justify-end gap-1.5">
                   <button
@@ -2224,7 +2224,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
 
           {/* Desktop Inline Tags Section */}
           {tagStats.length > 0 && (
-            <div className="hidden lg:block p-3 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-1.5">
+            <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-1.5">
               <div className="flex items-center justify-between px-1">
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                   Tags
@@ -2233,7 +2233,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTag(null)}
-                    className="text-[11px] text-[#1E4D45] dark:text-[#7CD0BF] hover:underline"
+                    className="text-[11px] text-[var(--vade-accent-text)] hover:underline"
                   >
                     Clear #{activeTag}
                   </button>
@@ -2249,8 +2249,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       onClick={() => setActiveTag(selected ? null : item.tag)}
                       className={`inline-flex items-center gap-0.5 min-h-[32px] text-xs font-mono-num transition-colors ${
                         selected
-                          ? 'font-semibold underline underline-offset-2 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
-                          : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:text-[#1E4D45] dark:hover:text-[#7CD0BF]'
+                          ? 'font-semibold underline underline-offset-2 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
+                          : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:text-[var(--vade-accent-text)]'
                       }`}
                     >
                       <Hash className="w-3 h-3 opacity-70" aria-hidden="true" />
@@ -2264,7 +2264,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           )}
 
           {/* Notes List — Natural scroll on Mobile, bounded rail scroll on Desktop */}
-          <div className="divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black/30 eink-dark:divide-white/30 lg:max-h-[480px] lg:overflow-y-auto lg:overscroll-contain">
+          <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 lg:max-h-[480px] lg:overflow-y-auto lg:overscroll-contain">
             {filteredNotes.length === 0 ? (
               <div className="p-6 text-center space-y-2.5">
                 <p className="text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
@@ -2290,8 +2290,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     onClick={() => openExistingNoteInReadMode(note.id)}
                     className={`w-full min-h-[68px] px-4 py-3.5 text-left flex items-center justify-between gap-3 transition-colors ${
                       isSelected
-                        ? 'lg:bg-[#1E4D45]/[0.08] lg:dark:bg-[#4DA897]/15 lg:eink:bg-neutral-100 lg:eink-dark:bg-neutral-900 hover:bg-slate-50 dark:hover:bg-[#1A2129]'
-                        : 'hover:bg-slate-50 dark:hover:bg-[#1A2129]'
+                        ? 'lg:bg-[var(--vade-accent-soft)] lg:eink:bg-neutral-100 lg:eink-dark:bg-neutral-900 hover:bg-[var(--vade-surface-hover)]'
+                        : 'hover:bg-[var(--vade-surface-hover)]'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -2359,10 +2359,10 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           aria-label="Study note workspace"
           className={
             mobilePane === 'browse'
-              ? 'hidden lg:block rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-6 min-w-0'
+              ? 'hidden lg:block rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-6 min-w-0'
               : isMobileNoteOpen
                 ? 'fixed inset-0 z-30 flex flex-col bg-white dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black lg:static lg:z-auto lg:rounded-2xl lg:bg-white lg:dark:bg-[#14191F] lg:border lg:border-slate-200/90 lg:dark:border-[#232B35] lg:eink:border-[1.5px] lg:eink:border-black lg:eink-dark:border-[1.5px] lg:eink-dark:border-white lg:p-6 min-w-0'
-                : 'block rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 sm:p-6 min-w-0'
+                : 'block rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 sm:p-6 min-w-0'
           }
         >
           {!activeNote ? (
@@ -2371,7 +2371,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 className="w-9 h-9 mx-auto text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white"
                 aria-hidden="true"
               />
-              <h2 className="font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+              <h2 className="font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
                 Your Obsidian-Style Study Workspace
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 leading-relaxed">
@@ -2383,7 +2383,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenDaily}
-                  className="vade-btn-secondary border-[#1E4D45]/30 dark:border-[#4DA897]/40 text-[#1E4D45] dark:text-[#7CD0BF]"
+                  className="vade-btn-secondary border-[var(--vade-accent-border)] text-[var(--vade-accent-text)]"
                 >
                   <CalendarDays className="w-4 h-4" aria-hidden="true" />
                   <span>Open Today&apos;s Log</span>
@@ -2404,8 +2404,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               <div
                 className={
                   isMobileNoteOpen
-                    ? 'shrink-0 pt-safe px-3 min-h-[52px] py-2 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md flex items-center justify-between gap-2'
-                    : 'flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white'
+                    ? 'shrink-0 pt-safe px-3 min-h-[52px] py-2 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md flex items-center justify-between gap-2'
+                    : 'flex items-center justify-between gap-3 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
                 }
               >
                 {/* Left: Mobile Back + Quiet Scope / Desktop Placement */}
@@ -2453,7 +2453,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           true
                         );
                       }}
-                      className="min-h-[36px] max-w-[170px] px-2.5 rounded-lg bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white truncate"
+                      className="min-h-[36px] max-w-[170px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white truncate"
                     >
                       <option value="">Unfiled</option>
                       {notebooks.map((nb) => (
@@ -2469,7 +2469,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       onChange={(e) =>
                         handleUpdateActiveNote({ folderId: e.target.value || undefined }, true)
                       }
-                      className="min-h-[36px] max-w-[160px] px-2.5 rounded-lg bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white truncate"
+                      className="min-h-[36px] max-w-[160px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white truncate"
                     >
                       <option value="">No Folder</option>
                       {availableFoldersForActiveNote.map((f) => (
@@ -2501,7 +2501,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     title="Follow & Listen"
                     className={`vade-icon-btn sm:w-auto sm:px-3.5 sm:gap-1.5 text-xs font-medium ${
                       noteDockOpen || isSpeakingThisNote
-                        ? 'bg-[#1E4D45]/12 text-[#1E4D45] dark:bg-[#4DA897]/20 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+ ? 'bg-[var(--vade-accent-tint)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                         : ''
                     }`}
                   >
@@ -2610,12 +2610,12 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         placeholder="Note title..."
                         aria-label="Study note title"
                         data-testid="study-note-title-input"
-                        className="w-full bg-transparent font-display text-2xl sm:text-[1.65rem] font-semibold text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white placeholder:text-slate-400 border-b border-transparent focus:border-[#1E4D45]/35 dark:focus:border-[#4DA897]/45 pb-1 transition-colors focus:outline-hidden focus-visible:outline-none"
+ className="w-full bg-transparent font-display text-2xl sm:text-[1.65rem] font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-slate-400 border-b border-transparent focus:border-[var(--vade-accent-border)] pb-1 transition-colors focus:outline-hidden focus-visible:outline-none"
                       />
                     ) : (
                       <h1
                         data-testid="study-note-read-title"
-                        className="font-display text-2xl sm:text-[1.65rem] font-semibold leading-tight text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+                        className="font-display text-2xl sm:text-[1.65rem] font-semibold leading-tight text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
                       >
                         {activeNote.title || 'Untitled Note'}
                       </h1>
@@ -2695,7 +2695,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           }
                         />
                       ) : (
-                        <div className="py-8 border-t border-b border-slate-100 dark:border-[#1E252D] eink:border-black/30 eink-dark:border-white/30 text-center space-y-3">
+                        <div className="py-8 border-t border-b border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 text-center space-y-3">
                           <p className="text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                             This note is blank. Start writing in Markdown, add checklists, or cite a textbook page.
                           </p>
@@ -2792,7 +2792,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           className={`w-full text-[15px] leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-hidden ${
                             isMobileNoteOpen
                               ? 'min-h-[42dvh] bg-transparent border-0 p-0 resize-none'
-                              : 'min-h-[280px] rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/40 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/40 resize-y'
+                              : 'min-h-[280px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/40 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 focus:ring-2 focus:ring-[var(--vade-accent-ring)] resize-y'
                           }`}
                         />
 
@@ -2800,7 +2800,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         {wikilinkTrigger && (
                           <div
                             data-testid="wikilink-autocomplete-menu"
-                            className="mt-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black shadow-lg divide-y divide-slate-100 dark:divide-[#1E252D] overflow-hidden"
+                            className="mt-2 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-lg divide-y divide-[var(--vade-border-subtle)] overflow-hidden"
                           >
                             {wikilinkCandidates.map((candidate) => (
                               <button
@@ -2810,7 +2810,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                                   e.preventDefault();
                                   handleInsertWikilinkSelection(candidate.title);
                                 }}
-                                className="w-full px-3.5 py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-left text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]"
+                                className="w-full px-3.5 py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-left text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
                               >
                                 <span className="font-medium truncate">{candidate.title}</span>
                                 <span className="text-[11px] font-mono-num text-slate-400 shrink-0">
@@ -2828,7 +2828,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                                     e.preventDefault();
                                     handleInsertWikilinkSelection(wikilinkTrigger.query.trim());
                                   }}
-                                  className="w-full px-3.5 py-2.5 min-h-[44px] flex items-center gap-2 text-left text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]"
+                                  className="w-full px-3.5 py-2.5 min-h-[44px] flex items-center gap-2 text-left text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
                                 >
                                   <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                   <span className="truncate">
@@ -3084,10 +3084,10 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           data-testid="study-note-focus-read-modal"
           data-paper-mode={toPaperMode(displayTheme)}
           data-bionic-dim={bionicConfig.dimSuffix ? 'true' : 'false'}
-          className="fixed inset-0 z-50 flex flex-col bg-[#FAF9F6] dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white overscroll-none"
+          className="fixed inset-0 z-50 flex flex-col bg-[#FAF9F6] dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white overscroll-none"
         >
           {/* Focus Read Top Bar */}
-          <header className="px-4 sm:px-6 py-2.5 border-b border-slate-200/85 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-white/90 dark:bg-[#11161C]/95 eink:bg-white eink-dark:bg-black pt-safe">
+          <header className="px-4 sm:px-6 py-2.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-white/90 dark:bg-[#11161C]/95 eink:bg-white eink-dark:bg-black pt-safe">
             <div className="flex items-center gap-2 min-w-0">
               {focusHistoryIds.length > 0 && (
                 <button
@@ -3112,7 +3112,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
 
             <div className="flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar max-w-full">
               {/* Font size steppers */}
-              <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden shrink-0">
+              <div className="inline-flex items-center rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden shrink-0">
                 <button
                   type="button"
                   onClick={() => handleAdjustNoteFontSize(-1)}
@@ -3192,7 +3192,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={handleCreateFlashcardFromActiveNote}
-                  className="vade-btn-secondary min-h-[34px] px-3.5 text-xs text-[#1E4D45] dark:text-[#7CD0BF]"
+                  className="vade-btn-secondary min-h-[34px] px-3.5 text-xs text-[var(--vade-accent-text)]"
                 >
                   <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>+ Card</span>
@@ -3219,7 +3219,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 isNoteDockActive ? 'pb-32' : 'pb-24'
               }`}
             >
-              <header className="space-y-1.5 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+              <header className="space-y-1.5 pb-4 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
                 <h1 className="font-display text-2xl sm:text-3xl font-semibold leading-tight">
                   {activeNote.title || 'Untitled Note'}
                 </h1>
@@ -3265,7 +3265,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               )}
 
               {activeNote.bookCitations.length > 0 && (
-                <footer className="pt-6 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-2">
+                <footer className="pt-6 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-2">
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     Linked Textbook Pages
                   </p>
@@ -3280,7 +3280,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         }}
                         className="vade-btn-secondary"
                       >
-                        <BookOpen className="w-3.5 h-3.5 text-[#1E4D45] dark:text-[#7CD0BF]" />
+                        <BookOpen className="w-3.5 h-3.5 text-[var(--vade-accent-text)]" />
                         <span>{cite.bookTitle}</span>
                         <span className="font-mono-num text-slate-500">p. {cite.pageNumber}</span>
                       </button>

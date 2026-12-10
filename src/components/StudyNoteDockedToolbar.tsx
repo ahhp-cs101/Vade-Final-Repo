@@ -81,10 +81,10 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
       style={mobileBottomStyle}
       className={
         dockedOnMobile
-          ? `fixed left-0 right-0 bottom-0 z-40 lg:static lg:z-auto border-t border-slate-200/90 dark:border-[#232B35] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white lg:border lg:rounded-xl bg-white/98 dark:bg-[#11161C]/98 eink:bg-white eink-dark:bg-black backdrop-blur-md ${
+          ? `fixed left-0 right-0 bottom-0 z-40 lg:static lg:z-auto border-t border-[var(--vade-border)] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white lg:border lg:rounded-xl bg-white/98 dark:bg-[#11161C]/98 eink:bg-white eink-dark:bg-black backdrop-blur-md ${
               isKeyboardOpen ? 'pb-1' : 'pb-safe lg:pb-0'
             }`
-          : 'border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black'
+          : 'border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black'
       }
     >
       <div className="flex flex-nowrap items-center gap-1 px-2.5 py-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar">

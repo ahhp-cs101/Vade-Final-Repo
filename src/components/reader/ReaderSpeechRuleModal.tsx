@@ -209,7 +209,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
         ref={modalRef}
         className={`w-full ${
           useLandscapeSplit ? 'sm:max-w-2xl' : isCompactLandscape ? 'sm:max-w-lg' : 'sm:max-w-md'
-        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in`}
+        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t sm:border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in`}
       >
         {!isCompactLandscape && (
           <div className="sm:hidden flex justify-center pt-2.5 pb-0.5" aria-hidden="true">
@@ -221,17 +221,17 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
         <div
           className={`${
             isCompactLandscape ? 'px-4 py-2' : 'px-5 py-3.5'
-          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3`}
+          } border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <AudioLines
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <div className="min-w-0">
               <h2
                 id="reader-speech-rule-title"
-                className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
               >
                 Reading Pronunciation Rule
               </h2>
@@ -286,7 +286,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                     setErrorMsg('');
                   }}
                   placeholder="e.g. ROTEM, q.d., SpO2"
-                  className="w-full min-h-[38px] rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[38px] rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
 
@@ -309,7 +309,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                     setErrorMsg('');
                   }}
                   placeholder="e.g. row-tem, once daily"
-                  className="w-full min-h-[38px] rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full min-h-[38px] rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
             </div>
@@ -321,8 +321,8 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                 onClick={() => setMatchCase((v) => !v)}
                 className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                   matchCase
-                    ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
-                    : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
+                    : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
                 }`}
               >
                 Match case: {matchCase ? 'On' : 'Off'}
@@ -334,8 +334,8 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                 onClick={() => setWholeWord((v) => !v)}
                 className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                   wholeWord
-                    ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
-                    : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
+                    : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
                 }`}
               >
                 Whole word: {wholeWord ? 'On' : 'Off'}
@@ -392,7 +392,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
                     onClose();
                     onOpenBookAbbreviations();
                   }}
-                  className="vade-btn-secondary !min-h-[32px] !px-3 !py-1 text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                  className="vade-btn-secondary !min-h-[32px] !px-3 !py-1 text-[11px] font-semibold text-[var(--vade-accent-text)]"
                 >
                   Book Abbreviations ({bookAbbreviationCount})
                 </button>
@@ -404,8 +404,8 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
             <div
               className={`${
                 useLandscapeSplit
-                  ? 'col-span-5 pl-4 border-l border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white'
-                  : 'pt-3 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white'
+                  ? 'col-span-5 pl-4 border-l border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
+                  : 'pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
               } space-y-2 min-w-0`}
             >
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white">
@@ -414,7 +414,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
               <div
                 className={`${
                   useLandscapeSplit ? 'max-h-52' : 'max-h-44'
-                } overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white`}
+                } overflow-y-auto divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white`}
               >
                 {speechPrefs.customPronunciations.map((rule) => (
                   <div

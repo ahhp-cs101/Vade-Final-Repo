@@ -239,7 +239,7 @@ function renderInlineNodes(
               key={key}
               data-pacer-page={tracker.pageNumber}
               data-pacer-word-idx={wordIdx}
-              className="vade-pacer-word font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-[#1E252D] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words"
+              className="vade-pacer-word font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-[var(--vade-surface-elevated)] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words"
             >
               {node.text}
             </code>
@@ -248,7 +248,7 @@ function renderInlineNodes(
         return (
           <code
             key={key}
-            className="font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-[#1E252D] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words"
+            className="font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-[var(--vade-surface-elevated)] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words"
           >
             {node.text}
           </code>
@@ -279,7 +279,7 @@ function renderInlineNodes(
             href={node.href}
             target={node.href.startsWith('#') ? undefined : '_blank'}
             rel={node.href.startsWith('#') ? undefined : 'noopener noreferrer'}
-            className="underline decoration-slate-400/70 dark:decoration-slate-500 underline-offset-2 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:opacity-80 break-words"
+            className="underline decoration-slate-400/70 dark:decoration-slate-500 underline-offset-2 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:opacity-80 break-words"
           >
             {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </a>
@@ -301,7 +301,7 @@ function renderInlineNodes(
                 callbacks.onBookCitationClick!(node.bookId, node.pageNumber, node.topicId, e)
               }
               title={`Open textbook page ${node.pageNumber}`}
-              className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-[#1E4D45]/30 dark:border-[#4DA897]/35 eink:border-black eink-dark:border-white bg-[#1E4D45]/8 dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline hover:bg-[#1E4D45]/15 dark:hover:bg-[#4DA897]/20 transition-colors break-words text-left"
+              className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline hover:bg-[var(--vade-accent-tint)] transition-colors break-words text-left"
             >
               <BookOpen className="w-3 h-3 shrink-0" />
               <span className="font-mono-num">{renderedLabel}</span>
@@ -311,7 +311,7 @@ function renderInlineNodes(
         return (
           <span
             key={key}
-            className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-slate-300/80 dark:border-[#2E3845] eink:border-black eink-dark:border-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline"
+            className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-slate-300/80 dark:border-[#2E3845] eink:border-black eink-dark:border-white text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline"
           >
             <BookOpen className="w-3 h-3 shrink-0" />
             <span className="font-mono-num">{renderedLabel}</span>
@@ -377,7 +377,7 @@ function renderInlineNodes(
               }
               className={`inline font-medium underline underline-offset-2 transition-opacity hover:opacity-80 break-words text-left ${
                 resolved
-                  ? 'text-[#1E4D45] dark:text-[#7CD0BF] decoration-[#1E4D45]/50 dark:decoration-[#7CD0BF]/50 eink:text-black eink-dark:text-white'
+ ? 'text-[var(--vade-accent-text)] decoration-[var(--vade-accent-border)] eink:text-black eink-dark:text-white'
                   : 'text-slate-600 dark:text-slate-400 decoration-dashed decoration-slate-400 dark:decoration-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300'
               }`}
             >
@@ -390,7 +390,7 @@ function renderInlineNodes(
         return (
           <span
             key={key}
-            className="font-medium underline underline-offset-2 decoration-[#1E4D45]/45 dark:decoration-[#7CD0BF]/45 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white break-words"
+ className="font-medium underline underline-offset-2 decoration-[var(--vade-accent-border)] text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words"
           >
             {node.embed ? `[Embed: ` : null}
             {renderedDisplay}
@@ -406,7 +406,7 @@ function renderInlineNodes(
               key={key}
               type="button"
               onClick={(e) => callbacks.onTagClick!(node.tag.toLowerCase(), e)}
-              className="inline font-mono-num text-[0.92em] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words"
+              className="inline font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words"
             >
               #{renderedTag}
             </button>
@@ -415,7 +415,7 @@ function renderInlineNodes(
         return (
           <span
             key={key}
-            className="font-mono-num text-[0.92em] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white break-words"
+            className="font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words"
           >
             #{renderedTag}
           </span>
@@ -434,7 +434,7 @@ function renderInlineNodes(
                   target.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }
               }}
-              className="font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+              className="font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline"
             >
               [{numLabel}]
             </a>
@@ -459,7 +459,7 @@ function renderInlineNodes(
                   target.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }
               }}
-              className="font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+              className="font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline"
             >
               [{displayNum}]
             </a>
@@ -495,8 +495,8 @@ function renderInlineNodes(
             data-testid={revealed ? 'cloze-revealed-blank' : 'cloze-hidden-blank'}
             className={`inline-block mx-0.5 px-2 py-0.5 rounded-lg font-mono-num text-[0.88em] font-semibold align-baseline ${
               revealed
-                ? 'bg-[#1E4D45]/15 dark:bg-[#4DA897]/25 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
-                : 'bg-slate-200/80 dark:bg-[#232C37] eink:bg-neutral-200 eink-dark:bg-neutral-800 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
+                ? 'bg-[var(--vade-accent-tint)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
+                : 'bg-slate-200/80 dark:bg-[#232C37] eink:bg-neutral-200 eink-dark:bg-neutral-800 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
             }`}
           >
             {revealed
@@ -554,7 +554,7 @@ function renderListItems(
         aria-hidden="true"
         className={`inline-flex items-center justify-center w-4 h-4 rounded border text-[10px] font-bold shrink-0 transition-colors ${
           item.checked
-            ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
             : isMarkedImportant
               ? 'border-amber-500 text-amber-700 bg-amber-50 dark:border-amber-400 dark:text-amber-300 dark:bg-amber-950/30 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
               : 'border-slate-300 dark:border-slate-600 eink:border-black eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
@@ -582,7 +582,7 @@ function renderListItems(
                   e.stopPropagation();
                   callbacks!.onToggleTaskLine!(item.lineIndex!);
                 }}
-                className="-ml-2 -my-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-slate-100/80 dark:hover:bg-[#1D252F]/80 shrink-0"
+                className="-ml-2 -my-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-[var(--vade-surface-hover)]/80 shrink-0"
               >
                 {checkboxVisual}
               </button>
@@ -633,8 +633,8 @@ function getCalloutStyle(calloutType: string): CalloutStyleSpec {
 
   if (kind === 'tip' || kind === 'hint' || kind === 'important') {
     return {
-      containerCls: `border-[#1E4D45]/25 dark:border-[#4DA897]/30 bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/[0.08] ${baseEink}`,
-      titleCls: `text-[#1E4D45] dark:text-[#7CD0BF] ${titleEink}`,
+      containerCls: `border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] ${baseEink}`,
+      titleCls: `text-[var(--vade-accent-text)] ${titleEink}`,
       Icon: Lightbulb,
     };
   }
@@ -668,7 +668,7 @@ function getCalloutStyle(calloutType: string): CalloutStyleSpec {
   }
   if (kind === 'quote' || kind === 'cite') {
     return {
-      containerCls: `border-slate-200/90 dark:border-[#2A333E] bg-slate-50/75 dark:bg-[#0E1217]/80 ${baseEink}`,
+      containerCls: `border-[var(--vade-border)] bg-slate-50/75 dark:bg-[#0E1217]/80 ${baseEink}`,
       titleCls: `text-slate-700 dark:text-slate-200 ${titleEink}`,
       Icon: QuoteIcon,
     };
@@ -690,7 +690,7 @@ function getCalloutStyle(calloutType: string): CalloutStyleSpec {
   // 'note' / 'info' / custom callouts
   return {
     containerCls: `border-slate-200/90 dark:border-[#293542] bg-slate-50/85 dark:bg-[#11171F]/85 ${baseEink}`,
-    titleCls: `text-[#1E4D45] dark:text-[#7CD0BF] ${titleEink}`,
+    titleCls: `text-[var(--vade-accent-text)] ${titleEink}`,
     Icon: Info,
   };
 }
@@ -810,7 +810,7 @@ const ObsidianFrontmatterCard: React.FC<{
                             key={`${clean}-${vi}`}
                             type="button"
                             onClick={(e) => onTagClick(clean.toLowerCase(), e)}
-                            className="font-mono-num text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+                            className="font-mono-num text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline"
                           >
                             #{clean}
                           </button>
@@ -871,7 +871,7 @@ function renderBlock(
         <Tag
           key={key}
           id={headingId}
-          className={`${sizeCls} text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white leading-snug break-words`}
+          className={`${sizeCls} text-[var(--vade-ink)] eink:text-black eink-dark:text-white leading-snug break-words`}
         >
           {renderInlineNodes(block.children, clozeMode, key, callbacks)}
         </Tag>
@@ -895,20 +895,20 @@ function renderBlock(
             <div
               key={key}
               data-testid="obsidian-embed-card"
-              className="rounded-xl border border-slate-200/90 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/85 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-1.5"
+              className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/85 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-2 border-b border-slate-200/75 dark:border-[#232B35] eink:border-black/40 eink-dark:border-white/40 pb-1.5">
                 {callbacks.onWikilinkClick ? (
                   <button
                     type="button"
                     onClick={(e) => callbacks.onWikilinkClick!(targetNoteTitle, e)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline text-left"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline text-left"
                   >
                     <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{embedNode.label ?? embedded.title}</span>
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                     <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{embedNode.label ?? embedded.title}</span>
                   </span>
@@ -936,7 +936,7 @@ function renderBlock(
           <p
             key={key}
             id={block.blockId ? `vade-block-${block.blockId}` : undefined}
-            className="font-display text-xl sm:text-2xl leading-snug text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white break-words"
+            className="font-display text-xl sm:text-2xl leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words"
           >
             {renderInlineNodes(block.children, clozeMode, key, callbacks)}
           </p>
@@ -957,7 +957,7 @@ function renderBlock(
       return (
         <blockquote
           key={key}
-          className={`rounded-xl border border-slate-200/85 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217]/80 eink:bg-white eink-dark:bg-black ${
+          className={`rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217]/80 eink:bg-white eink-dark:bg-black ${
             isCompact ? 'px-3 py-2 space-y-1.5' : 'px-3.5 py-2.5 space-y-2'
           } text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200`}
         >
@@ -982,7 +982,7 @@ function renderBlock(
       return (
         <pre
           key={key}
-          className={`max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200/85 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0B0E11] eink:bg-neutral-50 eink-dark:bg-black ${
+          className={`max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0B0E11] eink:bg-neutral-50 eink-dark:bg-black ${
             isCompact ? 'px-3 py-2 text-[11px]' : 'px-3.5 py-2.5 text-xs'
           } font-mono-num text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white leading-relaxed`}
         >
@@ -1004,7 +1004,7 @@ function renderBlock(
       return (
         <hr
           key={key}
-          className="border-0 border-t border-slate-200/90 dark:border-[#232B35] eink:border-black eink-dark:border-white/50 my-2"
+          className="border-0 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white/50 my-2"
         />
       );
 
@@ -1034,7 +1034,7 @@ function renderBlock(
         <div
           key={key}
           data-testid="markdown-table-wrap"
-          className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200/90 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black"
+          className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black"
         >
           <table
             className={`w-full border-collapse tabular-nums ${
@@ -1042,7 +1042,7 @@ function renderBlock(
             }`}
           >
             <thead>
-              <tr className="bg-slate-50/95 dark:bg-[#192029] eink:bg-neutral-100 eink-dark:bg-neutral-900 border-b border-slate-200 dark:border-[#26303B] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
+              <tr className="bg-slate-50/95 dark:bg-[#192029] eink:bg-neutral-100 eink-dark:bg-neutral-900 border-b border-[var(--vade-border)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
                 {block.headers.map((hdr, colIdx) => (
                   <th
                     key={`${key}-h-${colIdx}`}
@@ -1056,7 +1056,7 @@ function renderBlock(
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80 dark:divide-[#232B35] eink:divide-black/40 eink-dark:divide-white/40">
+            <tbody className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/40 eink-dark:divide-white/40">
               {block.rows.map((row, rowIdx) => (
                 <tr
                   key={`${key}-r-${rowIdx}`}
@@ -1365,7 +1365,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
                   id={fn.domId}
                   className="flex items-start gap-2 leading-relaxed"
                 >
-                  <span className="font-mono-num font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white shrink-0">
+                  <span className="font-mono-num font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0">
                     [{fn.label}]
                   </span>
                   <div className="min-w-0 flex-1 space-y-1">

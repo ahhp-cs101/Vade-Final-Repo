@@ -91,7 +91,7 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
           aria-hidden={!visible}
           data-testid="pdf-bottom-toolbar"
           data-handedness={readerHandedness}
-          className={`absolute bottom-0 inset-x-0 z-30 px-2.5 sm:px-4 pt-1.5 pb-safe bg-white/95 dark:bg-[#11161C]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border-t border-slate-200/90 dark:border-[#1E252D] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white overflow-hidden transition-transform duration-200 ease-out ${
+          className={`absolute bottom-0 inset-x-0 z-30 px-2.5 sm:px-4 pt-1.5 pb-safe bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md border-t border-[var(--vade-border-subtle)] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white overflow-hidden transition-transform duration-200 ease-out ${
             visible ? 'translate-y-0' : 'translate-y-full pointer-events-none'
           }`}
         >
@@ -111,7 +111,7 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 className={`shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[58px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors ${
                   isHighlighting
                     ? 'bg-amber-500/20 text-amber-900 dark:text-amber-300 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
+                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
                 }`}
               >
                 <Highlighter className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -126,8 +126,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 onClick={onQuickTogglePen}
                 className={`shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[56px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors ${
                   isPenActive
-                    ? 'bg-[#1E4D45]/14 text-[#1E4D45] dark:bg-[#4DA897]/22 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
+ ? 'bg-[var(--vade-accent-tint)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
                 }`}
               >
                 <PenTool className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -142,8 +142,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 onClick={onToggleReadingRuler}
                 className={`shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[56px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors ${
                   readingRulerEnabled
-                    ? 'bg-[#1E4D45]/14 text-[#1E4D45] dark:bg-[#4DA897]/22 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
+ ? 'bg-[var(--vade-accent-tint)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
                 }`}
               >
                 <ScanLine className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -165,8 +165,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 onClick={onToggleCompleteCurrentTopic}
                 className={`shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[60px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors disabled:opacity-35 ${
                   hasCurrentTopic && isCurrentTopicCompleted
-                    ? 'bg-[#1E4D45] text-white dark:bg-[#4DA897] dark:text-[#0B0E11] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
+                    ? 'bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -186,8 +186,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 }
                 className={`shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[64px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors ${
                   isCurrentPageBookmarked
-                    ? 'bg-[#1E4D45]/12 text-[#1E4D45] dark:bg-[#4DA897]/20 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
+ ? 'bg-[var(--vade-accent-tint)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                    : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
                 }`}
               >
                 <span className="inline-flex items-center gap-1 shrink-0">
@@ -211,7 +211,7 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                   onClick={onOpenCrossLookup}
                   aria-label="Compare across textbooks"
                   title="Cross-Textbook Lookup"
-                  className="shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[60px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
+                  className="shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[60px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
                 >
                   <Library className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="leading-none">Compare</span>
@@ -222,8 +222,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
             <div
               className={`shrink-0 ${
                 isLeftHanded
-                  ? 'pr-1.5 border-r border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white'
-                  : 'pl-1.5 border-l border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white'
+                  ? 'pr-1.5 border-r border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
+                  : 'pl-1.5 border-l border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
               }`}
             >
               <button
@@ -236,7 +236,7 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 onClick={onToggleToolsSheet}
                 className={`shrink-0 min-h-[40px] sm:min-h-[36px] min-w-[58px] sm:min-w-[80px] px-3 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
                   showToolsSheet
-                    ? 'bg-[#1E4D45] text-white dark:bg-[#4DA897] dark:text-[#0B0E11] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+                    ? 'bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                     : 'bg-slate-100/90 dark:bg-[#1B222B] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-200/80 dark:hover:bg-[#232C37]'
                 }`}
               >

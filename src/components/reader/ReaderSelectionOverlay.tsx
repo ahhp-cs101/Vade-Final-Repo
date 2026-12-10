@@ -1177,8 +1177,8 @@ export const ReaderSelectionOverlay = React.memo(
         : isEinkReader
         ? '#000000'
         : nightPaper
-        ? '#5EEAD4'
-        : '#1E4D45';
+        ? 'var(--vade-pacer-night-accent, #5EEAD4)'
+        : 'var(--vade-pacer-paper-accent, #1E4D45)';
       const handleHalo = isDarkEink ? '#000000' : '#FFFFFF';
       const knobRadius = 8.5;
 
@@ -1309,8 +1309,8 @@ export const ReaderSelectionOverlay = React.memo(
                 style={{ display: 'none', willChange: 'transform' }}
                 className={`fixed top-0 left-0 z-[70] pointer-events-none select-none overflow-hidden rounded-xl border-[1.5px] shadow-xl ${
                   nightPaper
-                    ? 'bg-[#1C1F22] border-[#4DA897]/80'
-                    : 'bg-white border-[#1E4D45]/75'
+                    ? 'bg-[#1C1F22] border-[var(--vade-pacer-night-accent,#4DA897)]/80'
+                    : 'bg-white border-[var(--vade-pacer-paper-accent,#1E4D45)]/75'
                 }`}
               >
                 <canvas
@@ -1323,7 +1323,9 @@ export const ReaderSelectionOverlay = React.memo(
                 />
                 <div
                   className={`pointer-events-none absolute inset-y-1.5 left-1/2 -translate-x-1/2 w-[2px] rounded-full ${
-                    nightPaper ? 'bg-[#5EEAD4]' : 'bg-[#1E4D45]'
+                    nightPaper
+                      ? 'bg-[var(--vade-pacer-night-accent,#5EEAD4)]'
+                      : 'bg-[var(--vade-pacer-paper-accent,#1E4D45)]'
                   }`}
                 />
               </div>,

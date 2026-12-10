@@ -8,6 +8,109 @@
     --font-display: 'Fraunces', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Unified dynamic theme tokens (Daylight Teal defaults when MD3 is inactive) */
+    --vade-accent: #1E4D45;
+    --vade-accent-hover: #173D37;
+    --vade-accent-text: #1E4D45;
+    --vade-accent-muted: #1E4D45;
+    --vade-on-accent: #FFFFFF;
+    --vade-accent-soft: rgba(30, 77, 69, 0.10);
+    --vade-accent-tint: rgba(30, 77, 69, 0.15);
+    --vade-accent-container: rgba(30, 77, 69, 0.12);
+    --vade-on-accent-container: #1E4D45;
+    --vade-accent-border: rgba(30, 77, 69, 0.36);
+    --vade-accent-ring: rgba(30, 77, 69, 0.30);
+
+    --vade-surface-canvas: #F7F8FA;
+    --vade-surface-bar: rgba(255, 255, 255, 0.95);
+    --vade-surface-card: #FFFFFF;
+    --vade-surface-subtle: #F8FAFC;
+    --vade-surface-elevated: #F1F5F9;
+    --vade-surface-hover: #F1F5F9;
+    --vade-border: #E2E8F0;
+    --vade-border-subtle: #F1F5F9;
+    --vade-border-strong: #CBD5E1;
+    --vade-ink: #14191F;
+    --vade-ink-muted: #64748B;
+  }
+
+  html.dark {
+    --vade-accent: #4DA897;
+    --vade-accent-hover: #5DBBA9;
+    --vade-accent-text: #7CD0BF;
+    --vade-accent-muted: #66BFAF;
+    --vade-on-accent: #0B0E11;
+    --vade-accent-soft: rgba(77, 168, 151, 0.16);
+    --vade-accent-tint: rgba(77, 168, 151, 0.22);
+    --vade-accent-container: rgba(77, 168, 151, 0.22);
+    --vade-on-accent-container: #7CD0BF;
+    --vade-accent-border: rgba(77, 168, 151, 0.45);
+    --vade-accent-ring: rgba(77, 168, 151, 0.35);
+
+    --vade-surface-canvas: #0B0E11;
+    --vade-surface-bar: rgba(14, 18, 23, 0.95);
+    --vade-surface-card: #14191F;
+    --vade-surface-subtle: #0E1217;
+    --vade-surface-elevated: #232B35;
+    --vade-surface-hover: #1C232C;
+    --vade-border: #26303B;
+    --vade-border-subtle: #1E252D;
+    --vade-border-strong: #2B3540;
+    --vade-ink: #E8EDF2;
+    --vade-ink-muted: #94A3B8;
+  }
+
+  html.eink {
+    --vade-accent: #000000;
+    --vade-accent-hover: #262626;
+    --vade-accent-text: #000000;
+    --vade-accent-muted: #000000;
+    --vade-on-accent: #FFFFFF;
+    --vade-accent-soft: #F5F5F5;
+    --vade-accent-tint: #E5E5E5;
+    --vade-accent-container: #000000;
+    --vade-on-accent-container: #FFFFFF;
+    --vade-accent-border: #000000;
+    --vade-accent-ring: #000000;
+
+    --vade-surface-canvas: #FFFFFF;
+    --vade-surface-bar: #FFFFFF;
+    --vade-surface-card: #FFFFFF;
+    --vade-surface-subtle: #FFFFFF;
+    --vade-surface-elevated: #F5F5F5;
+    --vade-surface-hover: #F5F5F5;
+    --vade-border: #000000;
+    --vade-border-subtle: #000000;
+    --vade-border-strong: #000000;
+    --vade-ink: #000000;
+    --vade-ink-muted: #262626;
+  }
+
+  html.eink-dark {
+    --vade-accent: #FFFFFF;
+    --vade-accent-hover: #E5E5E5;
+    --vade-accent-text: #FFFFFF;
+    --vade-accent-muted: #FFFFFF;
+    --vade-on-accent: #000000;
+    --vade-accent-soft: #171717;
+    --vade-accent-tint: #262626;
+    --vade-accent-container: #FFFFFF;
+    --vade-on-accent-container: #000000;
+    --vade-accent-border: #FFFFFF;
+    --vade-accent-ring: #FFFFFF;
+
+    --vade-surface-canvas: #000000;
+    --vade-surface-bar: #000000;
+    --vade-surface-card: #000000;
+    --vade-surface-subtle: #000000;
+    --vade-surface-elevated: #171717;
+    --vade-surface-hover: #171717;
+    --vade-border: #FFFFFF;
+    --vade-border-subtle: #FFFFFF;
+    --vade-border-strong: #FFFFFF;
+    --vade-ink: #FFFFFF;
+    --vade-ink-muted: #D4D4D4;
   }
 
   html {
@@ -429,6 +532,14 @@
   background: rgba(77, 168, 151, 0.42);
 }
 
+html[data-md3="true"]:not(.eink):not(.eink-dark) ::selection {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-text-layer ::selection {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent);
+}
+
 .eink .vade-pdf-text-layer ::selection {
   background: rgba(0, 0, 0, 0.22);
 }
@@ -710,11 +821,33 @@ html[data-ui-scale='large'] {
   opacity: 0.84;
 }
 
-/* Word-by-Word Glow Pacer active state inside Reflow Mode */
+/* Word-by-Word Glow Pill inside PDF Canvas SVG Overlay */
+.vade-pdf-word-glow-svg[data-paper-mode='paper'] {
+  filter: drop-shadow(0 0 7px rgba(77, 168, 151, 0.62))
+    drop-shadow(0 0 2px rgba(30, 77, 69, 0.35));
+}
+
+.vade-pdf-word-glow-svg[data-paper-mode='night'] {
+  filter: drop-shadow(0 0 8px rgba(102, 191, 175, 0.72))
+    drop-shadow(0 0 3px rgba(124, 208, 191, 0.5));
+}
+
+.vade-pdf-word-glow-svg[data-paper-mode='eink'],
+.vade-pdf-word-glow-svg[data-paper-mode='eink-dark'] {
+  filter: none !important;
+}
+
+/* Word-by-Word Glow Pacer active state inside Reflow Mode & Study Notes */
 .vade-pacer-word {
   border-radius: 4px;
   padding: 0 1px;
   transition: background-color 90ms ease, box-shadow 90ms ease, color 90ms ease;
+}
+
+.vade-pacer-word[data-pacer-active='true'] {
+  background-color: var(--vade-accent-tint);
+  box-shadow: 0 0 12px 2px var(--vade-accent-ring), 0 0 0 1px var(--vade-accent-border);
+  color: var(--vade-ink);
 }
 
 [data-paper-mode='paper'] .vade-pacer-word[data-pacer-active='true'] {
@@ -835,6 +968,41 @@ html.eink-dark .vade-mathjax g[data-mml-node='merror'] > rect[data-background] {
  * Strictly scoped to html[data-md3="true"]:not(.eink):not(.eink-dark)
  * so E-Ink Light/Dark and Desktop retain their exact original rendering.
  */
+html[data-md3="true"]:not(.eink):not(.eink-dark) {
+  --vade-accent: var(--md-sys-color-primary);
+  --vade-accent-hover: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-primary));
+  --vade-accent-text: var(--md-sys-color-primary);
+  --vade-accent-muted: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-surface));
+  --vade-on-accent: var(--md-sys-color-on-primary);
+  --vade-accent-soft: color-mix(in srgb, var(--md-sys-color-primary) 13%, transparent);
+  --vade-accent-tint: color-mix(in srgb, var(--md-sys-color-primary) 20%, transparent);
+  --vade-accent-container: var(--md-sys-color-primary-container);
+  --vade-on-accent-container: var(--md-sys-color-on-primary-container);
+  --vade-accent-border: color-mix(in srgb, var(--md-sys-color-primary) 45%, transparent);
+  --vade-accent-ring: color-mix(in srgb, var(--md-sys-color-primary) 36%, transparent);
+
+  --vade-surface-canvas: var(--md-sys-color-surface);
+  --vade-surface-bar: color-mix(in srgb, var(--md-sys-color-surface-container) 94%, transparent);
+  --vade-surface-card: var(--md-sys-color-surface-container-low);
+  --vade-surface-subtle: var(--md-sys-color-surface-container);
+  --vade-surface-elevated: var(--md-sys-color-surface-container-high);
+  --vade-surface-hover: var(--md-sys-color-surface-container-high);
+  --vade-border: var(--md-sys-color-outline-variant);
+  --vade-border-subtle: color-mix(in srgb, var(--md-sys-color-outline-variant) 68%, transparent);
+  --vade-border-strong: var(--md-sys-color-outline);
+  --vade-ink: var(--md-sys-color-on-surface);
+  --vade-ink-muted: var(--md-sys-color-on-surface-variant);
+
+  /* Paper-calibrated accents for Follow & Listen word glow even when paperMode != global displayTheme */
+  --vade-pacer-paper-accent: var(--md-sys-color-primary);
+  --vade-pacer-night-accent: color-mix(in srgb, var(--md-sys-color-primary) 54%, white);
+}
+
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) {
+  --vade-pacer-paper-accent: color-mix(in srgb, var(--md-sys-color-primary) 64%, var(--md-sys-color-on-primary));
+  --vade-pacer-night-accent: var(--md-sys-color-primary);
+}
+
 html[data-md3="true"]:not(.eink):not(.eink-dark) body,
 html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-shell {
   background-color: var(--md-sys-color-surface);
@@ -957,5 +1125,206 @@ html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-tonal-badge {
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   border-radius: 9999px;
+}
+
+/* Dynamic Follow & Listen Word Pill (PDF SVG Overlay + Reflow/Notes DOM) */
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-word-glow-svg[data-paper-mode='paper'] {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--vade-pacer-paper-accent) 60%, transparent))
+    drop-shadow(0 0 2px color-mix(in srgb, var(--vade-pacer-paper-accent) 34%, transparent));
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-word-glow-svg[data-paper-mode='paper'] .vade-pdf-word-glow-rect {
+  fill: color-mix(in srgb, var(--vade-pacer-paper-accent) 23%, transparent);
+  stroke: color-mix(in srgb, var(--vade-pacer-paper-accent) 76%, transparent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-word-glow-svg[data-paper-mode='night'] {
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--vade-pacer-night-accent) 72%, transparent))
+    drop-shadow(0 0 3px color-mix(in srgb, var(--vade-pacer-night-accent) 50%, transparent));
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-word-glow-svg[data-paper-mode='night'] .vade-pdf-word-glow-rect {
+  fill: color-mix(in srgb, var(--vade-pacer-night-accent) 27%, transparent);
+  stroke: color-mix(in srgb, var(--vade-pacer-night-accent) 85%, transparent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-word[data-pacer-active='true'] {
+  background-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 22%, transparent);
+  box-shadow: 0 0 12px 2px color-mix(in srgb, var(--vade-pacer-paper-accent) 42%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--vade-pacer-paper-accent) 46%, transparent);
+  color: color-mix(in srgb, var(--vade-pacer-paper-accent) 65%, #0F172A);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-word[data-pacer-active='true'] {
+  background-color: color-mix(in srgb, var(--vade-pacer-night-accent) 26%, transparent);
+  box-shadow: 0 0 14px 3px color-mix(in srgb, var(--vade-pacer-night-accent) 48%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--vade-pacer-night-accent) 68%, transparent);
+  color: #FFFFFF;
+}
+
+/* Dynamic Follow & Listen Dock */
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-surface,
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-popover {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-low) 96%, transparent);
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-surface,
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-popover {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container) 95%, #090C10);
+  border-color: color-mix(in srgb, var(--vade-pacer-night-accent) 24%, var(--md-sys-color-outline-variant));
+}
+
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-surface,
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-popover {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-low) 96%, transparent);
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-subtle,
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-segment {
+  background-color: var(--md-sys-color-surface-container);
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-subtle,
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-segment {
+  background-color: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-divider,
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-menu-divide,
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-divider,
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-menu-divide {
+  border-color: var(--md-sys-color-outline-variant);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-divider,
+html.dark[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-divider {
+  background-color: var(--md-sys-color-outline-variant);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-primary {
+  background-color: var(--vade-pacer-paper-accent);
+  color: #FFFFFF;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 88%, black);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-primary {
+  background-color: var(--vade-pacer-night-accent);
+  color: #090D12;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--vade-pacer-night-accent) 88%, white);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-active-row {
+  background-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 14%, transparent);
+  color: var(--vade-pacer-paper-accent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-active-row {
+  background-color: color-mix(in srgb, var(--vade-pacer-night-accent) 20%, transparent);
+  color: var(--vade-pacer-night-accent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-pacer-dock-trigger-open {
+  background-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 14%, transparent);
+  color: var(--vade-pacer-paper-accent);
+  border-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 45%, transparent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-pacer-dock-trigger-open {
+  background-color: color-mix(in srgb, var(--vade-pacer-night-accent) 20%, transparent);
+  color: #FFFFFF;
+  border-color: color-mix(in srgb, var(--vade-pacer-night-accent) 60%, transparent);
+}
+
+/* Dynamic Focus Reading Ruler (Paper & Night) */
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-focus-ruler-window {
+  border-top-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 52%, transparent) !important;
+  border-bottom-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 52%, transparent) !important;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-focus-ruler-window {
+  border-top-color: color-mix(in srgb, var(--vade-pacer-night-accent) 60%, transparent) !important;
+  border-bottom-color: color-mix(in srgb, var(--vade-pacer-night-accent) 60%, transparent) !important;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-focus-ruler-card {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-low) 96%, transparent);
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='paper'] .vade-focus-ruler-chip-active {
+  background-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 16%, transparent);
+  color: var(--vade-pacer-paper-accent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) [data-paper-mode='night'] .vade-focus-ruler-chip-active {
+  background-color: color-mix(in srgb, var(--vade-pacer-night-accent) 24%, transparent);
+  color: var(--vade-pacer-night-accent);
+}
+
+/* Dynamic PDF Inline Link Underlines (Paper & Night) */
+.vade-pdf-link-paper {
+  border-bottom: 1px dotted rgba(30, 77, 69, 0.4);
+}
+.vade-pdf-link-paper:hover {
+  background-color: rgba(30, 77, 69, 0.12);
+}
+.vade-pdf-link-paper:focus-visible {
+  outline: 2px solid #1E4D45;
+}
+
+.vade-pdf-link-night {
+  border-bottom: 1px dotted rgba(102, 191, 175, 0.5);
+}
+.vade-pdf-link-night:hover {
+  background-color: rgba(77, 168, 151, 0.18);
+}
+.vade-pdf-link-night:focus-visible {
+  outline: 2px solid #66BFAF;
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-link-paper {
+  border-bottom-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 45%, transparent);
+}
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-link-paper:hover {
+  background-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 13%, transparent);
+}
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-link-paper:focus-visible {
+  outline-color: var(--vade-pacer-paper-accent);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-link-night {
+  border-bottom-color: color-mix(in srgb, var(--vade-pacer-night-accent) 52%, transparent);
+}
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-link-night:hover {
+  background-color: color-mix(in srgb, var(--vade-pacer-night-accent) 18%, transparent);
+}
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-link-night:focus-visible {
+  outline-color: var(--vade-pacer-night-accent);
+}
+
+/* Dynamic Reflow Callout (Daylight Paper) */
+.vade-reflow-callout-paper {
+  border-color: rgba(30, 77, 69, 0.25);
+  background-color: rgba(30, 77, 69, 0.05);
+}
+
+html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-reflow-callout-paper {
+  border-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 28%, transparent);
+  background-color: color-mix(in srgb, var(--vade-pacer-paper-accent) 7%, transparent);
 }
 

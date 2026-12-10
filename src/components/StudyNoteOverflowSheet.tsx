@@ -108,7 +108,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:max-w-md rounded-t-3xl md:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t border-x md:border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white vade-vv-sheet-max-h overflow-y-auto overscroll-contain pb-safe-sheet md:pb-5 vade-sheet-up md:vade-modal-in shadow-2xl"
+        className="w-full md:max-w-md rounded-t-3xl md:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t border-x md:border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white vade-vv-sheet-max-h overflow-y-auto overscroll-contain pb-safe-sheet md:pb-5 vade-sheet-up md:vade-modal-in shadow-2xl"
       >
         {/* Mobile Drag Handle */}
         <div className="md:hidden pt-3 pb-1 flex justify-center">
@@ -119,9 +119,9 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
         </div>
 
         {/* Sheet Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-2 md:pt-4 pb-3 border-b border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-2 md:pt-4 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
           <div className="min-w-0">
-            <h2 className="font-display text-base font-semibold text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
+            <h2 className="font-display text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
               {note.title || 'Untitled Note'}
             </h2>
             <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
@@ -154,7 +154,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                   aria-label="Assign study notebook"
                   value={note.notebookId ?? ''}
                   onChange={(e) => onChangeNotebook(e.target.value || undefined)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 >
                   <option value="">Unfiled</option>
                   {notebooks.map((nb) => (
@@ -174,7 +174,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                   aria-label="Assign folder"
                   value={note.folderId ?? ''}
                   onChange={(e) => onChangeFolder(e.target.value || undefined)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 >
                   <option value="">No Folder</option>
                   {availableFolders.map((f) => (
@@ -188,7 +188,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
           </div>
 
           {/* Reading Aids & Study Tools */}
-          <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+          <div className="space-y-1 pt-2 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 px-1 pb-1">
               Reading &amp; Study Tools
             </p>
@@ -204,14 +204,14 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
               className={rowCls}
             >
               <span className="inline-flex items-center gap-3">
-                <AudioLines className="w-4 h-4 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white" aria-hidden="true" />
+                <AudioLines className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white" aria-hidden="true" />
                 <span>Follow &amp; Listen Bar</span>
               </span>
               <span
                 className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
                   followListenOpen
-                    ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                    : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                    : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {followListenOpen ? 'On' : 'Off'}
@@ -228,7 +228,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
               className={rowCls}
             >
               <span className="inline-flex items-center gap-3">
-                <Maximize2 className="w-4 h-4 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white" aria-hidden="true" />
+                <Maximize2 className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white" aria-hidden="true" />
                 <span>Focus Reading Mode</span>
               </span>
             </button>
@@ -247,8 +247,8 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
               <span
                 className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
                   bionicEnabled
-                    ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                    : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                    : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {bionicEnabled ? 'On' : 'Off'}
@@ -269,8 +269,8 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
               <span
                 className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
                   rulerEnabled
-                    ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                    : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                    : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {rulerEnabled ? 'On' : 'Off'}
@@ -288,7 +288,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                 className={rowCls}
               >
                 <span className="inline-flex items-center gap-3">
-                  <Layers className="w-4 h-4 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white" aria-hidden="true" />
+                  <Layers className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white" aria-hidden="true" />
                   <span>Create Flashcard / Smart Cloze</span>
                 </span>
               </button>
@@ -296,7 +296,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
           </div>
 
           {/* Note Actions */}
-          <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+          <div className="space-y-1 pt-2 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 px-1 pb-1">
               Note Actions
             </p>
@@ -310,7 +310,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
             >
               <span className="inline-flex items-center gap-3">
                 {note.pinned ? (
-                  <PinOff className="w-4 h-4 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white" aria-hidden="true" />
+                  <PinOff className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white" aria-hidden="true" />
                 ) : (
                   <Pin className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white" aria-hidden="true" />
                 )}
@@ -321,7 +321,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
             <button type="button" onClick={onCopyMarkdown} className={rowCls}>
               <span className="inline-flex items-center gap-3">
                 {copiedJustNow ? (
-                  <Check className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF]" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-[var(--vade-accent-muted)]" aria-hidden="true" />
                 ) : (
                   <Copy className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white" aria-hidden="true" />
                 )}

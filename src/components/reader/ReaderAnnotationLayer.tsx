@@ -264,7 +264,7 @@ export const ReaderAnnotationLayer: React.FC<ReaderAnnotationLayerProps> = React
                   cx={cx}
                   cy={cy}
                   r={4.5}
-                  fill={isDarkEink ? '#FFFFFF' : isEinkReader ? '#000000' : '#1E4D45'}
+                  fill={isDarkEink ? '#FFFFFF' : isEinkReader ? '#000000' : 'var(--vade-accent, #1E4D45)'}
                   stroke={isDarkEink ? '#000000' : '#FFFFFF'}
                   strokeWidth={1.5}
                   className={
@@ -378,8 +378,8 @@ export const ReaderAnnotationLayer: React.FC<ReaderAnnotationLayerProps> = React
                 : isEinkReader
                 ? 'border-b border-dotted border-black/75 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-black'
                 : nightPaper
-                ? 'border-b border-dotted border-[#66BFAF]/50 hover:bg-[#4DA897]/18 focus-visible:outline-2 focus-visible:outline-[#66BFAF]'
-                : 'border-b border-dotted border-[#1E4D45]/40 hover:bg-[#1E4D45]/12 focus-visible:outline-2 focus-visible:outline-[#1E4D45]';
+                ? 'vade-pdf-link-night'
+                : 'vade-pdf-link-paper';
 
               if (link.kind === 'external' && link.url) {
                 return (

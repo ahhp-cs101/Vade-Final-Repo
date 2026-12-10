@@ -318,10 +318,10 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
       <div
         className={`${
           hideOuterHeaderOnMobile ? 'hidden lg:flex' : 'flex'
-        } flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`}
+        } flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`}
       >
         <div className="min-w-0">
-          <h1 className="font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+          <h1 className="font-display vade-fluid-heading font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
             Clinical Notebook
           </h1>
           <p className="mt-1 text-xs font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
@@ -392,7 +392,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                 className="vade-btn-secondary vade-fluid-btn"
               >
                 {copiedNotice ? (
-                  <Check className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
                 ) : (
                   <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
                 )}
@@ -467,7 +467,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter highlights, drugs, notes..."
                 aria-label="Filter clinical notebook"
-                className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
+                className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
               />
             </div>
 
@@ -478,7 +478,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               onClick={() => setShowMobileFilters((v) => !v)}
               className={`vade-btn-secondary md:hidden text-xs ${
                 showMobileFilters || activeFilterCount > 0
-                  ? 'border-[#1E4D45]/45 dark:border-[#4DA897]/50 eink:border-black eink-dark:border-white bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                  ? 'border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                   : ''
               }`}
             >
@@ -493,7 +493,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               aria-label="Filter by textbook"
               value={selectedBookId}
               onChange={(e) => setSelectedBookId(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate"
             >
               <option value="all">All Textbooks ({books.length})</option>
               {books.map((book) => (
@@ -547,8 +547,8 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               onClick={() => setSelectedColor('all')}
               className={`relative min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
                 selectedColor === 'all'
-                  ? 'bg-[#1E4D45] border-[#1E4D45] text-white dark:bg-[#3E9B89] dark:border-[#3E9B89] dark:text-[#071310] eink:bg-black eink:border-black eink:text-white eink-dark:bg-white eink-dark:border-white eink-dark:text-black font-semibold'
-                  : 'bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+ ? 'bg-[var(--vade-accent)] border-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:bg-black eink:border-black eink:text-white eink-dark:bg-white eink-dark:border-white eink-dark:text-black font-semibold'
+                  : 'bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
               }`}
             >
               All Colors
@@ -564,7 +564,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                   className={`relative inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
                     active
                       ? 'bg-[#14191F] border-[#14191F] text-white dark:bg-[#F1F5F9] dark:border-[#F1F5F9] dark:text-[#0B0E11] eink:bg-black eink:border-black eink:text-white eink-dark:bg-white eink-dark:border-white eink-dark:text-black font-semibold'
-                      : 'bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white'
+                      : 'bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white'
                   }`}
                 >
                   <span
@@ -606,14 +606,14 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
 
       {/* Notebook Entries */}
       {groups.length === 0 ? (
-        <div className="mt-8 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center">
+        <div className="mt-8 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center">
           <Highlighter
             className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
           {annotations.length > 0 && (selectedBookId !== 'all' || selectedColor !== 'all' || selectedKind !== 'all' || searchQuery.trim().length > 0) ? (
             <>
-              <h2 className="mt-3 font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+              <h2 className="mt-3 font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
                 No matching highlights or notes
               </h2>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 max-w-md mx-auto">
@@ -634,7 +634,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
             </>
           ) : (
             <>
-              <h2 className="mt-3 font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+              <h2 className="mt-3 font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
                 No highlights captured here yet
               </h2>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 max-w-md mx-auto">
@@ -647,9 +647,9 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
         <div className="mt-6 space-y-6">
           {visibleGroups.map((group) => (
             <section key={group.id} className="space-y-3">
-              <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
+              <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
                 <div className="min-w-0">
-                  <h2 className="font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
+                  <h2 className="font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
                     {group.title}
                   </h2>
                   {group.subtitle && (
@@ -669,7 +669,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                   return (
                     <article
                       key={entry.annotation.id}
-                      className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0 overflow-hidden"
+                      className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0 overflow-hidden"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 min-w-0">
@@ -686,7 +686,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                           </span>
                         </div>
 
-                        <p className="mt-1.5 text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white truncate">
+                        <p className="mt-1.5 text-xs font-medium text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white truncate">
                           {entry.chapterTitle}
                         </p>
 
@@ -701,7 +701,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                         )}
 
                         {entry.noteText && (
-                          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white text-xs leading-relaxed text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white space-y-1 min-w-0">
+                          <div className="mt-3 pt-2.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white text-xs leading-relaxed text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white space-y-1 min-w-0">
                             <span className="block font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                               Note
                             </span>
@@ -710,7 +710,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                         )}
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 min-w-0">
+                      <div className="pt-2.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                           <button
                             type="button"
@@ -740,7 +740,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                               type="button"
                               data-testid={`notebook-smart-cloze-${entry.annotation.id}`}
                               onClick={() => onOpenSmartClozeFromEntry(entry)}
-                              className="vade-btn-secondary text-xs font-semibold border-[#1E4D45]/30 dark:border-[#4DA897]/35 text-[#1E4D45] dark:text-[#7CD0BF]"
+                              className="vade-btn-secondary text-xs font-semibold border-[var(--vade-accent-border)] text-[var(--vade-accent-text)]"
                             >
                               <span>Cloze</span>
                             </button>
@@ -763,7 +763,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                                 1800
                               );
                             }}
-                            className="vade-btn-ghost text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
+                            className="vade-btn-ghost text-xs font-semibold text-[var(--vade-accent-muted)]"
                           >
                             {created ? (
                               <>
@@ -812,8 +812,8 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
       )}
 
       {/* Quiet Obsidian / Markdown tip */}
-      <div className="mt-8 rounded-xl bg-slate-50 dark:bg-[#12171D] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-neutral-200">
-        <FileText className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0 mt-0.5" aria-hidden="true" />
+      <div className="mt-8 rounded-xl bg-slate-50 dark:bg-[#12171D] eink:bg-white eink-dark:bg-black border border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white px-4 py-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-neutral-200">
+        <FileText className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0 mt-0.5" aria-hidden="true" />
         <p className="leading-relaxed">
           <span className="font-semibold text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white">
             Obsidian &amp; Logseq Tip:

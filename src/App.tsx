@@ -1,57 +1,54 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookMarked,
-  BookText,
   Compass,
   Layers,
+  Library,
+  NotebookPen,
   Pause,
   Play,
   Search,
-  SkipForward,
   SlidersHorizontal,
   Volume2,
   WifiOff,
   X,
 } from 'lucide-react';
-import type { ActiveTab, ConfidenceLevel, JobAlertItem } from './types/vade';
-import { getAppIconSrc } from './lib/displayTheme';
-import type { RelinkCandidateFile } from './lib/batchRelink';
-import { isNativeAndroid } from './lib/nativeSafBridge';
+import type { ActiveTab, JobAlertItem } from './types/vade';
+import type { NotebookEntry } from './lib/clinicalNotebook';
+import type { RestoreMode, VadeBackupPayload } from './lib/backupRestore';
+import type { SmartCardSeed } from './components/SmartClozeComposerModal';
+import type {
+  SendToStudyNoteCommitParams,
+  SendToStudyNotePayload,
+} from './components/SendToStudyNoteModal';
+import { ExploreView } from './components/ExploreView';
+import { ScopedErrorBoundary } from './components/ScopedErrorBoundary';
+import {
+  ReaderViewportSkeleton,
+  TabPanelSkeleton,
+  WorkspaceBootstrapSkeleton,
+} from './components/LoadingSkeletons';
+import { ToastRegion } from './components/ToastRegion';
+import { useStudyWorkspace } from './hooks/useStudyWorkspace';
+import { useIndexingController } from './hooks/useIndexingController';
+import { useRelinkAndRestore } from './hooks/useRelinkAndRestore';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useBackHandler } from './lib/backNavigation';
+import { getAppIconSrc } from './lib/displayTheme';
+import { isNativeAndroid } from './lib/nativeSafBridge';
 import { sharedPdfDocumentPool } from './lib/pdfDocumentPool';
+import { loadSpeechPreferences } from './lib/speechPreferences';
 import {
   dismissToastItem,
   enqueueToastItem,
   type EnqueueToastOptions,
   type ToastItem,
-  type ToastTone,
 } from './lib/toastQueue';
-import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { useVisualViewportSync } from './lib/keyboardViewport';
-import { loadSpeechPreferences } from './lib/speechPreferences';
 import { updateNotebookViewSession } from './lib/viewSessionState';
 import {
   getGlobalSpeechStateSnapshot,
   subscribeGlobalSpeechState,
   type GlobalSpeechStateSnapshot,
 } from './lib/hybridSpeechEngine';
-import { useStudyWorkspace } from './hooks/useStudyWorkspace';
-import { useIndexingController } from './hooks/useIndexingController';
-import { useRelinkAndRestore } from './hooks/useRelinkAndRestore';
-import { ExploreView } from './components/ExploreView';
-import { ScopedErrorBoundary } from './components/ScopedErrorBoundary';
-import { ToastRegion } from './components/ToastRegion';
-import {
-  ModalLoadingFallback,
-  ReaderViewportSkeleton,
-  TabPanelSkeleton,
-  WorkspaceBootstrapSkeleton,
-} from './components/LoadingSkeletons';
-import type { SmartCardSeed } from './components/SmartClozeComposerModal';
-import type {
-  SendToStudyNoteCommitParams,
-  SendToStudyNotePayload,
-} from './components/SendToStudyNoteModal';
 
 const LibraryView = lazy(() =>
   import('./components/LibraryView').then((m) => ({ default: m.LibraryView }))
@@ -96,9 +93,7 @@ const SendToStudyNoteModal = lazy(() =>
   }))
 );
 const FirstRunSetupView = lazy(() =>
-  import('./components/FirstRunSetupView').then((m) => ({
-    default: m.FirstRunSetupView,
-  }))
+  import('./components/FirstRunSetupView').then((m) => ({ default: m.FirstRunSetupView }))
 );
 const BookAbbreviationsModal = lazy(() =>
   import('./components/BookAbbreviationsModal').then((m) => ({
@@ -106,40 +101,41 @@ const BookAbbreviationsModal = lazy(() =>
   }))
 );
 const TocEditorModal = lazy(() =>
-  import('./components/TocEditorModal').then((m) => ({
-    default: m.TocEditorModal,
-  }))
+  import('./components/TocEditorModal').then((m) => ({ default: m.TocEditorModal }))
 );
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('today');
-  const [showGlobalSearch, setShowGlobalSearch] = useState(false);
-  const [showPreferencesDrawer, setShowPreferencesDrawer] = useState(false);
-  const [showBackupModal, setShowBackupModal] = useState(false);
-  const [backupModalInitialTab, setBackupModalInitialTab] = useState<'sync' | 'health'>('sync');
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [backupModalOpen, setBackupModalOpen] = useState(false);
+  const [backupInitialTab, setBackupInitialTab] = useState<'sync' | 'health'>('sync');
   const [jobAlert, setJobAlert] = useState<JobAlertItem | null>(null);
   const [libraryStatusMessage, setLibraryStatusMessage] = useState<string | null>(null);
   const libraryStatusRef = useRef<string | null>(null);
   libraryStatusRef.current = libraryStatusMessage;
+
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [smartClozeSeed, setSmartClozeSeed] = useState<SmartCardSeed | null>(null);
   const [sendToNotePayload, setSendToNotePayload] = useState<SendToStudyNotePayload | null>(null);
-  const [abbreviationsModalBookId, setAbbreviationsModalBookId] = useState<string | null>(null);
+  const [abbreviationsBookId, setAbbreviationsBookId] = useState<string | null>(null);
   const [tocEditorBookId, setTocEditorBookId] = useState<string | null>(null);
-  const [pendingStudyNoteId, setPendingStudyNoteId] = useState<string | null>(null);
-  const [isMobileNoteFocused, setIsMobileNoteFocused] = useState(false);
-  const [isNoteSpeechDockActive, setIsNoteSpeechDockActive] = useState(false);
+  const [externalActiveNoteId, setExternalActiveNoteId] = useState<string | null>(null);
+  const [notebookMobileFullScreen, setNotebookMobileFullScreen] = useState(false);
+  const [notebookSpeechDockActive, setNotebookSpeechDockActive] = useState(false);
   const [globalSpeech, setGlobalSpeech] = useState<GlobalSpeechStateSnapshot>(() =>
     getGlobalSpeechStateSnapshot()
   );
 
-  useEffect(() => subscribeGlobalSpeechState(setGlobalSpeech), []);
+  useEffect(() => {
+    return subscribeGlobalSpeechState(setGlobalSpeech);
+  }, []);
 
-  const dismissToast = useCallback((id: string) => {
+  const handleDismissToast = useCallback((id: string) => {
     setToasts((prev) => dismissToastItem(prev, id));
   }, []);
 
-  const addToast = useCallback((options: EnqueueToastOptions) => {
+  const handleNotify = useCallback((options: EnqueueToastOptions) => {
     setToasts((prev) => enqueueToastItem(prev, options));
   }, []);
 
@@ -147,64 +143,58 @@ export default function App() {
     if (toasts.length === 0) return;
     const timers = toasts.map((toast) => {
       const elapsed = Math.max(0, Date.now() - toast.createdAt);
-      const delay = Math.max(250, toast.durationMs - elapsed);
+      const remaining = Math.max(250, toast.durationMs - elapsed);
       return window.setTimeout(() => {
         setToasts((prev) => dismissToastItem(prev, toast.id));
-      }, delay);
+      }, remaining);
     });
     return () => {
-      timers.forEach((id) => window.clearTimeout(id));
+      timers.forEach((t) => window.clearTimeout(t));
     };
   }, [toasts]);
 
-  const handleStatusMessageUpdate = useCallback(
-    (next: React.SetStateAction<string | null>) => {
-      const resolved = typeof next === 'function' ? next(libraryStatusRef.current) : next;
+  const handleSetLibraryStatus = useCallback(
+    (next: string | null) => {
+      const resolved = typeof next === 'function' ? (next as (p: string | null) => string | null)(libraryStatusRef.current) : next;
       if (!resolved) {
         setLibraryStatusMessage(null);
         return;
       }
       const lower = resolved.toLowerCase();
-      const isInProgressScan = lower.includes('deep-scanning') && lower.endsWith('…');
-      if (isInProgressScan) {
+      if (lower.includes('deep-scanning') && lower.endsWith('…')) {
         setLibraryStatusMessage(resolved);
-        return;
-      }
-      setLibraryStatusMessage(null);
-      if (resolved !== libraryStatusRef.current) {
-        const tone: ToastTone =
-          lower.includes('failed') || lower.includes('error')
-            ? 'error'
-            : lower.includes('could not') ||
-                lower.includes('no matching') ||
-                lower.includes('cancelled')
-              ? 'warning'
-              : lower.includes('relinked') ||
-                  lower.includes('mapped') ||
-                  lower.includes('saved') ||
-                  lower.includes('indexed')
-                ? 'success'
-                : 'info';
-        addToast({ message: resolved, tone });
+      } else {
+        setLibraryStatusMessage(null);
+        if (resolved !== libraryStatusRef.current) {
+          const tone =
+            lower.includes('failed') || lower.includes('error')
+              ? 'error'
+              : lower.includes('could not') || lower.includes('no matching') || lower.includes('cancelled')
+                ? 'warning'
+                : lower.includes('relinked') ||
+                    lower.includes('mapped') ||
+                    lower.includes('saved') ||
+                    lower.includes('indexed')
+                  ? 'success'
+                  : 'info';
+          handleNotify({ message: resolved, tone });
+        }
       }
     },
-    [addToast]
+    [handleNotify]
   );
 
   const isOnline = useOnlineStatus();
-  useVisualViewportSync();
   const workspace = useStudyWorkspace();
 
-  const resolvedSmartClozeSeed = useMemo<SmartCardSeed | null>(() => {
+  const resolvedClozeSeed = useMemo<SmartCardSeed | null>(() => {
     if (!smartClozeSeed) return null;
-    if (smartClozeSeed.contextBreadcrumb) {
-      return smartClozeSeed;
-    }
-    const matchedBook = workspace.books.find((b) => b.id === smartClozeSeed.bookId);
-    if (!matchedBook) return smartClozeSeed;
-    const matchedTopic =
-      matchedBook.topics.find((t) => t.id === smartClozeSeed.topicId) ??
-      matchedBook.topics.find(
+    if (smartClozeSeed.contextBreadcrumb) return smartClozeSeed;
+    const book = workspace.books.find((b) => b.id === smartClozeSeed.bookId);
+    if (!book) return smartClozeSeed;
+    const topic =
+      book.topics.find((t) => t.id === smartClozeSeed.topicId) ??
+      book.topics.find(
         (t) =>
           smartClozeSeed.pageNumber >= t.startPage &&
           smartClozeSeed.pageNumber <= t.endPage &&
@@ -213,23 +203,21 @@ export default function App() {
       );
     return {
       ...smartClozeSeed,
-      contextBreadcrumb: smartClozeSeed.contextBreadcrumb ?? matchedTopic?.contextBreadcrumb,
+      contextBreadcrumb: smartClozeSeed.contextBreadcrumb ?? topic?.contextBreadcrumb,
     };
   }, [smartClozeSeed, workspace.books]);
 
-  const abbreviationsModalBook = useMemo(
+  const abbreviationsBook = useMemo(
     () =>
-      abbreviationsModalBookId
-        ? workspace.books.find((b) => b.id === abbreviationsModalBookId) ?? null
+      abbreviationsBookId
+        ? workspace.books.find((b) => b.id === abbreviationsBookId) ?? null
         : null,
-    [abbreviationsModalBookId, workspace.books]
+    [abbreviationsBookId, workspace.books]
   );
 
   const tocEditorBook = useMemo(
     () =>
-      tocEditorBookId
-        ? workspace.books.find((b) => b.id === tocEditorBookId) ?? null
-        : null,
+      tocEditorBookId ? workspace.books.find((b) => b.id === tocEditorBookId) ?? null : null,
     [tocEditorBookId, workspace.books]
   );
 
@@ -240,7 +228,7 @@ export default function App() {
     indexedCountsByBook: workspace.indexedCountsByBook,
     getBookPdfSource: workspace.getBookPdfSource,
     refreshStorageDiagnostics: workspace.refreshStorageDiagnostics,
-    setLibraryStatusMessage: handleStatusMessageUpdate,
+    setLibraryStatusMessage: handleSetLibraryStatus,
     setJobAlert,
   });
 
@@ -278,11 +266,10 @@ export default function App() {
     persistBookMetadataDraft: workspace.persistBookMetadataDraft,
     resetIndexedPagesSnapshot: indexing.resetIndexedPagesSnapshot,
     enqueueAutoIndexBooks: indexing.enqueueAutoIndexBooks,
-    setLibraryStatusMessage: handleStatusMessageUpdate,
+    setLibraryStatusMessage: handleSetLibraryStatus,
     setJobAlert,
   });
 
-  // Android back gesture on Library/Notebook/Review returns to Explore before backgrounding
   useBackHandler(
     () => {
       if (activeTab !== 'today') {
@@ -294,35 +281,39 @@ export default function App() {
     !workspace.readerState && !workspace.needsFirstRunSetup
   );
 
-  // Cmd/Ctrl + K opens Global Search from anywhere in the main app
   useEffect(() => {
     if (workspace.needsFirstRunSetup) return;
-    const handleGlobalShortcut = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setShowGlobalSearch((open) => !open);
+        setGlobalSearchOpen((prev) => !prev);
       }
     };
-    window.addEventListener('keydown', handleGlobalShortcut);
-    return () => window.removeEventListener('keydown', handleGlobalShortcut);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [workspace.needsFirstRunSetup]);
 
   const openBackupModal = useCallback((tab: 'sync' | 'health' = 'sync') => {
-    setBackupModalInitialTab(tab);
-    setShowBackupModal(true);
+    setBackupInitialTab(tab);
+    setBackupModalOpen(true);
   }, []);
 
-  const handleRestoreBackupWithSpeechSync = useCallback<typeof relink.handleRestoreBackup>(
-    async (file, mode) => {
-      const result = await relink.handleRestoreBackup(file, mode);
+  const handleRestoreBackupWithPrefs = useCallback(
+    async (payload: VadeBackupPayload, mode: RestoreMode) => {
+      const res = await relink.handleRestoreBackup(payload, mode);
       workspace.setSpeechPreferences(loadSpeechPreferences());
-      return result;
+      return res;
     },
     [relink.handleRestoreBackup, workspace.setSpeechPreferences]
   );
 
   const handleCompleteTopic = useCallback(
-    (bookId: string, topicId: string, confidence: ConfidenceLevel, cardsCaptured: number) => {
+    (
+      bookId: string,
+      topicId: string,
+      confidence: 'shaky' | 'solid' | 'mastered',
+      cardsCaptured: number
+    ) => {
       const completedAt = workspace.completeTopicCore(bookId, topicId, confidence, cardsCaptured);
       relink.maybeRunSessionCompleteAutoBackup(completedAt);
     },
@@ -331,16 +322,16 @@ export default function App() {
 
   const handleToggleTopicComplete = useCallback(
     (bookId: string, topicId: string): 'completed' | 'unread' | null => {
-      const result = workspace.toggleTopicCompleteCore(bookId, topicId);
-      if (result?.nextStatus === 'completed' && result.completedAt) {
-        relink.maybeRunSessionCompleteAutoBackup(result.completedAt);
+      const res = workspace.toggleTopicCompleteCore(bookId, topicId);
+      if (res?.nextStatus === 'completed' && res.completedAt) {
+        relink.maybeRunSessionCompleteAutoBackup(res.completedAt);
       }
-      return result?.nextStatus ?? null;
+      return res?.nextStatus ?? null;
     },
     [workspace.toggleTopicCompleteCore, relink.maybeRunSessionCompleteAutoBackup]
   );
 
-  const handleTriggerQuickImport = useCallback(() => {
+  const handleTriggerImport = useCallback(() => {
     if (isNativeAndroid()) {
       void relink.handleNativeSafPick();
     } else {
@@ -348,16 +339,16 @@ export default function App() {
     }
   }, [relink]);
 
-  const handleOpenReview = useCallback(() => setActiveTab('review'), []);
-  const handleOpenLibrary = useCallback(() => setActiveTab('library'), []);
-  const handleOpenToday = useCallback(() => setActiveTab('today'), []);
-  const handleOpenGlobalSearch = useCallback(() => setShowGlobalSearch(true), []);
-  const handleCloseGlobalSearch = useCallback(() => setShowGlobalSearch(false), []);
-  const handleCloseBackupModal = useCallback(() => setShowBackupModal(false), []);
+  const handleOpenReviewTab = useCallback(() => setActiveTab('review'), []);
+  const handleOpenLibraryTab = useCallback(() => setActiveTab('library'), []);
+  const handleOpenExploreTab = useCallback(() => setActiveTab('today'), []);
+  const handleOpenGlobalSearch = useCallback(() => setGlobalSearchOpen(true), []);
+  const handleCloseGlobalSearch = useCallback(() => setGlobalSearchOpen(false), []);
+  const handleCloseBackupModal = useCallback(() => setBackupModalOpen(false), []);
   const handleOpenBackupSync = useCallback(() => openBackupModal('sync'), [openBackupModal]);
-  const handleOpenBackupHealth = useCallback(() => openBackupModal('health'), [openBackupModal]);
-  const handleClosePreferences = useCallback(() => setShowPreferencesDrawer(false), []);
-  const handleClearSmartCloze = useCallback(() => setSmartClozeSeed(null), []);
+  const handleOpenStorageHealth = useCallback(() => openBackupModal('health'), [openBackupModal]);
+  const handleClosePrefs = useCallback(() => setPrefsOpen(false), []);
+  const handleCloseSmartCloze = useCallback(() => setSmartClozeSeed(null), []);
   const handleCloseSendToNote = useCallback(() => setSendToNotePayload(null), []);
   const handleDismissJobAlert = useCallback(() => setJobAlert(null), []);
   const handleRequestLoadIndexedPages = useCallback(
@@ -371,10 +362,10 @@ export default function App() {
   const handleOpenTocEditor = useCallback((bookId: string) => setTocEditorBookId(bookId), []);
   const handleCloseTocEditor = useCallback(() => setTocEditorBookId(null), []);
   const handleOpenBookAbbreviations = useCallback(
-    (bookId: string) => setAbbreviationsModalBookId(bookId),
+    (bookId: string) => setAbbreviationsBookId(bookId),
     []
   );
-  const handleCloseBookAbbreviations = useCallback(() => setAbbreviationsModalBookId(null), []);
+  const handleCloseBookAbbreviations = useCallback(() => setAbbreviationsBookId(null), []);
   const handleRelinkPdf = useCallback(
     (bookId: string) => void relink.handleRelinkBookPdf(bookId),
     [relink.handleRelinkBookPdf]
@@ -384,79 +375,62 @@ export default function App() {
     [relink.handleAutoRelinkMissingPdfs]
   );
   const handleIndexBookOffline = useCallback(
-    (bookId: string, opts?: { forceReindex?: boolean }) =>
-      void indexing.handleIndexBookOffline(bookId, opts),
+    (bookId: string, options?: { forceReindex?: boolean }) =>
+      void indexing.handleIndexBookOffline(bookId, options),
     [indexing.handleIndexBookOffline]
   );
-  const handleImportFilesCallback = useCallback(
+  const handleImportFiles = useCallback(
     (files: FileList | File[]) => void relink.handleImportFiles(files),
     [relink.handleImportFiles]
   );
-  const handleSetupImportFilesCallback = useCallback(
-    (files: FileList | File[]) =>
-      relink.handleImportFiles(files, { suppressMetadataReview: true }),
+  const handleSetupImportFiles = useCallback(
+    (files: FileList | File[]) => relink.handleImportFiles(files, { suppressMetadataReview: true }),
     [relink.handleImportFiles]
   );
-  const handleSetupNativeImportCallback = useMemo(
+  const handleSetupNativeImport = useMemo(
     () =>
       isNativeAndroid()
-        ? () =>
-            relink.handleNativeSafPick({
-              suppressMetadataReview: true,
-              suppressTabSwitch: true,
-            })
+        ? () => relink.handleNativeSafPick({ suppressMetadataReview: true, suppressTabSwitch: true })
         : undefined,
     [relink.handleNativeSafPick]
   );
-  const handleCompleteSetup = useCallback(
+  const handleCompleteFirstRunSetup = useCallback(
     (destination?: 'today' | 'library') => {
       workspace.completeFirstRunSetup();
       if (destination) setActiveTab(destination);
     },
     [workspace.completeFirstRunSetup]
   );
-  const handleNativeImportCallback = useMemo(
+  const handleNativeImportForLibrary = useMemo(
     () => (isNativeAndroid() ? () => void relink.handleNativeSafPick() : undefined),
     [relink.handleNativeSafPick]
   );
-  const handleOpenSmartClozeFromEntry = useCallback(
-    (entry: {
-      excerpt?: string;
-      noteText?: string;
-      bookId: string;
-      bookTitle: string;
-      topicId?: string;
-      chapterTitle?: string;
-      pageNumber: number;
-    }) =>
-      setSmartClozeSeed({
-        sourceText: entry.excerpt || entry.noteText || '',
-        noteContext: entry.excerpt && entry.noteText ? entry.noteText : undefined,
-        bookId: entry.bookId,
-        bookTitle: entry.bookTitle,
-        topicId: entry.topicId ?? 'notebook',
-        topicTitle: entry.chapterTitle ?? 'Clinical Pearl',
-        pageNumber: entry.pageNumber,
-      }),
-    []
-  );
-  const handleOpenManualSmartCloze = useCallback(
-    (initialText?: string) =>
-      setSmartClozeSeed({
-        sourceText:
-          initialText ||
-          'Dantrolene is administered at an initial bolus of 2.5 mg/kg IV and inhibits RYR1 calcium release from the sarcoplasmic reticulum.',
-        bookId: 'manual',
-        bookTitle: 'Clinical Pearls',
-        topicId: 'manual',
-        topicTitle: 'Spaced Recall',
-        pageNumber: 1,
-      }),
-    []
-  );
-  const handleRetryReaderError = useCallback(() => {
+  const handleOpenSmartClozeFromEntry = useCallback((entry: NotebookEntry) => {
+    setSmartClozeSeed({
+      sourceText: entry.excerpt || entry.noteText || '',
+      noteContext: entry.excerpt && entry.noteText ? entry.noteText : undefined,
+      bookId: entry.bookId,
+      bookTitle: entry.bookTitle,
+      topicId: entry.topicId ?? 'notebook',
+      topicTitle: entry.chapterTitle ?? 'Clinical Pearl',
+      pageNumber: entry.pageNumber,
+    });
+  }, []);
+  const handleOpenSmartClozeManual = useCallback((initialText?: string) => {
+    setSmartClozeSeed({
+      sourceText:
+        initialText ||
+        'Dantrolene is administered at an initial bolus of 2.5 mg/kg IV and inhibits RYR1 calcium release from the sarcoplasmic reticulum.',
+      bookId: 'manual',
+      bookTitle: 'Clinical Pearls',
+      topicId: 'manual',
+      topicTitle: 'Spaced Recall',
+      pageNumber: 1,
+    });
+  }, []);
+  const handleRetryActiveReader = useCallback(() => {
     if (workspace.activeReaderBook) {
-      sharedPdfDocumentPool.release(workspace.activeReaderBook.id);
+      void sharedPdfDocumentPool.release(workspace.activeReaderBook.id);
     }
   }, [workspace.activeReaderBook]);
   const handleOpenIndexSettingsFromReader = useCallback(() => {
@@ -464,17 +438,17 @@ export default function App() {
     workspace.setCrossBookReturnStack([]);
     openBackupModal('health');
   }, [workspace.setReaderState, workspace.setCrossBookReturnStack, openBackupModal]);
-  const handleJobErrorCallback = useCallback((alert: JobAlertItem) => setJobAlert(alert), []);
-  const handleOpenLocationFromSearch = useCallback(
+  const handleReaderJobError = useCallback((alert: JobAlertItem) => setJobAlert(alert), []);
+  const handleSearchOpenLocation = useCallback(
     (bookId: string, pageNumber: number, topicId?: string) =>
       workspace.handleOpenBook(bookId, pageNumber, topicId),
     [workspace.handleOpenBook]
   );
-  const handleOpenReviewFromSearch = useCallback(() => {
+  const handleSearchOpenReview = useCallback(() => {
     workspace.setReaderState(null);
     setActiveTab('review');
   }, [workspace.setReaderState]);
-  const handleOpenStudyNoteFromSearch = useCallback(
+  const handleOpenStudyNote = useCallback(
     (noteId: string) => {
       workspace.setReaderState(null);
       updateNotebookViewSession({
@@ -482,65 +456,52 @@ export default function App() {
         activeNoteId: noteId,
         mobilePane: 'editor',
       });
-      setPendingStudyNoteId(noteId);
+      setExternalActiveNoteId(noteId);
       setActiveTab('notebook');
     },
     [workspace.setReaderState]
   );
-  const handleJumpToSourceFromReview = useCallback(
+  const handleReviewJumpToSource = useCallback(
     (bookId: string, pageNumber: number, topicId?: string) => {
       if (bookId === '__study_note__' && topicId) {
-        handleOpenStudyNoteFromSearch(topicId);
+        handleOpenStudyNote(topicId);
         return;
       }
       workspace.handleOpenBook(bookId, pageNumber, topicId);
     },
-    [workspace.handleOpenBook, handleOpenStudyNoteFromSearch]
+    [workspace.handleOpenBook, handleOpenStudyNote]
   );
-  const handleSendEntryToStudyNote = useCallback(
-    (entry: {
-      bookId: string;
-      bookTitle: string;
-      pageNumber: number;
-      topicId?: string;
-      chapterTitle?: string;
-      excerpt?: string;
-      noteText?: string;
-    }) => {
-      setSendToNotePayload({
-        bookId: entry.bookId,
-        bookTitle: entry.bookTitle,
-        pageNumber: entry.pageNumber,
-        topicId: entry.topicId,
-        topicTitle: entry.chapterTitle,
-        excerpt: entry.excerpt,
-        existingNoteText: entry.noteText,
-      });
-    },
-    []
-  );
-  const handleCommitSendToStudyNote = useCallback(
+  const handleSendEntryToStudyNote = useCallback((entry: NotebookEntry) => {
+    setSendToNotePayload({
+      bookId: entry.bookId,
+      bookTitle: entry.bookTitle,
+      pageNumber: entry.pageNumber,
+      topicId: entry.topicId,
+      topicTitle: entry.chapterTitle,
+      excerpt: entry.excerpt,
+      existingNoteText: entry.noteText,
+    });
+  }, []);
+  const handleCommitSendToNote = useCallback(
     (params: SendToStudyNoteCommitParams) => {
-      const targetNote = workspace.handleSendSnippetToStudyNote(params);
-      if (!targetNote) return;
-      addToast({
-        tone: 'success',
-        message: `Added citation to "${targetNote.title}".`,
-      });
-      if (params.openNoteAfter) {
-        handleOpenStudyNoteFromSearch(targetNote.id);
+      const note = workspace.handleSendSnippetToStudyNote(params);
+      if (note) {
+        handleNotify({ tone: 'success', message: `Added citation to "${note.title}".` });
+        if (params.openNoteAfter) {
+          handleOpenStudyNote(note.id);
+        }
       }
     },
-    [workspace.handleSendSnippetToStudyNote, addToast, handleOpenStudyNoteFromSearch]
+    [workspace.handleSendSnippetToStudyNote, handleNotify, handleOpenStudyNote]
   );
-  const handleClearPendingStudyNoteId = useCallback(() => setPendingStudyNoteId(null), []);
-  const handleIndexAllBooksCallback = useCallback(
+  const handleClearExternalActiveNoteId = useCallback(() => setExternalActiveNoteId(null), []);
+  const handleIndexAllBooksOffline = useCallback(
     () => indexing.handleIndexAllBooksOffline(),
     [indexing.handleIndexAllBooksOffline]
   );
-  const handleIndexSingleBookPromise = useCallback(
-    (bookId: string, opts?: { forceReindex?: boolean }) =>
-      indexing.handleIndexBookOffline(bookId, opts),
+  const handleIndexSingleBook = useCallback(
+    (bookId: string, options?: { forceReindex?: boolean }) =>
+      indexing.handleIndexBookOffline(bookId, options),
     [indexing.handleIndexBookOffline]
   );
   const handleJumpToLibraryForRelink = useCallback(() => {
@@ -548,38 +509,34 @@ export default function App() {
     setActiveTab('library');
   }, [workspace.setReaderState]);
   const handleSaveSmartClozeCard = useCallback(
-    (payload: {
+    (card: {
+      front: string;
+      back: string;
       bookId: string;
       bookTitle: string;
       topicId: string;
       topicTitle: string;
       pageNumber: number;
-      front: string;
-      back: string;
     }) => {
       workspace.handleAddCard({
-        bookId: payload.bookId,
-        bookTitle: payload.bookTitle,
-        topicId: payload.topicId,
-        topicTitle: payload.topicTitle,
-        pageNumber: payload.pageNumber,
-        front: payload.front,
-        back: payload.back,
+        bookId: card.bookId,
+        bookTitle: card.bookTitle,
+        topicId: card.topicId,
+        topicTitle: card.topicTitle,
+        pageNumber: card.pageNumber,
+        front: card.front,
+        back: card.back,
       });
-      addToast({
-        tone: 'success',
-        message: 'Flashcard saved to Spaced Recall.',
-      });
+      handleNotify({ tone: 'success', message: 'Flashcard saved to Spaced Recall.' });
     },
-    [workspace.handleAddCard, addToast]
+    [workspace.handleAddCard, handleNotify]
   );
-  const handleCloseDeleteBookModal = useCallback(
+  const handleCloseDeleteModal = useCallback(
     () => relink.setDeletingBookId(null),
     [relink.setDeletingBookId]
   );
   const handleSkipRemainingMetadata = useMemo(
-    () =>
-      relink.activeReviewItem ? () => relink.setMetadataReviewQueue([]) : undefined,
+    () => (relink.activeReviewItem ? () => relink.setMetadataReviewQueue([]) : undefined),
     [relink.activeReviewItem, relink.setMetadataReviewQueue]
   );
   const crossBookReturnEntry = useMemo(
@@ -590,25 +547,34 @@ export default function App() {
     [workspace.crossBookReturnStack]
   );
 
+  const hasAutoIndexBar =
+    !workspace.activeReaderBook &&
+    !workspace.needsFirstRunSetup &&
+    !indexing.autoIndexDismissed &&
+    Boolean(indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0);
+  const hideBottomChrome =
+    Boolean(workspace.activeReaderBook) ||
+    workspace.needsFirstRunSetup ||
+    workspace.loading ||
+    (activeTab === 'notebook' && notebookMobileFullScreen);
+
   return (
     <div
       data-display-theme={workspace.displayTheme}
-      className="vade-md3-shell min-h-screen flex flex-col touch-manipulation bg-[#F7F8FA] text-[#14191F] dark:bg-[#0B0E11] dark:text-[#E8EDF2] eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white"
+      className="vade-md3-shell min-h-screen flex flex-col touch-manipulation bg-[var(--vade-surface-canvas)] text-[var(--vade-ink)] eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white"
     >
-      {/* Keyboard Accessibility Skip Link */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#1E4D45] dark:focus:bg-[#4DA897] focus:text-white dark:focus:text-[#0B0E11] focus:text-sm focus:font-semibold focus:shadow-lg"
+ className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--vade-accent)] focus:text-[var(--vade-on-accent)] focus:text-sm focus:font-semibold focus:shadow-lg"
       >
         Skip to main content
       </a>
 
-      {/* Polite Screen-Reader Status Region */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {relink.importingStatus || indexing.indexingProgressLabel || libraryStatusMessage || ''}
       </div>
 
-      {/* Hidden quick-add input */}
+      {/* Hidden web file pickers for import, single relink, and folder batch relink */}
       <input
         ref={relink.quickFileInputRef}
         type="file"
@@ -623,8 +589,6 @@ export default function App() {
           }
         }}
       />
-
-      {/* Hidden relink PDF input */}
       <input
         ref={relink.relinkFileInputRef}
         type="file"
@@ -639,8 +603,6 @@ export default function App() {
           }
         }}
       />
-
-      {/* Hidden batch-relink folder fallback */}
       <input
         ref={relink.batchRelinkFolderInputRef}
         type="file"
@@ -656,7 +618,7 @@ export default function App() {
           if (resolver) {
             resolver(files);
           } else if (files.length > 0) {
-            const candidates: RelinkCandidateFile[] = files
+            const candidates = files
               .filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))
               .map((f, idx) => ({
                 id: `${f.name}_${f.size}_${idx}`,
@@ -679,7 +641,7 @@ export default function App() {
           fullScreen
           resetKey="first-run-setup"
           exitLabel="Enter Workspace"
-          onExit={() => handleCompleteSetup('today')}
+          onExit={() => handleCompleteFirstRunSetup('today')}
         >
           <Suspense fallback={<WorkspaceBootstrapSkeleton />}>
             <FirstRunSetupView
@@ -701,49 +663,43 @@ export default function App() {
               onGrantPersistentStorage={workspace.grantPersistentStorage}
               onGrantAndScanTextbookFolder={relink.handleGrantAndScanTextbookFolder}
               onImportFolderCandidates={relink.handleImportFolderCandidates}
-              onImportIndividualFiles={handleSetupImportFilesCallback}
-              onNativeImportIndividual={handleSetupNativeImportCallback}
+              onImportIndividualFiles={handleSetupImportFiles}
+              onNativeImportIndividual={handleSetupNativeImport}
               onAutoRelinkMissingPdfs={relink.handleAutoRelinkMissingPdfs}
-              onRestoreBackup={handleRestoreBackupWithSpeechSync}
+              onRestoreBackup={handleRestoreBackupWithPrefs}
               onRestoreIndexBackup={relink.handleRestoreIndexBackup}
               onPickAutoBackupFolder={relink.handlePickAutoBackupFolder}
               onChangeAutoBackupSettings={workspace.handleChangeAutoBackupSettings}
-              onCompleteSetup={handleCompleteSetup}
+              onCompleteSetup={handleCompleteFirstRunSetup}
             />
           </Suspense>
         </ScopedErrorBoundary>
       ) : (
         <>
-          {/* Top Bar */}
           <header
             className={`${
-              activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:block ' : ''
-            }vade-md3-topbar sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`}
+              activeTab === 'notebook' && notebookMobileFullScreen ? 'hidden lg:block ' : ''
+            }vade-md3-topbar sticky top-0 z-30 pt-safe bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md rounded-b-2xl border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white overflow-hidden`}
           >
-            <div className="mx-auto min-h-[54px] md:min-h-[58px] py-1.5 max-w-6xl px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-6">
-              {/* Brand */}
+            <div className="mx-auto min-h-[56px] md:min-h-[60px] py-1.5 max-w-6xl px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-6">
               <button
                 type="button"
                 onClick={() => setActiveTab('today')}
-                className="relative flex items-center gap-2.5 min-h-[38px] text-left min-w-0 group rounded-lg px-1.5 -ml-1.5 hover:bg-slate-100/70 dark:hover:bg-white/[0.04] transition-colors before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 md:before:hidden"
+                className="flex items-center gap-2.5 min-h-[44px] text-left min-w-0 group rounded-xl px-1 -ml-1"
               >
                 <img
                   src={getAppIconSrc(workspace.displayTheme)}
                   alt=""
                   aria-hidden="true"
                   data-testid="app-brand-icon"
-                  className="w-8 h-8 md:w-9 md:h-9 rounded-lg shrink-0 object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15 eink:ring-0 eink:border-[1.5px] eink:border-black eink-dark:ring-0 eink-dark:border-[1.5px] eink-dark:border-white eink-monochrome-media"
+                  className="w-8 h-8 md:w-9 md:h-9 rounded-xl shrink-0 object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15 eink:ring-0 eink:border-[1.5px] eink:border-black eink-dark:ring-0 eink-dark:border-[1.5px] eink-dark:border-white eink-monochrome-media"
                 />
-                <span className="font-display text-lg md:text-xl font-semibold tracking-tight text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white leading-none">
+                <span className="font-display text-lg md:text-xl font-semibold tracking-tight text-[var(--vade-ink)] eink:text-black eink-dark:text-white leading-none">
                   Vade
                 </span>
               </button>
 
-              {/* Desktop Navigation */}
-              <nav
-                aria-label="Primary navigation"
-                className="hidden md:flex items-center gap-1.5 text-sm font-medium"
-              >
+              <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-2 text-sm font-medium">
                 {(
                   [
                     { id: 'today', label: 'Explore' },
@@ -752,17 +708,17 @@ export default function App() {
                     { id: 'review', label: `Review (${workspace.dueCards.length})` },
                   ] as const
                 ).map((item) => {
-                  const active = activeTab === item.id;
+                  const isActive = activeTab === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => setActiveTab(item.id)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`min-h-[36px] px-4 py-1.5 rounded-lg border transition-colors whitespace-nowrap shrink-0 text-[13px] ${
-                        active
-                          ? 'vade-md3-tab-active border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.09] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#86DAC9] eink:text-white eink-dark:text-black font-semibold'
-                          : 'border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-slate-100'
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`min-h-[40px] px-4 py-2 rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'vade-md3-tab-active border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] dark:text-white eink:text-white eink-dark:text-black font-semibold'
+                          : 'border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-[#192029] hover:text-slate-900 dark:hover:text-slate-100'
                       }`}
                     >
                       {item.label}
@@ -771,14 +727,13 @@ export default function App() {
                 })}
               </nav>
 
-              {/* Search + Display/Settings Trigger */}
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setShowGlobalSearch(true)}
+                  onClick={() => setGlobalSearchOpen(true)}
                   aria-label="Global search"
                   title="Search textbooks, highlights & flashcards (Ctrl+K)"
-                  className="vade-btn-secondary w-9 sm:w-auto px-0 sm:px-3.5 text-xs"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] p-2.5 sm:px-4 sm:py-2 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
                 >
                   <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Search</span>
@@ -786,13 +741,13 @@ export default function App() {
                 <button
                   type="button"
                   data-testid="preferences-drawer-trigger"
-                  onClick={() => setShowPreferencesDrawer(true)}
+                  onClick={() => setPrefsOpen(true)}
                   aria-label="Display and settings"
                   title="Display themes, ergonomics & backups"
-                  className="vade-btn-secondary w-9 sm:w-auto px-0 sm:px-3.5 text-xs"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] p-2.5 sm:px-4 sm:py-2 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
                 >
                   <SlidersHorizontal
-                    className="w-4 h-4 shrink-0 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+                    className="w-4 h-4 shrink-0 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
                     aria-hidden="true"
                   />
                   <span className="hidden sm:inline">Display</span>
@@ -801,228 +756,218 @@ export default function App() {
             </div>
           </header>
 
-          {/* Non-intrusive offline indicator */}
           {!isOnline && (
             <div className="mx-3 sm:mx-6 mt-2 rounded-2xl border border-slate-700/60 dark:border-[#252E38] bg-slate-800 dark:bg-[#1B232C] eink:bg-white eink:text-black eink:border-[1.5px] eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-[1.5px] eink-dark:border-white text-slate-100 px-4 py-1.5 text-center text-xs flex items-center justify-center gap-2">
-              <WifiOff
-                className="w-3.5 h-3.5 text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
-                aria-hidden="true"
-              />
+              <WifiOff className="w-3.5 h-3.5 text-[var(--vade-pacer-night-accent,#66BFAF)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
               <span className="break-words">
                 Offline Mode — All textbooks, highlights, and flashcards remain available locally.
               </span>
             </div>
           )}
 
-          {/* Main Content */}
           <main id="main-content" tabIndex={-1} className="flex-1 touch-manipulation focus:outline-hidden">
-            {workspace.loading ? (
-              <WorkspaceBootstrapSkeleton />
-            ) : (
-              <div key={activeTab} className="vade-view-enter">
-                {activeTab === 'today' ? (
-                  <ScopedErrorBoundary scopeLabel="Explore" resetKey={activeTab}>
-                    <ExploreView
+            <div key={activeTab} className="vade-view-enter">
+              {activeTab === 'today' ? (
+                <ScopedErrorBoundary scopeLabel="Explore" resetKey={activeTab}>
+                  <ExploreView
+                    books={workspace.books}
+                    dueCards={workspace.dueCards}
+                    allCards={workspace.cards}
+                    allAnnotations={workspace.allAnnotations}
+                    indexedPagesByBook={indexing.indexedPagesByBook}
+                    onOpenBook={workspace.handleOpenBook}
+                    onOpenReview={handleOpenReviewTab}
+                    onOpenLibrary={handleOpenLibraryTab}
+                    onImportPdf={handleTriggerImport}
+                    onOpenSetup={workspace.reopenFirstRunSetup}
+                    onRequestLoadIndexedPages={handleRequestLoadIndexedPages}
+                    onToggleTopicComplete={handleToggleTopicComplete}
+                    onMarkTopicUnread={workspace.markTopicUnreadCore}
+                  />
+                </ScopedErrorBoundary>
+              ) : activeTab === 'library' ? (
+                <ScopedErrorBoundary
+                  scopeLabel="Library"
+                  resetKey={activeTab}
+                  exitLabel="Back to Explore"
+                  onExit={handleOpenExploreTab}
+                >
+                  <Suspense fallback={<TabPanelSkeleton label="Loading library…" />}>
+                    <LibraryView
                       books={workspace.books}
-                      dueCards={workspace.dueCards}
-                      allCards={workspace.cards}
-                      allAnnotations={workspace.allAnnotations}
-                      indexedPagesByBook={indexing.indexedPagesByBook}
+                      importingStatus={relink.importingStatus}
+                      storageInfo={workspace.storageInfo}
+                      libraryStatusMessage={libraryStatusMessage}
+                      missingPdfBookIds={workspace.missingPdfBookIds}
+                      savedTextbookFolderName={relink.savedTextbookFolder?.folderName ?? null}
+                      indexedCountsByBook={workspace.indexedCountsByBook}
+                      indexingBookId={indexing.indexingBookId}
+                      indexingProgressLabel={indexing.indexingProgressLabel}
+                      onEditBookInfo={handleEditBookInfo}
+                      onOpenTocEditor={handleOpenTocEditor}
+                      onOpenBookAbbreviations={handleOpenBookAbbreviations}
+                      onRelinkPdf={handleRelinkPdf}
+                      onAutoRelinkMissingPdfs={handleAutoRelinkMissingPdfs}
+                      onIndexBookOffline={handleIndexBookOffline}
+                      onCancelIndexing={indexing.handleCancelIndexing}
+                      onImportFiles={handleImportFiles}
+                      onNativeImport={handleNativeImportForLibrary}
                       onOpenBook={workspace.handleOpenBook}
-                      onOpenReview={handleOpenReview}
-                      onOpenLibrary={handleOpenLibrary}
-                      onImportPdf={handleTriggerQuickImport}
+                      onUpdateBook={workspace.handleUpdateBook}
+                      onDeleteBook={relink.handleDeleteBook}
+                      onOpenBackup={handleOpenBackupSync}
                       onOpenSetup={workspace.reopenFirstRunSetup}
-                      onRequestLoadIndexedPages={handleRequestLoadIndexedPages}
-                      onToggleTopicComplete={handleToggleTopicComplete}
-                      onMarkTopicUnread={workspace.markTopicUnreadCore}
                     />
-                  </ScopedErrorBoundary>
-                ) : activeTab === 'library' ? (
-                  <ScopedErrorBoundary
-                    scopeLabel="Library"
-                    resetKey={activeTab}
-                    exitLabel="Back to Explore"
-                    onExit={handleOpenToday}
-                  >
-                    <Suspense fallback={<TabPanelSkeleton label="Loading library…" />}>
-                      <LibraryView
-                        books={workspace.books}
-                        importingStatus={relink.importingStatus}
-                        storageInfo={workspace.storageInfo}
-                        libraryStatusMessage={libraryStatusMessage}
-                        missingPdfBookIds={workspace.missingPdfBookIds}
-                        savedTextbookFolderName={relink.savedTextbookFolder?.folderName ?? null}
-                        indexedCountsByBook={workspace.indexedCountsByBook}
-                        indexingBookId={indexing.indexingBookId}
-                        indexingProgressLabel={indexing.indexingProgressLabel}
-                        onEditBookInfo={handleEditBookInfo}
-                        onOpenTocEditor={handleOpenTocEditor}
-                        onOpenBookAbbreviations={handleOpenBookAbbreviations}
-                        onRelinkPdf={handleRelinkPdf}
-                        onAutoRelinkMissingPdfs={handleAutoRelinkMissingPdfs}
-                        onIndexBookOffline={handleIndexBookOffline}
-                        onCancelIndexing={indexing.handleCancelIndexing}
-                        onImportFiles={handleImportFilesCallback}
-                        onNativeImport={handleNativeImportCallback}
-                        onOpenBook={workspace.handleOpenBook}
-                        onUpdateBook={workspace.handleUpdateBook}
-                        onDeleteBook={relink.handleDeleteBook}
-                        onOpenBackup={handleOpenBackupSync}
-                        onOpenSetup={workspace.reopenFirstRunSetup}
-                      />
-                    </Suspense>
-                  </ScopedErrorBoundary>
-                ) : activeTab === 'notebook' ? (
-                  <ScopedErrorBoundary
-                    scopeLabel="Notebook"
-                    resetKey={activeTab}
-                    exitLabel="Back to Explore"
-                    onExit={handleOpenToday}
-                  >
-                    <Suspense fallback={<TabPanelSkeleton label="Loading clinical notebook…" />}>
-                      <NotebookView
-                        books={workspace.books}
-                        annotations={workspace.allAnnotations}
-                        studyNotebooks={workspace.studyNotebooks}
-                        studyNoteFolders={workspace.studyNoteFolders}
-                        studyNotes={workspace.studyNotes}
-                        displayTheme={workspace.displayTheme}
-                        readerHandedness={workspace.readerHandedness}
-                        speechPreferences={workspace.speechPreferences}
-                        onUpdateSpeechPreferences={workspace.handleChangeSpeechPreferences}
-                        onNoteSpeechDockActiveChange={setIsNoteSpeechDockActive}
-                        externalActiveNoteId={pendingStudyNoteId}
-                        onClearExternalActiveNoteId={handleClearPendingStudyNoteId}
-                        onMobileFullScreenChange={setIsMobileNoteFocused}
-                        onSaveStudyNotebook={workspace.handleSaveStudyNotebook}
-                        onDeleteStudyNotebook={workspace.handleDeleteStudyNotebook}
-                        onSaveStudyNoteFolder={workspace.handleSaveStudyNoteFolder}
-                        onDeleteStudyNoteFolder={workspace.handleDeleteStudyNoteFolder}
-                        onSaveStudyNoteImmediate={workspace.handleSaveStudyNoteImmediate}
-                        onScheduleStudyNoteAutosave={workspace.handleScheduleStudyNoteAutosave}
-                        onDeleteStudyNote={workspace.handleDeleteStudyNote}
-                        onOpenOrCreateDailyStudyNote={workspace.handleOpenOrCreateDailyStudyNote}
-                        onImportStudyVault={workspace.handleImportStudyVaultBatch}
-                        onCreateFlashcardFromNote={setSmartClozeSeed}
-                        onSendEntryToStudyNote={handleSendEntryToStudyNote}
-                        onOpenLocation={workspace.handleOpenBook}
-                        onCreateCardFromEntry={workspace.handleCreateCardFromNotebookEntry}
-                        onOpenSmartClozeFromEntry={handleOpenSmartClozeFromEntry}
-                        onDeleteAnnotation={workspace.handleDeleteAnnotation}
-                        onNotify={addToast}
-                      />
-                    </Suspense>
-                  </ScopedErrorBoundary>
-                ) : (
-                  <ScopedErrorBoundary
-                    scopeLabel="Spaced Recall"
-                    resetKey={activeTab}
-                    exitLabel="Back to Explore"
-                    onExit={handleOpenToday}
-                  >
-                    <Suspense fallback={<TabPanelSkeleton label="Loading review deck…" />}>
-                      <ReviewView
-                        cards={workspace.cards}
-                        books={workspace.books}
-                        nowMs={workspace.reviewClockNow}
-                        canUndoGrade={workspace.canUndoGrade}
-                        lastGradedRating={workspace.lastGradedRating}
-                        onUndoGrade={workspace.handleUndoLastGrade}
-                        onNotify={addToast}
-                        speechPreferences={workspace.speechPreferences}
-                        shortcutsDisabled={
-                          Boolean(workspace.activeReaderBook) ||
-                          showGlobalSearch ||
-                          showBackupModal ||
-                          Boolean(smartClozeSeed) ||
-                          Boolean(sendToNotePayload) ||
-                          Boolean(relink.deletingBookId) ||
-                          Boolean(relink.activeMetadataModalBook) ||
-                          Boolean(abbreviationsModalBookId) ||
-                          Boolean(tocEditorBookId) ||
-                          showPreferencesDrawer ||
-                          Boolean(jobAlert)
-                        }
-                        onGradeCard={workspace.handleGradeCard}
-                        onDeleteCard={workspace.handleDeleteCard}
-                        onJumpToSource={handleJumpToSourceFromReview}
-                        onAddManualCard={workspace.handleAddManualCard}
-                        onOpenSmartCloze={handleOpenManualSmartCloze}
-                      />
-                    </Suspense>
-                  </ScopedErrorBoundary>
-                )}
-              </div>
-            )}
+                  </Suspense>
+                </ScopedErrorBoundary>
+              ) : activeTab === 'notebook' ? (
+                <ScopedErrorBoundary
+                  scopeLabel="Notebook"
+                  resetKey={activeTab}
+                  exitLabel="Back to Explore"
+                  onExit={handleOpenExploreTab}
+                >
+                  <Suspense fallback={<TabPanelSkeleton label="Loading clinical notebook…" />}>
+                    <NotebookView
+                      books={workspace.books}
+                      annotations={workspace.allAnnotations}
+                      studyNotebooks={workspace.studyNotebooks}
+                      studyNoteFolders={workspace.studyNoteFolders}
+                      studyNotes={workspace.studyNotes}
+                      displayTheme={workspace.displayTheme}
+                      readerHandedness={workspace.readerHandedness}
+                      speechPreferences={workspace.speechPreferences}
+                      onUpdateSpeechPreferences={workspace.handleChangeSpeechPreferences}
+                      onNoteSpeechDockActiveChange={setNotebookSpeechDockActive}
+                      externalActiveNoteId={externalActiveNoteId}
+                      onClearExternalActiveNoteId={handleClearExternalActiveNoteId}
+                      onMobileFullScreenChange={setNotebookMobileFullScreen}
+                      onSaveStudyNotebook={workspace.handleSaveStudyNotebook}
+                      onDeleteStudyNotebook={workspace.handleDeleteStudyNotebook}
+                      onSaveStudyNoteFolder={workspace.handleSaveStudyNoteFolder}
+                      onDeleteStudyNoteFolder={workspace.handleDeleteStudyNoteFolder}
+                      onSaveStudyNoteImmediate={workspace.handleSaveStudyNoteImmediate}
+                      onScheduleStudyNoteAutosave={workspace.handleScheduleStudyNoteAutosave}
+                      onDeleteStudyNote={workspace.handleDeleteStudyNote}
+                      onOpenOrCreateDailyStudyNote={workspace.handleOpenOrCreateDailyStudyNote}
+                      onImportStudyVault={workspace.handleImportStudyVaultBatch}
+                      onCreateFlashcardFromNote={setSmartClozeSeed}
+                      onSendEntryToStudyNote={handleSendEntryToStudyNote}
+                      onOpenLocation={workspace.handleOpenBook}
+                      onCreateCardFromEntry={workspace.handleCreateCardFromNotebookEntry}
+                      onOpenSmartClozeFromEntry={handleOpenSmartClozeFromEntry}
+                      onDeleteAnnotation={workspace.handleDeleteAnnotation}
+                      onNotify={handleNotify}
+                    />
+                  </Suspense>
+                </ScopedErrorBoundary>
+              ) : (
+                <ScopedErrorBoundary
+                  scopeLabel="Spaced Recall"
+                  resetKey={activeTab}
+                  exitLabel="Back to Explore"
+                  onExit={handleOpenExploreTab}
+                >
+                  <Suspense fallback={<TabPanelSkeleton label="Loading review deck…" />}>
+                    <ReviewView
+                      cards={workspace.cards}
+                      books={workspace.books}
+                      nowMs={workspace.reviewClockNow}
+                      canUndoGrade={workspace.canUndoGrade}
+                      lastGradedRating={workspace.lastGradedRating}
+                      onUndoGrade={workspace.handleUndoLastGrade}
+                      onNotify={handleNotify}
+                      speechPreferences={workspace.speechPreferences}
+                      shortcutsDisabled={
+                        Boolean(workspace.activeReaderBook) ||
+                        globalSearchOpen ||
+                        backupModalOpen ||
+                        Boolean(resolvedClozeSeed) ||
+                        Boolean(sendToNotePayload) ||
+                        Boolean(relink.deletingBookId) ||
+                        Boolean(relink.activeMetadataModalBook) ||
+                        Boolean(abbreviationsBookId) ||
+                        Boolean(tocEditorBookId) ||
+                        prefsOpen ||
+                        Boolean(jobAlert)
+                      }
+                      onGradeCard={workspace.handleGradeCard}
+                      onDeleteCard={workspace.handleDeleteCard}
+                      onJumpToSource={handleReviewJumpToSource}
+                      onAddManualCard={workspace.handleAddManualCard}
+                      onOpenSmartCloze={handleOpenSmartClozeManual}
+                    />
+                  </Suspense>
+                </ScopedErrorBoundary>
+              )}
+            </div>
           </main>
 
-          {/* Mobile Bottom Tab Bar */}
-          {!workspace.activeReaderBook && !(activeTab === 'notebook' && isMobileNoteFocused) && (
+          {!workspace.activeReaderBook && !(activeTab === 'notebook' && notebookMobileFullScreen) && (
             <nav
               aria-label="Mobile navigation"
-              className="vade-md3-bottomnav md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border-t border-slate-200/90 dark:border-[#1E252D] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white pb-safe overflow-hidden"
+              className="vade-md3-bottomnav md:hidden fixed bottom-0 left-0 right-0 z-30 rounded-t-2xl bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md border-t border-x border-[var(--vade-border-subtle)] eink:border-t-[1.5px] eink:border-x-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-x-[1.5px] eink-dark:border-white pb-safe overflow-hidden"
             >
-              <div className="grid grid-cols-4 gap-1 px-2 py-1.5 h-[56px]">
+              <div className="grid grid-cols-4 gap-1 px-1.5 py-1 h-[60px]">
                 <button
                   type="button"
-                  aria-current={activeTab === 'today' ? 'page' : undefined}
                   onClick={() => setActiveTab('today')}
-                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  aria-current={activeTab === 'today' ? 'page' : undefined}
+                  className={`vade-md3-nav-btn min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'today'
-                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-muted)] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
                   }`}
                 >
                   <span className="vade-nav-pill">
-                    <Compass className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                    <Compass className="w-5 h-5 shrink-0" aria-hidden="true" />
                   </span>
-                  <span className="truncate max-w-full px-1 leading-none">Explore</span>
+                  <span className="truncate max-w-full px-1">Explore</span>
                 </button>
                 <button
                   type="button"
-                  aria-current={activeTab === 'library' ? 'page' : undefined}
                   onClick={() => setActiveTab('library')}
-                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  aria-current={activeTab === 'library' ? 'page' : undefined}
+                  className={`vade-md3-nav-btn min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'library'
-                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-muted)] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
                   }`}
                 >
                   <span className="vade-nav-pill">
-                    <BookMarked className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                    <Library className="w-5 h-5 shrink-0" aria-hidden="true" />
                   </span>
-                  <span className="truncate max-w-full px-1 leading-none">Library</span>
+                  <span className="truncate max-w-full px-1">Library</span>
                 </button>
                 <button
                   type="button"
-                  aria-current={activeTab === 'notebook' ? 'page' : undefined}
                   onClick={() => setActiveTab('notebook')}
-                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  aria-current={activeTab === 'notebook' ? 'page' : undefined}
+                  className={`vade-md3-nav-btn min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'notebook'
-                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-muted)] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
                   }`}
                 >
                   <span className="vade-nav-pill">
-                    <BookText className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                    <NotebookPen className="w-5 h-5 shrink-0" aria-hidden="true" />
                   </span>
-                  <span className="truncate max-w-full px-1 leading-none">Notebook</span>
+                  <span className="truncate max-w-full px-1">Notebook</span>
                 </button>
                 <button
                   type="button"
-                  aria-current={activeTab === 'review' ? 'page' : undefined}
                   onClick={() => setActiveTab('review')}
-                  className={`vade-md3-nav-btn min-w-0 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                  aria-current={activeTab === 'review' ? 'page' : undefined}
+                  className={`vade-md3-nav-btn min-w-0 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                     activeTab === 'review'
-                      ? 'bg-[#1E4D45]/[0.1] dark:bg-[#4DA897]/16 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-muted)] eink:text-white eink-dark:text-black font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-400'
                   }`}
                 >
                   <span className="vade-nav-pill">
-                    <Layers className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                    <Layers className="w-5 h-5 shrink-0" aria-hidden="true" />
                   </span>
-                  <span className="truncate max-w-full px-1 leading-none">
+                  <span className="truncate max-w-full px-1">
                     Review ({workspace.dueCards.length})
                   </span>
                 </button>
@@ -1032,7 +977,6 @@ export default function App() {
         </>
       )}
 
-      {/* Full-Viewport PDF Reader */}
       {workspace.activeReaderBook && workspace.readerState && (
         <ScopedErrorBoundary
           scopeLabel="PDF Reader"
@@ -1041,12 +985,11 @@ export default function App() {
           fallbackTitle="The PDF reader paused unexpectedly"
           fallbackDescription="Your highlights, reading progress, and flashcards are saved safely offline. Retry loading the reader or return to your library."
           exitLabel="Return to Library"
-          onRetry={handleRetryReaderError}
+          onRetry={handleRetryActiveReader}
           onExit={workspace.handleCloseReader}
         >
           <Suspense fallback={<ReaderViewportSkeleton />}>
             <PdfReaderView
-              key={`${workspace.activeReaderBook.id}-${relink.relinkNonce}`}
               book={workspace.activeReaderBook}
               initialPage={workspace.readerState.pageNumber}
               initialReflowMode={workspace.readerState.initialReflowMode}
@@ -1093,24 +1036,23 @@ export default function App() {
               onOpenBookAbbreviations={handleOpenBookAbbreviations}
               onGetPdfSource={workspace.getBookPdfSource}
               onPassivePageIndexed={workspace.handlePassivePageIndexed}
-              onJobError={handleJobErrorCallback}
+              onJobError={handleReaderJobError}
               onSendToStudyNote={setSendToNotePayload}
             />
           </Suspense>
         </ScopedErrorBoundary>
       )}
 
-      {/* Global Search */}
-      {showGlobalSearch && (
+      {globalSearchOpen && (
         <ScopedErrorBoundary
           scopeLabel="Global Search"
-          resetKey={showGlobalSearch ? 'open' : 'closed'}
+          resetKey={globalSearchOpen ? 'open' : 'closed'}
           exitLabel="Close Search"
           onExit={handleCloseGlobalSearch}
         >
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Suspense fallback={<TabPanelSkeleton label="Loading search…" />}>
             <GlobalSearchModal
-              open={showGlobalSearch}
+              open={globalSearchOpen}
               books={workspace.books}
               annotations={workspace.allAnnotations}
               cards={workspace.cards}
@@ -1122,26 +1064,25 @@ export default function App() {
               onRequestIndexRemaining={indexing.handleIndexRemainingBooksOffline}
               getBookPdfSource={workspace.getBookPdfSource}
               onClose={handleCloseGlobalSearch}
-              onOpenLocation={handleOpenLocationFromSearch}
-              onOpenReview={handleOpenReviewFromSearch}
-              onOpenStudyNote={handleOpenStudyNoteFromSearch}
+              onOpenLocation={handleSearchOpenLocation}
+              onOpenReview={handleSearchOpenReview}
+              onOpenStudyNote={handleOpenStudyNote}
             />
           </Suspense>
         </ScopedErrorBoundary>
       )}
 
-      {/* Backup & Search Index Modal */}
-      {showBackupModal && (
+      {backupModalOpen && (
         <ScopedErrorBoundary
           scopeLabel="Backup & Diagnostics"
-          resetKey={showBackupModal ? 'open' : 'closed'}
+          resetKey={backupModalOpen ? 'open' : 'closed'}
           exitLabel="Close Backup"
           onExit={handleCloseBackupModal}
         >
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Suspense fallback={<TabPanelSkeleton label="Loading backup…" />}>
             <BackupRestoreModal
-              open={showBackupModal}
-              initialTab={backupModalInitialTab}
+              open={backupModalOpen}
+              initialTab={backupInitialTab}
               books={workspace.books}
               annotations={workspace.allAnnotations}
               cards={workspace.cards}
@@ -1150,7 +1091,7 @@ export default function App() {
               studyNoteFolders={workspace.studyNoteFolders}
               studyNotes={workspace.studyNotes}
               onClose={handleCloseBackupModal}
-              onRestoreBackup={handleRestoreBackupWithSpeechSync}
+              onRestoreBackup={handleRestoreBackupWithPrefs}
               onRestoreIndexBackup={relink.handleRestoreIndexBackup}
               autoBackupSettings={workspace.autoBackupSettings}
               onChangeAutoBackupSettings={workspace.handleChangeAutoBackupSettings}
@@ -1162,8 +1103,8 @@ export default function App() {
               indexingStatusLabel={indexing.indexingProgressLabel}
               onRefreshStorageHealth={workspace.refreshStorageDiagnostics}
               onPurgeOrphanedImages={workspace.handlePurgeOrphanedImages}
-              onIndexAllBooksOffline={handleIndexAllBooksCallback}
-              onIndexSingleBook={handleIndexSingleBookPromise}
+              onIndexAllBooksOffline={handleIndexAllBooksOffline}
+              onIndexSingleBook={handleIndexSingleBook}
               onCancelIndexing={indexing.handleCancelIndexing}
               onClearSearchIndex={indexing.handleClearSearchIndex}
               onAutoRelinkMissingPdfs={relink.handleAutoRelinkMissingPdfs}
@@ -1173,27 +1114,25 @@ export default function App() {
         </ScopedErrorBoundary>
       )}
 
-      {/* Smart Cloze & Q&A Flashcard Composer */}
-      {Boolean(resolvedSmartClozeSeed) && (
+      {Boolean(resolvedClozeSeed) && (
         <ScopedErrorBoundary
           scopeLabel="Flashcard Composer"
-          resetKey={resolvedSmartClozeSeed?.bookId ?? 'cloze'}
+          resetKey={resolvedClozeSeed?.bookId ?? 'cloze'}
           exitLabel="Close Composer"
-          onExit={handleClearSmartCloze}
+          onExit={handleCloseSmartCloze}
         >
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Suspense fallback={<TabPanelSkeleton label="Loading composer…" />}>
             <SmartClozeComposerModal
-              open={Boolean(resolvedSmartClozeSeed)}
-              seed={resolvedSmartClozeSeed}
+              open={Boolean(resolvedClozeSeed)}
+              seed={resolvedClozeSeed}
               existingCards={workspace.cards}
-              onClose={handleClearSmartCloze}
+              onClose={handleCloseSmartCloze}
               onSaveCard={handleSaveSmartClozeCard}
             />
           </Suspense>
         </ScopedErrorBoundary>
       )}
 
-      {/* Send Highlight / Textbook Citation to Study Note Modal */}
       {Boolean(sendToNotePayload) && (
         <ScopedErrorBoundary
           scopeLabel="Send to Study Note"
@@ -1201,31 +1140,29 @@ export default function App() {
           exitLabel="Close"
           onExit={handleCloseSendToNote}
         >
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Suspense fallback={<TabPanelSkeleton label="Loading note picker…" />}>
             <SendToStudyNoteModal
               open={Boolean(sendToNotePayload)}
               payload={sendToNotePayload}
               notes={workspace.studyNotes}
               notebooks={workspace.studyNotebooks}
               onClose={handleCloseSendToNote}
-              onCommit={handleCommitSendToStudyNote}
+              onCommit={handleCommitSendToNote}
             />
           </Suspense>
         </ScopedErrorBoundary>
       )}
 
-      {/* Textbook Removal Modal */}
       {Boolean(relink.deletingBookImpact) && (
-        <Suspense fallback={<ModalLoadingFallback />}>
+        <Suspense fallback={<TabPanelSkeleton />}>
           <DeleteBookModal
             impact={relink.deletingBookImpact}
-            onClose={handleCloseDeleteBookModal}
+            onClose={handleCloseDeleteModal}
             onConfirm={relink.handleConfirmDeleteBook}
           />
         </Suspense>
       )}
 
-      {/* Book Info Editor + Fixed-Metadata PDF Export */}
       {Boolean(relink.activeMetadataModalBook) && (
         <ScopedErrorBoundary
           scopeLabel="Book Metadata"
@@ -1233,7 +1170,7 @@ export default function App() {
           exitLabel="Close Editor"
           onExit={relink.handleCloseMetadataModal}
         >
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Suspense fallback={<TabPanelSkeleton />}>
             <BookMetadataModal
               open={Boolean(relink.activeMetadataModalBook)}
               mode={relink.activeMetadataModalMode}
@@ -1241,7 +1178,10 @@ export default function App() {
               embeddedMetadata={relink.activeReviewItem?.embeddedMetadata}
               queuePosition={
                 relink.activeReviewItem
-                  ? { current: relink.activeReviewItem.queueIndex, total: relink.activeReviewItem.queueTotal }
+                  ? {
+                      current: relink.activeReviewItem.queueIndex,
+                      total: relink.activeReviewItem.queueTotal,
+                    }
                   : undefined
               }
               onClose={relink.handleCloseMetadataModal}
@@ -1253,33 +1193,29 @@ export default function App() {
         </ScopedErrorBoundary>
       )}
 
-      {/* Per-Book TTS Abbreviations */}
-      {Boolean(abbreviationsModalBook) && (
+      {Boolean(abbreviationsBook) && (
         <ScopedErrorBoundary
           scopeLabel="Book TTS Abbreviations"
-          resetKey={abbreviationsModalBook?.id ?? 'abbr'}
+          resetKey={abbreviationsBook?.id ?? 'abbr'}
           exitLabel="Close Abbreviations"
           onExit={handleCloseBookAbbreviations}
         >
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Suspense fallback={<TabPanelSkeleton />}>
             <BookAbbreviationsModal
-              open={Boolean(abbreviationsModalBook)}
-              book={abbreviationsModalBook}
+              open={Boolean(abbreviationsBook)}
+              book={abbreviationsBook}
               isMissingPdf={
-                abbreviationsModalBook
-                  ? workspace.missingPdfBookIds.has(abbreviationsModalBook.id)
-                  : false
+                abbreviationsBook ? workspace.missingPdfBookIds.has(abbreviationsBook.id) : false
               }
               getBookPdfSource={workspace.getBookPdfSource}
               onUpdateBook={workspace.handleUpdateBook}
-              onNotify={addToast}
+              onNotify={handleNotify}
               onClose={handleCloseBookAbbreviations}
             />
           </Suspense>
         </ScopedErrorBoundary>
       )}
 
-      {/* Unified Offline TOC Detector & Tree Editor */}
       {Boolean(tocEditorBook) && (
         <ScopedErrorBoundary
           scopeLabel="TOC Editor"
@@ -1287,25 +1223,24 @@ export default function App() {
           exitLabel="Close TOC Editor"
           onExit={handleCloseTocEditor}
         >
-          <Suspense fallback={<ModalLoadingFallback />}>
+          <Suspense fallback={<TabPanelSkeleton />}>
             <TocEditorModal
               open={Boolean(tocEditorBook)}
               book={tocEditorBook}
               onGetPdfSource={workspace.getBookPdfSource}
               onApplyBook={workspace.handleUpdateBook}
-              onNotify={addToast}
+              onNotify={handleNotify}
               onClose={handleCloseTocEditor}
             />
           </Suspense>
         </ScopedErrorBoundary>
       )}
 
-      {/* Display & Settings Drawer */}
-      {showPreferencesDrawer && (
-        <Suspense fallback={<ModalLoadingFallback />}>
+      {prefsOpen && (
+        <Suspense fallback={<TabPanelSkeleton />}>
           <WorkspacePreferencesDrawer
-            open={showPreferencesDrawer}
-            onClose={handleClosePreferences}
+            open={prefsOpen}
+            onClose={handleClosePrefs}
             displayTheme={workspace.displayTheme}
             onChangeDisplayTheme={workspace.handleChangeDisplayTheme}
             md3ColorPreset={workspace.md3ColorPreset}
@@ -1318,174 +1253,143 @@ export default function App() {
             onChangeReaderHandedness={workspace.handleChangeReaderHandedness}
             speechPreferences={workspace.speechPreferences}
             onChangeSpeechPreferences={workspace.handleChangeSpeechPreferences}
-            autoBackupDue={workspace.autoBackupDue || Boolean(workspace.autoBackupSettings.lastAutoBackupError)}
+            autoBackupDue={
+              workspace.autoBackupDue || Boolean(workspace.autoBackupSettings.lastAutoBackupError)
+            }
             onOpenBackup={handleOpenBackupSync}
-            onOpenStorageHealth={handleOpenBackupHealth}
+            onOpenStorageHealth={handleOpenStorageHealth}
             onOpenSetup={workspace.reopenFirstRunSetup}
           />
         </Suspense>
       )}
 
-      {/* Compact Global Read-Aloud Mini Player (shown only outside reader while audio active) */}
-      {!workspace.activeReaderBook &&
-        !workspace.needsFirstRunSetup &&
-        globalSpeech.active && (
-          <div
-            data-testid="global-speech-mini-player"
-            role="region"
-            aria-label="Read aloud playback controls"
-            className={`${
-              activeTab === 'notebook' && (isMobileNoteFocused || isNoteSpeechDockActive)
-                ? 'hidden'
-                : 'flex'
-            } fixed right-3 left-3 md:left-auto md:max-w-sm z-40 px-3 py-1.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2 vade-popover-in ${
-              !indexing.autoIndexDismissed &&
-              (indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)
-                ? 'bottom-[calc(132px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-[76px]'
-                : 'bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4'
-            }`}
-          >
-            <div className="min-w-0 flex items-center gap-2.5">
-              <span
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                  globalSpeech.status === 'playing'
-                    ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white eink-dark:text-black'
-                    : 'bg-slate-100 dark:bg-[#1D252F] eink:bg-neutral-200 eink-dark:bg-neutral-800 text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
-                }`}
-              >
-                <Volume2 className="w-4 h-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                  {globalSpeech.title || 'Read Aloud'}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                  {globalSpeech.status === 'paused' ? 'Paused' : 'Speaking'}
-                  {globalSpeech.subtitle ? ` · ${globalSpeech.subtitle}` : ''}
-                  {globalSpeech.pageNumber ? (
-                    <span className="font-mono-num"> · p. {globalSpeech.pageNumber}</span>
-                  ) : null}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                data-testid="global-speech-toggle-btn"
-                aria-label={globalSpeech.status === 'paused' ? 'Resume speech' : 'Pause speech'}
-                onClick={globalSpeech.togglePause}
-                className="vade-icon-btn text-[#1E4D45] dark:text-[#66BFAF]"
-              >
-                {globalSpeech.status === 'paused' ? (
-                  <Play className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Pause className="w-4 h-4" aria-hidden="true" />
-                )}
-              </button>
-              {globalSpeech.canSkipNext && (
-                <button
-                  type="button"
-                  data-testid="global-speech-next-btn"
-                  aria-label="Skip to next sentence"
-                  onClick={globalSpeech.skipNext}
-                  className="vade-icon-btn"
-                >
-                  <SkipForward className="w-4 h-4" aria-hidden="true" />
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="global-speech-stop-btn"
-                aria-label="Stop read aloud"
-                onClick={globalSpeech.stop}
-                className="vade-icon-btn text-slate-400"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
+      {!workspace.activeReaderBook && !workspace.needsFirstRunSetup && globalSpeech.active && (
+        <div
+          data-testid="global-speech-mini-player"
+          role="region"
+          aria-label="Read aloud playback controls"
+          className={`${
+            activeTab === 'notebook' && (notebookMobileFullScreen || notebookSpeechDockActive)
+              ? 'hidden'
+              : 'flex'
+          } fixed right-3 left-3 md:left-auto md:max-w-sm z-40 px-3 py-1.5 rounded-2xl bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2 vade-popover-in ${
+            hasAutoIndexBar
+              ? 'bottom-[calc(132px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-[76px]'
+              : 'bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4'
+          }`}
+        >
+          <div className="min-w-0 flex items-center gap-2.5">
+            <span
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                globalSpeech.status === 'playing'
+                  ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-white eink-dark:text-black'
+                  : 'bg-[var(--vade-surface-elevated)] eink:bg-neutral-200 eink-dark:bg-neutral-800 text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
+              }`}
+            >
+              <Volume2 className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                {globalSpeech.title || 'Read Aloud'}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                {globalSpeech.status === 'paused' ? 'Paused' : 'Speaking'}
+                {globalSpeech.subtitle ? ` · ${globalSpeech.subtitle}` : ''}
+                {globalSpeech.pageNumber ? (
+                  <span className="font-mono-num"> · p. {globalSpeech.pageNumber}</span>
+                ) : null}
+              </p>
             </div>
           </div>
-        )}
-
-      {/* Quiet Dismissible Background Auto-Indexing Indicator */}
-      {!workspace.activeReaderBook &&
-        !workspace.needsFirstRunSetup &&
-        !indexing.autoIndexDismissed &&
-        (indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0) && (
-          <div
-            data-testid="quiet-auto-index-bar"
-            role="status"
-            aria-live="polite"
-            className={`${
-              activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:flex' : 'flex'
-            } fixed bottom-[calc(64px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4 right-3 left-3 md:left-auto md:max-w-sm z-40 px-3.5 py-2.5 rounded-xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2.5`}
-          >
-            <div className="min-w-0 flex items-center gap-2">
-              {!indexing.autoIndexPaused && (
-                <span className="h-3 w-3 rounded-full border-2 border-[#1E4D45] dark:border-[#4DA897] eink:border-black eink-dark:border-white border-t-transparent animate-spin shrink-0" />
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="global-speech-toggle-btn"
+              aria-label={globalSpeech.status === 'paused' ? 'Resume speech' : 'Pause speech'}
+              onClick={globalSpeech.togglePause}
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+            >
+              {globalSpeech.status === 'paused' ? (
+                <Play className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Pause className="w-4 h-4" aria-hidden="true" />
               )}
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                  {indexing.autoIndexPaused
-                    ? `Indexing paused (${indexing.autoIndexQueue.length} queued)`
-                    : 'Indexing textbooks for search'}
-                </p>
-                {indexing.autoIndexProgressLabel && !indexing.autoIndexPaused && (
-                  <p className="text-[10px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                    {indexing.autoIndexProgressLabel}
-                  </p>
-                )}
-              </div>
-            </div>
+            </button>
+            <button
+              type="button"
+              data-testid="global-speech-stop-btn"
+              aria-label="Stop read aloud"
+              onClick={globalSpeech.stop}
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 eink:text-black eink-dark:text-white"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                aria-label={indexing.autoIndexPaused ? 'Resume auto-indexing' : 'Pause auto-indexing'}
-                onClick={indexing.togglePauseAutoIndexing}
-                className="vade-icon-btn"
-              >
-                {indexing.autoIndexPaused ? (
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
-              <button
-                type="button"
-                aria-label="Dismiss background indexing indicator"
-                onClick={indexing.dismissAutoIndexBanner}
-                className="vade-icon-btn text-slate-400"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
+      {hasAutoIndexBar && (
+        <div
+          data-testid="quiet-auto-index-bar"
+          role="status"
+          aria-live="polite"
+          className={`${
+            activeTab === 'notebook' && notebookMobileFullScreen ? 'hidden lg:flex' : 'flex'
+          } fixed bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4 right-3 left-3 md:left-auto md:max-w-sm z-40 px-3.5 py-2.5 rounded-2xl bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2.5`}
+        >
+          <div className="min-w-0 flex items-center gap-2">
+            {!indexing.autoIndexPaused && (
+              <span className="h-3 w-3 rounded-full border-2 border-[var(--vade-accent)] eink:border-black eink-dark:border-white border-t-transparent animate-spin shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                {indexing.autoIndexPaused
+                  ? `Indexing paused (${indexing.autoIndexQueue.length} queued)`
+                  : 'Indexing textbooks for search'}
+              </p>
+              {indexing.autoIndexProgressLabel && !indexing.autoIndexPaused && (
+                <p className="text-[10px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                  {indexing.autoIndexProgressLabel}
+                </p>
+              )}
             </div>
           </div>
-        )}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              aria-label={indexing.autoIndexPaused ? 'Resume auto-indexing' : 'Pause auto-indexing'}
+              onClick={indexing.togglePauseAutoIndexing}
+              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]"
+            >
+              {indexing.autoIndexPaused ? (
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss background indexing indicator"
+              onClick={indexing.dismissAutoIndexBanner}
+              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 eink:text-black eink-dark:text-white"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
-      {/* Unified Non-Blocking Notification Region */}
       {!workspace.activeReaderBook && (
         <ToastRegion
           toasts={toasts}
-          onDismiss={dismissToast}
-          hasBottomNav={
-            !workspace.activeReaderBook &&
-            !workspace.needsFirstRunSetup &&
-            !workspace.loading &&
-            !(activeTab === 'notebook' && isMobileNoteFocused)
-          }
+          onDismiss={handleDismissToast}
+          hasBottomNav={!hideBottomChrome}
           hasAutoIndexBar={
-            !workspace.activeReaderBook &&
-            !workspace.needsFirstRunSetup &&
-            !(activeTab === 'notebook' && isMobileNoteFocused) &&
-            (globalSpeech.active ||
-              (!indexing.autoIndexDismissed &&
-                Boolean(indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)))
+            !hideBottomChrome && (globalSpeech.active || hasAutoIndexBar)
           }
         />
       )}
 
-      {/* Task / Background Job Error & Warning Modal */}
       {Boolean(jobAlert) && (
         <Suspense fallback={null}>
           <JobAlertModal

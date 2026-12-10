@@ -248,8 +248,8 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
                   onClick={() => toggleCandidate(cand.id)}
                   className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
                     active
-                      ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
-                      : 'border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]'
+                      ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black'
+                      : 'border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]'
                   }`}
                 >
                   <span className="font-mono-num">{cand.text}</span>
@@ -266,7 +266,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
       </div>
 
       {/* Live Front Preview */}
-      <div className="p-3 rounded-xl border border-slate-200/85 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black space-y-1 min-w-0">
+      <div className="p-3 rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black space-y-1 min-w-0">
         <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
           Recall Preview (Before Reveal)
         </div>
@@ -325,7 +325,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           testIdPrefix="cloze-front-md"
         />
         {previewFront ? (
-          <div className="min-h-[78px] p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+          <div className="min-h-[78px] p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
             {effectiveFront.trim() ? (
               <MarkdownRichText
                 text={effectiveFront}
@@ -344,7 +344,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             rows={isCompactLandscape ? 3 : effectiveFront.includes('\n') ? 4 : 3}
             value={effectiveFront}
             onChange={(e) => setCustomFront(e.target.value)}
-            className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
+ className="w-full p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[var(--vade-accent)]"
           />
         )}
       </div>
@@ -366,7 +366,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           testIdPrefix="cloze-back-md"
         />
         {previewBack ? (
-          <div className="min-h-[78px] p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+          <div className="min-h-[78px] p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
             {effectiveBack.trim() ? (
               <MarkdownRichText text={effectiveBack} variant="compact" clozeMode="plain" />
             ) : (
@@ -381,7 +381,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             rows={isCompactLandscape ? 3 : effectiveBack.includes('\n') ? 4 : 3}
             value={effectiveBack}
             onChange={(e) => setCustomBack(e.target.value)}
-            className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45]"
+ className="w-full p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[var(--vade-accent)]"
           />
         )}
       </div>
@@ -404,7 +404,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
         ref={dialogRef}
         className={`w-full ${
           isCompactLandscape ? 'sm:max-w-4xl' : 'sm:max-w-xl'
-        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in`}
+        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t sm:border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in`}
       >
         {/* Grab handle on mobile portrait */}
         {!isCompactLandscape && (
@@ -417,10 +417,10 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
         <div
           className={`px-4 sm:px-5 ${
             isCompactLandscape ? 'py-2' : 'pt-2.5 sm:pt-4 pb-3'
-          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0`}
+          } border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0`}
         >
           <div className="min-w-0 flex items-baseline gap-2">
-            <h2 className="font-display text-base sm:text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
+            <h2 className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
               Flashcard Builder
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 truncate font-mono-num">
@@ -464,7 +464,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             isCompactLandscape
               ? 'py-2'
               : 'pt-3 pb-[calc(0.75rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
-          } border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black shrink-0`}
+          } border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-end gap-2 bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shrink-0`}
         >
           <button
             type="button"

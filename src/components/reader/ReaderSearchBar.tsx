@@ -28,7 +28,7 @@ export const ReaderSearchBar: React.FC<ReaderSearchBarProps> = React.memo(
     return (
       <div
         data-testid="in-doc-search-bar"
-        className={`px-3 sm:px-4 py-2 ${isBottomRow ? '' : ''} bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t border-slate-200 dark:border-[#1E252D] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white flex items-center gap-2`}
+        className={`px-3 sm:px-4 py-2 ${isBottomRow ? '' : ''} bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t border-[var(--vade-border-subtle)] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white flex items-center gap-2`}
       >
         <Search
           className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0"
@@ -50,7 +50,7 @@ export const ReaderSearchBar: React.FC<ReaderSearchBarProps> = React.memo(
           }}
           placeholder="Find term inside this textbook..."
           aria-label="Find term inside this textbook"
-          className="flex-1 min-w-[96px] min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/35 eink:focus:ring-black eink-dark:focus:ring-white"
+          className="flex-1 min-w-[96px] min-h-[36px] px-3 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
         />
         <span
           data-testid="in-doc-search-count"
@@ -70,7 +70,7 @@ export const ReaderSearchBar: React.FC<ReaderSearchBarProps> = React.memo(
             disabled={matchCount === 0}
             onClick={() => onStepMatch(-1)}
             aria-label="Previous search match"
-            className="vade-icon-btn border border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F]"
+            className="vade-icon-btn border border-[var(--vade-border)] bg-[var(--vade-surface-card)]"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -79,7 +79,7 @@ export const ReaderSearchBar: React.FC<ReaderSearchBarProps> = React.memo(
             disabled={matchCount === 0}
             onClick={() => onStepMatch(1)}
             aria-label="Next search match"
-            className="vade-icon-btn border border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#14191F]"
+            className="vade-icon-btn border border-[var(--vade-border)] bg-[var(--vade-surface-card)]"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

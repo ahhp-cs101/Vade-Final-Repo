@@ -87,11 +87,11 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
     >
       <div
         ref={panelRef}
-        className="w-full max-w-sm lg:max-w-none h-full rounded-l-2xl lg:rounded-l-none lg:rounded-r-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-l lg:border-l-0 lg:border-r border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex flex-col overflow-hidden vade-drawer-right lg:vade-drawer-left"
+        className="w-full max-w-sm lg:max-w-none h-full rounded-l-2xl lg:rounded-l-none lg:rounded-r-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l lg:border-l-0 lg:border-r border-[var(--vade-border)] eink:border-black eink-dark:border-white flex flex-col overflow-hidden vade-drawer-right lg:vade-drawer-left"
       >
-        <div className="pt-safe border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white">
+        <div className="pt-safe border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white">
           <div className="px-5 pt-4 pb-2.5 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate pr-1">
+            <h2 className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate pr-1">
               Contents · {book.title}
             </h2>
             <button
@@ -111,7 +111,7 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
                     <span className="font-mono-num">
                       {bookProgress.completedCount} / {bookProgress.totalTopics} topics completed
                     </span>
-                    <span className="font-mono-num font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white">
+                    <span className="font-mono-num font-medium text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white">
                       {bookProgress.overallPercent}% complete
                     </span>
                   </div>
@@ -124,7 +124,7 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
                     className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-[#1E252D] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white overflow-hidden"
                   >
                     <div
-                      className="h-full rounded-full bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white transition-all duration-300"
+                      className="h-full rounded-full bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white transition-all duration-300"
                       style={{ width: `${bookProgress.overallPercent}%` }}
                     />
                   </div>
@@ -160,7 +160,7 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
           }}
         />
         {currentTopic && !currentTopic.excluded && (
-          <div className="p-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] border-t border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white">
+          <div className="p-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white">
             <button
               type="button"
               onClick={() => {
@@ -170,7 +170,7 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
                 }
                 onNotice(`Excluded "${currentTopic.title}" from future recommendations`);
               }}
-              className="w-full min-h-[38px] px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-medium text-rose-700 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+              className="w-full min-h-[38px] px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs font-medium text-rose-700 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
             >
               Not a study topic — Exclude &ldquo;{currentTopic.title}&rdquo;
             </button>
@@ -262,7 +262,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
         testIdPrefix="reader-card-front-md"
       />
       {previewFront ? (
-        <div className="min-h-[68px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+        <div className="min-h-[68px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
           {cardFront.trim() ? (
             <MarkdownRichText text={cardFront} variant="compact" clozeMode="masked" />
           ) : (
@@ -281,7 +281,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
             onClearCardError();
           }}
           placeholder="Prompt (supports Markdown, {{c1::cloze}}, & | tables |)..."
-          className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
         />
       )}
     </div>
@@ -310,7 +310,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
         testIdPrefix="reader-card-back-md"
       />
       {previewBack ? (
-        <div className="min-h-[76px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+        <div className="min-h-[76px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
           {cardBack.trim() ? (
             <MarkdownRichText text={cardBack} variant="compact" clozeMode="plain" />
           ) : (
@@ -333,7 +333,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
               ? 'Optional Markdown pearl or table shown on reveal...'
               : 'Key dose, Markdown list, or | comparison | table |...'
           }
-          className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
         />
       )}
     </div>
@@ -393,7 +393,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
         onSubmit={onSubmit}
         className={`w-full ${
           isCompactLandscape ? 'sm:max-w-4xl px-4 pt-3 pb-3 space-y-2.5' : 'sm:max-w-lg px-6 pt-6 pb-safe-sheet space-y-4'
-        } lg:max-w-none lg:h-full lg:max-h-none lg:px-6 lg:pt-6 lg:pb-6 lg:space-y-4 rounded-t-3xl sm:rounded-2xl lg:rounded-r-none lg:rounded-l-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white lg:border-0 lg:border-l shadow-2xl lg:shadow-none vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in lg:vade-drawer-right`}
+        } lg:max-w-none lg:h-full lg:max-h-none lg:px-6 lg:pt-6 lg:pb-6 lg:space-y-4 rounded-t-3xl sm:rounded-2xl lg:rounded-r-none lg:rounded-l-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white lg:border-0 lg:border-l shadow-2xl lg:shadow-none vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in lg:vade-drawer-right`}
       >
         {!isCompactLandscape && (
           <div className="sm:hidden flex justify-center -mt-3 pb-1" aria-hidden="true">
@@ -407,7 +407,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
               id="create-card-title"
               className={`font-display ${
                 isCompactLandscape ? 'text-base' : 'text-lg'
-              } font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate`}
+              } font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate`}
             >
               {snipDraft ? 'Diagram & Image Occlusion Card' : 'Capture Clinical Pearl'}
             </h2>
@@ -541,12 +541,12 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
 
   const takeawayBlock =
     topicCardsCount > 0 ? (
-      <div className="rounded-xl bg-[#1E4D45]/8 dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/20 dark:border-[#4DA897]/25 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 text-xs text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+      <div className="rounded-xl bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 text-xs text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
         <span className="font-semibold">Active recall satisfied:</span> {topicCardsCount}{' '}
         clinical pearl{topicCardsCount === 1 ? '' : 's'} captured for this topic.
       </div>
     ) : (
-      <div className="space-y-2.5 rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5">
+      <div className="space-y-2.5 rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5">
         <p className="text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
           Optional takeaway flashcard (leave blank to mark complete directly):
         </p>
@@ -567,7 +567,7 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
               onClearCompleteError();
             }}
             placeholder="e.g. First-line step for sudden desaturation during OLV?"
-            className="mt-1 w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
+            className="mt-1 w-full min-h-[42px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
           />
         </div>
         <div>
@@ -587,7 +587,7 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
               onClearCompleteError();
             }}
             placeholder="e.g. FiO2 1.0 and verify DLT position with fiberoptic bronchoscopy."
-            className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
+            className="mt-1 w-full px-3 py-2 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
           />
         </div>
       </div>
@@ -613,8 +613,8 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
               onClick={() => onSelectConfidence(opt.id)}
               className={`min-h-[48px] px-3 py-2 rounded-lg border text-center transition-colors ${
                 selectedConfidence === opt.id
-                  ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:border-2 eink:border-black eink:bg-black eink:text-white eink-dark:border-2 eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                  : 'border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:border-2 eink:border-black eink:bg-black eink:text-white eink-dark:border-2 eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                  : 'border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
               }`}
             >
               <div className="text-xs font-semibold">{opt.label}</div>
@@ -654,7 +654,7 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
         onClick={(e) => e.stopPropagation()}
         className={`w-full ${
           isCompactLandscape ? 'sm:max-w-3xl px-4 pt-3 pb-3 space-y-3' : 'sm:max-w-lg px-6 pt-6 pb-safe-sheet space-y-5'
-        } rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in`}
+        } rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in`}
       >
         {!isCompactLandscape && (
           <div className="sm:hidden flex justify-center -mt-3 pb-1" aria-hidden="true">
@@ -668,7 +668,7 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
               id="complete-topic-title"
               className={`font-display ${
                 isCompactLandscape ? 'text-base' : 'text-lg'
-              } font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white`}
+              } font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white`}
             >
               Complete Section
             </h2>
@@ -738,7 +738,7 @@ export const ReaderSavePdfModal: React.FC<ReaderSavePdfModalProps> = ({
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white px-6 pt-6 pb-safe-sheet space-y-4 shadow-2xl vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white px-6 pt-6 pb-safe-sheet space-y-4 shadow-2xl vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in"
       >
         <div className="sm:hidden flex justify-center -mt-3 pb-1 shrink-0" aria-hidden="true">
           <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
@@ -748,7 +748,7 @@ export const ReaderSavePdfModal: React.FC<ReaderSavePdfModalProps> = ({
           <div>
             <h2
               id="save-pdf-title"
-              className="font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+              className="font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
             >
               Save Annotations into PDF
             </h2>

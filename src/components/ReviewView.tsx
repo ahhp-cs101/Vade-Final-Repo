@@ -87,7 +87,7 @@ const RATING_BUTTONS: {
     label: 'Good',
     shortcutKey: '3',
     toneClass:
-      'border-[#1E4D45]/40 dark:border-[#4DA897]/50 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black bg-[#1E4D45]/5 dark:bg-[#4DA897]/10 eink:bg-black eink-dark:bg-white hover:bg-[#1E4D45]/10 dark:hover:bg-[#4DA897]/20 eink:hover:bg-neutral-800 eink-dark:hover:bg-neutral-200',
+      'border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white hover:bg-[var(--vade-accent-tint)] eink:hover:bg-neutral-800 eink-dark:hover:bg-neutral-200',
   },
   {
     rating: 'easy',
@@ -490,9 +490,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   return (
     <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12">
       {/* Header & mode switch */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
         <div className="min-w-0">
-          <h1 className="font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+          <h1 className="font-display vade-fluid-heading font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
             Spaced Recall
           </h1>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 font-mono-num">
@@ -545,7 +545,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             >
               <Undo2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Undo</span>
-              <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-[10px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white">
+              <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded border border-[var(--vade-border)] eink:border-black eink-dark:border-white text-[10px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white">
                 Z
               </kbd>
             </button>
@@ -565,7 +565,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       {showAddForm && (
         <form
           onSubmit={handleManualSubmit}
-          className={`mt-4 rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white ${
+          className={`mt-4 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white ${
             isCompactLandscape ? 'p-3.5 space-y-3' : 'mt-5 p-5 space-y-4'
           }`}
         >
@@ -581,7 +581,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     setShowAddForm(false);
                     onOpenSmartCloze(manualFront.trim() || manualBack.trim() || undefined);
                   }}
-                  className="vade-btn-secondary text-xs font-semibold border-[#1E4D45]/35 dark:border-[#4DA897]/40 text-[#1E4D45] dark:text-[#7CD0BF]"
+                  className="vade-btn-secondary text-xs font-semibold border-[var(--vade-accent-border)] text-[var(--vade-accent-text)]"
                 >
                   Auto-Cloze Builder
                 </button>
@@ -616,7 +616,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 testIdPrefix="manual-card-front-md"
               />
               {previewManualFront ? (
-                <div className="min-h-[72px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                <div className="min-h-[72px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
                   {manualFront.trim() ? (
                     <MarkdownRichText text={manualFront} variant="compact" clozeMode="masked" />
                   ) : (
@@ -635,7 +635,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     setFormError('');
                   }}
                   placeholder="Prompt (supports Markdown, {{c1::cloze}}, & | tables |)..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+                  className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
                 />
               )}
             </div>
@@ -659,7 +659,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 testIdPrefix="manual-card-back-md"
               />
               {previewManualBack ? (
-                <div className="min-h-[84px] rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                <div className="min-h-[84px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
                   {manualBack.trim() ? (
                     <MarkdownRichText text={manualBack} variant="compact" clozeMode="plain" />
                   ) : (
@@ -678,7 +678,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     setFormError('');
                   }}
                   placeholder="Answer, Markdown list, or | comparison | table |..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/40 dark:focus:ring-[#4DA897]/40 eink:focus:ring-black eink-dark:focus:ring-white"
+                  className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
                 />
               )}
             </div>
@@ -703,7 +703,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         <div className="mt-6">
           {activeCard ? (
             <div className="mx-auto max-w-2xl min-h-[calc(100dvh-16rem)] sm:min-h-0 flex flex-col justify-between gap-4">
-              <div className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-6 sm:p-8 overflow-hidden">
+              <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-6 sm:p-8 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 min-w-0">
                   <span className="min-w-0 break-words">
                     {activeCard.bookTitle} · {activeCard.topicTitle}
@@ -716,7 +716,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       aria-label={speakingSection === 'front' ? 'Stop reading prompt aloud' : 'Read clinical prompt aloud'}
                       className={`vade-btn-secondary text-xs ${
                         speakingSection === 'front'
-                          ? 'border-[#1E4D45] dark:border-[#4DA897] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/20 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                          ? 'border-[var(--vade-accent)] eink:border-black eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                           : ''
                       }`}
                     >
@@ -735,7 +735,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                           stopCardSpeech();
                           onJumpToSource(activeCard.bookId, activeCard.pageNumber, activeCard.topicId);
                         }}
-                        className="vade-btn-ghost -mr-1.5 text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF]"
+                        className="vade-btn-ghost -mr-1.5 text-xs font-medium text-[var(--vade-accent-muted)]"
                       >
                         <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                         <span className="font-mono-num">
@@ -743,7 +743,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                             ? 'Open Note'
                             : `Open p. ${activeCard.pageNumber}`}
                         </span>
-                        <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-[10px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white">
+                        <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded border border-[var(--vade-border)] eink:border-black eink-dark:border-white text-[10px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white">
                           S
                         </kbd>
                       </button>
@@ -806,7 +806,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   </div>
                   <div
                     data-testid="review-card-front"
-                    className="mt-2 text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white min-w-0"
+                    className="mt-2 text-[var(--vade-ink)] eink:text-black eink-dark:text-white min-w-0"
                   >
                     <MarkdownRichText
                       text={activeCard.front}
@@ -825,10 +825,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 {revealed && (
                   <div
                     data-testid="review-answer-section"
-                    className="mt-6 pt-6 border-t border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white min-w-0"
+                    className="mt-6 pt-6 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white min-w-0"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white eink:font-semibold eink-dark:font-semibold">
+                      <p className="text-xs font-medium text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white eink:font-semibold eink-dark:font-semibold">
                         Clinical Answer
                       </p>
                       <button
@@ -838,7 +838,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         aria-label={speakingSection === 'back' ? 'Stop reading answer aloud' : 'Read clinical answer aloud'}
                         className={`vade-btn-secondary text-xs ${
                           speakingSection === 'back'
-                            ? 'border-[#1E4D45] dark:border-[#4DA897] eink:border-black eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/20 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                            ? 'border-[var(--vade-accent)] eink:border-black eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                             : ''
                         }`}
                       >
@@ -901,12 +901,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="mx-auto max-w-lg rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center">
+            <div className="mx-auto max-w-lg rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center">
               <CheckCircle2
-                className="w-10 h-10 mx-auto text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+                className="w-10 h-10 mx-auto text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
                 aria-hidden="true"
               />
-              <h2 className="mt-4 font-display text-xl font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white">
+              <h2 className="mt-4 font-display text-xl font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
                 {cards.length === 0 ? 'Your recall deck is empty' : 'All caught up for now'}
               </h2>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 eink:text-neutral-900 eink-dark:text-neutral-200">
@@ -939,7 +939,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 <div className="mt-4 flex flex-col items-center gap-2">
                   <p
                     data-testid="review-next-due-countdown"
-                    className="text-xs font-mono-num font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white"
+                    className="text-xs font-mono-num font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white"
                   >
                     Learning card due in {nextUpcomingMinutes}{' '}
                     {nextUpcomingMinutes === 1 ? 'min' : 'mins'}
@@ -951,7 +951,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       setEarlyReviewCardId(nextUpcomingCard.id);
                       setRevealed(false);
                     }}
-                    className="vade-btn-secondary text-xs font-semibold border-[#1E4D45]/35 dark:border-[#4DA897]/45 bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/15 text-[#1E4D45] dark:text-[#7CD0BF]"
+                    className="vade-btn-secondary text-xs font-semibold border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)]"
                   >
                     <span>
                       Again card due in {nextUpcomingMinutes}m · Review early
@@ -989,7 +989,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search pearls, textbooks, or topics..."
                 aria-label="Search study cards"
-                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[#1E4D45]/35 dark:focus:ring-[#4DA897]/35 eink:focus:ring-black eink-dark:focus:ring-white"
+                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
               />
             </div>
 
@@ -1014,7 +1014,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="vade-btn-ghost text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF]"
+                  className="vade-btn-ghost text-xs font-semibold text-[var(--vade-accent-muted)]"
                 >
                   Clear search
                 </button>
@@ -1022,7 +1022,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="divide-y divide-slate-200/80 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden">
+              <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden">
                 {visibleArchiveCards.map((card) => (
                   <div key={card.id} className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 min-w-0">
                     <div className="min-w-0 flex-1">
@@ -1056,7 +1056,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                               ? `Open study note ${card.topicTitle}`
                               : `Open page ${card.pageNumber} for ${card.topicTitle}`
                           }
-                          className="vade-btn-ghost text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF]"
+                          className="vade-btn-ghost text-xs font-medium text-[var(--vade-accent-muted)]"
                         >
                           {card.bookId === '__study_note__' ? 'Open Note' : `Open p. ${card.pageNumber}`}
                         </button>

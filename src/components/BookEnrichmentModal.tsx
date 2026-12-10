@@ -302,7 +302,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
     >
       <div
         ref={modalRef}
-        className="w-full sm:max-w-2xl max-h-[92dvh] vade-vv-sheet-max-h sm:max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border-t sm:border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-2xl max-h-[92dvh] vade-vv-sheet-max-h sm:max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t sm:border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
         {!isCompactLandscape && (
           <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
@@ -314,17 +314,17 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
         <div
           className={`${
             isCompactLandscape ? 'px-4 py-2.5' : 'px-5 py-3.5'
-          } border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0`}
+          } border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Sparkles
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <div className="min-w-0">
               <h2
                 id="book-enrichment-title"
-                className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
               >
                 AI Prompt &amp; Template Enrichment
               </h2>
@@ -360,7 +360,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
               onClick={() => setActiveTab('export')}
               className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                 activeTab === 'export'
-                  ? 'bg-white dark:bg-[#1C232C] text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
+                  ? 'bg-white dark:bg-[#1C232C] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
               }`}
             >
@@ -374,7 +374,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
               onClick={() => setActiveTab('import')}
               className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                 activeTab === 'import'
-                  ? 'bg-white dark:bg-[#1C232C] text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
+                  ? 'bg-white dark:bg-[#1C232C] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
               }`}
             >
@@ -403,14 +403,14 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                     onClick={() => setPromptMode('full_pdf')}
                     className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                       promptMode === 'full_pdf'
-                        ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
-                        : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white hover:bg-slate-50 dark:hover:bg-[#192029]'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
+                        : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white hover:bg-[var(--vade-surface-hover)]'
                     }`}
                   >
                     <p
                       className={`text-xs font-semibold ${
                         promptMode === 'full_pdf'
-                          ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                          ? 'text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                           : 'text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
                       }`}
                     >
@@ -434,14 +434,14 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                     onClick={() => setPromptMode('toc_and_online')}
                     className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                       promptMode === 'toc_and_online'
-                        ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
-                        : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white hover:bg-slate-50 dark:hover:bg-[#192029]'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
+                        : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white hover:bg-[var(--vade-surface-hover)]'
                     }`}
                   >
                     <p
                       className={`text-xs font-semibold ${
                         promptMode === 'toc_and_online'
-                          ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                          ? 'text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                           : 'text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
                       }`}
                     >
@@ -461,7 +461,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
               </div>
 
               {/* Included Snapshot Summary */}
-              <div className="rounded-xl bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200/80 dark:border-[#1E252D] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 space-y-1.5">
+              <div className="rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border-subtle)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3.5 space-y-1.5">
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                   What this prompt includes
                 </p>
@@ -493,7 +493,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="w-full rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black p-3 font-mono text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black p-3 font-mono text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
 
@@ -566,7 +566,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                   autoCapitalize="none"
                   spellCheck={false}
                   placeholder={`Paste the JSON returned by Gemini or ChatGPT (starts with { "schema": "${ENRICHMENT_SCHEMA_ID}" ... }). Code fences are stripped automatically.`}
-                  className="w-full rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black p-3 font-mono text-[11px] leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                  className="w-full rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black p-3 font-mono text-[11px] leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                 />
               </div>
 
@@ -590,13 +590,13 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
               {parsedResult && parsedResult.ok && previewSummary && (
                 <div className="space-y-3.5">
                   {/* Guarantee Banner */}
-                  <div className="rounded-xl bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/25 dark:border-[#4DA897]/30 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3 flex items-start gap-2.5">
+                  <div className="rounded-xl bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-3 flex items-start gap-2.5">
                     <ShieldCheck
-                      className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0 mt-0.5"
+                      className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+                      <p className="text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                         Reading progress, highlights, bookmarks &amp; flashcards stay intact
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300">
@@ -606,7 +606,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                   </div>
 
                   {/* Page Offset Alignment */}
-                  <div className="rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3.5 space-y-2.5">
+                  <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -637,7 +637,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                             setPrintedPage1Input(e.target.value);
                           }}
                           placeholder="1"
-                          className="w-20 min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                          className="w-20 min-h-[34px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black font-mono-num text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                         />
                         {onAutoDetectPrintedPage1 && (
                           <button
@@ -645,7 +645,7 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                             disabled={detectOffsetBusy}
                             data-testid="enrichment-auto-detect-offset-btn"
                             onClick={() => void handleDetectOffsetClick()}
-                            className="vade-btn-secondary !min-h-[34px] !px-3 !py-1 text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                            className="vade-btn-secondary !min-h-[34px] !px-3 !py-1 text-[11px] font-semibold text-[var(--vade-accent-text)]"
                           >
                             <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                             <span>{detectOffsetBusy ? 'Detecting…' : 'Auto-Detect'}</span>
@@ -678,14 +678,14 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                       }}
                       className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                         mergeMode === 'enrich'
-                          ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
-                          : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
+                          : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white'
                       }`}
                     >
                       <p
                         className={`text-xs font-semibold ${
                           mergeMode === 'enrich'
-                            ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                            ? 'text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                             : 'text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
                         }`}
                       >
@@ -712,14 +712,14 @@ export const BookEnrichmentModal: React.FC<BookEnrichmentModalProps> = ({
                       }}
                       className={`min-h-[48px] px-3.5 py-2.5 rounded-lg border text-left transition-colors ${
                         mergeMode === 'replace'
-                          ? 'border-[#1E4D45] bg-[#1E4D45]/[0.06] dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
-                          : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
+                          : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white'
                       }`}
                     >
                       <p
                         className={`text-xs font-semibold ${
                           mergeMode === 'replace'
-                            ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
+                            ? 'text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                             : 'text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
                         }`}
                       >

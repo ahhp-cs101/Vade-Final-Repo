@@ -131,17 +131,17 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <Highlighter
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <h2
               id="highlight-picker-title"
-              className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+              className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
             >
               Insert Book Highlight
             </h2>
@@ -156,7 +156,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-3 border-b border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white">
+        <div className="p-4 sm:p-5 space-y-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="relative">
               <Search
@@ -168,7 +168,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search highlight quotes or notes…"
-                className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
               />
             </div>
 
@@ -176,7 +176,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
               value={selectedBookId}
               onChange={(e) => setSelectedBookId(e.target.value)}
               aria-label="Filter highlights by textbook"
-              className="w-full min-h-[36px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+              className="w-full min-h-[36px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
             >
               <option value="all">All Textbooks ({textualAnnotations.length})</option>
               {books.map((book) => (
@@ -193,8 +193,8 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
               onClick={() => setSelectedColor('all')}
               className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                 selectedColor === 'all'
-                  ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                  : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-300 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                  : 'border-[var(--vade-border)] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-300 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
               }`}
             >
               All Colors
@@ -209,8 +209,8 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
                   onClick={() => setSelectedColor(color)}
                   className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors ${
                     active
-                      ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/20 dark:text-[#7CD0BF] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                      : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-300 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                      : 'border-[var(--vade-border)] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-300 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
                   }`}
                 >
                   <span
@@ -242,7 +242,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
                 <div
                   key={ann.id}
                   data-testid={`picker-highlight-${ann.id}`}
-                  className="rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2"
+                  className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -275,7 +275,7 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
                     </p>
                   )}
                   {ann.noteText && (
-                    <p className="text-xs text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white line-clamp-2">
+                    <p className="text-xs text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white line-clamp-2">
                       Note: {ann.noteText}
                     </p>
                   )}

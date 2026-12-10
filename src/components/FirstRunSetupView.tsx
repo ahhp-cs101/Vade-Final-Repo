@@ -523,7 +523,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
     <div
       data-testid="first-run-setup-view"
       data-display-theme={displayTheme}
-      className="min-h-dvh flex flex-col bg-[#F7F8FA] text-[#14191F] dark:bg-[#0B0E11] dark:text-[#E8EDF2] eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white touch-manipulation"
+      className="min-h-dvh flex flex-col bg-[var(--vade-surface-canvas)] text-[var(--vade-ink)] eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white touch-manipulation"
     >
       {/* Hidden inputs for Web file selection */}
       <input
@@ -605,7 +605,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
       />
 
       {/* Setup Header */}
-      <header className="pt-safe border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black">
+      <header className="pt-safe border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <img
@@ -615,7 +615,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
               className="w-10 h-10 rounded-xl shrink-0 object-cover ring-1 ring-black/10 dark:ring-white/15 eink:ring-0 eink:border-[1.5px] eink:border-black eink-dark:ring-0 eink-dark:border-[1.5px] eink-dark:border-white eink-monochrome-media"
             />
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white leading-tight">
+              <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[var(--vade-ink)] eink:text-black eink-dark:text-white leading-tight">
                 Set Up Vade
               </h1>
               <p className="mt-0.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200">
@@ -691,7 +691,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     className={`min-h-[32px] px-2.5 py-1 rounded-full border text-[11px] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                       active
                         ? 'font-semibold text-slate-900 dark:text-white'
-                        : 'border-slate-200 dark:border-[#26303B] text-slate-600 dark:text-slate-300'
+                        : 'border-[var(--vade-border)] text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <span
@@ -718,7 +718,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             className={`rounded-2xl border px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm ${
               feedback?.tone === 'error'
                 ? 'border-rose-300 dark:border-rose-800 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-rose-50 dark:bg-rose-950/30 eink:bg-white eink-dark:bg-black text-rose-900 dark:text-rose-200 eink:text-black eink-dark:text-white'
-                : 'border-[#1E4D45]/30 dark:border-[#4DA897]/35 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
+                : 'border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
             }`}
           >
             {feedback?.tone === 'error' ? (
@@ -738,12 +738,12 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             {/* 1. Permissions & Offline Storage */}
             <section
               aria-labelledby="setup-permissions-heading"
-              className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
+              className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
             >
               <div>
                 <h2
                   id="setup-permissions-heading"
-                  className="font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+                  className="font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
                 >
                   1. Device Permissions &amp; Storage
                 </h2>
@@ -752,12 +752,12 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                 </p>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black/35 eink-dark:divide-white/35 border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl overflow-hidden">
+              <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/35 eink-dark:divide-white/35 border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl overflow-hidden">
                 {/* Persistent Offline Storage */}
                 <div className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <HardDrive
-                      className="w-4 h-4 mt-0.5 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                      className="w-4 h-4 mt-0.5 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
@@ -785,7 +785,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     onClick={() => void handleGrantStorage()}
                     className={
                       storageInfo.persisted
-                        ? 'vade-btn-secondary text-xs font-semibold border-[#1E4D45]/30 dark:border-[#4DA897]/40 text-[#1E4D45] dark:text-[#7CD0BF] bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12'
+                        ? 'vade-btn-secondary text-xs font-semibold border-[var(--vade-accent-border)] text-[var(--vade-accent-text)] bg-[var(--vade-accent-soft)]'
                         : 'vade-btn-primary text-xs'
                     }
                   >
@@ -798,7 +798,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   <div className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                       <Bell
-                        className="w-4 h-4 mt-0.5 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                        className="w-4 h-4 mt-0.5 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
@@ -821,7 +821,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                       onClick={() => void handleGrantNotifications()}
                       className={
                         notificationStatus === 'granted'
-                          ? 'vade-btn-secondary text-xs font-semibold border-[#1E4D45]/30 dark:border-[#4DA897]/40 text-[#1E4D45] dark:text-[#7CD0BF] bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/12'
+                          ? 'vade-btn-secondary text-xs font-semibold border-[var(--vade-accent-border)] text-[var(--vade-accent-text)] bg-[var(--vade-accent-soft)]'
                           : 'vade-btn-secondary text-xs font-semibold'
                       }
                     >
@@ -839,12 +839,12 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             {/* 2. Textbooks Folder & PDF Library */}
             <section
               aria-labelledby="setup-folders-heading"
-              className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
+              className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
             >
               <div>
                 <h2
                   id="setup-folders-heading"
-                  className="font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+                  className="font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
                 >
                   2. Textbooks Folder Access
                 </h2>
@@ -882,7 +882,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
               </div>
 
               {activeFolderLabel && (
-                <div className="rounded-xl border border-slate-200/80 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3.5 space-y-3">
+                <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
                       Linked folder: {activeFolderLabel}
@@ -913,7 +913,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                               );
                             }
                           }}
-                          className="font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline whitespace-nowrap"
+                          className="font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline whitespace-nowrap"
                         >
                           {selectedCandidateIds.size === unimportedDiscoveredCandidates.length
                             ? 'Deselect all'
@@ -933,8 +933,8 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                               onClick={() => handleToggleCandidate(cand.id)}
                               className={`w-full min-h-[40px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2.5 text-xs transition-colors ${
                                 checked
-                                  ? 'border-[#1E4D45]/45 dark:border-[#4DA897]/50 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[#1E4D45]/[0.07] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-medium'
-                                  : 'border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white'
+                                  ? 'border-[var(--vade-accent-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-medium'
+                                  : 'border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white'
                               }`}
                             >
                               <span className="inline-flex items-center gap-2 min-w-0 flex-1">
@@ -975,12 +975,12 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             {/* 3. Restore From Backups */}
             <section
               aria-labelledby="setup-restore-heading"
-              className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
+              className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
             >
               <div>
                 <h2
                   id="setup-restore-heading"
-                  className="font-display text-lg font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+                  className="font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
                 >
                   3. Restore Existing Backup
                 </h2>
@@ -1014,7 +1014,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
               </div>
 
               {pendingBackupPayload && (
-                <div className="rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black p-4 space-y-3">
+                <div className="rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black p-4 space-y-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
                       Ready to restore: {pendingBackupFileName}
@@ -1076,7 +1076,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
               )}
 
               {pendingIndexPayload && (
-                <div className="rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.04] dark:bg-[#4DA897]/10 eink:bg-white eink-dark:bg-black p-4 space-y-3">
+                <div className="rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black p-4 space-y-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
                       Search index archive: {pendingIndexFileName}
@@ -1167,17 +1167,17 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             {/* Auto-Backup Folder */}
             <section
               aria-labelledby="setup-autobackup-heading"
-              className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-3.5"
+              className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-3.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <FolderSync
-                    className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                    className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                     aria-hidden="true"
                   />
                   <h2
                     id="setup-autobackup-heading"
-                    className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+                    className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
                   >
                     4. Auto-Backup Folder
                   </h2>
@@ -1192,7 +1192,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                         enabled: e.target.checked,
                       })
                     }
-                    className="rounded border-slate-300 text-[#1E4D45] focus:ring-[#1E4D45]"
+ className="rounded border-slate-300 accent-[var(--vade-accent)] text-[var(--vade-accent-text)] focus:ring-[var(--vade-accent)]"
                   />
                   <span>Enabled</span>
                 </label>
@@ -1250,22 +1250,22 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             {/* Readiness Summary & Finish */}
             <section
               aria-labelledby="setup-summary-heading"
-              className="rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/90 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
+              className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 space-y-4"
             >
               <div className="flex items-center gap-2">
                 <Database
-                  className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                  className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                   aria-hidden="true"
                 />
                 <h2
                   id="setup-summary-heading"
-                  className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white"
+                  className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
                 >
                   Workspace Readiness
                 </h2>
               </div>
 
-              <dl className="divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black/30 eink-dark:divide-white/30 text-xs">
+              <dl className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 text-xs">
                 <div className="py-2 flex items-center justify-between gap-2">
                   <dt className="text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
                     Textbooks ready

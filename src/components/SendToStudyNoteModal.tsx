@@ -189,17 +189,17 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-lg vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="w-full sm:max-w-lg vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#232B35] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <NotebookPen
-              className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
             <h2
               id="send-to-note-title"
-              className="font-display text-base font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate"
+              className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
             >
               Send to Study Note
             </h2>
@@ -217,8 +217,8 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
 
         <div className="p-5 space-y-4 overflow-y-auto overscroll-contain">
           {/* Source Summary */}
-          <div className="rounded-xl border border-slate-200/85 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+          <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
               <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{payload.bookTitle}</span>
               <span className="font-mono-num shrink-0">· p. {payload.pageNumber}</span>
@@ -306,10 +306,10 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                   value={noteQuery}
                   onChange={(e) => setNoteQuery(e.target.value)}
                   placeholder="Search existing study notes…"
-                  className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[36px] pl-8 pr-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
               </div>
-              <div className="max-h-40 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black/30 eink-dark:divide-white/30 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white">
+              <div className="max-h-40 overflow-y-auto overscroll-contain divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white">
                 {filteredNotes.length === 0 ? (
                   <p className="p-3 text-xs text-slate-500 dark:text-slate-400 text-center">
                     No matching study notes found.
@@ -324,7 +324,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                         onClick={() => setSelectedExistingNoteId(n.id)}
                         className={`w-full min-h-[42px] px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
                           active
-                            ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                            ? 'bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
                             : 'text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192028]'
                         }`}
                       >
@@ -352,7 +352,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                 />
               </div>
               {notebooks.length > 0 && (
@@ -367,7 +367,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                     id="send-new-note-notebook"
                     value={newNotebookId}
                     onChange={(e) => setNewNotebookId(e.target.value)}
-                    className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                    className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                   >
                     <option value="">Unfiled Study Notes</option>
                     {notebooks.map((nb) => (
@@ -394,18 +394,18 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
               value={personalComment}
               onChange={(e) => setPersonalComment(e.target.value)}
               placeholder="Write why this matters or add [[wikilinks]] and #tags…"
-              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white resize-y"
+              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white resize-y"
             />
           </div>
 
           {payload.canSavePdfHighlight && payload.onAlsoSavePdfHighlight && (
-            <div className="space-y-2 rounded-xl border border-slate-200/85 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white px-3 py-2">
+            <div className="space-y-2 rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white px-3 py-2">
               <label className="flex items-center gap-2.5 min-h-[36px] text-xs text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white cursor-pointer">
                 <input
                   type="checkbox"
                   checked={alsoSaveHighlight}
                   onChange={(e) => setAlsoSaveHighlight(e.target.checked)}
-                  className="rounded border-slate-300 text-[#1E4D45] focus:ring-[#1E4D45]"
+ className="rounded border-slate-300 accent-[var(--vade-accent)] text-[var(--vade-accent-text)] focus:ring-[var(--vade-accent)]"
                 />
                 <span>Also save highlight directly on this PDF page</span>
               </label>

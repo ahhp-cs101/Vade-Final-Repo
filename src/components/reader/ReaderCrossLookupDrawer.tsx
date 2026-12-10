@@ -82,7 +82,7 @@ function HighlightedSnippet({
         seg.highlighted ? (
           <mark
             key={idx}
-            className="rounded-xs bg-[#1E4D45]/15 dark:bg-[#4DA897]/25 eink:bg-neutral-200 eink-dark:bg-neutral-700 text-[#143731] dark:text-[#A3E4D7] eink:text-black eink-dark:text-white font-semibold px-0.5"
+            className="rounded-xs bg-[var(--vade-accent-tint)] eink:bg-neutral-200 eink-dark:bg-neutral-700 text-[#143731] dark:text-[#A3E4D7] eink:text-black eink-dark:text-white font-semibold px-0.5"
           >
             {seg.text}
           </mark>
@@ -227,18 +227,18 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
     >
       <div
         ref={drawerRef}
-        className="w-full max-w-md h-full rounded-l-2xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black border-l border-slate-200 dark:border-[#232B35] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white shadow-2xl flex flex-col overflow-hidden vade-drawer-right"
+        className="w-full max-w-md h-full rounded-l-2xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white shadow-2xl flex flex-col overflow-hidden vade-drawer-right"
       >
         {/* Header */}
-        <div className="pt-safe border-b border-slate-200 dark:border-[#1E252D] eink:border-black eink-dark:border-white shrink-0">
+        <div className="pt-safe border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white shrink-0">
           <div className="px-4 py-3.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Library
-                className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0"
+                className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <h2 className="font-display text-sm font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white truncate">
+                <h2 className="font-display text-sm font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
                   Cross-Book Lookup
                 </h2>
                 <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
@@ -262,7 +262,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
         </div>
 
         {/* Controls */}
-        <div className="px-4 py-3 border-b border-slate-100 dark:border-[#1B222A] eink:border-black eink-dark:border-white space-y-2.5 shrink-0">
+        <div className="px-4 py-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-2.5 shrink-0">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white"
@@ -276,7 +276,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
               placeholder="Search drug, syndrome, or passage across library…"
               aria-label="Cross-book lookup query"
               data-testid="reader-cross-lookup-query-input"
-              className="w-full min-h-[38px] pl-8 pr-10 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[#1E4D45] dark:focus:border-[#4DA897]"
+              className="w-full min-h-[38px] pl-8 pr-10 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[var(--vade-accent)]"
             />
             {query && (
               <button
@@ -328,8 +328,8 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                     onClick={() => setQuery(active ? '' : kw)}
                     className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] max-w-[180px] px-3 py-1 rounded-lg text-[11px] font-medium truncate transition-colors ${
                       active
-                        ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
-                        : 'border border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+                        ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black'
+                        : 'border border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
                     }`}
                   >
                     {kw}
@@ -361,13 +361,13 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
               return (
                 <div
                   key={group.bookId}
-                  className="rounded-xl border border-slate-200/85 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/55 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black overflow-hidden"
+                  className="rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/55 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black overflow-hidden"
                 >
                   <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
                     <span
                       className={`text-xs font-semibold truncate ${
                         group.isOtherBook
-                          ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
+                          ? 'text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
                           : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
                       }`}
                     >
@@ -389,7 +389,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                       >
                         <div className="flex items-start justify-between gap-2 min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                            <span className="text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0">
+                            <span className="text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0">
                               <HitKindIcon kind={hit.kind} />
                             </span>
                             <span className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
@@ -417,7 +417,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                     <button
                       type="button"
                       onClick={() => toggleExpandBook(group.bookId)}
-                      className="w-full min-h-[36px] px-3.5 py-2 text-left text-[11px] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/40"
+                      className="w-full min-h-[36px] px-3.5 py-2 text-left text-[11px] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/40"
                     >
                       Show +{hiddenCount} more in {group.bookTitle}
                     </button>
@@ -426,7 +426,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
               );
             })
           ) : (
-            <div className="rounded-xl border border-slate-200/80 dark:border-[#232B35] eink:border-black eink-dark:border-white p-4 space-y-2.5">
+            <div className="rounded-xl border border-[var(--vade-border)] eink:border-black eink-dark:border-white p-4 space-y-2.5">
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200">
                 {query.trim()
                   ? `No offline matches for "${query.trim()}" in ${
@@ -454,7 +454,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                     onClose();
                     onOpenIndexSettings();
                   }}
-                  className="vade-btn-secondary border-[#1E4D45]/35 dark:border-[#4DA897]/40 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF]"
+                  className="vade-btn-secondary border-[var(--vade-accent-border)] text-xs font-semibold text-[var(--vade-accent-text)]"
                 >
                   <SearchCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Index Library Offline</span>

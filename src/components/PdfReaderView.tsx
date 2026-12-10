@@ -4966,7 +4966,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             }}
             className={`fixed top-[calc(10px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] ${
               readerHandedness === 'left' ? 'left-3' : 'right-3'
-            } z-30 relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/85 dark:bg-[#14191F]/85 eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border border-slate-200/85 dark:border-[#26303B]/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-sm backdrop-blur-md opacity-80 hover:opacity-100 text-[11px] font-medium transition-opacity duration-150 vade-popover-in`}
+            } z-30 relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/85 dark:bg-[#14191F]/85 eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border border-[var(--vade-border)]/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-sm backdrop-blur-md opacity-80 hover:opacity-100 text-[11px] font-medium transition-opacity duration-150 vade-popover-in`}
           >
             <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Bars</span>
@@ -5001,7 +5001,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 onReturnToOriginBook();
               }}
               aria-label={`Return to ${crossBookReturnEntry.bookTitle}, page ${crossBookReturnEntry.pageNumber}`}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] max-w-[280px] px-3.5 py-1.5 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-xs font-semibold text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black shadow-md hover:opacity-95 whitespace-nowrap"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] max-w-[280px] px-3.5 py-1.5 rounded-lg bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-xs font-semibold text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black shadow-md hover:opacity-95 whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">
@@ -5022,7 +5022,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 handleJumpBack();
               }}
               aria-label={`Return to page ${jumpHistory[jumpHistory.length - 1].pageNumber}`}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-md backdrop-blur-md hover:bg-[#1E4D45]/8 dark:hover:bg-[#1F2A33] eink:hover:bg-neutral-100 whitespace-nowrap"
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-md backdrop-blur-md hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 whitespace-nowrap"
             >
               <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="font-mono-num">
@@ -5061,7 +5061,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               : 'bottom-[calc(16px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
           }`}
         >
-          <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl text-center text-xs font-medium bg-[#1E4D45]/95 dark:bg-[#1F3A36]/95 eink:bg-black eink-dark:bg-white text-white dark:text-[#D5F0EA] eink:text-white eink-dark:text-black eink:border eink:border-black eink-dark:border eink-dark:border-white shadow-lg backdrop-blur-md vade-popover-in">
+          <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl text-center text-xs font-medium bg-[var(--vade-accent)]/95 eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black eink:border eink:border-black eink-dark:border eink-dark:border-white shadow-lg backdrop-blur-md vade-popover-in">
             <span>{statusNotice.text}</span>
             {statusNotice.canUndo && annotHistory.undo.length > 0 && (
               <button
@@ -5273,7 +5273,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           {loadError ? (
             <div
               data-testid="reader-missing-pdf-card"
-              className="mx-auto my-12 max-w-md rounded-2xl bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white p-6 text-center space-y-3"
+              className="mx-auto my-12 max-w-md rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white p-6 text-center space-y-3"
             >
               <p className="text-sm font-medium text-rose-700 dark:text-rose-400 eink:text-black eink-dark:text-white break-words">
                 {loadError}
@@ -5430,24 +5430,24 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               return (
                 <div
                   data-testid="pdf-passage-marker"
-                  className="pointer-events-none absolute left-0 right-0 z-10 border-t border-dashed border-[#1E4D45]/40 dark:border-[#66BFAF]/45 eink:border-black eink-dark:border-white"
+                  className="pointer-events-none absolute left-0 right-0 z-10 border-t border-dashed border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white"
                   style={{ top: `${headingMarkerFrac * displayPageViewport.height}px` }}
                 >
                   {isTargetedPassage && (
                     <div
                       aria-hidden="true"
-                      className="w-full h-20 bg-[#1E4D45]/[0.05] dark:bg-[#4DA897]/[0.08] eink:bg-transparent eink-dark:bg-transparent"
+                      className="w-full h-20 bg-[var(--vade-accent-soft)] eink:bg-transparent eink-dark:bg-transparent"
                     />
                   )}
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 top-0.5 w-[3px] h-6 rounded-r-full bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white"
+                    className="absolute left-0 top-0.5 w-[3px] h-6 rounded-r-full bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white"
                   />
                   <button
                     type="button"
                     onClick={() => setMarkerDismissed(true)}
                     aria-label={`Dismiss ${cueLabel} indicator`}
-                    className="pointer-events-auto absolute right-1.5 bottom-full mb-1 inline-flex items-center gap-1 px-3 py-1 rounded bg-white/95 dark:bg-[#0E1318]/95 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-black eink-dark:border-white text-[10px] font-medium tracking-wide text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white shadow-xs whitespace-nowrap"
+ className="pointer-events-auto absolute right-1.5 bottom-full mb-1 inline-flex items-center gap-1 px-3 py-1 rounded bg-white/95 dark:bg-[#0E1318]/95 eink:bg-white eink-dark:bg-black border border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white text-[10px] font-medium tracking-wide text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shadow-xs whitespace-nowrap"
                   >
                     <span>{cueLabel}</span>
                     <X className="w-2.5 h-2.5 opacity-75" aria-hidden="true" />
@@ -5532,7 +5532,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                           ? 'border-white bg-white/15'
                           : isEinkLight
                           ? 'border-black bg-black/10'
-                          : 'border-[#1E4D45] bg-[#1E4D45]/12'
+                          : 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)]'
                         : tool === 'underline'
                         ? isEinkDark
                           ? 'border-b-2 border-t-0 border-x-0 border-white bg-transparent'
@@ -5622,13 +5622,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           <div
             aria-live="polite"
             data-testid="swipe-page-hint"
-            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-[#14191F]/92 text-white border border-[#4DA897]/45 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${
+            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-[#14191F]/92 text-white border border-[var(--vade-pacer-night-accent,#4DA897)]/45 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${
               swipeHint.direction === 'prev' ? 'left-3' : 'right-3'
             }`}
           >
-            {swipeHint.direction === 'prev' && <ChevronLeft className="w-4 h-4 text-[#7CD0BF] eink:text-black eink-dark:text-white" />}
+            {swipeHint.direction === 'prev' && <ChevronLeft className="w-4 h-4 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-black eink-dark:text-white" />}
             <span>p. {swipeHint.targetPage}</span>
-            {swipeHint.direction === 'next' && <ChevronRight className="w-4 h-4 text-[#7CD0BF] eink:text-black eink-dark:text-white" />}
+            {swipeHint.direction === 'next' && <ChevronRight className="w-4 h-4 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-black eink-dark:text-white" />}
           </div>
         )}
 
@@ -6203,8 +6203,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                       : isEinkLight
                       ? 'bg-black text-white border border-black'
                       : nightPaper
-                      ? 'bg-[#4DA897] text-[#0B0E11] hover:bg-[#5DBBA9]'
-                      : 'bg-[#1E4D45] text-white hover:bg-[#173D37]'
+                      ? 'bg-[var(--vade-pacer-night-accent,#4DA897)] text-[#0B0E11] hover:opacity-90'
+                      : 'bg-[var(--vade-pacer-paper-accent,#1E4D45)] text-white hover:opacity-90'
                   }`}
                 >
                   <SkipForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

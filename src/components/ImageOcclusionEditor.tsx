@@ -103,7 +103,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
           <EyeOff
-            className="w-3.5 h-3.5 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+            className="w-3.5 h-3.5 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
           <span>Drag over labels to occlude</span>
@@ -128,7 +128,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
       </div>
 
       {/* Interactive image stage */}
-      <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-100 dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black flex justify-center p-1">
+      <div className="rounded-xl overflow-hidden border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-100 dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black flex justify-center p-1">
         <div
           ref={stageRef}
           data-testid="occlusion-draw-stage"
@@ -208,8 +208,8 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
             onClick={() => onChangeCardMode('all_in_one')}
             className={`min-h-[42px] px-3.5 py-2 rounded-lg border text-left transition-colors ${
               cardMode === 'all_in_one'
-                ? 'border-[#1E4D45] bg-[#1E4D45]/8 dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:border-2 eink:border-black eink:bg-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-white'
-                : 'border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink:bg-white eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink:bg-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-white'
+                : 'border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink:bg-white eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black'
             }`}
           >
             <p
@@ -239,8 +239,8 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
             onClick={() => onChangeCardMode('one_per_mask')}
             className={`min-h-[42px] px-3.5 py-2 rounded-lg border text-left transition-colors ${
               cardMode === 'one_per_mask'
-                ? 'border-[#1E4D45] bg-[#1E4D45]/8 dark:border-[#4DA897] dark:bg-[#4DA897]/15 eink:border-2 eink:border-black eink:bg-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-white'
-                : 'border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink:bg-white eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black'
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink:bg-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-white'
+                : 'border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink:bg-white eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black'
             }`}
           >
             <p
@@ -253,8 +253,8 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
               <Layers
                 className={`w-3 h-3 ${
                   cardMode === 'one_per_mask'
-                    ? 'text-[#1E4D45] dark:text-[#66BFAF] eink:text-white eink-dark:text-black'
-                    : 'text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white'
+                    ? 'text-[var(--vade-accent-muted)] eink:text-white eink-dark:text-black'
+                    : 'text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white'
                 }`}
                 aria-hidden="true"
               />

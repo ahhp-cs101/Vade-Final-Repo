@@ -187,80 +187,80 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
     : isEinkLight
     ? 'bg-white text-black border-[1.5px] border-black'
     : isNight
-    ? 'bg-[#14191F]/95 text-slate-100 border border-[#2B3540] shadow-xl backdrop-blur-md'
-    : 'bg-white/95 text-slate-900 border border-slate-200/90 shadow-xl backdrop-blur-md';
+    ? 'vade-pacer-dock-surface bg-[#14191F]/95 text-slate-100 border border-[#2B3540] shadow-xl backdrop-blur-md'
+    : 'vade-pacer-dock-surface bg-white/95 text-slate-900 border border-slate-200/90 shadow-xl backdrop-blur-md';
 
   const popoverSurfaceClass = isEinkDark
     ? 'bg-black text-white border-[1.5px] border-white'
     : isEinkLight
     ? 'bg-white text-black border-[1.5px] border-black'
     : isNight
-    ? 'bg-[#14191F]/98 text-slate-100 border border-[#2B3540] shadow-2xl backdrop-blur-md'
-    : 'bg-white/98 text-slate-900 border border-slate-200 shadow-2xl backdrop-blur-md';
+    ? 'vade-pacer-dock-popover bg-[#14191F]/98 text-slate-100 border border-[#2B3540] shadow-2xl backdrop-blur-md'
+    : 'vade-pacer-dock-popover bg-white/98 text-slate-900 border border-slate-200 shadow-2xl backdrop-blur-md';
 
   const ghostBtnClass = isEinkDark
     ? 'text-white hover:bg-white/15 active:bg-white/25'
     : isEinkLight
     ? 'text-black hover:bg-black/10 active:bg-black/15'
     : isNight
-    ? 'text-slate-200 hover:bg-[#212A34] active:bg-[#28333F]'
-    : 'text-slate-700 hover:bg-slate-100 active:bg-slate-200/80';
+    ? 'vade-pacer-dock-ghost text-slate-200 hover:bg-[#212A34] active:bg-[#28333F]'
+    : 'vade-pacer-dock-ghost text-slate-700 hover:bg-slate-100 active:bg-slate-200/80';
 
   const subtleBtnClass = isEinkDark
     ? 'text-white border border-white/75 bg-black hover:bg-white/15'
     : isEinkLight
     ? 'text-black border border-black/75 bg-white hover:bg-black/10'
     : isNight
-    ? 'text-slate-200 border border-[#2B3540] bg-[#1B222B]/85 hover:bg-[#232C37]'
-    : 'text-slate-700 border border-slate-200/90 bg-slate-50/90 hover:bg-slate-100';
+    ? 'vade-pacer-dock-subtle text-slate-200 border border-[#2B3540] bg-[#1B222B]/85 hover:bg-[#232C37]'
+    : 'vade-pacer-dock-subtle text-slate-700 border border-slate-200/90 bg-slate-50/90 hover:bg-slate-100';
 
   const segmentTrackClass = isEinkDark
     ? 'border border-white/75 bg-black text-white'
     : isEinkLight
     ? 'border border-black/75 bg-white text-black'
     : isNight
-    ? 'border border-[#2B3540] bg-[#1B222B]/85 text-slate-100'
-    : 'border border-slate-200/90 bg-slate-50/95 text-slate-800';
+    ? 'vade-pacer-dock-segment border border-[#2B3540] bg-[#1B222B]/85 text-slate-100'
+    : 'vade-pacer-dock-segment border border-slate-200/90 bg-slate-50/95 text-slate-800';
 
   const dividerClass = isEinkDark
     ? 'bg-white/35'
     : isEinkLight
     ? 'bg-black/25'
     : isNight
-    ? 'bg-[#2B3540]'
-    : 'bg-slate-200';
+    ? 'vade-pacer-dock-divider bg-[#2B3540]'
+    : 'vade-pacer-dock-divider bg-slate-200';
 
   const menuDivideClass = isEinkDark
     ? 'divide-white/20 border-white/25'
     : isEinkLight
     ? 'divide-black/15 border-black/20'
     : isNight
-    ? 'divide-[#232C37] border-[#232C37]'
-    : 'divide-slate-100 border-slate-200/80';
+    ? 'vade-pacer-dock-menu-divide divide-[#232C37] border-[#232C37]'
+    : 'vade-pacer-dock-menu-divide divide-slate-100 border-slate-200/80';
 
   const playBtnClass = isEinkDark
     ? 'bg-white text-black border border-white'
     : isEinkLight
     ? 'bg-black text-white border border-black'
     : isNight
-    ? 'bg-[#4DA897] text-[#0B0E11] hover:bg-[#5DBBA9]'
-    : 'bg-[#1E4D45] text-white hover:bg-[#173D37]';
+    ? 'vade-pacer-dock-primary bg-[#4DA897] text-[#0B0E11] hover:bg-[#5DBBA9]'
+    : 'vade-pacer-dock-primary bg-[#1E4D45] text-white hover:bg-[#173D37]';
 
   const activeRowClass = isEinkDark
     ? 'bg-white text-black font-semibold'
     : isEinkLight
     ? 'bg-black text-white font-semibold'
     : isNight
-    ? 'bg-[#22323A] text-[#7CD0BF] font-semibold'
-    : 'bg-[#1E4D45]/10 text-[#1E4D45] font-semibold';
+    ? 'vade-pacer-dock-active-row bg-[#22323A] text-[#7CD0BF] font-semibold'
+    : 'vade-pacer-dock-active-row bg-[#1E4D45]/10 text-[#1E4D45] font-semibold';
 
   const triggerOpenClass = isEinkDark
     ? 'bg-white text-black border-white'
     : isEinkLight
     ? 'bg-black text-white border-black'
     : isNight
-    ? 'bg-[#26323F] text-white border-[#4DA897]/60'
-    : 'bg-[#1E4D45]/10 text-[#1E4D45] border-[#1E4D45]/40';
+    ? 'vade-pacer-dock-trigger-open bg-[#26323F] text-white border-[#4DA897]/60'
+    : 'vade-pacer-dock-trigger-open bg-[#1E4D45]/10 text-[#1E4D45] border-[#1E4D45]/40';
 
   const bottomOffsetClass = chromeVisible
     ? 'bottom-[calc(64px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
@@ -287,6 +287,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
           : 'Follow & Listen reading pacer controls'
       }
       data-testid="reader-word-pacer-dock"
+      data-paper-mode={paperMode}
       onClick={(e) => e.stopPropagation()}
       className={`pointer-events-none fixed inset-x-2 sm:inset-x-4 ${bottomOffsetClass} ${zClassName} flex flex-col items-center gap-2`}
     >
