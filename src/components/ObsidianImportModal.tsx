@@ -61,6 +61,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
   useEffect(() => {
     if (open) {
+      folderInputRef.current?.setAttribute('webkitdirectory', '');
       setCollection(null);
       setFallbackNotebookName('Imported Obsidian Vault');
       setDuplicateResolution('skip');
@@ -124,6 +125,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
     }
 
     // Fallback to webkitdirectory file input when File System Access API is unavailable
+    folderInputRef.current?.setAttribute('webkitdirectory', '');
     folderInputRef.current?.click();
   };
 
@@ -218,7 +220,6 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             ref={folderInputRef}
             type="file"
             multiple
-            webkitdirectory=""
             className="hidden"
             onChange={(e) => {
               void handleFileListSelected(e.target.files);
