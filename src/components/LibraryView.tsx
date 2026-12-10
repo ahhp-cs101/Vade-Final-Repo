@@ -44,6 +44,11 @@ import {
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
+import {
+  attachWindowScrollPreservation,
+  getLibraryViewSession,
+  updateLibraryViewSession,
+} from '../lib/viewSessionState';
 
 interface LibraryViewProps {
   books: TextbookMeta[];
@@ -105,9 +110,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const actionSheetRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => getLibraryViewSession().searchQuery);
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const [visibleBookLimit, setVisibleBookLimit] = useState(LIBRARY_PAGE_STEP);
+  const [visibleBookLimit, setVisibleBookLimit] = useState(
+    () => getLibraryViewSession().visibleBookLimit
+  );
   const [inspectingBookId, setInspectingBookId] = useState<string | null>(null);
   const [actionSheetBookId, setActionSheetBookId] = useState<string | null>(null);
   const [rangeStart, setRangeStart] = useState(1);
@@ -116,9 +123,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     () => new Set()
   );
 
+  const prevSearchRef = useRef(deferredSearchQuery);
   useEffect(() => {
-    setVisibleBookLimit(LIBRARY_PAGE_STEP);
+    if (prevSearchRef.current !== deferredSearchQuery) {
+      prevSearchRef.current = deferredSearchQuery;
+      setVisibleBookLimit(LIBRARY_PAGE_STEP);
+    }
   }, [deferredSearchQuery]);
+
+  useEffect(() => {
+    updateLibraryViewSession({ searchQuery, visibleBookLimit });
+  }, [searchQuery, visibleBookLimit]);
+
+  useEffect(
+    () =>
+      attachWindowScrollPreservation(
+        () => getLibraryViewSession().scrollY,
+        (scrollY) => updateLibraryViewSession({ scrollY })
+      ),
+    []
+  );
 
   const filteredBooks = useMemo(() => {
     const q = deferredSearchQuery.trim().toLowerCase();

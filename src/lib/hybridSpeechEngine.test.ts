@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createSpeechNormalizationCache,
   estimateUtteranceDurationMs,
+  getGlobalSpeechStateSnapshot,
   resolveWebSpeechVoiceAndLang,
   splitTextIntoSpeechSegments,
   startHybridSpeechSession,
   stopAllActiveVadeSpeech,
+  subscribeGlobalSpeechState,
+  type GlobalSpeechStateSnapshot,
   type WebVoiceLike,
 } from './hybridSpeechEngine.ts';
 import { buildPageSpeechChunks } from './clinicalSpeechNormalizer.ts';
@@ -214,4 +218,150 @@ test('splitTextIntoSpeechSegments subdivides oversized unpunctuated checklists w
     assert.ok(seg.length <= 240, `Segment exceeded max 240 chars: ${seg.length}`);
   }
   assert.match(segments.join(' '), /medication dose step 1 .* medication dose step 24/);
+});
+
+test('createSpeechNormalizationCache prefetches upcoming chunks, bounds memory, and invalidates on option updates', () => {
+  let expand = true;
+  const cache = createSpeechNormalizationCache(
+    () => ({
+      expandClinicalNotation: expand,
+      customRules: [],
+      bookAbbreviations: [],
+    }),
+    2
+  );
+
+  const chunks = buildPageSpeechChunks(1, [
+    { text: 'Give', isBodyContent: true },
+    { text: '5', isBodyContent: true },
+    { text: 'mg', isBodyContent: true },
+    { text: 'IV.', isBodyContent: true },
+    { text: 'Check', isBodyContent: true },
+    { text: 'BP.', isBodyContent: true },
+    { text: 'Repeat', isBodyContent: true },
+    { text: 'q4h.', isBodyContent: true },
+  ]);
+
+  assert.ok(chunks.length >= 3);
+  cache.prefetch(chunks[1]);
+  assert.equal(cache.size(), 1);
+  const firstHit = cache.getOrNormalize(chunks[1]);
+  assert.ok(firstHit.length > 0);
+
+  cache.getOrNormalize(chunks[0]);
+  cache.getOrNormalize(chunks[2]);
+  assert.equal(cache.size(), 2);
+
+  expand = false;
+  cache.invalidate();
+  assert.equal(cache.size(), 0);
+});
+
+test('subscribeGlobalSpeechState broadcasts playing, paused, skip, and stop transitions cleanly', async () => {
+  class MockUtterance {
+    text: string;
+    rate = 1;
+    pitch = 1;
+    lang = '';
+    voice: WebVoiceLike | null = null;
+    onstart: (() => void) | null = null;
+    onboundary: ((ev: { name?: string; charIndex: number }) => void) | null = null;
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  const prevUtt = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+  const prevNav = (globalThis as Record<string, unknown>).navigator;
+
+  const mockWindow = {
+    setInterval: globalThis.setInterval.bind(globalThis),
+    clearInterval: globalThis.clearInterval.bind(globalThis),
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    location: { origin: 'https://localhost' },
+    speechSynthesis: {
+      speaking: false,
+      pending: false,
+      getVoices: () => [],
+      speak: (utt: MockUtterance) => {
+        queueMicrotask(() => utt.onstart?.());
+      },
+      cancel: () => {},
+    },
+  };
+
+  Object.defineProperty(globalThis, 'window', { value: mockWindow, configurable: true });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+    value: MockUtterance,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: false, language: 'en-US' },
+    configurable: true,
+  });
+
+  const observed: GlobalSpeechStateSnapshot[] = [];
+  const unsub = subscribeGlobalSpeechState((snap) => observed.push(snap));
+
+  try {
+    const chunks = buildPageSpeechChunks(12, [
+      { text: 'First', isBodyContent: true },
+      { text: 'sentence.', isBodyContent: true },
+      { text: 'Second', isBodyContent: true },
+      { text: 'sentence.', isBodyContent: true },
+    ]);
+
+    const session = startHybridSpeechSession({
+      chunks,
+      prefs: DEFAULT_SPEECH_PREFERENCES,
+      mediaContext: { title: 'Miller Anesthesia', subtitle: 'Airway' },
+    });
+
+    await new Promise((r) => setTimeout(r, 20));
+    let latest = getGlobalSpeechStateSnapshot();
+    assert.equal(latest.active, true);
+    assert.equal(latest.status, 'playing');
+    assert.equal(latest.title, 'Miller Anesthesia');
+    assert.equal(latest.pageNumber, 12);
+    assert.equal(latest.canSkipNext, true);
+
+    latest.togglePause();
+    latest = getGlobalSpeechStateSnapshot();
+    assert.equal(latest.active, true);
+    assert.equal(latest.status, 'paused');
+
+    latest.togglePause();
+    await new Promise((r) => setTimeout(r, 20));
+    latest = getGlobalSpeechStateSnapshot();
+    assert.equal(latest.status, 'playing');
+
+    session.stop();
+    latest = getGlobalSpeechStateSnapshot();
+    assert.equal(latest.active, false);
+    assert.equal(latest.status, 'idle');
+    assert.ok(observed.some((s) => s.status === 'paused'));
+  } finally {
+    unsub();
+    stopAllActiveVadeSpeech();
+    if (prevWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
+    }
+    if (prevUtt === undefined) {
+      delete (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+    } else {
+      Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+        value: prevUtt,
+        configurable: true,
+      });
+    }
+    if (prevNav !== undefined) {
+      Object.defineProperty(globalThis, 'navigator', { value: prevNav, configurable: true });
+    }
+  }
 });

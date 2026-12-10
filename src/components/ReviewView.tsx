@@ -40,6 +40,10 @@ import {
   type SpeechSessionHandle,
   type SpeechUnavailableInfo,
 } from '../lib/hybridSpeechEngine';
+import {
+  preloadCardImageIds,
+  selectUpcomingCardImageBlobIds,
+} from '../lib/cardImagePreloadCache';
 
 interface ReviewViewProps {
   cards: StudyCard[];
@@ -224,6 +228,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   }, [subMode, showAddForm, shortcutsDisabled, stopCardSpeech]);
 
   useEffect(() => {
+    if (subMode !== 'queue') return;
+    const ids = selectUpcomingCardImageBlobIds(dueCards, activeCard?.id, 2);
+    if (ids.length > 0) {
+      void preloadCardImageIds(ids);
+    }
+  }, [subMode, dueCards, activeCard?.id]);
+
+  useEffect(() => {
     setArchiveVisibleLimit(ARCHIVE_PAGE_STEP);
   }, [subMode, deferredSearchQuery]);
 
@@ -251,6 +263,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         mediaContext: {
           title: activeCard.topicTitle || 'Spaced Recall',
           subtitle: activeCard.bookTitle || 'Clinical Flashcard',
+        },
+        onStatusChange: (snap) => {
+          if (speechRunNonceRef.current !== runNonce) return;
+          if (snap.status === 'idle') {
+            speechSessionRef.current = null;
+            setSpeakingSection(null);
+          }
         },
         onSpeechUnavailable: (info) => {
           if (speechRunNonceRef.current !== runNonce) return;
@@ -307,6 +326,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       mediaContext: {
         title: activeCard.topicTitle || 'Spaced Recall',
         subtitle: activeCard.bookTitle || 'Clinical Flashcard',
+      },
+      onStatusChange: (snap) => {
+        if (speechRunNonceRef.current !== runNonce) return;
+        if (snap.status === 'idle') {
+          speechSessionRef.current = null;
+          setSpeakingSection(null);
+        }
       },
       onSpeechUnavailable: (info) => {
         if (speechRunNonceRef.current !== runNonce) return;

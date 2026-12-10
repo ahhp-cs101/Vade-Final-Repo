@@ -7,7 +7,9 @@ import {
   Pause,
   Play,
   Search,
+  SkipForward,
   SlidersHorizontal,
+  Volume2,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -27,6 +29,11 @@ import {
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useVisualViewportSync } from './lib/keyboardViewport';
 import { loadSpeechPreferences } from './lib/speechPreferences';
+import {
+  getGlobalSpeechStateSnapshot,
+  subscribeGlobalSpeechState,
+  type GlobalSpeechStateSnapshot,
+} from './lib/hybridSpeechEngine';
 import { useStudyWorkspace } from './hooks/useStudyWorkspace';
 import { useIndexingController } from './hooks/useIndexingController';
 import { useRelinkAndRestore } from './hooks/useRelinkAndRestore';
@@ -108,6 +115,11 @@ export default function App() {
   const [smartClozeSeed, setSmartClozeSeed] = useState<SmartCardSeed | null>(null);
   const [abbreviationsModalBookId, setAbbreviationsModalBookId] = useState<string | null>(null);
   const [tocEditorBookId, setTocEditorBookId] = useState<string | null>(null);
+  const [globalSpeech, setGlobalSpeech] = useState<GlobalSpeechStateSnapshot>(() =>
+    getGlobalSpeechStateSnapshot()
+  );
+
+  useEffect(() => subscribeGlobalSpeechState(setGlobalSpeech), []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => dismissToastItem(prev, id));
@@ -982,6 +994,9 @@ export default function App() {
               annotations={workspace.allAnnotations}
               cards={workspace.cards}
               indexedCountsByBook={workspace.indexedCountsByBook}
+              indexingActive={Boolean(indexing.indexingBookId)}
+              indexingProgressLabel={indexing.indexingProgressLabel}
+              onRequestIndexRemaining={indexing.handleIndexRemainingBooksOffline}
               getBookPdfSource={workspace.getBookPdfSource}
               onClose={handleCloseGlobalSearch}
               onOpenLocation={handleOpenLocationFromSearch}
@@ -1159,6 +1174,83 @@ export default function App() {
         </Suspense>
       )}
 
+      {/* Compact Global Read-Aloud Mini Player (shown only outside reader while audio active) */}
+      {!workspace.activeReaderBook &&
+        !workspace.needsFirstRunSetup &&
+        globalSpeech.active && (
+          <div
+            data-testid="global-speech-mini-player"
+            role="region"
+            aria-label="Read aloud playback controls"
+            className={`fixed right-3 left-3 md:left-auto md:max-w-sm z-40 px-3 py-1.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg flex items-center justify-between gap-2 vade-popover-in ${
+              !indexing.autoIndexDismissed &&
+              (indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)
+                ? 'bottom-[calc(132px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-[76px]'
+                : 'bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4'
+            }`}
+          >
+            <div className="min-w-0 flex items-center gap-2.5">
+              <span
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  globalSpeech.status === 'playing'
+                    ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white eink-dark:text-black'
+                    : 'bg-slate-100 dark:bg-[#1D252F] eink:bg-neutral-200 eink-dark:bg-neutral-800 text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
+                }`}
+              >
+                <Volume2 className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                  {globalSpeech.title || 'Read Aloud'}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                  {globalSpeech.status === 'paused' ? 'Paused' : 'Speaking'}
+                  {globalSpeech.subtitle ? ` · ${globalSpeech.subtitle}` : ''}
+                  {globalSpeech.pageNumber ? (
+                    <span className="font-mono-num"> · p. {globalSpeech.pageNumber}</span>
+                  ) : null}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-testid="global-speech-toggle-btn"
+                aria-label={globalSpeech.status === 'paused' ? 'Resume speech' : 'Pause speech'}
+                onClick={globalSpeech.togglePause}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+              >
+                {globalSpeech.status === 'paused' ? (
+                  <Play className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Pause className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+              {globalSpeech.canSkipNext && (
+                <button
+                  type="button"
+                  data-testid="global-speech-next-btn"
+                  aria-label="Skip to next sentence"
+                  onClick={globalSpeech.skipNext}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                >
+                  <SkipForward className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="global-speech-stop-btn"
+                aria-label="Stop read aloud"
+                onClick={globalSpeech.stop}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 eink:text-black eink-dark:text-white"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* Quiet Dismissible Background Auto-Indexing Indicator */}
       {!workspace.activeReaderBook &&
         !workspace.needsFirstRunSetup &&
@@ -1222,8 +1314,9 @@ export default function App() {
           hasAutoIndexBar={
             !workspace.activeReaderBook &&
             !workspace.needsFirstRunSetup &&
-            !indexing.autoIndexDismissed &&
-            Boolean(indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)
+            (globalSpeech.active ||
+              (!indexing.autoIndexDismissed &&
+                Boolean(indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)))
           }
         />
       )}

@@ -35,6 +35,11 @@ import {
   buildCrossTextbookLookup,
   extractClinicalLookupKeywords,
 } from '../lib/crossTextbookLookup';
+import {
+  attachWindowScrollPreservation,
+  getExploreViewSession,
+  updateExploreViewSession,
+} from '../lib/viewSessionState';
 
 interface ExploreViewProps {
   books: TextbookMeta[];
@@ -71,8 +76,8 @@ interface RelatedBooksPanelProps {
   book: TextbookMeta;
   topic: TopicSection;
   allBooks: TextbookMeta[];
-  allAnnotations: PdfAnnotation[];
-  allCards: StudyCard[];
+  annotationsByBook: Map<string, PdfAnnotation[]>;
+  cardsByBook: Map<string, StudyCard[]>;
   indexedPagesByBook?: Record<string, IndexedPageTextEntry[]>;
   onOpenBook: (bookId: string, pageNumber?: number, topicId?: string) => void;
 }
@@ -81,12 +86,20 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
   book,
   topic,
   allBooks,
-  allAnnotations,
-  allCards,
+  annotationsByBook,
+  cardsByBook,
   indexedPagesByBook,
   onOpenBook,
 }) => {
   const lookup = useMemo(() => {
+    const otherAnnotations: PdfAnnotation[] = [];
+    for (const [bId, list] of annotationsByBook.entries()) {
+      if (bId !== book.id) otherAnnotations.push(...list);
+    }
+    const otherCards: StudyCard[] = [];
+    for (const [bId, list] of cardsByBook.entries()) {
+      if (bId !== book.id && bId !== 'manual') otherCards.push(...list);
+    }
     const keywords = extractClinicalLookupKeywords(
       {
         topicTitle: topic.title,
@@ -102,12 +115,12 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
       keywords,
       scope: 'other_books',
       books: allBooks,
-      annotations: allAnnotations,
-      cards: allCards,
+      annotations: otherAnnotations,
+      cards: otherCards,
       indexedPagesByBook,
       limit: 12,
     });
-  }, [book.id, topic, allBooks, allAnnotations, allCards, indexedPagesByBook]);
+  }, [book.id, topic, allBooks, annotationsByBook, cardsByBook, indexedPagesByBook]);
 
   if (lookup.bookGroups.length === 0) {
     return (
@@ -172,18 +185,75 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   onToggleTopicComplete,
   onMarkTopicUnread,
 }) => {
-  const [scopeMode, setScopeMode] = useState<ExploreScopeMode>('all');
-  const [singleBookId, setSingleBookId] = useState<string | null>(null);
-  const [multiBookIds, setMultiBookIds] = useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = useState<ExploreTopicStatusFilter>('all');
-  const [query, setQuery] = useState('');
+  const [scopeMode, setScopeMode] = useState<ExploreScopeMode>(
+    () => getExploreViewSession().scopeMode
+  );
+  const [singleBookId, setSingleBookId] = useState<string | null>(
+    () => getExploreViewSession().singleBookId
+  );
+  const [multiBookIds, setMultiBookIds] = useState<string[]>(
+    () => getExploreViewSession().multiBookIds
+  );
+  const [statusFilter, setStatusFilter] = useState<ExploreTopicStatusFilter>(
+    () => getExploreViewSession().statusFilter
+  );
+  const [query, setQuery] = useState(() => getExploreViewSession().query);
   const deferredQuery = useDeferredValue(query);
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [randomSeed, setRandomSeed] = useState(1);
   const [excludeRandomKeys, setExcludeRandomKeys] = useState<Set<string>>(() => new Set());
-  const [showAllMatching, setShowAllMatching] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_STEP);
+  const [showAllMatching, setShowAllMatching] = useState(
+    () => getExploreViewSession().showAllMatching
+  );
+  const [visibleLimit, setVisibleLimit] = useState(() => getExploreViewSession().visibleLimit);
   const [expandedRelatedTopicKey, setExpandedRelatedTopicKey] = useState<string | null>(null);
+
+  const annotationsByBook = useMemo(() => {
+    const map = new Map<string, PdfAnnotation[]>();
+    for (const ann of allAnnotations) {
+      let bucket = map.get(ann.bookId);
+      if (!bucket) {
+        bucket = [];
+        map.set(ann.bookId, bucket);
+      }
+      bucket.push(ann);
+    }
+    return map;
+  }, [allAnnotations]);
+
+  const cardsByBook = useMemo(() => {
+    const map = new Map<string, StudyCard[]>();
+    for (const card of allCards) {
+      let bucket = map.get(card.bookId);
+      if (!bucket) {
+        bucket = [];
+        map.set(card.bookId, bucket);
+      }
+      bucket.push(card);
+    }
+    return map;
+  }, [allCards]);
+
+  useEffect(() => {
+    updateExploreViewSession({
+      scopeMode,
+      singleBookId,
+      multiBookIds,
+      statusFilter,
+      query,
+      showAllMatching,
+      visibleLimit,
+    });
+  }, [scopeMode, singleBookId, multiBookIds, statusFilter, query, showAllMatching, visibleLimit]);
+
+  useEffect(
+    () =>
+      attachWindowScrollPreservation(
+        () => getExploreViewSession().scrollY,
+        (scrollY) => updateExploreViewSession({ scrollY })
+      ),
+    []
+  );
 
   // Keep singleBookId and multiBookIds valid when library changes
   useEffect(() => {
@@ -864,8 +934,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         book={book}
                         topic={topic}
                         allBooks={books}
-                        allAnnotations={allAnnotations}
-                        allCards={allCards}
+                        annotationsByBook={annotationsByBook}
+                        cardsByBook={cardsByBook}
                         indexedPagesByBook={indexedPagesByBook}
                         onOpenBook={onOpenBook}
                       />

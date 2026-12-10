@@ -34,6 +34,9 @@ interface GlobalSearchModalProps {
   annotations: PdfAnnotation[];
   cards: StudyCard[];
   indexedCountsByBook?: Record<string, number>;
+  indexingActive?: boolean;
+  indexingProgressLabel?: string | null;
+  onRequestIndexRemaining?: () => void;
   getBookPdfSource?: (
     book: TextbookMeta
   ) => Promise<Blob | { safUri: string; fileSizeBytes: number } | null>;
@@ -55,6 +58,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   annotations,
   cards,
   indexedCountsByBook,
+  indexingActive = false,
+  indexingProgressLabel,
+  onRequestIndexRemaining,
   getBookPdfSource,
   onClose,
   onOpenLocation,
@@ -106,6 +112,13 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     }
     return counts;
   }, [books, indexedCountsByBook]);
+
+  const unindexedBooksCount = useMemo(
+    () =>
+      books.filter((b) => (effectiveIndexedCounts[b.id] ?? 0) < Math.max(1, b.totalPages))
+        .length,
+    [books, effectiveIndexedCounts]
+  );
 
   const effectiveIndexedCountsRef = useRef(effectiveIndexedCounts);
   effectiveIndexedCountsRef.current = effectiveIndexedCounts;
@@ -465,6 +478,42 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           data-vade-scroll-container="true"
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-[#1E252D] eink:divide-black eink-dark:divide-white/35"
         >
+          {(filter === 'all' || filter === 'textbooks') &&
+            (unindexedBooksCount > 0 || indexingActive) && (
+              <div
+                data-testid="global-search-unindexed-bar"
+                className="px-4 py-2 bg-slate-50/90 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black flex flex-wrap items-center justify-between gap-2 text-xs"
+              >
+                <span className="text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white min-w-0">
+                  {indexingActive ? (
+                    <span className="inline-flex items-center gap-2 font-mono-num">
+                      <span className="h-3 w-3 rounded-full border-2 border-[#1E4D45] dark:border-[#66BFAF] eink:border-black eink-dark:border-white border-t-transparent animate-spin shrink-0" />
+                      <span className="truncate">
+                        {indexingProgressLabel || 'Indexing remaining textbooks…'}
+                      </span>
+                    </span>
+                  ) : (
+                    <>
+                      <span className="font-mono-num font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                        {unindexedBooksCount}
+                      </span>{' '}
+                      {unindexedBooksCount === 1 ? 'book' : 'books'} not yet indexed for instant search
+                    </>
+                  )}
+                </span>
+                {!indexingActive && onRequestIndexRemaining && (
+                  <button
+                    type="button"
+                    data-testid="global-search-index-remaining-btn"
+                    onClick={onRequestIndexRemaining}
+                    className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-[#1E4D45]/[0.06] dark:hover:bg-[#4DA897]/15 transition-colors shrink-0"
+                  >
+                    Index remaining
+                  </button>
+                )}
+              </div>
+            )}
+
           {query.trim().length < 2 ? (
             <div className="px-5 py-8 text-center space-y-2">
               <p className="text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
@@ -483,7 +532,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               </p>
               {!scanningPages && (
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  Try another clinical term, switch filters, or index textbooks in Search Index &amp; Storage.
+                  Try another clinical term, switch filters, or index textbooks for instant full-text lookup.
                 </p>
               )}
             </div>

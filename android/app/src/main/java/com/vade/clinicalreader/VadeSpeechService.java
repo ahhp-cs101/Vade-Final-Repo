@@ -57,15 +57,33 @@ public class VadeSpeechService extends Service {
     private String currentSubtitle = "Smart Medical Read Aloud";
     private boolean currentIsPlaying = false;
     private boolean foregroundStarted = false;
+    private volatile boolean pausedByTransientFocus = false;
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
-        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
-            || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+            pausedByTransientFocus = false;
             if (currentIsPlaying) {
                 currentIsPlaying = false;
                 releaseWakeLock();
                 refreshMediaStateAndNotification();
                 NativeTtsPlugin.emitMediaActionFromService("pause");
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+            || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+            if (currentIsPlaying) {
+                pausedByTransientFocus = true;
+                currentIsPlaying = false;
+                releaseWakeLock();
+                refreshMediaStateAndNotification();
+                NativeTtsPlugin.emitMediaActionFromService("pause");
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+            if (pausedByTransientFocus && !currentIsPlaying) {
+                pausedByTransientFocus = false;
+                currentIsPlaying = true;
+                acquireBoundedWakeLock();
+                refreshMediaStateAndNotification();
+                NativeTtsPlugin.emitMediaActionFromService("play");
             }
         }
     };
@@ -134,6 +152,7 @@ public class VadeSpeechService extends Service {
         mediaSession.setCallback(new MediaSession.Callback() {
             @Override
             public void onPlay() {
+                pausedByTransientFocus = false;
                 currentIsPlaying = true;
                 requestPlaybackAudioFocus();
                 acquireBoundedWakeLock();
@@ -143,6 +162,7 @@ public class VadeSpeechService extends Service {
 
             @Override
             public void onPause() {
+                pausedByTransientFocus = false;
                 currentIsPlaying = false;
                 abandonPlaybackAudioFocus();
                 releaseWakeLock();
@@ -162,6 +182,7 @@ public class VadeSpeechService extends Service {
 
             @Override
             public void onStop() {
+                pausedByTransientFocus = false;
                 NativeTtsPlugin.emitMediaActionFromService("stop");
                 stopSelfCleanly();
             }
@@ -199,12 +220,14 @@ public class VadeSpeechService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_CMD_STOP.equals(action)) {
+            pausedByTransientFocus = false;
             promoteToForegroundIfNeeded();
             NativeTtsPlugin.emitMediaActionFromService("stop");
             stopSelfCleanly();
             return START_NOT_STICKY;
         }
         if (ACTION_CMD_PLAY.equals(action)) {
+            pausedByTransientFocus = false;
             currentIsPlaying = true;
             requestPlaybackAudioFocus();
             acquireBoundedWakeLock();
@@ -214,6 +237,7 @@ public class VadeSpeechService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_CMD_PAUSE.equals(action)) {
+            pausedByTransientFocus = false;
             currentIsPlaying = false;
             abandonPlaybackAudioFocus();
             releaseWakeLock();
@@ -267,6 +291,7 @@ public class VadeSpeechService extends Service {
         if (subtitle != null && !subtitle.trim().isEmpty()) {
             currentSubtitle = subtitle.trim();
         }
+        pausedByTransientFocus = false;
         currentIsPlaying = isPlaying;
         if (isPlaying) {
             requestPlaybackAudioFocus();
@@ -497,6 +522,7 @@ public class VadeSpeechService extends Service {
         if (activeInstance == this) {
             activeInstance = null;
         }
+        pausedByTransientFocus = false;
         currentIsPlaying = false;
         abandonPlaybackAudioFocus();
         releaseWakeLock();

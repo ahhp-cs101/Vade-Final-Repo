@@ -46,6 +46,7 @@ export interface NativePdfPluginInterface {
   }): Promise<{ queued: boolean }>;
   closeDocument(options: { uri: string }): Promise<{ closed: boolean }>;
   clearCache(): Promise<{ clearedBytes: number }>;
+  clearBookCache?(options: { uri: string }): Promise<{ clearedBytes: number }>;
   getStats(): Promise<NativePdfStatsResult>;
 }
 
@@ -288,4 +289,13 @@ export function triggerNativePdfPrerender(params: {
     radius: params.radius ?? 1,
     pixelWidth,
   }).catch(() => {});
+}
+
+export async function clearNativePdfBookCache(nativeSafUri?: string): Promise<void> {
+  if (!nativeSafUri || !isNativeAndroid()) return;
+  try {
+    await NativePdfPlugin.clearBookCache?.({ uri: nativeSafUri });
+  } catch {
+    // Non-fatal on older APK builds lacking clearBookCache
+  }
 }

@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import type { StudyCard } from '../types/vade';
-import { getCardImageBlob } from '../lib/vadeStorage';
+import {
+  getCachedCardImageUrl,
+  loadOrGetCardImageUrl,
+} from '../lib/cardImagePreloadCache';
 
 interface CardDiagramViewProps {
   card: StudyCard;
@@ -14,7 +17,11 @@ export const CardDiagramView: React.FC<CardDiagramViewProps> = ({
   revealedAll = false,
   compact = false,
 }) => {
-  const [resolvedUrl, setResolvedUrl] = useState<string | undefined>(card.imageDataUrl);
+  const [resolvedUrl, setResolvedUrl] = useState<string | undefined>(() =>
+    card.imageBlobId
+      ? getCachedCardImageUrl(card.imageBlobId) ?? card.imageDataUrl
+      : card.imageDataUrl
+  );
   const [revealedMaskIds, setRevealedMaskIds] = useState<Set<string>>(() => new Set());
   const [rehiddenAfterReveal, setRehiddenAfterReveal] = useState(false);
 
@@ -31,21 +38,22 @@ export const CardDiagramView: React.FC<CardDiagramViewProps> = ({
     }
   }, [revealedAll]);
 
-  // Resolve optimized WebP Blob from dedicated IndexedDB `card_images` store
+  // Resolve optimized WebP Blob via bounded preloading LRU cache (owned/revoked by cache)
   useEffect(() => {
     let active = true;
-    let objectUrl: string | null = null;
 
     if (card.imageBlobId) {
-      getCardImageBlob(card.imageBlobId)
-        .then((blob) => {
+      const immediateHit = getCachedCardImageUrl(card.imageBlobId);
+      if (immediateHit) {
+        setResolvedUrl(immediateHit);
+        return () => {
+          active = false;
+        };
+      }
+      loadOrGetCardImageUrl(card.imageBlobId)
+        .then((url) => {
           if (!active) return;
-          if (blob) {
-            objectUrl = URL.createObjectURL(blob);
-            setResolvedUrl(objectUrl);
-          } else {
-            setResolvedUrl(card.imageDataUrl);
-          }
+          setResolvedUrl(url ?? card.imageDataUrl);
         })
         .catch(() => {
           if (active) setResolvedUrl(card.imageDataUrl);
@@ -56,9 +64,6 @@ export const CardDiagramView: React.FC<CardDiagramViewProps> = ({
 
     return () => {
       active = false;
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
     };
   }, [card.imageBlobId, card.imageDataUrl]);
 

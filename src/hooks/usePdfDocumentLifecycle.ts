@@ -55,6 +55,7 @@ import { computeSpreadPages, partitionSpreadMatches } from '../lib/readerSpread'
 import { logPageFlipTiming, nowPerfMs } from '../lib/pageFlipPerf';
 import { sharedPdfDocumentPool } from '../lib/pdfDocumentPool';
 import {
+  getPdfEnginePreference,
   renderNativePdfPageToCanvas,
   triggerNativePdfPrerender,
 } from '../lib/pdfEngineAdapter';
@@ -211,6 +212,7 @@ export function usePdfDocumentLifecycle({
   const lastRenderedPageRef = useRef<number | null>(null);
   const activeRenderTaskRef = useRef<{ cancel: () => void; promise: Promise<void> } | null>(null);
   const bgRenderTaskRef = useRef<{ cancel: () => void; promise: Promise<void> } | null>(null);
+  const knownPageDimsRef = useRef<Map<number, { width: number; height: number }>>(new Map());
 
   // In-Document Page Search & Match Highlighting
   const [showDocSearch, setShowDocSearch] = useState<boolean>(false);
@@ -387,15 +389,95 @@ export function usePdfDocumentLifecycle({
       pdfGetPageMs: number;
       canvasRenderMs: number;
     } | null> => {
-      const tGet0 = nowPerfMs();
-      const page = await pdfDoc.getPage(targetPageNum);
-      const pdfGetPageMs = nowPerfMs() - tGet0;
       const offscreen = document.createElement('canvas');
       let ownershipTransferred = false;
+      let page: Awaited<ReturnType<PDFDocumentProxy['getPage']>> | null = null;
+      let pdfGetPageMs = 0;
+
       try {
         if (isStale()) return null;
 
+        const canTryNativeDirect =
+          Boolean(book.nativeSafUri) &&
+          nativeAndroid &&
+          getPdfEnginePreference() !== 'web';
+
+        if (canTryNativeDirect) {
+          const cachedDims = knownPageDimsRef.current.get(targetPageNum);
+          const fallbackAspect = sharedPdfDocumentPool.getBookAspectRatio(book.id) ?? 1.294;
+          const estPdfW = cachedDims?.width ?? 612;
+          const estPdfH = cachedDims?.height ?? Math.round(estPdfW * fallbackAspect);
+          const estFitScale = Math.max(0.5, targetWidth / Math.max(1, estPdfW));
+          const estCssWidth = estPdfW * estFitScale * zoom;
+
+          const tRender0 = nowPerfMs();
+          const nativeRendered = await renderNativePdfPageToCanvas({
+            nativeSafUri: book.nativeSafUri,
+            pageNumber: targetPageNum,
+            targetWidthCss: estCssWidth,
+            estAspectRatio: estPdfH / Math.max(1, estPdfW),
+            isPreview: options.preview,
+            targetCanvas: offscreen,
+            signal,
+          });
+          if (isStale()) return null;
+
+          if (nativeRendered) {
+            const canvasRenderMs = nowPerfMs() - tRender0;
+            const pdfWidth = nativeRendered.pdfWidthPts;
+            const pdfHeight = nativeRendered.pdfHeightPts;
+            knownPageDimsRef.current.set(targetPageNum, {
+              width: pdfWidth,
+              height: pdfHeight,
+            });
+            if (pdfWidth > 0 && pdfHeight > 0) {
+              sharedPdfDocumentPool.setBookAspectRatio(book.id, pdfHeight / pdfWidth);
+            }
+            const fitScale = Math.max(0.5, targetWidth / Math.max(1, pdfWidth));
+            const effectiveScale = fitScale * zoom;
+            const viewportWidth = pdfWidth * effectiveScale;
+            const viewportHeight = pdfHeight * effectiveScale;
+            const dpr = Math.max(0.5, nativeRendered.pixelWidth / Math.max(1, viewportWidth));
+
+            ownershipTransferred = true;
+            return {
+              entry: {
+                pageNumber: targetPageNum,
+                canvas: offscreen,
+                viewportWidth,
+                viewportHeight,
+                pdfWidth,
+                pdfHeight,
+                scale: effectiveScale,
+                dpr,
+                isPreview: options.preview,
+                hydrated: false,
+                positionedItems: [],
+                embeddedAnnots: [],
+                links: [],
+              },
+              pdfGetPageMs: 0,
+              canvasRenderMs,
+            };
+          }
+        }
+
+        const tGet0 = nowPerfMs();
+        page = await pdfDoc.getPage(targetPageNum);
+        pdfGetPageMs = nowPerfMs() - tGet0;
+        if (isStale()) return null;
+
         const baseViewport = page.getViewport({ scale: 1 });
+        knownPageDimsRef.current.set(targetPageNum, {
+          width: baseViewport.width,
+          height: baseViewport.height,
+        });
+        if (baseViewport.width > 0 && baseViewport.height > 0) {
+          sharedPdfDocumentPool.setBookAspectRatio(
+            book.id,
+            baseViewport.height / baseViewport.width
+          );
+        }
         const fitScale = Math.max(0.5, targetWidth / baseViewport.width);
         const effectiveScale = fitScale * zoom;
         const viewport = page.getViewport({ scale: effectiveScale });
@@ -411,45 +493,29 @@ export function usePdfDocumentLifecycle({
         offscreen.height = Math.max(1, Math.floor(viewport.height * dpr));
 
         const tRender0 = nowPerfMs();
-        const nativeRendered = await renderNativePdfPageToCanvas({
-          nativeSafUri: book.nativeSafUri,
-          pageNumber: targetPageNum,
-          targetWidthCss: viewport.width,
-          estAspectRatio: baseViewport.height / Math.max(1, baseViewport.width),
-          isPreview: options.preview,
-          targetCanvas: offscreen,
-          signal,
+        const offCtx = offscreen.getContext('2d');
+        if (!offCtx) return null;
+
+        offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        offCtx.clearRect(0, 0, viewport.width, viewport.height);
+
+        const task = page.render({
+          canvasContext: offCtx,
+          viewport,
+          canvas: offscreen,
         });
-
-        let canvasRenderMs = 0;
-        if (nativeRendered) {
-          canvasRenderMs = nowPerfMs() - tRender0;
+        if (options.isBackground) {
+          bgRenderTaskRef.current = task;
         } else {
-          if (isStale()) return null;
-          const offCtx = offscreen.getContext('2d');
-          if (!offCtx) return null;
+          activeRenderTaskRef.current = task;
+        }
+        await task.promise;
+        const canvasRenderMs = nowPerfMs() - tRender0;
 
-          offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          offCtx.clearRect(0, 0, viewport.width, viewport.height);
-
-          const task = page.render({
-            canvasContext: offCtx,
-            viewport,
-            canvas: offscreen,
-          });
-          if (options.isBackground) {
-            bgRenderTaskRef.current = task;
-          } else {
-            activeRenderTaskRef.current = task;
-          }
-          await task.promise;
-          canvasRenderMs = nowPerfMs() - tRender0;
-
-          if (options.isBackground && bgRenderTaskRef.current === task) {
-            bgRenderTaskRef.current = null;
-          } else if (!options.isBackground && activeRenderTaskRef.current === task) {
-            activeRenderTaskRef.current = null;
-          }
+        if (options.isBackground && bgRenderTaskRef.current === task) {
+          bgRenderTaskRef.current = null;
+        } else if (!options.isBackground && activeRenderTaskRef.current === task) {
+          activeRenderTaskRef.current = null;
         }
 
         if (isStale()) return null;
@@ -479,7 +545,7 @@ export function usePdfDocumentLifecycle({
           offscreen.width = 0;
           offscreen.height = 0;
         }
-        page.cleanup();
+        page?.cleanup();
       }
     };
 

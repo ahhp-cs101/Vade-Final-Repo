@@ -360,14 +360,135 @@ export function estimateUtteranceDurationMs(
   return Math.max(420, Math.round((baseMs / safeRate) * safeScale));
 }
 
+export interface GlobalSpeechStateSnapshot {
+  active: boolean;
+  status: SpeechPlaybackStatus;
+  title: string;
+  subtitle: string;
+  pageNumber: number | null;
+  canSkipNext: boolean;
+  togglePause: () => void;
+  skipNext: () => void;
+  stop: () => void;
+}
+
+const noopTransport = () => {};
+
+const IDLE_GLOBAL_SPEECH_SNAPSHOT: GlobalSpeechStateSnapshot = {
+  active: false,
+  status: 'idle',
+  title: '',
+  subtitle: '',
+  pageNumber: null,
+  canSkipNext: false,
+  togglePause: noopTransport,
+  skipNext: noopTransport,
+  stop: noopTransport,
+};
+
+let globalSpeechSnapshot: GlobalSpeechStateSnapshot = IDLE_GLOBAL_SPEECH_SNAPSHOT;
+const globalSpeechListeners = new Set<(snap: GlobalSpeechStateSnapshot) => void>();
+
+function publishGlobalSpeechState(next: GlobalSpeechStateSnapshot): void {
+  globalSpeechSnapshot = next;
+  for (const listener of globalSpeechListeners) {
+    try {
+      listener(next);
+    } catch {
+      // Ignore listener errors
+    }
+  }
+}
+
+export function getGlobalSpeechStateSnapshot(): GlobalSpeechStateSnapshot {
+  return globalSpeechSnapshot;
+}
+
+export function subscribeGlobalSpeechState(
+  listener: (snap: GlobalSpeechStateSnapshot) => void
+): () => void {
+  globalSpeechListeners.add(listener);
+  listener(globalSpeechSnapshot);
+  return () => {
+    globalSpeechListeners.delete(listener);
+  };
+}
+
+export interface SpeechLookaheadCache {
+  getOrNormalize: (chunk: SpeechSentenceChunk) => string;
+  prefetch: (chunk: SpeechSentenceChunk | undefined) => void;
+  invalidate: () => void;
+  size: () => number;
+}
+
+export function createSpeechNormalizationCache(
+  getOptions: () => {
+    expandClinicalNotation: boolean;
+    customRules: SpeechPreferences['customPronunciations'];
+    bookAbbreviations: ReadonlyArray<BookAbbreviationEntry>;
+  },
+  maxEntries = 8
+): SpeechLookaheadCache {
+  const entries = new Map<string, string>();
+  const makeKey = (chunk: SpeechSentenceChunk) =>
+    `${chunk.chunkIndex}:${chunk.displayText}`;
+
+  const setBounded = (key: string, value: string) => {
+    if (entries.has(key)) {
+      entries.delete(key);
+    }
+    entries.set(key, value);
+    while (entries.size > maxEntries) {
+      const oldestKey = entries.keys().next().value;
+      if (oldestKey === undefined) break;
+      entries.delete(oldestKey);
+    }
+  };
+
+  const getOrNormalize = (chunk: SpeechSentenceChunk): string => {
+    const key = makeKey(chunk);
+    const cached = entries.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const opts = getOptions();
+    const normalized =
+      normalizeClinicalTextForSpeech(chunk.displayText, {
+        expandClinicalNotation: opts.expandClinicalNotation,
+        customRules: opts.customRules,
+        bookAbbreviations: opts.bookAbbreviations,
+      }) || chunk.spokenText;
+    setBounded(key, normalized);
+    return normalized;
+  };
+
+  const prefetch = (chunk: SpeechSentenceChunk | undefined) => {
+    if (!chunk) return;
+    const key = makeKey(chunk);
+    if (entries.has(key)) return;
+    getOrNormalize(chunk);
+  };
+
+  return {
+    getOrNormalize,
+    prefetch,
+    invalidate: () => entries.clear(),
+    size: () => entries.size,
+  };
+}
+
 let activeSessionStopFn: (() => void) | null = null;
+let activeSessionIdCounter = 0;
+let activeGlobalOwnerId = 0;
 
 export function stopAllActiveVadeSpeech(): void {
+  activeGlobalOwnerId = 0;
   if (activeSessionStopFn) {
     const fn = activeSessionStopFn;
     activeSessionStopFn = null;
     fn();
   }
+  publishGlobalSpeechState(IDLE_GLOBAL_SPEECH_SNAPSHOT);
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -463,6 +584,46 @@ export function startHybridSpeechSession(params: {
   let observedDeviceRateScale = 1.0;
   let notationDirty = false;
 
+  const sessionOwnerId = ++activeSessionIdCounter;
+  activeGlobalOwnerId = sessionOwnerId;
+
+  const normalizationCache = createSpeechNormalizationCache(() => ({
+    expandClinicalNotation: currentPrefs.expandClinicalNotation,
+    customRules: currentPrefs.customPronunciations,
+    bookAbbreviations: currentBookAbbreviations,
+  }));
+
+  const emitGlobalPlaybackSnapshot = (status: SpeechPlaybackStatus) => {
+    if (destroyed || activeGlobalOwnerId !== sessionOwnerId) return;
+    if (status === 'idle') {
+      publishGlobalSpeechState(IDLE_GLOBAL_SPEECH_SNAPSHOT);
+      return;
+    }
+    const chunk = chunks[currentIdx];
+    const hasNext =
+      currentIdx + 1 < chunks.length || Boolean(callbacks.onRequestNextTrack);
+    publishGlobalSpeechState({
+      active: true,
+      status,
+      title: currentMedia.title || 'Vade Clinical Reader',
+      subtitle: currentMedia.subtitle || 'Read Aloud',
+      pageNumber: chunk?.pageNumber ?? null,
+      canSkipNext: hasNext,
+      togglePause: () => {
+        if (paused) resume();
+        else pause();
+      },
+      skipNext: () => {
+        if (currentIdx + 1 < chunks.length) {
+          jumpToChunk(currentIdx + 1);
+        } else {
+          callbacks.onRequestNextTrack?.();
+        }
+      },
+      stop: () => destroySession(),
+    });
+  };
+
   const emitStatus = (
     status: SpeechPlaybackStatus,
     source: SpeechEngineSource | null,
@@ -504,6 +665,7 @@ export function startHybridSpeechSession(params: {
   const destroySession = () => {
     if (destroyed) return;
     destroyed = true;
+    normalizationCache.invalidate();
     cleanupCurrentPlayback();
     if (nativeUnsub) {
       nativeUnsub();
@@ -514,6 +676,10 @@ export function startHybridSpeechSession(params: {
       void nativeStopMediaSession();
     }
     updateBrowserMediaSession(undefined, 'none');
+    if (activeGlobalOwnerId === sessionOwnerId) {
+      activeGlobalOwnerId = 0;
+      publishGlobalSpeechState(IDLE_GLOBAL_SPEECH_SNAPSHOT);
+    }
     callbacks.onStatusChange?.({
       status: 'idle',
       source: null,
@@ -581,12 +747,7 @@ export function startHybridSpeechSession(params: {
     chunk: SpeechSentenceChunk,
     sessionRunToken: { cancelled: boolean }
   ): Promise<'completed' | 'cancelled' | 'unavailable'> => {
-    const deviceSpoken = normalizeClinicalTextForSpeech(chunk.displayText, {
-      expandClinicalNotation: currentPrefs.expandClinicalNotation,
-      customRules: currentPrefs.customPronunciations,
-      bookAbbreviations: currentBookAbbreviations,
-    });
-    const textToSpeak = deviceSpoken || chunk.spokenText;
+    const textToSpeak = normalizationCache.getOrNormalize(chunk);
     const baseDurationAtCurrentRate = estimateUtteranceDurationMs(
       textToSpeak,
       currentPrefs.rate,
@@ -912,12 +1073,7 @@ export function startHybridSpeechSession(params: {
         notationDirty && slicedOrBase.displayText
           ? {
               ...slicedOrBase,
-              spokenText:
-                normalizeClinicalTextForSpeech(slicedOrBase.displayText, {
-                  expandClinicalNotation: currentPrefs.expandClinicalNotation,
-                  customRules: currentPrefs.customPronunciations,
-                  bookAbbreviations: currentBookAbbreviations,
-                }) || slicedOrBase.spokenText,
+              spokenText: normalizationCache.getOrNormalize(slicedOrBase),
             }
           : slicedOrBase;
 
@@ -929,6 +1085,17 @@ export function startHybridSpeechSession(params: {
       callbacks.onChunkStart?.(effectiveChunk, 'device');
       callbacks.onWordChange?.(effectiveChunk.pageNumber, effectiveChunk.startWordIndex);
       emitStatus('playing', 'device', effectiveChunk.startWordIndex);
+      emitGlobalPlaybackSnapshot('playing');
+
+      // Pre-normalize the next sentence chunk 1 step ahead off the critical utterance start path
+      const nextChunkForLookahead = chunks[prevIdx + 1];
+      if (nextChunkForLookahead) {
+        queueMicrotask(() => {
+          if (!destroyed && myGeneration === loopGeneration) {
+            normalizationCache.prefetch(nextChunkForLookahead);
+          }
+        });
+      }
 
       const outcome = await playDeviceVoiceChunk(effectiveChunk, runToken);
 
@@ -946,6 +1113,10 @@ export function startHybridSpeechSession(params: {
     }
 
     if (!destroyed && !paused && myGeneration === loopGeneration && currentIdx >= chunks.length) {
+      if (activeGlobalOwnerId === sessionOwnerId) {
+        activeGlobalOwnerId = 0;
+        publishGlobalSpeechState(IDLE_GLOBAL_SPEECH_SNAPSHOT);
+      }
       callbacks.onSequenceComplete?.();
     }
   };
@@ -978,6 +1149,7 @@ export function startHybridSpeechSession(params: {
     cleanupCurrentPlayback();
     syncMediaTransport(false);
     emitStatus('paused', 'device', lastWordIdx);
+    emitGlobalPlaybackSnapshot('paused');
   };
 
   const resume = () => {
@@ -1050,6 +1222,7 @@ export function startHybridSpeechSession(params: {
 
     if (notationChanged) {
       notationDirty = true;
+      normalizationCache.invalidate();
     }
 
     currentPrefs = nextPrefs;
@@ -1074,6 +1247,9 @@ export function startHybridSpeechSession(params: {
     currentMedia = meta;
     if (!paused && !destroyed) {
       syncMediaTransport(true);
+      emitGlobalPlaybackSnapshot('playing');
+    } else if (!destroyed) {
+      emitGlobalPlaybackSnapshot('paused');
     }
   };
 

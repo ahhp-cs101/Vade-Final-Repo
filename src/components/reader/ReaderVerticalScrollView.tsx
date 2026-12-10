@@ -390,11 +390,13 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       let cancelIdleHydrate: (() => void) | null = null;
       let cancelIdleWarmIndex: (() => void) | null = null;
 
+      const needsTextEagerly =
+        Boolean(bionicReading?.enabled) || pacerEnabled || tool !== 'read';
+
       const scheduleMetadataAndSpatialWarmup = (pdfWidthHint: number, pdfHeightHint: number) => {
         const hydrateId = `${bookId}|${pageNumber}`;
         if (hydratedKeyRef.current === hydrateId) {
-          // Still ensure spatial index is pre-warmed if needed
-          if (!spatialIndexCacheRef.current && pageTextItemsRef.current.length > 0) {
+          if (needsTextEagerly && !spatialIndexCacheRef.current && pageTextItemsRef.current.length > 0) {
             cancelIdleWarmIndex = scheduleIdleWork(() => {
               if (cancelled) return;
               const items = pageTextItemsRef.current;
@@ -417,7 +419,12 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
           return;
         }
 
-        const hydrateDelay = initialDistanceFromCenter === 0 ? 35 : 110;
+        // Skip text/spatial parsing for off-center tiles in plain Read mode to eliminate scroll CPU churn
+        if (!needsTextEagerly && initialDistanceFromCenter > 0) {
+          return;
+        }
+
+        const hydrateDelay = initialDistanceFromCenter === 0 ? (needsTextEagerly ? 35 : 220) : 110;
         cancelIdleHydrate = scheduleIdleWork(() => {
           void (async () => {
             if (cancelled) return;
@@ -440,8 +447,8 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
               hydratedKeyRef.current = hydrateId;
               setTextVersion((v) => v + 1);
 
-              // Pre-warm spatial word index during idle for the visible page so first click/drag is 0ms
-              if (Math.abs(pageNumber - windowCenterPageRef.current) <= 1 && items.length > 0) {
+              // Only pre-warm spatial word index when Bionic/Pacer/Annotation tools are active
+              if (needsTextEagerly && Math.abs(pageNumber - windowCenterPageRef.current) <= 1 && items.length > 0) {
                 cancelIdleWarmIndex = scheduleIdleWork(() => {
                   if (cancelled) return;
                   if (pageTextItemsRef.current === items) {
@@ -550,6 +557,9 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
             if (nativeRendered) {
               baseW = nativeRendered.pdfWidthPts;
               baseH = nativeRendered.pdfHeightPts;
+              if (baseW > 0 && baseH > 0) {
+                sharedPdfDocumentPool.setBookAspectRatio(bookId, baseH / baseW);
+              }
               const fitScale = Math.max(0.45, targetWidth / Math.max(1, baseW));
               effectiveScale = fitScale * zoom;
               vpWidth = baseW * effectiveScale;
@@ -562,6 +572,12 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
               if (cancelled) return;
 
               const baseViewport = page.getViewport({ scale: 1 });
+              if (baseViewport.width > 0 && baseViewport.height > 0) {
+                sharedPdfDocumentPool.setBookAspectRatio(
+                  bookId,
+                  baseViewport.height / baseViewport.width
+                );
+              }
               const fitScale = Math.max(0.45, targetWidth / baseViewport.width);
               effectiveScale = fitScale * zoom;
               const vp = page.getViewport({ scale: effectiveScale });
@@ -692,6 +708,9 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       isFastScrollingRef,
       bookTitle,
       topicTitle,
+      tool,
+      bionicReading?.enabled,
+      pacerEnabled,
     ]);
 
     useEffect(() => {
@@ -732,12 +751,37 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       [onSelectionDraggingChange, onSuppressContainerTap]
     );
 
+    const ensureTileTextExtracted = useCallback(() => {
+      const hydrateId = `${bookId}|${pageNumber}`;
+      if (hydratedKeyRef.current === hydrateId) return;
+      void (async () => {
+        let metaPage: Awaited<ReturnType<PDFDocumentProxy['getPage']>> | null = null;
+        try {
+          metaPage = await pdfDoc.getPage(pageNumber);
+          const metaBaseVp = metaPage.getViewport({ scale: 1 });
+          const textContent = await metaPage.getTextContent();
+          const items = extractCanonicalPositionedTextItems(metaBaseVp, textContent.items);
+          if (hydratedKeyRef.current !== hydrateId) {
+            pageTextItemsRef.current = items;
+            spatialIndexCacheRef.current = null;
+            hydratedKeyRef.current = hydrateId;
+            setTextVersion((v) => v + 1);
+          }
+        } catch {
+          // Non-fatal on-demand text extraction failure
+        } finally {
+          metaPage?.cleanup();
+        }
+      })();
+    }, [bookId, pageNumber, pdfDoc]);
+
     const handleTilePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
       if (tool !== 'read' || !viewportRef.current) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button, a, input, textarea, [data-selection-handle]')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
+      ensureTileTextExtracted();
       cancelPendingLongPress();
       const pointerId = e.pointerId;
       const startX = e.clientX;
@@ -1582,7 +1626,14 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
           focalY: done.focalY,
           tileLeftInViewport: done.tileLeftInViewport,
         };
+        const committedFromZoom = zoomRef.current;
         onPinchZoomCommitRef.current?.(clampedNext);
+        window.setTimeout(() => {
+          if (zoomRef.current === committedFromZoom) {
+            pendingZoomFocalRef.current = null;
+            clearClusterTransform();
+          }
+        }, 120);
       } else {
         clearClusterTransform();
       }

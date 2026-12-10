@@ -86,6 +86,7 @@ import {
   writeBackupFileToNativeSafFolder,
   type SafPickedPdf,
 } from '../lib/nativeSafBridge';
+import { clearNativePdfBookCache } from '../lib/pdfEngineAdapter';
 import type {
   RestoreBackupResult,
   RestoreIndexBackupResult,
@@ -640,6 +641,9 @@ export function useRelinkAndRestore({
     async (bookId: string, options: { deleteLinkedCards: boolean }) => {
       const targetBook = booksRef.current.find((b) => b.id === bookId);
       await deleteBookWithOptions(bookId, options);
+      if (targetBook?.nativeSafUri) {
+        void clearNativePdfBookCache(targetBook.nativeSafUri);
+      }
       if (targetBook?.nativeSafUri?.startsWith('file://')) {
         void deleteNativeImportedPdfFile(targetBook.nativeSafUri);
       }

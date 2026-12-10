@@ -50,7 +50,8 @@ public class NativePdfPlugin extends Plugin {
     private static final int MAX_RENDER_WIDTH_PX = 2800;
     private static final long MAX_DISK_CACHE_BYTES = 96L * 1024L * 1024L;
     private static final long PRUNE_TARGET_BYTES = 72L * 1024L * 1024L;
-    private static final int WEBP_QUALITY = 92;
+    private static final int WEBP_QUALITY_CRISP = 90;
+    private static final int WEBP_QUALITY_PREVIEW = 72;
 
     private static final class OpenNativeDoc {
         final String uriString;
@@ -126,6 +127,7 @@ public class NativePdfPlugin extends Plugin {
     private final ConcurrentHashMap<String, int[]> pagePointSizes = new ConcurrentHashMap<>();
     private final ExecutorService renderExecutor = Executors.newFixedThreadPool(2);
     private final ExecutorService prerenderExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService pruneExecutor = Executors.newSingleThreadExecutor();
     private final AtomicLong activePrerenderGen = new AtomicLong(0);
     private final AtomicInteger writesSincePrune = new AtomicInteger(0);
 
@@ -152,6 +154,11 @@ public class NativePdfPlugin extends Plugin {
         }
         try {
             renderExecutor.shutdownNow();
+        } catch (Throwable ignored) {
+            // ignore
+        }
+        try {
+            pruneExecutor.shutdownNow();
         } catch (Throwable ignored) {
             // ignore
         }
@@ -304,8 +311,11 @@ public class NativePdfPlugin extends Plugin {
             boundsOpts.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(outFile.getAbsolutePath(), boundsOpts);
             if (boundsOpts.outWidth > 0 && boundsOpts.outHeight > 0) {
-                //noinspection ResultOfMethodCallIgnored
-                outFile.setLastModified(System.currentTimeMillis());
+                long nowMs = System.currentTimeMillis();
+                if (nowMs - outFile.lastModified() > 300_000L) {
+                    //noinspection ResultOfMethodCallIgnored
+                    outFile.setLastModified(nowMs);
+                }
                 int[] pts = readOrFetchPagePoints(doc, pageNumber);
                 long elapsedMs = Math.max(0L, (System.nanoTime() - startNs) / 1_000_000L);
                 return new PageRenderResult(
@@ -355,8 +365,9 @@ public class NativePdfPlugin extends Plugin {
             }
 
             File tmpFile = new File(outFile.getParentFile(), outFile.getName() + ".tmp");
+            int quality = isPreview ? WEBP_QUALITY_PREVIEW : WEBP_QUALITY_CRISP;
             try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
-                if (!bitmap.compress(resolveWebpFormat(), WEBP_QUALITY, fos)) {
+                if (!bitmap.compress(resolveWebpFormat(), quality, fos)) {
                     throw new IOException("Failed to compress rendered PDF bitmap");
                 }
                 fos.flush();
@@ -374,9 +385,9 @@ public class NativePdfPlugin extends Plugin {
             }
         }
 
-        if (writesSincePrune.incrementAndGet() >= 10) {
+        if (writesSincePrune.incrementAndGet() >= 12) {
             writesSincePrune.set(0);
-            pruneDiskCacheIfNeeded();
+            pruneExecutor.execute(this::pruneDiskCacheIfNeeded);
         }
 
         long elapsedMs = Math.max(0L, (System.nanoTime() - startNs) / 1_000_000L);
@@ -557,7 +568,7 @@ public class NativePdfPlugin extends Plugin {
     @PluginMethod
     public void clearCache(PluginCall call) {
         activePrerenderGen.incrementAndGet();
-        renderExecutor.execute(() -> {
+        pruneExecutor.execute(() -> {
             long clearedBytes = 0L;
             File dir = ensureCacheDir();
             File[] files = dir.listFiles();
@@ -570,6 +581,49 @@ public class NativePdfPlugin extends Plugin {
                 }
             }
             pagePointSizes.clear();
+            JSObject res = new JSObject();
+            res.put("clearedBytes", clearedBytes);
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void clearBookCache(PluginCall call) {
+        String uri = call.getString("uri", "");
+        if (uri == null || uri.trim().isEmpty()) {
+            JSObject res = new JSObject();
+            res.put("clearedBytes", 0);
+            call.resolve(res);
+            return;
+        }
+        activePrerenderGen.incrementAndGet();
+        OpenNativeDoc removed;
+        synchronized (docPoolLock) {
+            removed = openDocsPool.remove(uri);
+        }
+        if (removed != null) {
+            removed.closeQuietly();
+        }
+        String prefix = hashUri(uri) + "_";
+        String keyPrefix = uri + "#";
+        Iterator<String> keyIt = pagePointSizes.keySet().iterator();
+        while (keyIt.hasNext()) {
+            if (keyIt.next().startsWith(keyPrefix)) {
+                keyIt.remove();
+            }
+        }
+        pruneExecutor.execute(() -> {
+            long clearedBytes = 0L;
+            File dir = ensureCacheDir();
+            File[] files = dir.listFiles((d, name) -> name.startsWith(prefix));
+            if (files != null) {
+                for (File f : files) {
+                    long len = f.length();
+                    if (f.delete()) {
+                        clearedBytes += len;
+                    }
+                }
+            }
             JSObject res = new JSObject();
             res.put("clearedBytes", clearedBytes);
             call.resolve(res);

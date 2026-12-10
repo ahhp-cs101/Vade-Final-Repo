@@ -30,6 +30,7 @@ import { applyBookDraftToMeta, type BookMetadataDraft } from '../lib/bookMetadat
 import {
   deleteAnnotation,
   deleteCard,
+  flushCoalescedBookSaves,
   getAllAnnotations,
   getAllBooks,
   getAllCards,
@@ -45,6 +46,7 @@ import {
   saveCard,
   saveCardsBatch,
   saveLog,
+  scheduleCoalescedBookSave,
 } from '../lib/vadeStorage';
 import type { StorageHealthSummary } from '../lib/storageHygiene';
 import type { NotebookEntry } from '../lib/clinicalNotebook';
@@ -186,6 +188,8 @@ export function useStudyWorkspace() {
   cardsRef.current = cards;
   const logsRef = useRef<ReadingSessionLog[]>(logs);
   logsRef.current = logs;
+  const storageInfoRef = useRef<StorageQuotaInfo>(storageInfo);
+  storageInfoRef.current = storageInfo;
   const autoBackupSettingsRef = useRef<AutoBackupSettings>(autoBackupSettings);
   autoBackupSettingsRef.current = autoBackupSettings;
   const readerStateRef = useRef<ReaderSessionState | null>(readerState);
@@ -320,15 +324,30 @@ export function useStudyWorkspace() {
       const accessibleSafUris = new Set<string>();
       if (isNativeAndroid()) {
         const safBooks = booksRef.current.filter((b) => Boolean(b.nativeSafUri));
-        await Promise.all(
-          safBooks.map(async (b) => {
-            if (!b.nativeSafUri) return;
-            const ok = await checkNativeSafUriAccessible(b.nativeSafUri);
-            if (ok) accessibleSafUris.add(b.nativeSafUri);
-          })
-        );
+        for (let i = 0; i < safBooks.length; i += 4) {
+          const chunk = safBooks.slice(i, i + 4);
+          await Promise.all(
+            chunk.map(async (b) => {
+              if (!b.nativeSafUri) return;
+              const ok = await checkNativeSafUriAccessible(b.nativeSafUri);
+              if (ok) accessibleSafUris.add(b.nativeSafUri);
+            })
+          );
+        }
       }
-      const diag = await getStorageHealthDiagnostics(accessibleSafUris, { deep });
+      const diag = await getStorageHealthDiagnostics(accessibleSafUris, {
+        deep,
+        ...(deep
+          ? {}
+          : {
+              preloaded: {
+                books: booksRef.current,
+                annotations: allAnnotationsRef.current,
+                cards: cardsRef.current,
+                storage: storageInfoRef.current,
+              },
+            }),
+      });
       const indexedCounts: Record<string, number> = {};
       for (const [bookId, stats] of Object.entries(diag.indexStatsByBook)) {
         if (stats.total > 0) indexedCounts[bookId] = stats.total;
@@ -373,10 +392,48 @@ export function useStudyWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (!loading) {
-      void refreshStorageDiagnostics({ deep: false });
+    if (loading) return;
+    let cancelled = false;
+    const run = () => {
+      if (!cancelled) {
+        void refreshStorageDiagnostics({ deep: false });
+      }
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(run, { timeout: 1200 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(idleId);
+      };
     }
+    const timerId = window.setTimeout(run, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
   }, [loading, books.length, refreshStorageDiagnostics]);
+
+  useEffect(() => {
+    const flushNow = () => {
+      void flushCoalescedBookSaves();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushNow();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', flushNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', flushNow);
+      flushNow();
+    };
+  }, []);
 
   // Load annotations when entering the PDF Reader
   useEffect(() => {
@@ -652,6 +709,7 @@ export function useStudyWorkspace() {
   );
 
   const handleCloseReaderTab = useCallback((bookIdToClose: string) => {
+    void flushCoalescedBookSaves(bookIdToClose);
     void sharedPdfDocumentPool.release(bookIdToClose);
     const currentTabs = openReaderTabsRef.current;
     const remaining = currentTabs.filter((t) => t.bookId !== bookIdToClose);
@@ -678,6 +736,7 @@ export function useStudyWorkspace() {
 
   const handleCloseReader = useCallback(() => {
     const activeBookId = readerStateRef.current?.bookId ?? null;
+    void flushCoalescedBookSaves(activeBookId ?? undefined);
     setCrossBookReturnStack([]);
     setReaderState(null);
     // Keep the most recent book warm for quick re-entry, release inactive background handles
@@ -766,8 +825,10 @@ export function useStudyWorkspace() {
       lastViewedPage: page,
       visitedPages: visited.next,
     };
-    setBooks((prev) => prev.map((b) => (b.id === curBookId ? updatedBook : b)));
-    void saveBookMeta(updatedBook);
+    const nextBooks = booksRef.current.map((b) => (b.id === curBookId ? updatedBook : b));
+    booksRef.current = nextBooks;
+    setBooks(nextBooks);
+    scheduleCoalescedBookSave(updatedBook, 600);
   }, []);
 
   const handleAddAnnotation = useCallback((ann: PdfAnnotation) => {

@@ -195,13 +195,92 @@ export async function getAllBooks(): Promise<TextbookMeta[]> {
 }
 
 export async function saveBookMeta(book: TextbookMeta): Promise<void> {
+  pendingBookMetaWrites.delete(book.id);
+  const timer = pendingBookMetaTimers.get(book.id);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    pendingBookMetaTimers.delete(book.id);
+  }
   await txPromise(STORE_BOOKS, 'readwrite', (store) => store.put(book));
+}
+
+const pendingBookMetaWrites = new Map<string, TextbookMeta>();
+const pendingBookMetaTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/**
+ * Coalesces rapid `TextbookMeta` writes (e.g. visited-page turns while skimming)
+ * into a single IndexedDB transaction per `book.id`.
+ */
+export function scheduleCoalescedBookSave(book: TextbookMeta, delayMs = 600): void {
+  pendingBookMetaWrites.set(book.id, book);
+  const existingTimer = pendingBookMetaTimers.get(book.id);
+  if (existingTimer !== undefined) {
+    clearTimeout(existingTimer);
+  }
+  const timer = setTimeout(() => {
+    pendingBookMetaTimers.delete(book.id);
+    const latest = pendingBookMetaWrites.get(book.id);
+    if (!latest) return;
+    pendingBookMetaWrites.delete(book.id);
+    void txPromise(STORE_BOOKS, 'readwrite', (store) => store.put(latest)).catch(() => {
+      // Non-fatal background flush failure
+    });
+  }, Math.max(0, delayMs));
+  pendingBookMetaTimers.set(book.id, timer);
+}
+
+export function cancelCoalescedBookSave(bookId: string): void {
+  pendingBookMetaWrites.delete(bookId);
+  const timer = pendingBookMetaTimers.get(bookId);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    pendingBookMetaTimers.delete(bookId);
+  }
+}
+
+export async function flushCoalescedBookSaves(bookId?: string): Promise<void> {
+  const entries: TextbookMeta[] = [];
+  if (bookId) {
+    const timer = pendingBookMetaTimers.get(bookId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      pendingBookMetaTimers.delete(bookId);
+    }
+    const pending = pendingBookMetaWrites.get(bookId);
+    if (pending) {
+      pendingBookMetaWrites.delete(bookId);
+      entries.push(pending);
+    }
+  } else {
+    for (const timer of pendingBookMetaTimers.values()) {
+      clearTimeout(timer);
+    }
+    pendingBookMetaTimers.clear();
+    for (const pending of pendingBookMetaWrites.values()) {
+      entries.push(pending);
+    }
+    pendingBookMetaWrites.clear();
+  }
+
+  if (entries.length === 0) return;
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_BOOKS, 'readwrite');
+    const store = tx.objectStore(STORE_BOOKS);
+    for (const book of entries) {
+      store.put(book);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Coalesced book save flush aborted'));
+  });
 }
 
 export async function deleteBookWithOptions(
   bookId: string,
   options: { deleteLinkedCards: boolean }
 ): Promise<{ deletedCardIds: string[]; deletedImageIds: string[] }> {
+  cancelCoalescedBookSave(bookId);
   const db = await openDb();
   const deletedCardIds: string[] = [];
   const deletedImageIds: string[] = [];
@@ -213,10 +292,11 @@ export async function deleteBookWithOptions(
           STORE_BLOBS,
           STORE_ANNOTATIONS,
           STORE_PAGE_TEXT,
+          STORE_CONCEPT_FACTS,
           STORE_CARDS,
           STORE_CARD_IMAGES,
         ]
-      : [STORE_BOOKS, STORE_BLOBS, STORE_ANNOTATIONS, STORE_PAGE_TEXT];
+      : [STORE_BOOKS, STORE_BLOBS, STORE_ANNOTATIONS, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS];
 
     const tx = db.transaction(stores, 'readwrite');
     tx.objectStore(STORE_BOOKS).delete(bookId);
@@ -241,6 +321,18 @@ export async function deleteBookWithOptions(
         cursor.continue();
       }
     };
+
+    if (db.objectStoreNames.contains(STORE_CONCEPT_FACTS)) {
+      const factIdx = tx.objectStore(STORE_CONCEPT_FACTS).index('by_book');
+      const factCursorReq = factIdx.openCursor(IDBKeyRange.only(bookId));
+      factCursorReq.onsuccess = () => {
+        const cursor = factCursorReq.result;
+        if (cursor) {
+          cursor.delete();
+          cursor.continue();
+        }
+      };
+    }
 
     if (options.deleteLinkedCards) {
       const cardStore = tx.objectStore(STORE_CARDS);
@@ -781,9 +873,18 @@ export async function purgeOrphanedCardImages(): Promise<{
  */
 export async function getStorageHealthDiagnostics(
   accessibleSafUris?: Set<string>,
-  options?: { deep?: boolean }
+  options?: {
+    deep?: boolean;
+    preloaded?: {
+      books?: TextbookMeta[];
+      annotations?: PdfAnnotation[];
+      cards?: StudyCard[];
+      storage?: { persisted: boolean; usageBytes?: number; quotaBytes?: number };
+    };
+  }
 ): Promise<StorageHealthSummary> {
   const deep = Boolean(options?.deep);
+  const preloaded = options?.preloaded;
 
   if (!deep) {
     const [
@@ -795,11 +896,11 @@ export async function getStorageHealthDiagnostics(
       imageKeys,
       indexedCounts,
     ] = await Promise.all([
-      requestPersistentStorage(),
-      getAllBooks(),
+      preloaded?.storage ? Promise.resolve(preloaded.storage) : requestPersistentStorage(),
+      preloaded?.books ? Promise.resolve(preloaded.books) : getAllBooks(),
       getExistingPdfBlobBookIds(),
-      getAllAnnotations(),
-      getAllCards(),
+      preloaded?.annotations ? Promise.resolve(preloaded.annotations) : getAllAnnotations(),
+      preloaded?.cards ? Promise.resolve(preloaded.cards) : getAllCards(),
       getAllCardImageKeys(),
       getAllIndexedPageCountsByBook(),
     ]);

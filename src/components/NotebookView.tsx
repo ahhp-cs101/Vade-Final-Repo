@@ -26,6 +26,11 @@ import {
 } from '../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../lib/clipboard';
 import { MarkdownRichText } from './MarkdownRichText';
+import {
+  attachWindowScrollPreservation,
+  getNotebookViewSession,
+  updateNotebookViewSession,
+} from '../lib/viewSessionState';
 
 import type { EnqueueToastOptions } from '../lib/toastQueue';
 
@@ -51,13 +56,23 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   onDeleteAnnotation,
   onNotify,
 }) => {
-  const [selectedBookId, setSelectedBookId] = useState<string>('all');
-  const [selectedColor, setSelectedColor] = useState<HighlightColor | 'all'>('all');
-  const [selectedKind, setSelectedKind] = useState<NotebookKindFilter>('all');
-  const [groupBy, setGroupBy] = useState<NotebookGroupBy>('book');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedBookId, setSelectedBookId] = useState<string>(
+    () => getNotebookViewSession().selectedBookId
+  );
+  const [selectedColor, setSelectedColor] = useState<HighlightColor | 'all'>(
+    () => getNotebookViewSession().selectedColor
+  );
+  const [selectedKind, setSelectedKind] = useState<NotebookKindFilter>(
+    () => getNotebookViewSession().selectedKind
+  );
+  const [groupBy, setGroupBy] = useState<NotebookGroupBy>(
+    () => getNotebookViewSession().groupBy
+  );
+  const [searchQuery, setSearchQuery] = useState(() => getNotebookViewSession().searchQuery);
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const [visibleEntryLimit, setVisibleEntryLimit] = useState(NOTEBOOK_PAGE_STEP);
+  const [visibleEntryLimit, setVisibleEntryLimit] = useState(
+    () => getNotebookViewSession().visibleEntryLimit
+  );
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [cardCreatedId, setCardCreatedId] = useState<string | null>(null);
@@ -71,9 +86,36 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
     };
   }, []);
 
+  const prevFilterSigRef = useRef(
+    `${selectedBookId}|${selectedColor}|${selectedKind}|${groupBy}|${deferredSearchQuery}`
+  );
   useEffect(() => {
-    setVisibleEntryLimit(NOTEBOOK_PAGE_STEP);
+    const nextSig = `${selectedBookId}|${selectedColor}|${selectedKind}|${groupBy}|${deferredSearchQuery}`;
+    if (prevFilterSigRef.current !== nextSig) {
+      prevFilterSigRef.current = nextSig;
+      setVisibleEntryLimit(NOTEBOOK_PAGE_STEP);
+    }
   }, [selectedBookId, selectedColor, selectedKind, groupBy, deferredSearchQuery]);
+
+  useEffect(() => {
+    updateNotebookViewSession({
+      selectedBookId,
+      selectedColor,
+      selectedKind,
+      groupBy,
+      searchQuery,
+      visibleEntryLimit,
+    });
+  }, [selectedBookId, selectedColor, selectedKind, groupBy, searchQuery, visibleEntryLimit]);
+
+  useEffect(
+    () =>
+      attachWindowScrollPreservation(
+        () => getNotebookViewSession().scrollY,
+        (scrollY) => updateNotebookViewSession({ scrollY })
+      ),
+    []
+  );
 
   const activeFilterCount =
     (selectedBookId !== 'all' ? 1 : 0) +
