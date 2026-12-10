@@ -385,3 +385,46 @@ export interface HeadingCandidate {
   pageNumber: number;
   fontSizeRatio: number;
 }
+
+export interface NoteTextbookCitation {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  pageNumber: number;
+  topicId?: string;
+  topicTitle?: string;
+  label?: string;
+}
+
+export interface StudyNotebook {
+  id: string;
+  name: string;
+  color: HighlightColor;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StudyNoteFolder {
+  id: string;
+  name: string;
+  notebookId?: string;
+  parentId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StudyNote {
+  id: string;
+  title: string;
+  content: string;
+  notebookId?: string;
+  folderId?: string;
+  tags: string[];
+  bookCitations: NoteTextbookCitation[];
+  isDailyNote?: boolean;
+  dailyDateIso?: string;
+  pinned?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+

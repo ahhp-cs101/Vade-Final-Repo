@@ -8,6 +8,7 @@ import {
   Library,
   List,
   MessageSquarePlus,
+  NotebookPen,
   Square,
   StickyNote,
   Table2,
@@ -35,6 +36,7 @@ interface ReaderSelectionActionBarProps {
   onHighlight: (noteText?: string) => void;
   onUnderline: (noteText?: string) => void;
   onCreateCard: () => void;
+  onSendToStudyNote?: () => void;
   onCompare: () => void;
   onListen?: () => void;
   onAddSpeechRule?: () => void;
@@ -62,6 +64,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
   onHighlight,
   onUnderline,
   onCreateCard,
+  onSendToStudyNote,
   onCompare,
   onListen,
   onAddSpeechRule,
@@ -402,6 +405,22 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
           <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>+ Card</span>
         </button>
+
+        {onSendToStudyNote && (
+          <button
+            type="button"
+            data-testid="page-select-send-to-note"
+            aria-label="Send selected passage and citation to Study Note"
+            onClick={onSendToStudyNote}
+            className="inline-flex items-center gap-1 min-h-[42px] sm:min-h-[38px] px-2.5 rounded-xl bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+          >
+            <NotebookPen
+              className="w-3.5 h-3.5 text-[#7CD0BF] eink:text-current eink-dark:text-current"
+              aria-hidden="true"
+            />
+            <span>Study Note</span>
+          </button>
+        )}
 
         <button
           type="button"

@@ -1,6 +1,13 @@
-import type { PdfAnnotation, StudyCard, TextbookMeta } from '../types/vade';
+import type {
+  PdfAnnotation,
+  StudyCard,
+  StudyNote,
+  StudyNotebook,
+  TextbookMeta,
+} from '../types/vade';
+import { mergeTagsWithInlineContent } from './studyNotesVault';
 
-export type SearchResultKind = 'topic' | 'page_text' | 'annotation' | 'card';
+export type SearchResultKind = 'topic' | 'page_text' | 'annotation' | 'card' | 'study_note';
 
 export interface GlobalSearchResult {
   id: string;
@@ -14,6 +21,7 @@ export interface GlobalSearchResult {
   score: number;
   cardId?: string;
   annotationId?: string;
+  noteId?: string;
 }
 
 export interface PageTextSearchHit {
@@ -79,8 +87,10 @@ export function searchWorkspace(params: {
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
   cards: StudyCard[];
+  studyNotes?: StudyNote[];
+  studyNotebooks?: StudyNotebook[];
   pageTextHits?: PageTextSearchHit[];
-  filter?: 'all' | 'textbooks' | 'annotations' | 'cards';
+  filter?: 'all' | 'textbooks' | 'annotations' | 'cards' | 'notes';
   limit?: number;
 }): GlobalSearchResult[] {
   const normalized = params.query.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -90,6 +100,7 @@ export function searchWorkspace(params: {
   const filter = params.filter ?? 'all';
   const limit = params.limit ?? 60;
   const bookById = new Map(params.books.map((b) => [b.id, b]));
+  const notebookById = new Map((params.studyNotebooks ?? []).map((nb) => [nb.id, nb]));
   const results: GlobalSearchResult[] = [];
 
   // 1. Textbook outlines, subjects, summaries & topic titles
@@ -194,6 +205,54 @@ export function searchWorkspace(params: {
           snippet: buildMatchSnippet(card.back, normalized),
           score: score + 8,
           cardId: card.id,
+        });
+      }
+    }
+  }
+
+  // 4. Standalone Study Notes (Personal Knowledge Vault)
+  if (filter === 'all' || filter === 'notes') {
+    for (const note of params.studyNotes ?? []) {
+      const notebook = note.notebookId ? notebookById.get(note.notebookId) : undefined;
+      const tags = mergeTagsWithInlineContent(note.tags, note.content);
+      const citationsText = note.bookCitations
+        .map((c) => `${c.bookTitle} p.${c.pageNumber} ${c.topicTitle ?? ''}`)
+        .join(' ');
+      const titleScore = scoreTextMatch(note.title, normalized, terms);
+      const metaAndBody = [
+        note.title,
+        notebook?.name ?? '',
+        tags.map((t) => `#${t}`).join(' '),
+        citationsText,
+        note.content,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const bodyScore = scoreTextMatch(metaAndBody, normalized, terms);
+      const score = Math.max(titleScore > 0 ? titleScore + 18 : 0, bodyScore);
+      if (score > 0) {
+        const metaLabel = notebook
+          ? notebook.name
+          : note.isDailyNote
+            ? 'Daily Study Log'
+            : 'Study Note';
+        const snippetSource = note.content.trim() || tags.map((t) => `#${t}`).join(' ') || metaLabel;
+        results.push({
+          id: `study_note_${note.id}`,
+          kind: 'study_note',
+          bookId: '__study_notes__',
+          bookTitle:
+            tags.length > 0
+              ? `${metaLabel} · ${tags
+                  .slice(0, 3)
+                  .map((t) => `#${t}`)
+                  .join(' ')}`
+              : metaLabel,
+          pageNumber: 1,
+          title: note.title || 'Untitled Note',
+          snippet: buildMatchSnippet(snippetSource, normalized),
+          score: score + (note.pinned ? 5 : 0),
+          noteId: note.id,
         });
       }
     }

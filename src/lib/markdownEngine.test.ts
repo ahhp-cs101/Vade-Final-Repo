@@ -5,6 +5,7 @@ import {
   MARKDOWN_TABLE_TEMPLATE,
   parseInlineMarkdown,
   parseMarkdownBlocks,
+  parseVadeCiteUrl,
   sanitizeMarkdownUrl,
   stripMarkdownForSpeech,
 } from './markdownEngine';
@@ -145,3 +146,56 @@ test('applyMarkdownSnippetToValue inserts bold, list, and table templates cleanl
   const table = applyMarkdownSnippetToValue('Summary:', 'table', 8, 8);
   assert.equal(table.nextValue, `Summary:\n\n${MARKDOWN_TABLE_TEMPLATE}`);
 });
+
+test('parseInlineMarkdown parses [[wikilinks]], [[target|label]], and #hashtags while stripping cleanly for speech', () => {
+  const nodes = parseInlineMarkdown(
+    'Compare [[Airway Management]] with [[Rapid Sequence Induction|RSI]] (#airway #icu/rounds)'
+  );
+  const wikilinks = nodes.filter((n) => n.type === 'wikilink');
+  assert.equal(wikilinks.length, 2);
+  if (wikilinks[0].type === 'wikilink' && wikilinks[1].type === 'wikilink') {
+    assert.equal(wikilinks[0].target, 'Airway Management');
+    assert.equal(wikilinks[0].label, undefined);
+    assert.equal(wikilinks[1].target, 'Rapid Sequence Induction');
+    assert.equal(wikilinks[1].label, 'RSI');
+  }
+
+  const hashtags = nodes.filter((n) => n.type === 'hashtag');
+  assert.equal(hashtags.length, 2);
+  if (hashtags[0].type === 'hashtag' && hashtags[1].type === 'hashtag') {
+    assert.equal(hashtags[0].tag, 'airway');
+    assert.equal(hashtags[1].tag, 'icu/rounds');
+  }
+
+  const spoken = stripMarkdownForSpeech('See [[Airway Management]] and [[RSI Protocol|RSI]]');
+  assert.equal(spoken, 'See Airway Management and RSI');
+  assert.equal(hasMarkdownSyntax('See [[Airway Management]] #airway'), true);
+});
+
+test('parseVadeCiteUrl and parseInlineMarkdown parse clickable vade-cite textbook citations cleanly', () => {
+  assert.deepEqual(parseVadeCiteUrl('vade-cite://book_miller/412?topic=topic_peep'), {
+    bookId: 'book_miller',
+    pageNumber: 412,
+    topicId: 'topic_peep',
+  });
+  assert.deepEqual(parseVadeCiteUrl('vade-cite://book_1/19'), {
+    bookId: 'book_1',
+    pageNumber: 19,
+  });
+  assert.equal(parseVadeCiteUrl('vade-cite://book_1/0'), null);
+  assert.equal(parseVadeCiteUrl('https://example.com'), null);
+
+  const md = 'Verify PEEP table in [Miller · Lung Protective · p. 412](vade-cite://book_miller/412?topic=topic_peep).';
+  const nodes = parseInlineMarkdown(md);
+  const citationNode = nodes.find((n) => n.type === 'citation');
+  assert.ok(citationNode && citationNode.type === 'citation');
+  assert.equal(citationNode.bookId, 'book_miller');
+  assert.equal(citationNode.pageNumber, 412);
+  assert.equal(citationNode.topicId, 'topic_peep');
+  assert.equal(citationNode.label, 'Miller · Lung Protective · p. 412');
+
+  const spoken = stripMarkdownForSpeech(md);
+  assert.equal(spoken, 'Verify PEEP table in Miller · Lung Protective · p. 412.');
+});
+
+

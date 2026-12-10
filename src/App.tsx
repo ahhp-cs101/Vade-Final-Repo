@@ -29,6 +29,7 @@ import {
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useVisualViewportSync } from './lib/keyboardViewport';
 import { loadSpeechPreferences } from './lib/speechPreferences';
+import { updateNotebookViewSession } from './lib/viewSessionState';
 import {
   getGlobalSpeechStateSnapshot,
   subscribeGlobalSpeechState,
@@ -47,6 +48,10 @@ import {
   WorkspaceBootstrapSkeleton,
 } from './components/LoadingSkeletons';
 import type { SmartCardSeed } from './components/SmartClozeComposerModal';
+import type {
+  SendToStudyNoteCommitParams,
+  SendToStudyNotePayload,
+} from './components/SendToStudyNoteModal';
 
 const LibraryView = lazy(() =>
   import('./components/LibraryView').then((m) => ({ default: m.LibraryView }))
@@ -85,6 +90,11 @@ const SmartClozeComposerModal = lazy(() =>
     default: m.SmartClozeComposerModal,
   }))
 );
+const SendToStudyNoteModal = lazy(() =>
+  import('./components/SendToStudyNoteModal').then((m) => ({
+    default: m.SendToStudyNoteModal,
+  }))
+);
 const FirstRunSetupView = lazy(() =>
   import('./components/FirstRunSetupView').then((m) => ({
     default: m.FirstRunSetupView,
@@ -113,8 +123,10 @@ export default function App() {
   libraryStatusRef.current = libraryStatusMessage;
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [smartClozeSeed, setSmartClozeSeed] = useState<SmartCardSeed | null>(null);
+  const [sendToNotePayload, setSendToNotePayload] = useState<SendToStudyNotePayload | null>(null);
   const [abbreviationsModalBookId, setAbbreviationsModalBookId] = useState<string | null>(null);
   const [tocEditorBookId, setTocEditorBookId] = useState<string | null>(null);
+  const [pendingStudyNoteId, setPendingStudyNoteId] = useState<string | null>(null);
   const [globalSpeech, setGlobalSpeech] = useState<GlobalSpeechStateSnapshot>(() =>
     getGlobalSpeechStateSnapshot()
   );
@@ -244,6 +256,12 @@ export default function App() {
     logs: workspace.logs,
     setLogs: workspace.setLogs,
     logsRef: workspace.logsRef,
+    studyNotebooksRef: workspace.studyNotebooksRef,
+    setStudyNotebooks: workspace.setStudyNotebooks,
+    studyNoteFoldersRef: workspace.studyNoteFoldersRef,
+    setStudyNoteFolders: workspace.setStudyNoteFolders,
+    studyNotesRef: workspace.studyNotesRef,
+    setStudyNotes: workspace.setStudyNotes,
     readerState: workspace.readerState,
     setReaderState: workspace.setReaderState,
     setReaderAnnotations: workspace.setReaderAnnotations,
@@ -338,6 +356,7 @@ export default function App() {
   const handleOpenBackupHealth = useCallback(() => openBackupModal('health'), [openBackupModal]);
   const handleClosePreferences = useCallback(() => setShowPreferencesDrawer(false), []);
   const handleClearSmartCloze = useCallback(() => setSmartClozeSeed(null), []);
+  const handleCloseSendToNote = useCallback(() => setSendToNotePayload(null), []);
   const handleDismissJobAlert = useCallback(() => setJobAlert(null), []);
   const handleRequestLoadIndexedPages = useCallback(
     () => void indexing.hydrateIndexedPages(false),
@@ -433,10 +452,6 @@ export default function App() {
       }),
     []
   );
-  const handleJumpToSourceFromReview = useCallback(
-    (bookId: string, pageNumber: number) => workspace.handleOpenBook(bookId, pageNumber),
-    [workspace.handleOpenBook]
-  );
   const handleRetryReaderError = useCallback(() => {
     if (workspace.activeReaderBook) {
       sharedPdfDocumentPool.release(workspace.activeReaderBook.id);
@@ -457,6 +472,66 @@ export default function App() {
     workspace.setReaderState(null);
     setActiveTab('review');
   }, [workspace.setReaderState]);
+  const handleOpenStudyNoteFromSearch = useCallback(
+    (noteId: string) => {
+      workspace.setReaderState(null);
+      updateNotebookViewSession({
+        mode: 'notes',
+        activeNoteId: noteId,
+        mobilePane: 'editor',
+      });
+      setPendingStudyNoteId(noteId);
+      setActiveTab('notebook');
+    },
+    [workspace.setReaderState]
+  );
+  const handleJumpToSourceFromReview = useCallback(
+    (bookId: string, pageNumber: number, topicId?: string) => {
+      if (bookId === '__study_note__' && topicId) {
+        handleOpenStudyNoteFromSearch(topicId);
+        return;
+      }
+      workspace.handleOpenBook(bookId, pageNumber, topicId);
+    },
+    [workspace.handleOpenBook, handleOpenStudyNoteFromSearch]
+  );
+  const handleSendEntryToStudyNote = useCallback(
+    (entry: {
+      bookId: string;
+      bookTitle: string;
+      pageNumber: number;
+      topicId?: string;
+      chapterTitle?: string;
+      excerpt?: string;
+      noteText?: string;
+    }) => {
+      setSendToNotePayload({
+        bookId: entry.bookId,
+        bookTitle: entry.bookTitle,
+        pageNumber: entry.pageNumber,
+        topicId: entry.topicId,
+        topicTitle: entry.chapterTitle,
+        excerpt: entry.excerpt,
+        existingNoteText: entry.noteText,
+      });
+    },
+    []
+  );
+  const handleCommitSendToStudyNote = useCallback(
+    (params: SendToStudyNoteCommitParams) => {
+      const targetNote = workspace.handleSendSnippetToStudyNote(params);
+      if (!targetNote) return;
+      addToast({
+        tone: 'success',
+        message: `Added citation to "${targetNote.title}".`,
+      });
+      if (params.openNoteAfter) {
+        handleOpenStudyNoteFromSearch(targetNote.id);
+      }
+    },
+    [workspace.handleSendSnippetToStudyNote, addToast, handleOpenStudyNoteFromSearch]
+  );
+  const handleClearPendingStudyNoteId = useCallback(() => setPendingStudyNoteId(null), []);
   const handleIndexAllBooksCallback = useCallback(
     () => indexing.handleIndexAllBooksOffline(),
     [indexing.handleIndexAllBooksOffline]
@@ -799,6 +874,25 @@ export default function App() {
                       <NotebookView
                         books={workspace.books}
                         annotations={workspace.allAnnotations}
+                        studyNotebooks={workspace.studyNotebooks}
+                        studyNoteFolders={workspace.studyNoteFolders}
+                        studyNotes={workspace.studyNotes}
+                        displayTheme={workspace.displayTheme}
+                        readerHandedness={workspace.readerHandedness}
+                        speechPreferences={workspace.speechPreferences}
+                        externalActiveNoteId={pendingStudyNoteId}
+                        onClearExternalActiveNoteId={handleClearPendingStudyNoteId}
+                        onSaveStudyNotebook={workspace.handleSaveStudyNotebook}
+                        onDeleteStudyNotebook={workspace.handleDeleteStudyNotebook}
+                        onSaveStudyNoteFolder={workspace.handleSaveStudyNoteFolder}
+                        onDeleteStudyNoteFolder={workspace.handleDeleteStudyNoteFolder}
+                        onSaveStudyNoteImmediate={workspace.handleSaveStudyNoteImmediate}
+                        onScheduleStudyNoteAutosave={workspace.handleScheduleStudyNoteAutosave}
+                        onDeleteStudyNote={workspace.handleDeleteStudyNote}
+                        onOpenOrCreateDailyStudyNote={workspace.handleOpenOrCreateDailyStudyNote}
+                        onImportStudyVault={workspace.handleImportStudyVaultBatch}
+                        onCreateFlashcardFromNote={setSmartClozeSeed}
+                        onSendEntryToStudyNote={handleSendEntryToStudyNote}
                         onOpenLocation={workspace.handleOpenBook}
                         onCreateCardFromEntry={workspace.handleCreateCardFromNotebookEntry}
                         onOpenSmartClozeFromEntry={handleOpenSmartClozeFromEntry}
@@ -829,6 +923,7 @@ export default function App() {
                           showGlobalSearch ||
                           showBackupModal ||
                           Boolean(smartClozeSeed) ||
+                          Boolean(sendToNotePayload) ||
                           Boolean(relink.deletingBookId) ||
                           Boolean(relink.activeMetadataModalBook) ||
                           Boolean(abbreviationsModalBookId) ||
@@ -974,6 +1069,7 @@ export default function App() {
               onGetPdfSource={workspace.getBookPdfSource}
               onPassivePageIndexed={workspace.handlePassivePageIndexed}
               onJobError={handleJobErrorCallback}
+              onSendToStudyNote={setSendToNotePayload}
             />
           </Suspense>
         </ScopedErrorBoundary>
@@ -993,6 +1089,8 @@ export default function App() {
               books={workspace.books}
               annotations={workspace.allAnnotations}
               cards={workspace.cards}
+              studyNotes={workspace.studyNotes}
+              studyNotebooks={workspace.studyNotebooks}
               indexedCountsByBook={workspace.indexedCountsByBook}
               indexingActive={Boolean(indexing.indexingBookId)}
               indexingProgressLabel={indexing.indexingProgressLabel}
@@ -1001,6 +1099,7 @@ export default function App() {
               onClose={handleCloseGlobalSearch}
               onOpenLocation={handleOpenLocationFromSearch}
               onOpenReview={handleOpenReviewFromSearch}
+              onOpenStudyNote={handleOpenStudyNoteFromSearch}
             />
           </Suspense>
         </ScopedErrorBoundary>
@@ -1022,6 +1121,9 @@ export default function App() {
               annotations={workspace.allAnnotations}
               cards={workspace.cards}
               logs={workspace.logs}
+              studyNotebooks={workspace.studyNotebooks}
+              studyNoteFolders={workspace.studyNoteFolders}
+              studyNotes={workspace.studyNotes}
               onClose={handleCloseBackupModal}
               onRestoreBackup={handleRestoreBackupWithSpeechSync}
               onRestoreIndexBackup={relink.handleRestoreIndexBackup}
@@ -1061,6 +1163,27 @@ export default function App() {
               existingCards={workspace.cards}
               onClose={handleClearSmartCloze}
               onSaveCard={handleSaveSmartClozeCard}
+            />
+          </Suspense>
+        </ScopedErrorBoundary>
+      )}
+
+      {/* Send Highlight / Textbook Citation to Study Note Modal */}
+      {Boolean(sendToNotePayload) && (
+        <ScopedErrorBoundary
+          scopeLabel="Send to Study Note"
+          resetKey={`${sendToNotePayload?.bookId ?? ''}-${sendToNotePayload?.pageNumber ?? 0}`}
+          exitLabel="Close"
+          onExit={handleCloseSendToNote}
+        >
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <SendToStudyNoteModal
+              open={Boolean(sendToNotePayload)}
+              payload={sendToNotePayload}
+              notes={workspace.studyNotes}
+              notebooks={workspace.studyNotebooks}
+              onClose={handleCloseSendToNote}
+              onCommit={handleCommitSendToStudyNote}
             />
           </Suspense>
         </ScopedErrorBoundary>

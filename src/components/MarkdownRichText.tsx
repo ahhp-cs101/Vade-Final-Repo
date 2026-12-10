@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { BookOpen } from 'lucide-react';
 import {
   parseMarkdownBlocks,
   type InlineNode,
@@ -6,11 +7,29 @@ import {
   type MarkdownListItem,
   type TableAlign,
 } from '../lib/markdownEngine';
+import {
+  computeBionicSplit,
+  splitTextIntoWordTokens,
+  type BionicReadingConfig,
+} from '../lib/bionicReading';
 
 export type MarkdownRenderVariant = 'default' | 'prompt' | 'note' | 'compact';
 export type MarkdownClozeMode = 'none' | 'masked' | 'revealed' | 'plain';
 
-interface MarkdownRichTextProps {
+interface MarkdownInlineCallbacks {
+  onWikilinkClick?: (target: string, e: React.MouseEvent) => void;
+  onTagClick?: (tag: string, e: React.MouseEvent) => void;
+  onBookCitationClick?: (
+    bookId: string,
+    pageNumber: number,
+    topicId?: string,
+    e?: React.MouseEvent
+  ) => void;
+  wikilinkExists?: (target: string) => boolean;
+  bionicConfig?: BionicReadingConfig;
+}
+
+interface MarkdownRichTextProps extends MarkdownInlineCallbacks {
   text: string;
   variant?: MarkdownRenderVariant;
   clozeMode?: MarkdownClozeMode;
@@ -24,34 +43,75 @@ const ALIGN_CLASS: Record<TableAlign, string> = {
   right: 'text-right',
 };
 
+function renderBionicTextRun(
+  text: string,
+  config: BionicReadingConfig,
+  keyPrefix: string
+): React.ReactNode {
+  const tokens = splitTextIntoWordTokens(text);
+  return tokens.map((tok, idx) => {
+    if (tok.isSpace || !tok.isReadable) {
+      return <React.Fragment key={`${keyPrefix}-t-${idx}`}>{tok.text}</React.Fragment>;
+    }
+    const split = computeBionicSplit(tok.text, config.strength);
+    if (!split.isReadable || split.segments.length === 0) {
+      return <React.Fragment key={`${keyPrefix}-t-${idx}`}>{tok.text}</React.Fragment>;
+    }
+    return (
+      <span key={`${keyPrefix}-t-${idx}`}>
+        {split.leading}
+        {split.segments.map((seg, sIdx) => (
+          <React.Fragment key={sIdx}>
+            {seg.prefix && <strong className="font-semibold text-inherit">{seg.prefix}</strong>}
+            {seg.suffix && (
+              <span className={config.dimSuffix ? 'opacity-70' : ''}>{seg.suffix}</span>
+            )}
+            {seg.sep}
+          </React.Fragment>
+        ))}
+        {split.trailing}
+      </span>
+    );
+  });
+}
+
 function renderInlineNodes(
   nodes: InlineNode[],
   clozeMode: MarkdownClozeMode,
-  keyPrefix: string
+  keyPrefix: string,
+  callbacks?: MarkdownInlineCallbacks
 ): React.ReactNode {
+  const bionic = callbacks?.bionicConfig;
   return nodes.map((node, idx) => {
     const key = `${keyPrefix}-${idx}`;
     switch (node.type) {
       case 'text':
+        if (bionic?.enabled) {
+          return (
+            <React.Fragment key={key}>
+              {renderBionicTextRun(node.text, bionic, key)}
+            </React.Fragment>
+          );
+        }
         return <React.Fragment key={key}>{node.text}</React.Fragment>;
       case 'break':
         return <br key={key} />;
       case 'strong':
         return (
           <strong key={key} className="font-semibold text-inherit">
-            {renderInlineNodes(node.children, clozeMode, key)}
+            {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </strong>
         );
       case 'em':
         return (
           <em key={key} className="italic text-inherit">
-            {renderInlineNodes(node.children, clozeMode, key)}
+            {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </em>
         );
       case 'del':
         return (
           <del key={key} className="line-through opacity-75">
-            {renderInlineNodes(node.children, clozeMode, key)}
+            {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </del>
         );
       case 'mark':
@@ -60,7 +120,7 @@ function renderInlineNodes(
             key={key}
             className="px-1 py-0.5 rounded bg-amber-200/75 dark:bg-amber-400/25 eink:bg-neutral-200 eink-dark:bg-neutral-800 text-inherit"
           >
-            {renderInlineNodes(node.children, clozeMode, key)}
+            {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </mark>
         );
       case 'code':
@@ -81,9 +141,92 @@ function renderInlineNodes(
             rel={node.href.startsWith('#') ? undefined : 'noopener noreferrer'}
             className="underline decoration-slate-400/70 dark:decoration-slate-500 underline-offset-2 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:opacity-80 break-words"
           >
-            {renderInlineNodes(node.children, clozeMode, key)}
+            {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </a>
         );
+      case 'citation': {
+        if (callbacks?.onBookCitationClick) {
+          return (
+            <button
+              key={key}
+              type="button"
+              data-testid="inline-book-citation"
+              onClick={(e) =>
+                callbacks.onBookCitationClick!(node.bookId, node.pageNumber, node.topicId, e)
+              }
+              title={`Open textbook page ${node.pageNumber}`}
+              className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-[#1E4D45]/30 dark:border-[#4DA897]/35 eink:border-black eink-dark:border-white bg-[#1E4D45]/8 dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline hover:bg-[#1E4D45]/15 dark:hover:bg-[#4DA897]/20 transition-colors break-words text-left"
+            >
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span className="font-mono-num">{node.label}</span>
+            </button>
+          );
+        }
+        return (
+          <span
+            key={key}
+            className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-slate-300/80 dark:border-[#2E3845] eink:border-black eink-dark:border-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline"
+          >
+            <BookOpen className="w-3 h-3 shrink-0" />
+            <span className="font-mono-num">{node.label}</span>
+          </span>
+        );
+      }
+      case 'wikilink': {
+        const display = node.label ?? node.target;
+        const resolved = callbacks?.wikilinkExists ? callbacks.wikilinkExists(node.target) : true;
+        if (callbacks?.onWikilinkClick) {
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={(e) => callbacks.onWikilinkClick!(node.target, e)}
+              title={
+                resolved
+                  ? `Open note: ${node.target}`
+                  : `Create note: ${node.target}`
+              }
+              className={`inline font-medium underline underline-offset-2 transition-opacity hover:opacity-80 break-words text-left ${
+                resolved
+                  ? 'text-[#1E4D45] dark:text-[#7CD0BF] decoration-[#1E4D45]/50 dark:decoration-[#7CD0BF]/50 eink:text-black eink-dark:text-white'
+                  : 'text-slate-600 dark:text-slate-400 decoration-dashed decoration-slate-400 dark:decoration-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300'
+              }`}
+            >
+              {display}
+            </button>
+          );
+        }
+        return (
+          <span
+            key={key}
+            className="font-medium underline underline-offset-2 decoration-[#1E4D45]/45 dark:decoration-[#7CD0BF]/45 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white break-words"
+          >
+            {display}
+          </span>
+        );
+      }
+      case 'hashtag': {
+        if (callbacks?.onTagClick) {
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={(e) => callbacks.onTagClick!(node.tag.toLowerCase(), e)}
+              className="inline font-mono-num text-[0.92em] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words"
+            >
+              #{node.tag}
+            </button>
+          );
+        }
+        return (
+          <span
+            key={key}
+            className="font-mono-num text-[0.92em] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white break-words"
+          >
+            #{node.tag}
+          </span>
+        );
+      }
       case 'cloze': {
         if (clozeMode === 'plain') {
           return <React.Fragment key={key}>{node.answer}</React.Fragment>;
@@ -118,7 +261,8 @@ function renderListItems(
   items: MarkdownListItem[],
   ordered: boolean,
   clozeMode: MarkdownClozeMode,
-  keyPrefix: string
+  keyPrefix: string,
+  callbacks?: MarkdownInlineCallbacks
 ): React.ReactNode {
   return items.map((item, idx) => {
     const key = `${keyPrefix}-li-${idx}`;
@@ -138,24 +282,24 @@ function renderListItems(
               {item.checked ? '✓' : ''}
             </span>
             <div className="min-w-0 flex-1">
-              <span>{renderInlineNodes(item.children, clozeMode, key)}</span>
+              <span>{renderInlineNodes(item.children, clozeMode, key, callbacks)}</span>
               {item.subItems && item.subItems.length > 0 && (
                 <ul className="mt-1 ml-4 list-disc space-y-0.5">
-                  {renderListItems(item.subItems, false, clozeMode, `${key}-sub`)}
+                  {renderListItems(item.subItems, false, clozeMode, `${key}-sub`, callbacks)}
                 </ul>
               )}
             </div>
           </>
         ) : (
           <>
-            <span>{renderInlineNodes(item.children, clozeMode, key)}</span>
+            <span>{renderInlineNodes(item.children, clozeMode, key, callbacks)}</span>
             {item.subItems && item.subItems.length > 0 && (
               <ul
                 className={`mt-1 ml-4 space-y-0.5 ${
                   ordered ? 'list-disc' : 'list-[circle]'
                 }`}
               >
-                {renderListItems(item.subItems, false, clozeMode, `${key}-sub`)}
+                {renderListItems(item.subItems, false, clozeMode, `${key}-sub`, callbacks)}
               </ul>
             )}
           </>
@@ -170,7 +314,8 @@ function renderBlock(
   idx: number,
   variant: MarkdownRenderVariant,
   clozeMode: MarkdownClozeMode,
-  singleParagraphPrompt: boolean
+  singleParagraphPrompt: boolean,
+  callbacks?: MarkdownInlineCallbacks
 ): React.ReactNode {
   const key = `blk-${idx}`;
   const isCompact = variant === 'note' || variant === 'compact';
@@ -195,7 +340,7 @@ function renderBlock(
           key={key}
           className={`${sizeCls} text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white leading-snug break-words`}
         >
-          {renderInlineNodes(block.children, clozeMode, key)}
+          {renderInlineNodes(block.children, clozeMode, key, callbacks)}
         </Tag>
       );
     }
@@ -207,13 +352,13 @@ function renderBlock(
             key={key}
             className="font-display text-xl sm:text-2xl leading-snug text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white break-words"
           >
-            {renderInlineNodes(block.children, clozeMode, key)}
+            {renderInlineNodes(block.children, clozeMode, key, callbacks)}
           </p>
         );
       }
       return (
         <p key={key} className="leading-relaxed break-words">
-          {renderInlineNodes(block.children, clozeMode, key)}
+          {renderInlineNodes(block.children, clozeMode, key, callbacks)}
         </p>
       );
     }
@@ -227,7 +372,7 @@ function renderBlock(
           } text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200`}
         >
           {block.blocks.map((inner, innerIdx) =>
-            renderBlock(inner, innerIdx, variant, clozeMode, false)
+            renderBlock(inner, innerIdx, variant, clozeMode, false, callbacks)
           )}
         </blockquote>
       );
@@ -260,7 +405,7 @@ function renderBlock(
             start={block.start}
             className={`pl-5 list-decimal space-y-1 ${isCompact ? 'text-xs' : ''}`}
           >
-            {renderListItems(block.items, true, clozeMode, key)}
+            {renderListItems(block.items, true, clozeMode, key, callbacks)}
           </ol>
         );
       }
@@ -269,7 +414,7 @@ function renderBlock(
           key={key}
           className={`pl-5 list-disc space-y-1 ${isCompact ? 'text-xs' : ''}`}
         >
-          {renderListItems(block.items, false, clozeMode, key)}
+          {renderListItems(block.items, false, clozeMode, key, callbacks)}
         </ul>
       );
 
@@ -295,7 +440,7 @@ function renderBlock(
                       isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
                     } font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/75 dark:border-[#26303B] eink:border-black/45 eink-dark:border-white/45 align-bottom`}
                   >
-                    {renderInlineNodes(hdr, clozeMode, `${key}-h-${colIdx}`)}
+                    {renderInlineNodes(hdr, clozeMode, `${key}-h-${colIdx}`, callbacks)}
                   </th>
                 ))}
               </tr>
@@ -317,7 +462,12 @@ function renderBlock(
                         isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
                       } text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/65 dark:border-[#232B35] eink:border-black/35 eink-dark:border-white/35 align-top break-words`}
                     >
-                      {renderInlineNodes(cell, clozeMode, `${key}-r-${rowIdx}-c-${colIdx}`)}
+                      {renderInlineNodes(
+                        cell,
+                        clozeMode,
+                        `${key}-r-${rowIdx}-c-${colIdx}`,
+                        callbacks
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -330,7 +480,18 @@ function renderBlock(
 }
 
 export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
-  ({ text, variant = 'default', clozeMode = 'none', className = '', 'data-testid': testId }) => {
+  ({
+    text,
+    variant = 'default',
+    clozeMode = 'none',
+    className = '',
+    'data-testid': testId,
+    onWikilinkClick,
+    onTagClick,
+    onBookCitationClick,
+    wikilinkExists,
+    bionicConfig,
+  }) => {
     const blocks = useMemo(
       () =>
         parseMarkdownBlocks(text, {
@@ -338,6 +499,25 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         }),
       [text, clozeMode]
     );
+
+    const callbacks = useMemo<MarkdownInlineCallbacks | undefined>(() => {
+      if (
+        !onWikilinkClick &&
+        !onTagClick &&
+        !onBookCitationClick &&
+        !wikilinkExists &&
+        !bionicConfig?.enabled
+      ) {
+        return undefined;
+      }
+      return {
+        onWikilinkClick,
+        onTagClick,
+        onBookCitationClick,
+        wikilinkExists,
+        bionicConfig,
+      };
+    }, [onWikilinkClick, onTagClick, onBookCitationClick, wikilinkExists, bionicConfig]);
 
     if (blocks.length === 0) return null;
 
@@ -359,7 +539,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         className={`min-w-0 ${spacingClass} ${className}`.trim()}
       >
         {blocks.map((blk, idx) =>
-          renderBlock(blk, idx, variant, clozeMode, singleParagraphPrompt)
+          renderBlock(blk, idx, variant, clozeMode, singleParagraphPrompt, callbacks)
         )}
       </div>
     );

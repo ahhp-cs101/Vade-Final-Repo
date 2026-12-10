@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bold, Eye, List, Pencil, Table2 } from 'lucide-react';
+import { Bold, BookOpen, Eye, Highlighter, Link2, List, Pencil, Table2 } from 'lucide-react';
 import { MARKDOWN_TABLE_TEMPLATE } from '../lib/markdownEngine';
 
 export type MarkdownInsertKind = 'bold' | 'list' | 'table';
@@ -10,6 +10,9 @@ interface MarkdownFormatToolbarProps {
   onChange: (next: string) => void;
   preview: boolean;
   onTogglePreview: () => void;
+  onInsertWikilink?: () => void;
+  onInsertBookCitation?: () => void;
+  onInsertHighlight?: () => void;
   compact?: boolean;
   testIdPrefix?: string;
 }
@@ -72,6 +75,9 @@ export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
   onChange,
   preview,
   onTogglePreview,
+  onInsertWikilink,
+  onInsertBookCitation,
+  onInsertHighlight,
   compact = false,
   testIdPrefix = 'md-toolbar',
 }) => {
@@ -92,7 +98,7 @@ export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
     }, 15);
   };
 
-  const btnHeight = compact ? 'min-h-[36px] px-2' : 'min-h-[38px] px-2.5';
+  const btnHeight = compact ? 'min-h-[36px] px-2' : 'min-h-[40px] px-2.5';
   const btnCls = `${btnHeight} inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap shrink-0 transition-colors`;
 
   return (
@@ -128,6 +134,42 @@ export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
           <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
           <span>Table</span>
         </button>
+        {onInsertWikilink && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-wikilink`}
+            onClick={onInsertWikilink}
+            aria-label="Insert note wikilink"
+            className={btnCls}
+          >
+            <Link2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>[[Link]]</span>
+          </button>
+        )}
+        {onInsertBookCitation && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-cite-book`}
+            onClick={onInsertBookCitation}
+            aria-label="Cite a textbook page"
+            className={btnCls}
+          >
+            <BookOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>Cite Book</span>
+          </button>
+        )}
+        {onInsertHighlight && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-pull-highlight`}
+            onClick={onInsertHighlight}
+            aria-label="Insert highlight from a textbook"
+            className={btnCls}
+          >
+            <Highlighter className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>Highlight</span>
+          </button>
+        )}
       </div>
 
       <button

@@ -57,6 +57,15 @@ export const HIGHLIGHT_SEMANTIC_META: Record<HighlightColor, HighlightSemanticMe
   },
 };
 
+export const HIGHLIGHT_COLOR_LIST: HighlightColor[] = [
+  'amber',
+  'rose',
+  'sage',
+  'slate',
+  'violet',
+  'peach',
+];
+
 export interface NotebookEntry {
   annotation: PdfAnnotation;
   bookId: string;

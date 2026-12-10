@@ -5,10 +5,17 @@ import {
   FileText,
   Highlighter,
   Layers,
+  NotebookPen,
   Search,
   X,
 } from 'lucide-react';
-import type { PdfAnnotation, StudyCard, TextbookMeta } from '../types/vade';
+import type {
+  PdfAnnotation,
+  StudyCard,
+  StudyNote,
+  StudyNotebook,
+  TextbookMeta,
+} from '../types/vade';
 import {
   type GlobalSearchResult,
   type PageTextSearchHit,
@@ -26,13 +33,15 @@ import type {
   Bm25SearchResponse,
 } from '../lib/invertedSearchEngine';
 
-type SearchFilter = 'all' | 'textbooks' | 'annotations' | 'cards';
+type SearchFilter = 'all' | 'textbooks' | 'annotations' | 'cards' | 'notes';
 
 interface GlobalSearchModalProps {
   open: boolean;
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
   cards: StudyCard[];
+  studyNotes?: StudyNote[];
+  studyNotebooks?: StudyNotebook[];
   indexedCountsByBook?: Record<string, number>;
   indexingActive?: boolean;
   indexingProgressLabel?: string | null;
@@ -43,11 +52,13 @@ interface GlobalSearchModalProps {
   onClose: () => void;
   onOpenLocation: (bookId: string, pageNumber: number, topicId?: string) => void;
   onOpenReview: () => void;
+  onOpenStudyNote?: (noteId: string) => void;
 }
 
 const FILTER_TABS: { id: SearchFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'textbooks', label: 'Textbooks' },
+  { id: 'notes', label: 'Study Notes' },
   { id: 'annotations', label: 'Highlights' },
   { id: 'cards', label: 'Cards' },
 ];
@@ -57,6 +68,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   books,
   annotations,
   cards,
+  studyNotes = [],
+  studyNotebooks = [],
   indexedCountsByBook,
   indexingActive = false,
   indexingProgressLabel,
@@ -65,6 +78,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onClose,
   onOpenLocation,
   onOpenReview,
+  onOpenStudyNote,
 }) => {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -250,6 +264,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       books,
       annotations,
       cards,
+      studyNotes,
+      studyNotebooks,
       pageTextHits: fallbackPageHits,
       filter,
       limit: 40,
@@ -285,12 +301,26 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
     merged.sort((a, b) => b.score - a.score);
     return merged.slice(0, 60);
-  }, [deferredQuery, books, annotations, cards, fallbackPageHits, filter, bm25Response]);
+  }, [
+    deferredQuery,
+    books,
+    annotations,
+    cards,
+    studyNotes,
+    studyNotebooks,
+    fallbackPageHits,
+    filter,
+    bm25Response,
+  ]);
 
   if (!open) return null;
 
   const handleSelectResult = (item: GlobalSearchResult) => {
     onClose();
+    if (item.kind === 'study_note' && item.noteId && onOpenStudyNote) {
+      onOpenStudyNote(item.noteId);
+      return;
+    }
     if (item.kind === 'card' && item.bookId === 'manual') {
       onOpenReview();
       return;
@@ -330,6 +360,13 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             aria-hidden="true"
           />
         );
+      case 'study_note':
+        return (
+          <NotebookPen
+            className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+            aria-hidden="true"
+          />
+        );
     }
   };
 
@@ -343,6 +380,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         return 'Highlight';
       case 'card':
         return 'Card';
+      case 'study_note':
+        return 'Study Note';
     }
   };
 
@@ -521,6 +560,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 max-w-md mx-auto leading-relaxed">
                 Search across {books.length} textbook{books.length === 1 ? '' : 's'},{' '}
+                {studyNotes.length} study note{studyNotes.length === 1 ? '' : 's'},{' '}
                 {annotations.length} highlight{annotations.length === 1 ? '' : 's'}, and{' '}
                 {cards.length} flashcard{cards.length === 1 ? '' : 's'} with UK/US spelling and typo tolerance.
               </p>
@@ -553,7 +593,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       {item.title}
                     </p>
                     <span className="text-[11px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
-                      {renderKindLabel(item.kind)} · p. {item.pageNumber}
+                      {item.kind === 'study_note'
+                        ? renderKindLabel(item.kind)
+                        : `${renderKindLabel(item.kind)} · p. ${item.pageNumber}`}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2 leading-relaxed break-words">

@@ -20,6 +20,9 @@ import type {
   PdfAnnotation,
   ReadingSessionLog,
   StudyCard,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
   TextbookMeta,
 } from '../types/vade';
 import {
@@ -75,6 +78,9 @@ interface BackupRestoreModalProps {
   annotations: PdfAnnotation[];
   cards: StudyCard[];
   logs: ReadingSessionLog[];
+  studyNotebooks?: StudyNotebook[];
+  studyNoteFolders?: StudyNoteFolder[];
+  studyNotes?: StudyNote[];
   onClose: () => void;
   onRestoreBackup: (payload: VadeBackupPayload, mode: RestoreMode) => Promise<RestoreBackupResult>;
   onRestoreIndexBackup?: (
@@ -140,6 +146,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   annotations,
   cards,
   logs,
+  studyNotebooks = [],
+  studyNoteFolders = [],
+  studyNotes = [],
   onClose,
   onRestoreBackup,
   onRestoreIndexBackup,
@@ -273,6 +282,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         annotations,
         cards,
         logs,
+        studyNotebooks,
+        studyNoteFolders,
+        studyNotes,
         speechCustomRules,
       };
       let savedLabel = `vade-backup-${timestampSlug}.json`;
@@ -732,7 +744,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 Backup &amp; Search Index
               </h2>
               <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                {books.length} books · {annotations.length} highlights · {cards.length} cards
+                {books.length} books · {annotations.length} highlights · {studyNotes.length} notes ·{' '}
+                {cards.length} cards
               </p>
             </div>
           </div>
@@ -931,7 +944,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       </p>
                       <p className="mt-0.5 text-[11px] font-mono-num text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300">
                         {pendingPayload.books.length} books · {pendingPayload.annotations.length}{' '}
-                        highlights · {pendingPayload.cards.length} flashcards
+                        highlights · {(pendingPayload.studyNotes?.length ?? 0)} study notes ·{' '}
+                        {pendingPayload.cards.length} flashcards
                         {bundledIndexPages > 0
                           ? ` · ${bundledIndexPages.toLocaleString()} indexed pp.`
                           : ''}

@@ -143,6 +143,7 @@ import { ReaderPdfBionicOverlay } from './reader/ReaderPdfBionicOverlay';
 import { ReaderPdfWordGlowOverlay } from './reader/ReaderPdfWordGlowOverlay';
 import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
 import { ReaderSpeechRuleModal } from './reader/ReaderSpeechRuleModal';
+import type { SendToStudyNotePayload } from './SendToStudyNoteModal';
 import {
   ReaderCardComposerModal,
   ReaderCompleteSectionModal,
@@ -279,6 +280,7 @@ interface PdfReaderViewProps {
   ) => Promise<Blob | { safUri: string; fileSizeBytes: number } | null>;
   onPassivePageIndexed?: (bookId: string, pageNumber: number) => void;
   onJobError?: (alert: JobAlertItem) => void;
+  onSendToStudyNote?: (payload: SendToStudyNotePayload) => void;
 }
 
 type SnipDraft = ReaderSnipDraft;
@@ -331,6 +333,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   onGetPdfSource,
   onPassivePageIndexed,
   onJobError,
+  onSendToStudyNote,
 }) => {
   const [pageNumber, setPageNumber] = useState<number>(initialPage);
   const [zoom, setZoom] = useState<number>(() =>
@@ -5601,6 +5604,59 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             commitTextSelectionAnnotation('underline', false, undefined, noteText)
           }
           onCreateCard={() => commitTextSelectionAnnotation('highlight', true)}
+          onSendToStudyNote={
+            onSendToStudyNote
+              ? () => {
+                  const capturedDraft =
+                    selectionDraft ?? (nativeAndroid ? null : readCurrentSelectionDraft());
+                  if (!capturedDraft) return;
+                  const targetPage =
+                    'pageNumber' in capturedDraft && typeof capturedDraft.pageNumber === 'number'
+                      ? capturedDraft.pageNumber
+                      : primaryDisplayPage;
+                  const targetTopic =
+                    findTopicForPage(book.topics, targetPage, activeTopicId) ??
+                    currentTopic ??
+                    undefined;
+                  const capturedRects = normalizeHighlightRects(capturedDraft.rects);
+                  const capturedText = capturedDraft.text;
+                  stopSelectionSpeech();
+                  clearTextSelection();
+                  onSendToStudyNote({
+                    bookId: book.id,
+                    bookTitle: book.title,
+                    pageNumber: targetPage,
+                    topicId: targetTopic?.id,
+                    topicTitle: targetTopic?.title,
+                    excerpt: capturedText || undefined,
+                    canSavePdfHighlight: capturedRects.length > 0,
+                    onAlsoSavePdfHighlight:
+                      capturedRects.length > 0
+                        ? (chosenColor, noteText) => {
+                            const cleanedNote = noteText?.trim() || undefined;
+                            const newAnn: PdfAnnotation = {
+                              id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                              bookId: book.id,
+                              pageNumber: targetPage,
+                              kind: 'highlight',
+                              color: chosenColor,
+                              rects: capturedRects,
+                              selectedText: capturedText,
+                              noteText: cleanedNote,
+                              createdAt: Date.now(),
+                              syncedToPdf: false,
+                              source: 'vade',
+                            };
+                            onAddAnnotation(newAnn);
+                            setAnnotHistory((prev) =>
+                              pushAnnotationAction(prev, { type: 'add', ann: newAnn })
+                            );
+                          }
+                        : undefined,
+                  });
+                }
+              : undefined
+          }
           onCompare={() => {
             const text = selectionDraft.text;
             clearTextSelection();
@@ -5688,6 +5744,28 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               flashNotice('Removed annotation', { canUndo: true });
             }}
             onCreateFlashcard={openCardModalFromHighlight}
+            onSendToStudyNote={
+              onSendToStudyNote
+                ? (ann, resolvedText) => {
+                    const targetTopic =
+                      findTopicForPage(book.topics, ann.pageNumber, activeTopicId) ??
+                      currentTopic ??
+                      undefined;
+                    setActiveAnnotNoteId(null);
+                    setAutoEditAnnotNote(false);
+                    setReflowSelectedAnnot(null);
+                    onSendToStudyNote({
+                      bookId: book.id,
+                      bookTitle: book.title,
+                      pageNumber: ann.pageNumber,
+                      topicId: targetTopic?.id,
+                      topicTitle: targetTopic?.title,
+                      excerpt: resolvedText || undefined,
+                      existingNoteText: ann.noteText,
+                    });
+                  }
+                : undefined
+            }
           />
         );
       })()}
@@ -5922,6 +6000,22 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           setCardError('');
           setShowCardModal(true);
         }}
+        onSendPageToStudyNote={
+          onSendToStudyNote
+            ? () => {
+                setShowOverflowMenu(false);
+                const targetTopic =
+                  currentTopic ?? findTopicForPage(book.topics, pageNumber, activeTopicId);
+                onSendToStudyNote({
+                  bookId: book.id,
+                  bookTitle: book.title,
+                  pageNumber,
+                  topicId: targetTopic?.id,
+                  topicTitle: targetTopic?.title,
+                });
+              }
+            : undefined
+        }
         onOpenCompleteSheet={() => {
           setShowOverflowMenu(false);
           setCompleteError('');

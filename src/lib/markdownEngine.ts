@@ -20,6 +20,9 @@ export type InlineNode =
   | { type: 'mark'; children: InlineNode[] }
   | { type: 'code'; text: string }
   | { type: 'link'; href: string; children: InlineNode[] }
+  | { type: 'citation'; bookId: string; pageNumber: number; topicId?: string; label: string }
+  | { type: 'wikilink'; target: string; label?: string }
+  | { type: 'hashtag'; tag: string }
   | { type: 'cloze'; index: number; answer: string; hint?: string };
 
 export interface MarkdownListItem {
@@ -57,6 +60,53 @@ export function sanitizeMarkdownUrl(rawUrl: string): string | null {
   if (/[\u0000-\u001F\s]/.test(trimmed)) return null;
   if (!SAFE_LINK_PROTOCOL_RE.test(trimmed)) return null;
   return trimmed;
+}
+
+export function parseVadeCiteUrl(
+  rawUrl: string
+): { bookId: string; pageNumber: number; topicId?: string } | null {
+  const trimmed = rawUrl.trim();
+  if (!/^vade-cite:\/\//i.test(trimmed)) return null;
+  const rest = trimmed.replace(/^vade-cite:\/\//i, '');
+  const qIdx = rest.indexOf('?');
+  const pathPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
+  const queryPart = qIdx >= 0 ? rest.slice(qIdx + 1) : '';
+  const segments = pathPart.split('/');
+  if (segments.length < 2) return null;
+  const rawBookId = segments[0];
+  const rawPage = segments[1];
+  if (!rawBookId) return null;
+  let bookId = rawBookId;
+  try {
+    bookId = decodeURIComponent(rawBookId);
+  } catch {
+    return null;
+  }
+  const pageNumber = Math.floor(Number(rawPage));
+  if (!Number.isFinite(pageNumber) || pageNumber < 1) return null;
+
+  let topicId: string | undefined;
+  if (queryPart) {
+    for (const pair of queryPart.split('&')) {
+      const eqIdx = pair.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const k = pair.slice(0, eqIdx);
+      const v = pair.slice(eqIdx + 1);
+      if (k === 'topic' && v) {
+        try {
+          topicId = decodeURIComponent(v) || undefined;
+        } catch {
+          topicId = v;
+        }
+      }
+    }
+  }
+
+  return {
+    bookId,
+    pageNumber,
+    ...(topicId ? { topicId } : {}),
+  };
 }
 
 const HEADING_RE = /^(#{1,6})\s+(.+?)\s*#*$/;
@@ -204,6 +254,30 @@ export function parseInlineMarkdown(
       }
     }
 
+    // Obsidian Wikilink [[Target]] or [[Target|Display Label]]
+    if (ch === '[' && input[i + 1] === '[') {
+      const closeDouble = input.indexOf(']]', i + 2);
+      const nextNewline = input.indexOf('\n', i + 2);
+      if (closeDouble > i + 2 && (nextNewline === -1 || closeDouble < nextNewline)) {
+        const inner = input.slice(i + 2, closeDouble).trim();
+        if (inner && !inner.includes('[')) {
+          const pipeIdx = inner.indexOf('|');
+          const target = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
+          const label = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() || undefined : undefined;
+          if (target) {
+            flushText();
+            nodes.push({
+              type: 'wikilink',
+              target,
+              ...(label ? { label } : {}),
+            });
+            i = closeDouble + 2;
+            continue;
+          }
+        }
+      }
+    }
+
     // Link [label](url) — supports one level of balanced parentheses in URLs
     if (ch === '[') {
       const closeBracket = input.indexOf(']', i + 1);
@@ -225,6 +299,19 @@ export function parseInlineMarkdown(
         if (closeParen > closeBracket + 2) {
           const labelText = input.slice(i + 1, closeBracket);
           const rawHref = input.slice(closeBracket + 2, closeParen);
+          const citeTarget = parseVadeCiteUrl(rawHref);
+          if (citeTarget) {
+            flushText();
+            nodes.push({
+              type: 'citation',
+              bookId: citeTarget.bookId,
+              pageNumber: citeTarget.pageNumber,
+              ...(citeTarget.topicId ? { topicId: citeTarget.topicId } : {}),
+              label: labelText.trim() || `p. ${citeTarget.pageNumber}`,
+            });
+            i = closeParen + 1;
+            continue;
+          }
           const safeHref = sanitizeMarkdownUrl(rawHref);
           flushText();
           const labelNodes = parseInlineMarkdown(labelText, {
@@ -238,6 +325,23 @@ export function parseInlineMarkdown(
           }
           i = closeParen + 1;
           continue;
+        }
+      }
+    }
+
+    // Inline Obsidian #tag (must be preceded by start or whitespace/open-paren and start with a letter)
+    if (ch === '#') {
+      const prevChar = i > 0 ? input[i - 1] : '';
+      if (i === 0 || /[\s(>:]/.test(prevChar)) {
+        const tagMatch = input.slice(i).match(/^#([a-zA-Z][a-zA-Z0-9_/-]{0,48})/);
+        if (tagMatch) {
+          const cleanTag = tagMatch[1].replace(/\/+$/, '');
+          if (cleanTag) {
+            flushText();
+            nodes.push({ type: 'hashtag', tag: cleanTag });
+            i += 1 + cleanTag.length;
+            continue;
+          }
         }
       }
     }
@@ -598,7 +702,7 @@ export function hasMarkdownSyntax(text: string): boolean {
   return (
     /(^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```)/m.test(text) ||
     /(^|\n)\s*\|?.+\|.+\n\s*\|?\s*:?-{2,}:?\s*\|/m.test(text) ||
-    /\*\*[^*]+\*\*|~~[^~]+~~|==[^=]+==|`[^`]+`|\[[^\]]+\]\([^)]+\)/.test(text)
+    /\*\*[^*]+\*\*|~~[^~]+~~|==[^=]+==|`[^`]+`|\[[^\]]+\]\([^)]+\)|\[\[[^[\]\n]+\]\]/.test(text)
   );
 }
 
@@ -622,6 +726,12 @@ export function stripMarkdownForSpeech(rawText: string): string {
             return ', ';
           case 'code':
             return node.text;
+          case 'wikilink':
+            return node.label ?? node.target;
+          case 'citation':
+            return node.label;
+          case 'hashtag':
+            return node.tag;
           case 'strong':
           case 'em':
           case 'del':

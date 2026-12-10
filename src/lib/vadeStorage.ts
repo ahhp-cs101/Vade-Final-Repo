@@ -2,6 +2,9 @@ import type {
   PdfAnnotation,
   ReadingSessionLog,
   StudyCard,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
   TextbookMeta,
 } from '../types/vade';
 import {
@@ -16,7 +19,7 @@ import {
 } from './storageHygiene';
 
 export const VADE_DB_NAME = 'vade_offline_library_v1';
-export const VADE_DB_VERSION = 4;
+export const VADE_DB_VERSION = 5;
 
 const DB_NAME = VADE_DB_NAME;
 const DB_VERSION = VADE_DB_VERSION;
@@ -31,6 +34,9 @@ export const STORE_PAGE_TEXT = 'page_text_index';
 export const STORE_INVERTED_POSTINGS = 'inverted_postings';
 export const STORE_INDEX_META = 'index_meta';
 export const STORE_CONCEPT_FACTS = 'concept_facts';
+const STORE_STUDY_NOTEBOOKS = 'study_notebooks';
+const STORE_STUDY_NOTE_FOLDERS = 'study_note_folders';
+const STORE_STUDY_NOTES = 'study_notes';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -73,6 +79,19 @@ function openDb(): Promise<IDBDatabase> {
         const factStore = db.createObjectStore(STORE_CONCEPT_FACTS, { keyPath: 'id' });
         factStore.createIndex('by_book', 'bookId', { unique: false });
         factStore.createIndex('by_concept', 'conceptIds', { unique: false, multiEntry: true });
+      }
+      if (!db.objectStoreNames.contains(STORE_STUDY_NOTEBOOKS)) {
+        db.createObjectStore(STORE_STUDY_NOTEBOOKS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_STUDY_NOTE_FOLDERS)) {
+        const folderStore = db.createObjectStore(STORE_STUDY_NOTE_FOLDERS, { keyPath: 'id' });
+        folderStore.createIndex('by_notebook', 'notebookId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORE_STUDY_NOTES)) {
+        const noteStore = db.createObjectStore(STORE_STUDY_NOTES, { keyPath: 'id' });
+        noteStore.createIndex('by_notebook', 'notebookId', { unique: false });
+        noteStore.createIndex('by_folder', 'folderId', { unique: false });
+        noteStore.createIndex('by_daily_date', 'dailyDateIso', { unique: false });
       }
     };
     req.onsuccess = () => {
@@ -544,22 +563,39 @@ export async function getAllAnnotations(): Promise<PdfAnnotation[]> {
 
 /**
  * Atomically writes a merged or replaced workspace snapshot (books, annotations, cards, logs,
- * and optional card image WebP blobs) into IndexedDB without touching local PDF binary blobs.
+ * standalone study notebooks/folders/notes, and optional card image WebP blobs) into IndexedDB
+ * without touching local PDF binary blobs.
  */
 export async function restoreWorkspaceSnapshot(snapshot: {
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
   cards: StudyCard[];
   logs: ReadingSessionLog[];
+  studyNotebooks?: StudyNotebook[];
+  studyNoteFolders?: StudyNoteFolder[];
+  studyNotes?: StudyNote[];
   cardImageBlobs?: Record<string, Blob>;
   replaceCardImages?: boolean;
 }): Promise<void> {
+  pendingStudyNoteWrites.clear();
+  for (const timer of pendingStudyNoteTimers.values()) {
+    clearTimeout(timer);
+  }
+  pendingStudyNoteTimers.clear();
+
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(
-      [STORE_BOOKS, STORE_ANNOTATIONS, STORE_CARDS, STORE_LOGS, STORE_CARD_IMAGES],
-      'readwrite'
-    );
+    const storeNames = [
+      STORE_BOOKS,
+      STORE_ANNOTATIONS,
+      STORE_CARDS,
+      STORE_LOGS,
+      STORE_CARD_IMAGES,
+      STORE_STUDY_NOTEBOOKS,
+      STORE_STUDY_NOTE_FOLDERS,
+      STORE_STUDY_NOTES,
+    ];
+    const tx = db.transaction(storeNames, 'readwrite');
 
     const bookStore = tx.objectStore(STORE_BOOKS);
     bookStore.clear();
@@ -585,6 +621,24 @@ export async function restoreWorkspaceSnapshot(snapshot: {
       logStore.put(log);
     }
 
+    const notebookStore = tx.objectStore(STORE_STUDY_NOTEBOOKS);
+    notebookStore.clear();
+    for (const nb of snapshot.studyNotebooks ?? []) {
+      notebookStore.put(nb);
+    }
+
+    const folderStore = tx.objectStore(STORE_STUDY_NOTE_FOLDERS);
+    folderStore.clear();
+    for (const folder of snapshot.studyNoteFolders ?? []) {
+      folderStore.put(folder);
+    }
+
+    const noteStore = tx.objectStore(STORE_STUDY_NOTES);
+    noteStore.clear();
+    for (const note of snapshot.studyNotes ?? []) {
+      noteStore.put(note);
+    }
+
     const imgStore = tx.objectStore(STORE_CARD_IMAGES);
     if (snapshot.replaceCardImages) {
       imgStore.clear();
@@ -599,6 +653,194 @@ export async function restoreWorkspaceSnapshot(snapshot: {
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error ?? new Error('Workspace restore aborted'));
   });
+}
+
+// ============================================================================
+// Standalone Study Notebooks, Nested Folders & Study Notes (Obsidian Vault)
+// ============================================================================
+
+const pendingStudyNoteWrites = new Map<string, StudyNote>();
+const pendingStudyNoteTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export async function getAllStudyNotebooks(): Promise<StudyNotebook[]> {
+  const list = await txPromise<StudyNotebook[]>(STORE_STUDY_NOTEBOOKS, 'readonly', (store) =>
+    store.getAll()
+  );
+  return list.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function saveStudyNotebook(notebook: StudyNotebook): Promise<void> {
+  await txPromise(STORE_STUDY_NOTEBOOKS, 'readwrite', (store) => store.put(notebook));
+}
+
+export async function saveStudyNotebooksBatch(notebooks: StudyNotebook[]): Promise<void> {
+  if (notebooks.length === 0) return;
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTEBOOKS, 'readwrite');
+    const store = tx.objectStore(STORE_STUDY_NOTEBOOKS);
+    for (const notebook of notebooks) {
+      store.put(notebook);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Study notebooks batch save aborted'));
+  });
+}
+
+export async function deleteStudyNotebook(id: string): Promise<void> {
+  await txPromise(STORE_STUDY_NOTEBOOKS, 'readwrite', (store) => store.delete(id));
+}
+
+export async function getAllStudyNoteFolders(): Promise<StudyNoteFolder[]> {
+  const list = await txPromise<StudyNoteFolder[]>(STORE_STUDY_NOTE_FOLDERS, 'readonly', (store) =>
+    store.getAll()
+  );
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function saveStudyNoteFolder(folder: StudyNoteFolder): Promise<void> {
+  await txPromise(STORE_STUDY_NOTE_FOLDERS, 'readwrite', (store) => store.put(folder));
+}
+
+export async function saveStudyNoteFoldersBatch(folders: StudyNoteFolder[]): Promise<void> {
+  if (folders.length === 0) return;
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTE_FOLDERS, 'readwrite');
+    const store = tx.objectStore(STORE_STUDY_NOTE_FOLDERS);
+    for (const folder of folders) {
+      store.put(folder);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Folder batch save aborted'));
+  });
+}
+
+export async function deleteStudyNoteFoldersBatch(folderIds: string[]): Promise<void> {
+  if (folderIds.length === 0) return;
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTE_FOLDERS, 'readwrite');
+    const store = tx.objectStore(STORE_STUDY_NOTE_FOLDERS);
+    for (const id of folderIds) {
+      store.delete(id);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Folder batch delete aborted'));
+  });
+}
+
+export async function getAllStudyNotes(): Promise<StudyNote[]> {
+  const list = await txPromise<StudyNote[]>(STORE_STUDY_NOTES, 'readonly', (store) =>
+    store.getAll()
+  );
+  return list.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function saveStudyNote(note: StudyNote): Promise<void> {
+  pendingStudyNoteWrites.delete(note.id);
+  const timer = pendingStudyNoteTimers.get(note.id);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    pendingStudyNoteTimers.delete(note.id);
+  }
+  await txPromise(STORE_STUDY_NOTES, 'readwrite', (store) => store.put(note));
+}
+
+export async function saveStudyNotesBatch(notes: StudyNote[]): Promise<void> {
+  if (notes.length === 0) return;
+  for (const n of notes) {
+    pendingStudyNoteWrites.delete(n.id);
+    const timer = pendingStudyNoteTimers.get(n.id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      pendingStudyNoteTimers.delete(n.id);
+    }
+  }
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTES, 'readwrite');
+    const store = tx.objectStore(STORE_STUDY_NOTES);
+    for (const note of notes) {
+      store.put(note);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Study notes batch save aborted'));
+  });
+}
+
+export function scheduleCoalescedStudyNoteSave(note: StudyNote, delayMs = 450): void {
+  pendingStudyNoteWrites.set(note.id, note);
+  const existingTimer = pendingStudyNoteTimers.get(note.id);
+  if (existingTimer !== undefined) {
+    clearTimeout(existingTimer);
+  }
+  const timer = setTimeout(() => {
+    pendingStudyNoteTimers.delete(note.id);
+    const latest = pendingStudyNoteWrites.get(note.id);
+    if (!latest) return;
+    pendingStudyNoteWrites.delete(note.id);
+    void txPromise(STORE_STUDY_NOTES, 'readwrite', (store) => store.put(latest)).catch(() => {
+      // Non-fatal background flush failure
+    });
+  }, Math.max(0, delayMs));
+  pendingStudyNoteTimers.set(note.id, timer);
+}
+
+export function cancelCoalescedStudyNoteSave(noteId: string): void {
+  pendingStudyNoteWrites.delete(noteId);
+  const timer = pendingStudyNoteTimers.get(noteId);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    pendingStudyNoteTimers.delete(noteId);
+  }
+}
+
+export async function flushCoalescedStudyNoteSaves(noteId?: string): Promise<void> {
+  const entries: StudyNote[] = [];
+  if (noteId) {
+    const timer = pendingStudyNoteTimers.get(noteId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      pendingStudyNoteTimers.delete(noteId);
+    }
+    const pending = pendingStudyNoteWrites.get(noteId);
+    if (pending) {
+      pendingStudyNoteWrites.delete(noteId);
+      entries.push(pending);
+    }
+  } else {
+    for (const timer of pendingStudyNoteTimers.values()) {
+      clearTimeout(timer);
+    }
+    pendingStudyNoteTimers.clear();
+    for (const pending of pendingStudyNoteWrites.values()) {
+      entries.push(pending);
+    }
+    pendingStudyNoteWrites.clear();
+  }
+
+  if (entries.length === 0) return;
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTES, 'readwrite');
+    const store = tx.objectStore(STORE_STUDY_NOTES);
+    for (const note of entries) {
+      store.put(note);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Coalesced study note save flush aborted'));
+  });
+}
+
+export async function deleteStudyNote(id: string): Promise<void> {
+  cancelCoalescedStudyNoteSave(id);
+  await txPromise(STORE_STUDY_NOTES, 'readwrite', (store) => store.delete(id));
 }
 
 export async function savePageTextEntries(entries: IndexedPageTextEntry[]): Promise<void> {

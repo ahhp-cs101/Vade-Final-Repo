@@ -9,7 +9,16 @@ export interface LibraryViewSessionState {
   scrollY: number;
 }
 
+export type NotebookWorkspaceMode = 'notes' | 'highlights';
+
 export interface NotebookViewSessionState {
+  mode: NotebookWorkspaceMode;
+  activeNotebookId: string;
+  activeFolderId: string;
+  activeTag: string | null;
+  activeNoteId: string | null;
+  noteSearchQuery: string;
+  mobilePane: 'browse' | 'editor';
   selectedBookId: string;
   selectedColor: HighlightColor | 'all';
   selectedKind: NotebookKindFilter;
@@ -37,6 +46,13 @@ const DEFAULT_LIBRARY_STATE: LibraryViewSessionState = {
 };
 
 const DEFAULT_NOTEBOOK_STATE: NotebookViewSessionState = {
+  mode: 'notes',
+  activeNotebookId: 'all',
+  activeFolderId: 'all',
+  activeTag: null,
+  activeNoteId: null,
+  noteSearchQuery: '',
+  mobilePane: 'browse',
   selectedBookId: 'all',
   selectedColor: 'all',
   selectedKind: 'all',

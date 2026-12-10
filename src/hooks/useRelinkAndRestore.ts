@@ -7,6 +7,9 @@ import type {
   PdfAnnotation,
   ReadingSessionLog,
   StudyCard,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
   TextbookMeta,
 } from '../types/vade';
 import {
@@ -167,6 +170,12 @@ export interface UseRelinkAndRestoreOptions {
   logs: ReadingSessionLog[];
   setLogs: React.Dispatch<React.SetStateAction<ReadingSessionLog[]>>;
   logsRef: React.MutableRefObject<ReadingSessionLog[]>;
+  studyNotebooksRef?: React.MutableRefObject<StudyNotebook[]>;
+  setStudyNotebooks?: React.Dispatch<React.SetStateAction<StudyNotebook[]>>;
+  studyNoteFoldersRef?: React.MutableRefObject<StudyNoteFolder[]>;
+  setStudyNoteFolders?: React.Dispatch<React.SetStateAction<StudyNoteFolder[]>>;
+  studyNotesRef?: React.MutableRefObject<StudyNote[]>;
+  setStudyNotes?: React.Dispatch<React.SetStateAction<StudyNote[]>>;
   readerState: ReaderSessionState | null;
   setReaderState: React.Dispatch<React.SetStateAction<ReaderSessionState | null>>;
   setReaderAnnotations: React.Dispatch<React.SetStateAction<PdfAnnotation[]>>;
@@ -204,6 +213,12 @@ export function useRelinkAndRestore({
   logs,
   setLogs,
   logsRef,
+  studyNotebooksRef,
+  setStudyNotebooks,
+  studyNoteFoldersRef,
+  setStudyNoteFolders,
+  studyNotesRef,
+  setStudyNotes,
   readerState,
   setReaderState,
   setReaderAnnotations,
@@ -1280,6 +1295,9 @@ export function useRelinkAndRestore({
         annotations: allAnnotationsRef.current,
         cards: cardsRef.current,
         logs: logsRef.current,
+        studyNotebooks: studyNotebooksRef?.current ?? [],
+        studyNoteFolders: studyNoteFoldersRef?.current ?? [],
+        studyNotes: studyNotesRef?.current ?? [],
         speechCustomRules: speechPrefs.customPronunciations,
       };
       const streamOptions = {
@@ -1441,6 +1459,9 @@ export function useRelinkAndRestore({
     cardsRef,
     logsRef,
     setAutoBackupSettings,
+    studyNoteFoldersRef,
+    studyNotebooksRef,
+    studyNotesRef,
   ]);
 
   const maybeRunSessionCompleteAutoBackup = useCallback(
@@ -1553,6 +1574,9 @@ export function useRelinkAndRestore({
           annotations: allAnnotationsRef.current,
           cards: cardsRef.current,
           logs: logsRef.current,
+          studyNotebooks: studyNotebooksRef?.current ?? [],
+          studyNoteFolders: studyNoteFoldersRef?.current ?? [],
+          studyNotes: studyNotesRef?.current ?? [],
           speechCustomRules: curSpeechPrefs.customPronunciations,
         },
         payload,
@@ -1588,14 +1612,24 @@ export function useRelinkAndRestore({
         replaceCardImages: mode === 'replace',
       });
 
+      const nextStudyNotebooks = merged.studyNotebooks ?? [];
+      const nextStudyNoteFolders = merged.studyNoteFolders ?? [];
+      const nextStudyNotes = merged.studyNotes ?? [];
+
       booksRef.current = resolvedBooks;
       allAnnotationsRef.current = merged.annotations;
       cardsRef.current = merged.cards;
       logsRef.current = merged.logs;
+      if (studyNotebooksRef) studyNotebooksRef.current = nextStudyNotebooks;
+      if (studyNoteFoldersRef) studyNoteFoldersRef.current = nextStudyNoteFolders;
+      if (studyNotesRef) studyNotesRef.current = nextStudyNotes;
       setBooks(resolvedBooks);
       setAllAnnotations(merged.annotations);
       setCards(merged.cards);
       setLogs(merged.logs);
+      setStudyNotebooks?.(nextStudyNotebooks);
+      setStudyNoteFolders?.(nextStudyNoteFolders);
+      setStudyNotes?.(nextStudyNotes);
 
       if (readerState) {
         const activeBookExists = resolvedBooks.some((b) => b.id === readerState.bookId);
@@ -1725,6 +1759,12 @@ export function useRelinkAndRestore({
       setLogs,
       setReaderAnnotations,
       setReaderState,
+      setStudyNoteFolders,
+      setStudyNotebooks,
+      setStudyNotes,
+      studyNoteFoldersRef,
+      studyNotebooksRef,
+      studyNotesRef,
     ]
   );
 

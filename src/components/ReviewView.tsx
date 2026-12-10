@@ -50,7 +50,7 @@ interface ReviewViewProps {
   books?: TextbookMeta[];
   onGradeCard: (cardId: string, rating: ReviewRating) => void;
   onDeleteCard: (cardId: string) => void;
-  onJumpToSource: (bookId: string, pageNumber: number) => void;
+  onJumpToSource: (bookId: string, pageNumber: number, topicId?: string) => void;
   onAddManualCard: (front: string, back: string) => void;
   onOpenSmartCloze?: (initialText?: string) => void;
   onNotify?: (toast: EnqueueToastOptions) => void;
@@ -420,7 +420,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         setRevealed(false);
       } else if (action.type === 'open_source' && activeCard) {
         stopCardSpeech();
-        onJumpToSource(activeCard.bookId, activeCard.pageNumber);
+        onJumpToSource(activeCard.bookId, activeCard.pageNumber, activeCard.topicId);
       } else if (action.type === 'undo' && onUndoGrade) {
         stopCardSpeech();
         onUndoGrade();
@@ -730,14 +730,19 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     {activeCard.bookId !== 'manual' && (
                       <button
                         type="button"
+                        data-testid="review-open-source-btn"
                         onClick={() => {
                           stopCardSpeech();
-                          onJumpToSource(activeCard.bookId, activeCard.pageNumber);
+                          onJumpToSource(activeCard.bookId, activeCard.pageNumber, activeCard.topicId);
                         }}
                         className="inline-flex items-center gap-1.5 min-h-[40px] px-2.5 -mr-1.5 rounded-xl text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white eink:underline eink-dark:underline font-medium hover:underline shrink-0"
                       >
                         <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span className="font-mono-num">Open p. {activeCard.pageNumber}</span>
+                        <span className="font-mono-num">
+                          {activeCard.bookId === '__study_note__'
+                            ? 'Open Note'
+                            : `Open p. ${activeCard.pageNumber}`}
+                        </span>
                         <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-[10px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white">
                           S
                         </kbd>
@@ -1026,7 +1031,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         <span aria-hidden="true">·</span>
                         <span className="break-words">{card.topicTitle}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono-num">p. {card.pageNumber}</span>
+                        <span className="font-mono-num">
+                          {card.bookId === '__study_note__' ? 'Study Note' : `p. ${card.pageNumber}`}
+                        </span>
                       </div>
                       <div className="mt-1.5 font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white min-w-0">
                         <MarkdownRichText text={card.front} variant="compact" clozeMode="plain" />
@@ -1043,11 +1050,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       {card.bookId !== 'manual' && (
                         <button
                           type="button"
-                          onClick={() => onJumpToSource(card.bookId, card.pageNumber)}
-                          aria-label={`Open page ${card.pageNumber} for ${card.topicTitle}`}
+                          onClick={() => onJumpToSource(card.bookId, card.pageNumber, card.topicId)}
+                          aria-label={
+                            card.bookId === '__study_note__'
+                              ? `Open study note ${card.topicTitle}`
+                              : `Open page ${card.pageNumber} for ${card.topicTitle}`
+                          }
                           className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
                         >
-                          Open p. {card.pageNumber}
+                          {card.bookId === '__study_note__' ? 'Open Note' : `Open p. ${card.pageNumber}`}
                         </button>
                       )}
                       <button

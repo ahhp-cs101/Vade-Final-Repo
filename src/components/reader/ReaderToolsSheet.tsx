@@ -19,6 +19,7 @@ import {
   Minus,
   Moon,
   MousePointerClick,
+  NotebookPen,
   PenTool,
   Plus,
   RefreshCw,
@@ -118,6 +119,7 @@ interface ReaderToolsSheetProps {
   onSelectColor: (col: HighlightColor) => void;
   onTogglePalmRejection: () => void;
   onOpenNewCardModal: () => void;
+  onSendPageToStudyNote?: () => void;
   onOpenCompleteSheet: () => void;
   onOpenGlobalSearch: () => void;
 }
@@ -179,6 +181,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
   onSelectColor,
   onTogglePalmRejection,
   onOpenNewCardModal,
+  onSendPageToStudyNote,
   onOpenCompleteSheet,
   onOpenGlobalSearch,
 }) => {
@@ -930,6 +933,21 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                 />
                 <span>New Clinical Pearl Flashcard</span>
               </button>
+
+              {onSendPageToStudyNote && (
+                <button
+                  type="button"
+                  data-testid="tools-cite-page-in-note-btn"
+                  onClick={onSendPageToStudyNote}
+                  className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
+                >
+                  <NotebookPen
+                    className="w-4 h-4 shrink-0 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
+                    aria-hidden="true"
+                  />
+                  <span>Cite Current Page in Study Note</span>
+                </button>
+              )}
 
               <button
                 type="button"

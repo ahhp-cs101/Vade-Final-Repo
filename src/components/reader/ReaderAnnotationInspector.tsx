@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, MessageSquarePlus, StickyNote, Trash2, X } from 'lucide-react';
+import { Check, MessageSquarePlus, NotebookPen, StickyNote, Trash2, X } from 'lucide-react';
 import type { HighlightColor, PdfAnnotation } from '../../types/vade';
 import { HIGHLIGHT_STYLES } from './highlightPalette';
 import { MarkdownRichText } from '../MarkdownRichText';
@@ -16,6 +16,7 @@ interface ReaderAnnotationInspectorProps {
   onUpdateAnnotation: (updated: PdfAnnotation) => void;
   onDeleteAnnotation: (id: string) => void;
   onCreateFlashcard: (text: string, pageNumber: number) => void;
+  onSendToStudyNote?: (annotation: PdfAnnotation, resolvedText: string) => void;
 }
 
 export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps> = React.memo(
@@ -29,6 +30,7 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
     onUpdateAnnotation,
     onDeleteAnnotation,
     onCreateFlashcard,
+    onSendToStudyNote,
   }) => {
     const [noteDraft, setNoteDraft] = useState('');
     const [editingNote, setEditingNote] = useState(false);
@@ -191,6 +193,17 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   >
                     <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Make Card</span>
+                  </button>
+                )}
+                {onSendToStudyNote && (
+                  <button
+                    type="button"
+                    data-testid="inspector-send-to-note-btn"
+                    onClick={() => onSendToStudyNote(annotation, resolvedText)}
+                    className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 whitespace-nowrap"
+                  >
+                    <NotebookPen className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>To Study</span>
                   </button>
                 )}
                 {canEdit && (
@@ -466,6 +479,17 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
               >
                 <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Make Flashcard</span>
+              </button>
+            )}
+            {onSendToStudyNote && (
+              <button
+                type="button"
+                data-testid="inspector-send-to-note-btn"
+                onClick={() => onSendToStudyNote(annotation, resolvedText)}
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[40px] px-2.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink-dark:hover:bg-white/15 whitespace-nowrap"
+              >
+                <NotebookPen className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Study Note</span>
               </button>
             )}
           </div>

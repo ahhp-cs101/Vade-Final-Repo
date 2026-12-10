@@ -3,6 +3,9 @@ import type {
   PdfAnnotation,
   ReadingSessionLog,
   StudyCard,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
   TextbookMeta,
   TopicSection,
 } from '../types/vade';
@@ -26,6 +29,12 @@ export interface VadeWorkspaceSnapshot {
   annotations: PdfAnnotation[];
   cards: StudyCard[];
   logs: ReadingSessionLog[];
+  /** Optional custom color-coded standalone study notebooks. */
+  studyNotebooks?: StudyNotebook[];
+  /** Optional nested study note folders. */
+  studyNoteFolders?: StudyNoteFolder[];
+  /** Optional Obsidian-style standalone personal study notes & daily logs. */
+  studyNotes?: StudyNote[];
   /** Optional map of `imageBlobId` -> base64 data URL (image/webp or image/png) for lossless backup of diagram cards. */
   cardImages?: Record<string, string>;
   /** Optional portable offline search index books (opt-in on full backups; omitted from lightweight sync packages). */
@@ -69,6 +78,15 @@ export function buildVadeBackupPayload(
     annotations: snapshot.annotations,
     cards: snapshot.cards,
     logs: snapshot.logs,
+    ...(snapshot.studyNotebooks && snapshot.studyNotebooks.length > 0
+      ? { studyNotebooks: snapshot.studyNotebooks }
+      : {}),
+    ...(snapshot.studyNoteFolders && snapshot.studyNoteFolders.length > 0
+      ? { studyNoteFolders: snapshot.studyNoteFolders }
+      : {}),
+    ...(snapshot.studyNotes && snapshot.studyNotes.length > 0
+      ? { studyNotes: snapshot.studyNotes }
+      : {}),
     ...(snapshot.cardImages && Object.keys(snapshot.cardImages).length > 0
       ? { cardImages: snapshot.cardImages }
       : {}),
@@ -140,6 +158,18 @@ export async function streamSerializeVadeBackupToSink(
   await emit(JSON.stringify(snapshot.cards));
   await emit(',"logs":');
   await emit(JSON.stringify(snapshot.logs));
+  if (snapshot.studyNotebooks && snapshot.studyNotebooks.length > 0) {
+    await emit(',"studyNotebooks":');
+    await emit(JSON.stringify(snapshot.studyNotebooks));
+  }
+  if (snapshot.studyNoteFolders && snapshot.studyNoteFolders.length > 0) {
+    await emit(',"studyNoteFolders":');
+    await emit(JSON.stringify(snapshot.studyNoteFolders));
+  }
+  if (snapshot.studyNotes && snapshot.studyNotes.length > 0) {
+    await emit(',"studyNotes":');
+    await emit(JSON.stringify(snapshot.studyNotes));
+  }
   if (snapshot.speechCustomRules && snapshot.speechCustomRules.length > 0) {
     await emit(',"speechCustomRules":');
     await emit(JSON.stringify(sanitizeCustomPronunciationRules(snapshot.speechCustomRules)));
@@ -511,6 +541,47 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
 
   const speechCustomRules = sanitizeCustomPronunciationRules(obj.speechCustomRules);
 
+  const studyNotebooks: StudyNotebook[] | undefined = Array.isArray(obj.studyNotebooks)
+    ? obj.studyNotebooks.filter(
+        (nb): nb is StudyNotebook =>
+          Boolean(nb) &&
+          typeof nb === 'object' &&
+          typeof (nb as StudyNotebook).id === 'string' &&
+          typeof (nb as StudyNotebook).name === 'string'
+      )
+    : undefined;
+
+  const studyNoteFolders: StudyNoteFolder[] | undefined = Array.isArray(obj.studyNoteFolders)
+    ? obj.studyNoteFolders.filter(
+        (f): f is StudyNoteFolder =>
+          Boolean(f) &&
+          typeof f === 'object' &&
+          typeof (f as StudyNoteFolder).id === 'string' &&
+          typeof (f as StudyNoteFolder).name === 'string'
+      )
+    : undefined;
+
+  const studyNotes: StudyNote[] | undefined = Array.isArray(obj.studyNotes)
+    ? obj.studyNotes
+        .filter(
+          (n): n is StudyNote =>
+            Boolean(n) &&
+            typeof n === 'object' &&
+            typeof (n as StudyNote).id === 'string' &&
+            typeof (n as StudyNote).title === 'string'
+        )
+        .map((n) => ({
+          ...n,
+          content: typeof n.content === 'string' ? n.content : '',
+          tags: Array.isArray(n.tags)
+            ? n.tags.filter((t): t is string => typeof t === 'string')
+            : [],
+          bookCitations: Array.isArray(n.bookCitations) ? n.bookCitations : [],
+          createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
+          updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : Date.now(),
+        }))
+    : undefined;
+
   return {
     app: 'vade',
     schemaVersion: 1,
@@ -519,6 +590,9 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
     annotations: obj.annotations as PdfAnnotation[],
     cards: obj.cards as StudyCard[],
     logs: rawLogs as ReadingSessionLog[],
+    ...(studyNotebooks && studyNotebooks.length > 0 ? { studyNotebooks } : {}),
+    ...(studyNoteFolders && studyNoteFolders.length > 0 ? { studyNoteFolders } : {}),
+    ...(studyNotes && studyNotes.length > 0 ? { studyNotes } : {}),
     ...(cardImages ? { cardImages } : {}),
     ...(searchIndex ? { searchIndex } : {}),
     ...(speechCustomRules.length > 0 ? { speechCustomRules } : {}),
@@ -794,6 +868,20 @@ export function reconcileBookUnsavedCounts(
   });
 }
 
+function mergeByUpdatedAt<T extends { id: string; updatedAt: number }>(
+  existingList: T[],
+  incomingList: T[]
+): T[] {
+  const map = new Map<string, T>(existingList.map((item) => [item.id, item]));
+  for (const inc of incomingList) {
+    const existing = map.get(inc.id);
+    if (!existing || (inc.updatedAt ?? 0) >= (existing.updatedAt ?? 0)) {
+      map.set(inc.id, inc);
+    }
+  }
+  return Array.from(map.values());
+}
+
 /**
  * Merges or replaces workspace state cleanly without losing study progress.
  */
@@ -824,11 +912,17 @@ export function mergeVadeBackup(
     });
     const replacedAnnots = [...incoming.annotations];
     const replacedSpeechRules = sanitizeCustomPronunciationRules(incoming.speechCustomRules ?? []);
+    const replacedNotebooks = [...(incoming.studyNotebooks ?? [])];
+    const replacedFolders = [...(incoming.studyNoteFolders ?? [])];
+    const replacedNotes = [...(incoming.studyNotes ?? [])];
     return {
       books: reconcileBookUnsavedCounts(preservedBooks, replacedAnnots),
       annotations: replacedAnnots,
       cards: [...incoming.cards],
       logs: [...incoming.logs],
+      ...(replacedNotebooks.length > 0 ? { studyNotebooks: replacedNotebooks } : {}),
+      ...(replacedFolders.length > 0 ? { studyNoteFolders: replacedFolders } : {}),
+      ...(replacedNotes.length > 0 ? { studyNotes: replacedNotes } : {}),
       cardImages: incoming.cardImages ? { ...incoming.cardImages } : undefined,
       ...(replacedSpeechRules.length > 0 ? { speechCustomRules: replacedSpeechRules } : {}),
     };
@@ -875,6 +969,21 @@ export function mergeVadeBackup(
     }
   }
 
+  const mergedNotebooks = mergeByUpdatedAt(
+    current.studyNotebooks ?? [],
+    incoming.studyNotebooks ?? []
+  ).sort((a, b) => a.createdAt - b.createdAt);
+
+  const mergedFolders = mergeByUpdatedAt(
+    current.studyNoteFolders ?? [],
+    incoming.studyNoteFolders ?? []
+  ).sort((a, b) => a.name.localeCompare(b.name));
+
+  const mergedNotes = mergeByUpdatedAt(
+    current.studyNotes ?? [],
+    incoming.studyNotes ?? []
+  ).sort((a, b) => b.updatedAt - a.updatedAt);
+
   const mergedImages: Record<string, string> = {
     ...(current.cardImages ?? {}),
     ...(incoming.cardImages ?? {}),
@@ -896,6 +1005,9 @@ export function mergeVadeBackup(
     annotations: mergedAnnotations,
     cards: Array.from(cardMap.values()).sort((a, b) => a.dueAt - b.dueAt),
     logs: Array.from(logMap.values()).sort((a, b) => b.completedAt - a.completedAt),
+    ...(mergedNotebooks.length > 0 ? { studyNotebooks: mergedNotebooks } : {}),
+    ...(mergedFolders.length > 0 ? { studyNoteFolders: mergedFolders } : {}),
+    ...(mergedNotes.length > 0 ? { studyNotes: mergedNotes } : {}),
     ...(Object.keys(mergedImages).length > 0 ? { cardImages: mergedImages } : {}),
     ...(mergedSpeechRules.length > 0 ? { speechCustomRules: mergedSpeechRules } : {}),
   };
@@ -903,8 +1015,9 @@ export function mergeVadeBackup(
 
 /**
  * Serializes a compact Cross-Device Sync Package (reading progress, highlights, bookmarks,
- * and FSRS cards) stripped of device-specific Android SAF URIs and optionally without
- * diagram blobs for ultra-fast transfer via AirDrop, Nearby Share, Syncthing, or Drive.
+ * standalone study notes, and FSRS cards) stripped of device-specific Android SAF URIs
+ * and optionally without diagram blobs for ultra-fast transfer via AirDrop, Nearby Share,
+ * Syncthing, or Drive.
  */
 export function serializeLightweightSyncPackage(
   snapshot: VadeWorkspaceSnapshot,
@@ -920,6 +1033,9 @@ export function serializeLightweightSyncPackage(
       annotations: snapshot.annotations,
       cards: snapshot.cards,
       logs: snapshot.logs,
+      studyNotebooks: snapshot.studyNotebooks,
+      studyNoteFolders: snapshot.studyNoteFolders,
+      studyNotes: snapshot.studyNotes,
       cardImages: snapshot.cardImages,
       speechCustomRules: snapshot.speechCustomRules,
     },

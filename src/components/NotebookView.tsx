@@ -7,11 +7,24 @@ import {
   FileText,
   Highlighter,
   Layers,
+  NotebookPen,
   Search,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import type { HighlightColor, PdfAnnotation, TextbookMeta } from '../types/vade';
+import type {
+  DisplayTheme,
+  HighlightColor,
+  PdfAnnotation,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
+  TextbookMeta,
+} from '../types/vade';
+import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
+import type { SpeechPreferences } from '../lib/speechPreferences';
+import type { ObsidianImportPlan } from '../lib/obsidianImporter';
+import type { SmartCardSeed } from './SmartClozeComposerModal';
 import {
   exportNotebookToMarkdown,
   filterAndGroupNotebookEntries,
@@ -25,11 +38,14 @@ import {
   saveTextFileWithAndroidSafFallback,
 } from '../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../lib/clipboard';
+import { ensureDailyStudyLogNote } from '../lib/studyNotesVault';
 import { MarkdownRichText } from './MarkdownRichText';
+import { StudyNotesWorkspace } from './StudyNotesWorkspace';
 import {
   attachWindowScrollPreservation,
   getNotebookViewSession,
   updateNotebookViewSession,
+  type NotebookWorkspaceMode,
 } from '../lib/viewSessionState';
 
 import type { EnqueueToastOptions } from '../lib/toastQueue';
@@ -37,6 +53,25 @@ import type { EnqueueToastOptions } from '../lib/toastQueue';
 interface NotebookViewProps {
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
+  studyNotebooks?: StudyNotebook[];
+  studyNoteFolders?: StudyNoteFolder[];
+  studyNotes?: StudyNote[];
+  displayTheme?: DisplayTheme;
+  readerHandedness?: ReaderHandedness;
+  speechPreferences?: SpeechPreferences;
+  externalActiveNoteId?: string | null;
+  onClearExternalActiveNoteId?: () => void;
+  onSaveStudyNotebook?: (notebook: StudyNotebook) => void;
+  onDeleteStudyNotebook?: (notebookId: string) => void;
+  onSaveStudyNoteFolder?: (folder: StudyNoteFolder) => void;
+  onDeleteStudyNoteFolder?: (folderId: string) => void;
+  onSaveStudyNoteImmediate?: (note: StudyNote) => void;
+  onScheduleStudyNoteAutosave?: (note: StudyNote) => void;
+  onDeleteStudyNote?: (noteId: string) => void;
+  onOpenOrCreateDailyStudyNote?: () => StudyNote;
+  onImportStudyVault?: (plan: ObsidianImportPlan) => Promise<void> | void;
+  onCreateFlashcardFromNote?: (seed: SmartCardSeed) => void;
+  onSendEntryToStudyNote?: (entry: NotebookEntry) => void;
   onOpenLocation: (bookId: string, pageNumber: number, topicId?: string) => void;
   onCreateCardFromEntry: (entry: NotebookEntry) => void;
   onOpenSmartClozeFromEntry?: (entry: NotebookEntry) => void;
@@ -46,16 +81,39 @@ interface NotebookViewProps {
 
 const COLOR_ORDER: HighlightColor[] = ['rose', 'amber', 'sage', 'slate', 'violet', 'peach'];
 const NOTEBOOK_PAGE_STEP = 40;
+const noop = () => {};
 
 export const NotebookView: React.FC<NotebookViewProps> = ({
   books,
   annotations,
+  studyNotebooks = [],
+  studyNoteFolders = [],
+  studyNotes = [],
+  displayTheme,
+  readerHandedness,
+  speechPreferences,
+  externalActiveNoteId,
+  onClearExternalActiveNoteId,
+  onSaveStudyNotebook = noop,
+  onDeleteStudyNotebook = noop,
+  onSaveStudyNoteFolder = noop,
+  onDeleteStudyNoteFolder = noop,
+  onSaveStudyNoteImmediate = noop,
+  onScheduleStudyNoteAutosave = noop,
+  onDeleteStudyNote = noop,
+  onOpenOrCreateDailyStudyNote,
+  onImportStudyVault,
+  onCreateFlashcardFromNote,
+  onSendEntryToStudyNote,
   onOpenLocation,
   onCreateCardFromEntry,
   onOpenSmartClozeFromEntry,
   onDeleteAnnotation,
   onNotify,
 }) => {
+  const [mode, setMode] = useState<NotebookWorkspaceMode>(() =>
+    externalActiveNoteId ? 'notes' : getNotebookViewSession().mode
+  );
   const [selectedBookId, setSelectedBookId] = useState<string>(
     () => getNotebookViewSession().selectedBookId
   );
@@ -98,7 +156,14 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   }, [selectedBookId, selectedColor, selectedKind, groupBy, deferredSearchQuery]);
 
   useEffect(() => {
+    if (externalActiveNoteId) {
+      setMode('notes');
+    }
+  }, [externalActiveNoteId]);
+
+  useEffect(() => {
     updateNotebookViewSession({
+      mode,
       selectedBookId,
       selectedColor,
       selectedKind,
@@ -106,7 +171,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
       searchQuery,
       visibleEntryLimit,
     });
-  }, [selectedBookId, selectedColor, selectedKind, groupBy, searchQuery, visibleEntryLimit]);
+  }, [mode, selectedBookId, selectedColor, selectedKind, groupBy, searchQuery, visibleEntryLimit]);
 
   useEffect(
     () =>
@@ -237,42 +302,129 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
             Clinical Notebook
           </h1>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
-            <span className="font-mono-num">{entries.length}</span>{' '}
-            {entries.length === 1 ? 'passage' : 'passages'} ·{' '}
-            <span className="font-mono-num">{books.length}</span>{' '}
-            {books.length === 1 ? 'volume' : 'volumes'}
+            {mode === 'notes' ? (
+              <>
+                <span className="font-mono-num">{studyNotes.length}</span>{' '}
+                {studyNotes.length === 1 ? 'note' : 'notes'} ·{' '}
+                <span className="font-mono-num">{studyNotebooks.length}</span>{' '}
+                {studyNotebooks.length === 1 ? 'notebook' : 'notebooks'}
+              </>
+            ) : (
+              <>
+                <span className="font-mono-num">{entries.length}</span>{' '}
+                {entries.length === 1 ? 'passage' : 'passages'} ·{' '}
+                <span className="font-mono-num">{books.length}</span>{' '}
+                {books.length === 1 ? 'volume' : 'volumes'}
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 max-w-full">
-          <button
-            type="button"
-            disabled={entries.length === 0}
-            onClick={() => void handleCopyMarkdown()}
-            data-testid="notebook-copy-md-btn"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 disabled:opacity-45"
+          {/* Two-way Notebook Workspace Mode Switch */}
+          <div
+            role="tablist"
+            aria-label="Notebook workspace mode"
+            className="inline-grid grid-cols-2 p-0.5 rounded-xl bg-slate-100 dark:bg-[#12171D] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white"
           >
-            {copiedNotice ? (
-              <Check className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
-            ) : (
-              <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>{copiedNotice ? 'Copied' : 'Copy .md'}</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'notes'}
+              data-testid="notebook-mode-notes"
+              onClick={() => setMode('notes')}
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-[10px] text-xs font-semibold transition-colors whitespace-nowrap ${
+                mode === 'notes'
+                  ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <NotebookPen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Study Notes</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'highlights'}
+              data-testid="notebook-mode-highlights"
+              onClick={() => setMode('highlights')}
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-[10px] text-xs font-semibold transition-colors whitespace-nowrap ${
+                mode === 'highlights'
+                  ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Highlighter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Book Highlights</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            disabled={entries.length === 0}
-            onClick={() => void handleExportMarkdown()}
-            data-testid="notebook-export-md-btn"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink:hover:bg-neutral-800 eink-dark:bg-white eink-dark:hover:bg-neutral-200 text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black vade-fluid-btn font-semibold disabled:opacity-45"
-          >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Export .md</span>
-          </button>
+          {mode === 'highlights' && (
+            <>
+              <button
+                type="button"
+                disabled={entries.length === 0}
+                onClick={() => void handleCopyMarkdown()}
+                data-testid="notebook-copy-md-btn"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 disabled:opacity-45"
+              >
+                {copiedNotice ? (
+                  <Check className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>{copiedNotice ? 'Copied' : 'Copy .md'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={entries.length === 0}
+                onClick={() => void handleExportMarkdown()}
+                data-testid="notebook-export-md-btn"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink:hover:bg-neutral-800 eink-dark:bg-white eink-dark:hover:bg-neutral-200 text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black vade-fluid-btn font-semibold disabled:opacity-45"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Export .md</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
+      {mode === 'notes' ? (
+        <StudyNotesWorkspace
+          books={books}
+          annotations={annotations}
+          notebooks={studyNotebooks}
+          folders={studyNoteFolders}
+          notes={studyNotes}
+          displayTheme={displayTheme}
+          readerHandedness={readerHandedness}
+          speechPreferences={speechPreferences}
+          externalActiveNoteId={externalActiveNoteId}
+          onClearExternalActiveNoteId={onClearExternalActiveNoteId}
+          onSaveNotebook={onSaveStudyNotebook}
+          onDeleteNotebook={onDeleteStudyNotebook}
+          onSaveFolder={onSaveStudyNoteFolder}
+          onDeleteFolder={onDeleteStudyNoteFolder}
+          onSaveNoteImmediate={onSaveStudyNoteImmediate}
+          onScheduleNoteAutosave={onScheduleStudyNoteAutosave}
+          onDeleteNote={onDeleteStudyNote}
+          onOpenOrCreateDailyNote={
+            onOpenOrCreateDailyStudyNote ??
+            (() =>
+              ensureDailyStudyLogNote({
+                notes: studyNotes,
+                notebooks: studyNotebooks,
+              }).note)
+          }
+          onImportVault={onImportStudyVault}
+          onCreateFlashcardFromNote={onCreateFlashcardFromNote}
+          onOpenLocation={onOpenLocation}
+          onNotify={onNotify}
+        />
+      ) : (
+        <>
       {/* Filter & Grouping Controls (Search + Mobile Collapsible Filter Disclosure) */}
       <div className="mt-5 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
@@ -545,6 +697,18 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                             <span className="font-mono-num truncate">p.{entry.pageNumber}</span>
                           </button>
 
+                          {onSendEntryToStudyNote && (
+                            <button
+                              type="button"
+                              data-testid={`notebook-send-to-note-${entry.annotation.id}`}
+                              onClick={() => onSendEntryToStudyNote(entry)}
+                              className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B222B] whitespace-nowrap"
+                            >
+                              <NotebookPen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>To Note</span>
+                            </button>
+                          )}
+
                           {onOpenSmartClozeFromEntry && (entry.excerpt || entry.noteText) && (
                             <button
                               type="button"
@@ -632,6 +796,8 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           <code className="font-mono-num">#core-concept</code>, <code className="font-mono-num">#pharmacology</code>) so your clinical pearls automatically link inside your vault.
         </p>
       </div>
+        </>
+      )}
     </div>
   );
 };

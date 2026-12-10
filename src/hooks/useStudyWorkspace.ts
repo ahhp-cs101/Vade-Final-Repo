@@ -7,6 +7,9 @@ import type {
   ReadingSessionLog,
   ReviewRating,
   StudyCard,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
   TextbookMeta,
 } from '../types/vade';
 import {
@@ -30,11 +33,18 @@ import { applyBookDraftToMeta, type BookMetadataDraft } from '../lib/bookMetadat
 import {
   deleteAnnotation,
   deleteCard,
+  deleteStudyNote,
+  deleteStudyNotebook,
+  deleteStudyNoteFoldersBatch,
   flushCoalescedBookSaves,
+  flushCoalescedStudyNoteSaves,
   getAllAnnotations,
   getAllBooks,
   getAllCards,
   getAllLogs,
+  getAllStudyNoteFolders,
+  getAllStudyNotebooks,
+  getAllStudyNotes,
   getAnnotationsForBook,
   getPdfBlob,
   getStorageHealthDiagnostics,
@@ -46,8 +56,23 @@ import {
   saveCard,
   saveCardsBatch,
   saveLog,
+  saveStudyNote,
+  saveStudyNoteFolder,
+  saveStudyNoteFoldersBatch,
+  saveStudyNotebook,
+  saveStudyNotebooksBatch,
+  saveStudyNotesBatch,
   scheduleCoalescedBookSave,
+  scheduleCoalescedStudyNoteSave,
 } from '../lib/vadeStorage';
+import {
+  createVaultEntityId,
+  ensureDailyStudyLogNote,
+  getDescendantFolderIds,
+  mergeTagsWithInlineContent,
+} from '../lib/studyNotesVault';
+import type { ObsidianImportPlan } from '../lib/obsidianImporter';
+import type { SendToStudyNoteCommitParams } from '../components/SendToStudyNoteModal';
 import type { StorageHealthSummary } from '../lib/storageHygiene';
 import type { NotebookEntry } from '../lib/clinicalNotebook';
 import {
@@ -135,6 +160,9 @@ export function useStudyWorkspace() {
   const [allAnnotations, setAllAnnotations] = useState<PdfAnnotation[]>([]);
   const [cards, setCards] = useState<StudyCard[]>([]);
   const [logs, setLogs] = useState<ReadingSessionLog[]>([]);
+  const [studyNotebooks, setStudyNotebooks] = useState<StudyNotebook[]>([]);
+  const [studyNoteFolders, setStudyNoteFolders] = useState<StudyNoteFolder[]>([]);
+  const [studyNotes, setStudyNotes] = useState<StudyNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [needsFirstRunSetup, setNeedsFirstRunSetup] = useState(false);
 
@@ -188,6 +216,12 @@ export function useStudyWorkspace() {
   cardsRef.current = cards;
   const logsRef = useRef<ReadingSessionLog[]>(logs);
   logsRef.current = logs;
+  const studyNotebooksRef = useRef<StudyNotebook[]>(studyNotebooks);
+  studyNotebooksRef.current = studyNotebooks;
+  const studyNoteFoldersRef = useRef<StudyNoteFolder[]>(studyNoteFolders);
+  studyNoteFoldersRef.current = studyNoteFolders;
+  const studyNotesRef = useRef<StudyNote[]>(studyNotes);
+  studyNotesRef.current = studyNotes;
   const storageInfoRef = useRef<StorageQuotaInfo>(storageInfo);
   storageInfoRef.current = storageInfo;
   const autoBackupSettingsRef = useRef<AutoBackupSettings>(autoBackupSettings);
@@ -252,14 +286,25 @@ export function useStudyWorkspace() {
 
     async function bootstrap() {
       try {
-        const [existingBooks, existingAnnots, existingCards, existingLogs, storage] =
-          await Promise.all([
-            getAllBooks(),
-            getAllAnnotations(),
-            getAllCards(),
-            getAllLogs(),
-            requestPersistentStorage(),
-          ]);
+        const [
+          existingBooks,
+          existingAnnots,
+          existingCards,
+          existingLogs,
+          existingNotebooks,
+          existingFolders,
+          existingNotes,
+          storage,
+        ] = await Promise.all([
+          getAllBooks(),
+          getAllAnnotations(),
+          getAllCards(),
+          getAllLogs(),
+          getAllStudyNotebooks(),
+          getAllStudyNoteFolders(),
+          getAllStudyNotes(),
+          requestPersistentStorage(),
+        ]);
 
         if (cancelled) return;
         setStorageInfo(storage);
@@ -268,7 +313,8 @@ export function useStudyWorkspace() {
         const hasExistingWorkspaceData =
           existingBooks.length > 0 ||
           existingCards.length > 0 ||
-          existingAnnots.length > 0;
+          existingAnnots.length > 0 ||
+          existingNotes.length > 0;
 
         if (hasExistingWorkspaceData && !setupCompletedFlag) {
           saveFirstRunSetupCompleted(true);
@@ -285,6 +331,9 @@ export function useStudyWorkspace() {
         setAllAnnotations(existingAnnots);
         setCards(existingCards);
         setLogs(existingLogs);
+        setStudyNotebooks(existingNotebooks);
+        setStudyNoteFolders(existingFolders);
+        setStudyNotes(existingNotes);
         setNeedsFirstRunSetup(showSetup);
       } catch (err) {
         console.error('Vade initialization error:', err);
@@ -420,6 +469,7 @@ export function useStudyWorkspace() {
   useEffect(() => {
     const flushNow = () => {
       void flushCoalescedBookSaves();
+      void flushCoalescedStudyNoteSaves();
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
@@ -1269,6 +1319,269 @@ export function useStudyWorkspace() {
     );
   }, [cards, readerState, activeReaderBook]);
 
+  const handleSaveStudyNotebook = useCallback((notebook: StudyNotebook) => {
+    setStudyNotebooks((prev) => {
+      const idx = prev.findIndex((n) => n.id === notebook.id);
+      const next =
+        idx >= 0 ? prev.map((n) => (n.id === notebook.id ? notebook : n)) : [...prev, notebook];
+      studyNotebooksRef.current = next;
+      return next;
+    });
+    void saveStudyNotebook(notebook);
+  }, []);
+
+  const handleDeleteStudyNotebook = useCallback((notebookId: string) => {
+    setStudyNotebooks((prev) => {
+      const next = prev.filter((n) => n.id !== notebookId);
+      studyNotebooksRef.current = next;
+      return next;
+    });
+    void deleteStudyNotebook(notebookId);
+
+    const updatedFolders: StudyNoteFolder[] = [];
+    setStudyNoteFolders((prev) => {
+      const next = prev.map((f) => {
+        if (f.notebookId !== notebookId) return f;
+        const cleared = { ...f, notebookId: undefined, updatedAt: Date.now() };
+        updatedFolders.push(cleared);
+        return cleared;
+      });
+      studyNoteFoldersRef.current = next;
+      return next;
+    });
+    if (updatedFolders.length > 0) {
+      void saveStudyNoteFoldersBatch(updatedFolders);
+    }
+
+    const updatedNotes: StudyNote[] = [];
+    setStudyNotes((prev) => {
+      const next = prev.map((n) => {
+        if (n.notebookId !== notebookId) return n;
+        const cleared = { ...n, notebookId: undefined, updatedAt: Date.now() };
+        updatedNotes.push(cleared);
+        return cleared;
+      });
+      studyNotesRef.current = next;
+      return next;
+    });
+    if (updatedNotes.length > 0) {
+      void saveStudyNotesBatch(updatedNotes);
+    }
+  }, []);
+
+  const handleSaveStudyNoteFolder = useCallback((folder: StudyNoteFolder) => {
+    setStudyNoteFolders((prev) => {
+      const idx = prev.findIndex((f) => f.id === folder.id);
+      const next =
+        idx >= 0 ? prev.map((f) => (f.id === folder.id ? folder : f)) : [...prev, folder];
+      studyNoteFoldersRef.current = next;
+      return next;
+    });
+    void saveStudyNoteFolder(folder);
+  }, []);
+
+  const handleDeleteStudyNoteFolder = useCallback((folderId: string) => {
+    const idsToDelete = getDescendantFolderIds(folderId, studyNoteFoldersRef.current);
+    setStudyNoteFolders((prev) => {
+      const next = prev.filter((f) => !idsToDelete.has(f.id));
+      studyNoteFoldersRef.current = next;
+      return next;
+    });
+    void deleteStudyNoteFoldersBatch(Array.from(idsToDelete));
+
+    const updatedNotes: StudyNote[] = [];
+    setStudyNotes((prev) => {
+      const next = prev.map((n) => {
+        if (!n.folderId || !idsToDelete.has(n.folderId)) return n;
+        const cleared = { ...n, folderId: undefined, updatedAt: Date.now() };
+        updatedNotes.push(cleared);
+        return cleared;
+      });
+      studyNotesRef.current = next;
+      return next;
+    });
+    if (updatedNotes.length > 0) {
+      void saveStudyNotesBatch(updatedNotes);
+    }
+  }, []);
+
+  const handleSaveStudyNoteImmediate = useCallback((note: StudyNote) => {
+    setStudyNotes((prev) => {
+      const exists = prev.some((n) => n.id === note.id);
+      const next = exists
+        ? prev.map((n) => (n.id === note.id ? note : n))
+        : [note, ...prev];
+      studyNotesRef.current = next;
+      return next;
+    });
+    void saveStudyNote(note);
+  }, []);
+
+  const handleScheduleStudyNoteAutosave = useCallback((note: StudyNote) => {
+    setStudyNotes((prev) => {
+      const exists = prev.some((n) => n.id === note.id);
+      const next = exists
+        ? prev.map((n) => (n.id === note.id ? note : n))
+        : [note, ...prev];
+      studyNotesRef.current = next;
+      return next;
+    });
+    scheduleCoalescedStudyNoteSave(note, 450);
+  }, []);
+
+  const handleDeleteStudyNote = useCallback((noteId: string) => {
+    setStudyNotes((prev) => {
+      const next = prev.filter((n) => n.id !== noteId);
+      studyNotesRef.current = next;
+      return next;
+    });
+    void deleteStudyNote(noteId);
+  }, []);
+
+  const handleOpenOrCreateDailyStudyNote = useCallback((): StudyNote => {
+    const res = ensureDailyStudyLogNote({
+      notes: studyNotesRef.current,
+      notebooks: studyNotebooksRef.current,
+    });
+    if (res.createdNotebook) {
+      const nb = res.createdNotebook;
+      setStudyNotebooks((prev) => {
+        const next = [...prev, nb];
+        studyNotebooksRef.current = next;
+        return next;
+      });
+      void saveStudyNotebook(nb);
+    }
+    if (res.createdNote) {
+      const note = res.note;
+      setStudyNotes((prev) => {
+        const next = [note, ...prev];
+        studyNotesRef.current = next;
+        return next;
+      });
+      void saveStudyNote(note);
+    }
+    return res.note;
+  }, []);
+
+  const handleImportStudyVaultBatch = useCallback(async (plan: ObsidianImportPlan) => {
+    if (plan.notebooksToCreate.length > 0) {
+      setStudyNotebooks((prev) => {
+        const next = [...prev, ...plan.notebooksToCreate];
+        studyNotebooksRef.current = next;
+        return next;
+      });
+      await saveStudyNotebooksBatch(plan.notebooksToCreate);
+    }
+
+    if (plan.foldersToCreate.length > 0) {
+      setStudyNoteFolders((prev) => {
+        const next = [...prev, ...plan.foldersToCreate];
+        studyNoteFoldersRef.current = next;
+        return next;
+      });
+      await saveStudyNoteFoldersBatch(plan.foldersToCreate);
+    }
+
+    const updatedById = new Map(plan.notesToUpdate.map((n) => [n.id, n]));
+    const allNotesToPersist = [...plan.notesToUpdate, ...plan.notesToCreate];
+    if (allNotesToPersist.length > 0) {
+      setStudyNotes((prev) => {
+        const replaced = prev.map((n) => updatedById.get(n.id) ?? n);
+        const next = [...plan.notesToCreate, ...replaced].sort(
+          (a, b) => b.updatedAt - a.updatedAt
+        );
+        studyNotesRef.current = next;
+        return next;
+      });
+      await saveStudyNotesBatch(allNotesToPersist);
+    }
+  }, []);
+
+  const handleSendSnippetToStudyNote = useCallback(
+    (
+      params: Pick<SendToStudyNoteCommitParams, 'destination' | 'markdownSnippet' | 'citation'>
+    ): StudyNote => {
+      const now = Date.now();
+      let targetNote: StudyNote | null = null;
+
+      if (params.destination.mode === 'daily') {
+        targetNote = handleOpenOrCreateDailyStudyNote();
+      } else if (params.destination.mode === 'existing') {
+        const existingId = params.destination.noteId;
+        targetNote = studyNotesRef.current.find((n) => n.id === existingId) ?? null;
+      }
+
+      if (!targetNote) {
+        const destNew = params.destination.mode === 'new' ? params.destination : null;
+        const created: StudyNote = {
+          id: createVaultEntityId('note'),
+          title: destNew?.title?.trim() || `${params.citation.bookTitle} (p. ${params.citation.pageNumber})`,
+          content: params.markdownSnippet,
+          ...(destNew?.notebookId ? { notebookId: destNew.notebookId } : {}),
+          tags: mergeTagsWithInlineContent([], params.markdownSnippet),
+          bookCitations: [
+            {
+              id: createVaultEntityId('cite'),
+              ...params.citation,
+            },
+          ],
+          pinned: false,
+          createdAt: now,
+          updatedAt: now,
+        };
+        setStudyNotes((prev) => {
+          const next = [created, ...prev];
+          studyNotesRef.current = next;
+          return next;
+        });
+        void saveStudyNote(created);
+        return created;
+      }
+
+      const trimmedPrev = targetNote.content.trimEnd();
+      const nextContent = trimmedPrev
+        ? `${trimmedPrev}\n\n${params.markdownSnippet}`
+        : params.markdownSnippet;
+
+      const alreadyCited = targetNote.bookCitations.some(
+        (c) =>
+          c.bookId === params.citation.bookId &&
+          c.pageNumber === params.citation.pageNumber &&
+          (c.topicId ?? '') === (params.citation.topicId ?? '')
+      );
+      const nextCitations = alreadyCited
+        ? targetNote.bookCitations
+        : [
+            ...targetNote.bookCitations,
+            {
+              id: createVaultEntityId('cite'),
+              ...params.citation,
+            },
+          ];
+
+      const updated: StudyNote = {
+        ...targetNote,
+        content: nextContent,
+        tags: mergeTagsWithInlineContent(targetNote.tags, nextContent),
+        bookCitations: nextCitations,
+        updatedAt: now,
+      };
+
+      setStudyNotes((prev) => {
+        const exists = prev.some((n) => n.id === updated.id);
+        const next = exists
+          ? prev.map((n) => (n.id === updated.id ? updated : n))
+          : [updated, ...prev];
+        studyNotesRef.current = next;
+        return next;
+      });
+      void saveStudyNote(updated);
+      return updated;
+    },
+    [handleOpenOrCreateDailyStudyNote]
+  );
+
   return {
     // Core entities & refs
     books,
@@ -1283,6 +1596,15 @@ export function useStudyWorkspace() {
     logs,
     setLogs,
     logsRef,
+    studyNotebooks,
+    setStudyNotebooks,
+    studyNotebooksRef,
+    studyNoteFolders,
+    setStudyNoteFolders,
+    studyNoteFoldersRef,
+    studyNotes,
+    setStudyNotes,
+    studyNotesRef,
     loading,
     needsFirstRunSetup,
     completeFirstRunSetup,
@@ -1364,5 +1686,17 @@ export function useStudyWorkspace() {
     handleExcludeTopic,
     handleUpdateBook,
     persistBookMetadataDraft,
+
+    // Personal Study Notes & Vault CRUD
+    handleSaveStudyNotebook,
+    handleDeleteStudyNotebook,
+    handleSaveStudyNoteFolder,
+    handleDeleteStudyNoteFolder,
+    handleSaveStudyNoteImmediate,
+    handleScheduleStudyNoteAutosave,
+    handleDeleteStudyNote,
+    handleOpenOrCreateDailyStudyNote,
+    handleImportStudyVaultBatch,
+    handleSendSnippetToStudyNote,
   };
 }
