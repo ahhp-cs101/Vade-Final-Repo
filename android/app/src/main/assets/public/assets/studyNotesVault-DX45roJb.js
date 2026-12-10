@@ -1,4 +1,5 @@
 import { n as HIGHLIGHT_SEMANTIC_META } from "./clinicalNotebook-CHk3MnRB.js";
+import { l as stripObsidianComments, o as parseMarkdownFrontmatter, s as resolveWikilinkParts } from "./markdownEngine-DOAIRfAS.js";
 // src/lib/studyNotesVault.ts
 var NOTEBOOK_COLOR_ORDER = [
 	"amber",
@@ -48,11 +49,12 @@ function normalizeNoteTitleKey(title) {
 	return title.trim().replace(/\s+/g, " ").toLowerCase();
 }
 /**
-* Strips fenced code blocks and inline code spans before scanning for inline
-* Obsidian `#tags` or `[[wikilinks]]` so CSS hex colors / code snippets don't pollute metadata.
+* Strips YAML frontmatter, Obsidian comments, fenced code blocks, and inline code spans
+* before scanning for inline Obsidian `#tags` or `[[wikilinks]]`.
 */
 function stripCodeFromMarkdown(raw) {
-	return raw.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]+`/g, " ");
+	const fm = parseMarkdownFrontmatter(raw);
+	return stripObsidianComments(fm ? fm.body : raw).replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]+`/g, " ");
 }
 /**
 * Extracts inline `#tags` from Markdown prose (case-insensitive deduped lowercase,
@@ -74,38 +76,50 @@ function extractInlineHashtags(markdown) {
 	return tags;
 }
 /**
-* Extracts Obsidian-style `[[Target]]` and `[[Target|Alias]]` wikilinks.
+* Extracts Obsidian-style `[[Target]]`, `[[Target#Heading|Alias]]`, `[[Target#^block-id]]`,
+* and `![[Embedded Note]]` wikilinks.
 */
 function extractWikilinks(markdown) {
 	if (!markdown) return [];
 	const cleaned = stripCodeFromMarkdown(markdown);
 	const results = [];
-	const re = /\[\[([^[\]\n]+?)\]\]/g;
+	const re = /(!?)\[\[([^[\]\n]+?)\]\]/g;
 	let match;
 	while ((match = re.exec(cleaned)) !== null) {
-		const inner = match[1].trim();
+		const isEmbed = match[1] === "!";
+		const inner = match[2].trim();
 		if (!inner) continue;
 		const pipeIdx = inner.indexOf("|");
-		const target = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
+		const rawTarget = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
 		const label = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() || void 0 : void 0;
-		if (!target) continue;
+		if (!rawTarget) continue;
+		const parts = resolveWikilinkParts(rawTarget);
+		if (!parts.noteTarget) continue;
 		results.push({
 			raw: match[0],
-			target,
-			...label ? { label } : {}
+			target: parts.noteTarget,
+			noteTarget: parts.noteTarget,
+			...parts.heading ? { heading: parts.heading } : {},
+			...parts.blockId ? { blockId: parts.blockId } : {},
+			...label ? { label } : {},
+			...isEmbed ? { embed: true } : {}
 		});
 	}
 	return results;
 }
 /**
-* Merges explicitly pinned tags with inline `#tags` extracted from note content.
-* Keeps explicit manual tags intact while ensuring inline prose `#tags` stay indexed.
+* Merges explicitly pinned tags with YAML frontmatter tags and inline `#tags` extracted from note content.
 */
 function mergeTagsWithInlineContent(explicitTags, content) {
+	const yamlTags = parseMarkdownFrontmatter(content)?.tags ?? [];
 	const inline = extractInlineHashtags(content);
 	const merged = /* @__PURE__ */ new Set();
 	const ordered = [];
-	for (const raw of [...explicitTags, ...inline]) {
+	for (const raw of [
+		...explicitTags,
+		...yamlTags,
+		...inline
+	]) {
 		const clean = raw.trim().replace(/^#+/, "").toLowerCase();
 		if (!clean || merged.has(clean)) continue;
 		merged.add(clean);
@@ -136,13 +150,14 @@ function resolveNoteLinkGraph(notes) {
 		const sourceEntry = byNoteId.get(source.id);
 		const lines = source.content.split(/\r?\n/);
 		for (const occ of links) {
-			const normKey = normalizeNoteTitleKey(occ.target);
+			const targetName = occ.noteTarget ?? occ.target;
+			const normKey = normalizeNoteTitleKey(targetName);
 			if (!normKey) continue;
 			const targetNote = byNormalizedTitle.get(normKey) ?? null;
 			if (!seenTargetsForOutgoing.has(normKey)) {
 				seenTargetsForOutgoing.add(normKey);
 				sourceEntry.outgoing.push({
-					target: occ.target,
+					target: targetName,
 					...occ.label ? { label: occ.label } : {},
 					resolvedNote: targetNote && targetNote.id !== source.id ? targetNote : targetNote
 				});

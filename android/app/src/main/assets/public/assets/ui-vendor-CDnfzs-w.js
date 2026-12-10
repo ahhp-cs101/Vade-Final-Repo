@@ -528,6 +528,28 @@ var CircleCheck = createLucideIcon("circle-check", [["circle", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var CircleQuestionMark = createLucideIcon("circle-question-mark", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "10",
+		key: "1mglay"
+	}],
+	["path", {
+		d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3",
+		key: "1u773s"
+	}],
+	["path", {
+		d: "M12 17h.01",
+		key: "p32p05"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var CircleX = createLucideIcon("circle-x", [
 	["circle", {
 		cx: "12",
@@ -894,6 +916,26 @@ var FileText = createLucideIcon("file-text", [
 	["path", {
 		d: "M16 17H8",
 		key: "z1uh3a"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var FlaskConical = createLucideIcon("flask-conical", [
+	["path", {
+		d: "M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2",
+		key: "18mbvz"
+	}],
+	["path", {
+		d: "M6.453 15h11.094",
+		key: "3shlmq"
+	}],
+	["path", {
+		d: "M8.5 2h7",
+		key: "csnxdl"
 	}]
 ]);
 /**
@@ -1326,6 +1368,26 @@ var Library = createLucideIcon("library", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Lightbulb = createLucideIcon("lightbulb", [
+	["path", {
+		d: "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5",
+		key: "1gvzjb"
+	}],
+	["path", {
+		d: "M9 18h6",
+		key: "x1upvd"
+	}],
+	["path", {
+		d: "M10 22h4",
+		key: "ceow96"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Link2 = createLucideIcon("link-2", [
 	["path", {
 		d: "M9 17H7A5 5 0 0 1 7 7h2",
@@ -1417,6 +1479,38 @@ var ListIndentIncrease = createLucideIcon("list-indent-increase", [
 	["path", {
 		d: "m3 8 4 4-4 4",
 		key: "1a3j6y"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ListTodo = createLucideIcon("list-todo", [
+	["path", {
+		d: "M13 5h8",
+		key: "a7qcls"
+	}],
+	["path", {
+		d: "M13 12h8",
+		key: "h98zly"
+	}],
+	["path", {
+		d: "M13 19h8",
+		key: "c3s6r1"
+	}],
+	["path", {
+		d: "m3 17 2 2 4-4",
+		key: "1jhpwq"
+	}],
+	["rect", {
+		x: "3",
+		y: "4",
+		width: "6",
+		height: "6",
+		rx: "1",
+		key: "cif1o7"
 	}]
 ]);
 /**
@@ -1575,6 +1669,26 @@ var MessageSquarePlus = createLucideIcon("message-square-plus", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var MessageSquareQuote = createLucideIcon("message-square-quote", [
+	["path", {
+		d: "M14 14a2 2 0 0 0 2-2V8h-2",
+		key: "1r06pg"
+	}],
+	["path", {
+		d: "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+		key: "18887p"
+	}],
+	["path", {
+		d: "M8 14a2 2 0 0 0 2-2V8H8",
+		key: "1jzu5j"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Minimize2 = createLucideIcon("minimize-2", [
 	["path", {
 		d: "m14 10 7-7",
@@ -1671,6 +1785,26 @@ var NotebookPen = createLucideIcon("notebook-pen", [
 	["path", {
 		d: "M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z",
 		key: "pqwjuv"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var OctagonAlert = createLucideIcon("octagon-alert", [
+	["path", {
+		d: "M12 16h.01",
+		key: "1drbdi"
+	}],
+	["path", {
+		d: "M12 8v4",
+		key: "1got3b"
+	}],
+	["path", {
+		d: "M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z",
+		key: "1fd625"
 	}]
 ]);
 /**
@@ -2082,6 +2216,16 @@ var Shuffle = createLucideIcon("shuffle", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Sigma = createLucideIcon("sigma", [["path", {
+	d: "M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2",
+	key: "wuwx1p"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var SkipForward = createLucideIcon("skip-forward", [["path", {
 	d: "M21 4v16",
 	key: "7j8fe9"
@@ -2131,6 +2275,32 @@ var SlidersHorizontal = createLucideIcon("sliders-horizontal", [
 	["path", {
 		d: "M8 12H3",
 		key: "a7s4jb"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Sparkles = createLucideIcon("sparkles", [
+	["path", {
+		d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+		key: "1s2grr"
+	}],
+	["path", {
+		d: "M20 2v4",
+		key: "1rf3ol"
+	}],
+	["path", {
+		d: "M22 4h-4",
+		key: "gwowj6"
+	}],
+	["circle", {
+		cx: "4",
+		cy: "20",
+		r: "2",
+		key: "6kqj1y"
 	}]
 ]);
 /**
@@ -2591,4 +2761,4 @@ var ZoomOut = createLucideIcon("zoom-out", [
 		key: "durymu"
 	}]
 ]);
-export { List as $, Bookmark as $t, RotateCw as A, Download as At, Pencil as B, Circle as Bt, ShieldCheck as C, FileText as Ct, ScanText as D, EyeOff as Dt, Scan as E, Eye as Et, Plus as F, Contrast as Ft, Moon as G, ChevronsLeft as Gt, Pause as H, CircleCheck as Ht, Play as I, Compass as It, MessageSquarePlus as J, ChevronLeft as Jt, Minus as K, ChevronUp as Kt, Pin as L, Columns2 as Lt, RefreshCw as M, Crop as Mt, Redo2 as N, CornerDownRight as Nt, ScanLine as O, Eraser as Ot, Quote as P, Copy as Pt, LoaderCircle as Q, CalendarDays as Qt, PinOff as R, CodeXml as Rt, Shuffle as S, FolderOpen as St, SearchCheck as T, FileDown as Tt, NotebookPen as U, CircleAlert as Ut, PenTool as V, CircleX as Vt, MousePointerClick as W, ChevronsRight as Wt, Lock as X, Check as Xt, Maximize2 as Y, ChevronDown as Yt, LockOpen as Z, Calendar as Zt, SunMedium as _, Gauge as _t, WandSparkles as a, Bell as an, Library as at, SlidersHorizontal as b, FolderSearch as bt, Undo2 as c, ArrowUpRight as cn, Info as ct, TriangleAlert as d, ArrowLeft as dn, Heading2 as dt, BookmarkPlus as en, ListTree as et, Trash2 as f, ArrowLeftRight as fn, Heading1 as ft, Sun as g, GripHorizontal as gt, Table2 as h, Hand as ht, WifiOff as i, Bold as in, Link2 as it, RotateCcw as j, Database as jt, Ruler as k, Ellipsis as kt, Underline as l, ArrowUpDown as ln, Highlighter as lt, TextAlignJustify as m, HardDrive as mt, ZoomIn as n, BookOpen as nn, ListIndentDecrease as nt, Volume2 as o, AudioLines as on, Layers as ot, TextAlignStart as p, ArrowDown as pn, Hash as pt, Minimize2 as q, ChevronRight as qt, X as r, BookMarked as rn, ListChecks as rt, Upload as s, ArrowUp as sn, Italic as st, ZoomOut as t, BookText as tn, ListIndentIncrease as tt, Type as u, ArrowRight as un, Heading3 as ut, StickyNote as v, Folder as vt, Search as w, FilePlus2 as wt, SkipForward as x, FolderPlus as xt, Square as y, FolderSync as yt, Pill as z, ClipboardPaste as zt };
+export { Maximize2 as $, ChevronsLeft as $t, ScanLine as A, FileText as At, PinOff as B, CornerDownRight as Bt, Sigma as C, Gauge as Ct, SearchCheck as D, FolderPlus as Dt, Search as E, FolderSearch as Et, Redo2 as F, Eraser as Ft, OctagonAlert as G, CodeXml as Gt, Pencil as H, Contrast as Ht, Quote as I, Ellipsis as It, Moon as J, CircleX as Jt, NotebookPen as K, ClipboardPaste as Kt, Plus as L, Download as Lt, RotateCw as M, FileDown as Mt, RotateCcw as N, Eye as Nt, Scan as O, FolderOpen as Ot, RefreshCw as P, EyeOff as Pt, MessageSquarePlus as Q, ChevronsRight as Qt, Play as R, Database as Rt, SkipForward as S, GripHorizontal as St, ShieldCheck as T, FolderSync as Tt, PenTool as U, Compass as Ut, Pill as V, Copy as Vt, Pause as W, Columns2 as Wt, Minimize2 as X, CircleCheck as Xt, Minus as Y, CircleQuestionMark as Yt, MessageSquareQuote as Z, CircleAlert as Zt, SunMedium as _, ArrowUpDown as _n, Heading2 as _t, WandSparkles as a, Calendar as an, ListTodo as at, Sparkles as b, ArrowLeftRight as bn, HardDrive as bt, Undo2 as c, BookmarkPlus as cn, ListChecks as ct, TriangleAlert as d, BookMarked as dn, Library as dt, ChevronUp as en, Lock as et, Trash2 as f, Bold as fn, Layers as ft, Sun as g, ArrowUpRight as gn, Heading3 as gt, Table2 as h, ArrowUp as hn, Highlighter as ht, WifiOff as i, Check as in, ListTree as it, Ruler as j, FilePlus2 as jt, ScanText as k, FlaskConical as kt, Underline as l, BookText as ln, Link2 as lt, TextAlignJustify as m, AudioLines as mn, Info as mt, ZoomIn as n, ChevronLeft as nn, LoaderCircle as nt, Volume2 as o, CalendarDays as on, ListIndentIncrease as ot, TextAlignStart as p, Bell as pn, Italic as pt, MousePointerClick as q, Circle as qt, X as r, ChevronDown as rn, List as rt, Upload as s, Bookmark as sn, ListIndentDecrease as st, ZoomOut as t, ChevronRight as tn, LockOpen as tt, Type as u, BookOpen as un, Lightbulb as ut, StickyNote as v, ArrowRight as vn, Heading1 as vt, Shuffle as w, Folder as wt, SlidersHorizontal as x, ArrowDown as xn, Hand as xt, Square as y, ArrowLeft as yn, Hash as yt, Pin as z, Crop as zt };

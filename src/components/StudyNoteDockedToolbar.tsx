@@ -13,8 +13,11 @@ import {
   Link2,
   List,
   ListChecks,
+  MessageSquareQuote,
   Quote,
   Redo2,
+  Sigma,
+  Sparkles,
   Table2,
   Undo2,
 } from 'lucide-react';
@@ -56,7 +59,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
     'min-h-[44px] min-w-[44px] lg:min-h-[36px] lg:min-w-[36px] px-2 inline-flex items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 active:scale-[0.97] transition-colors disabled:opacity-35 disabled:pointer-events-none shrink-0';
 
   const labelBtnCls =
-    'min-h-[44px] lg:min-h-[36px] px-2.5 inline-flex items-center gap-1.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 active:scale-[0.97] transition-colors whitespace-nowrap shrink-0';
+    'min-h-[44px] lg:min-h-[36px] px-3.5 lg:px-3 py-2 lg:py-1.5 inline-flex items-center gap-1.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 active:scale-[0.97] transition-colors whitespace-nowrap shrink-0';
 
   const divider = (
     <span
@@ -186,6 +189,17 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
         </button>
         <button
           type="button"
+          data-testid="study-note-md-math"
+          onMouseDown={preventBlur}
+          onClick={() => onFormat('math')}
+          aria-label="Insert MathJax equation"
+          title="MathJax formula ($...$ / $$...$$)"
+          className={iconBtnCls}
+        >
+          <Sigma className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           data-testid="study-note-md-blockquote"
           onMouseDown={preventBlur}
           onClick={() => onFormat('blockquote')}
@@ -194,6 +208,28 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
           className={iconBtnCls}
         >
           <Quote className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-testid="study-note-md-callout"
+          onMouseDown={preventBlur}
+          onClick={() => onFormat('callout')}
+          aria-label="Obsidian Callout"
+          title="Obsidian Callout (> [!note])"
+          className={iconBtnCls}
+        >
+          <MessageSquareQuote className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-testid="study-note-md-highlight"
+          onMouseDown={preventBlur}
+          onClick={() => onFormat('highlight')}
+          aria-label="Highlight text"
+          title="Highlight (==text==)"
+          className={iconBtnCls}
+        >
+          <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
 
         {divider}

@@ -4897,7 +4897,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             }}
             className={`fixed top-[calc(10px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] ${
               readerHandedness === 'left' ? 'left-3' : 'right-3'
-            } z-30 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 rounded-xl bg-white/85 dark:bg-[#14191F]/85 eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border border-slate-200/85 dark:border-[#26303B]/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-sm backdrop-blur-md opacity-80 hover:opacity-100 text-[11px] font-medium transition-opacity duration-150 vade-popover-in`}
+            } z-30 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white/85 dark:bg-[#14191F]/85 eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border border-slate-200/85 dark:border-[#26303B]/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-sm backdrop-blur-md opacity-80 hover:opacity-100 text-[11px] font-medium transition-opacity duration-150 vade-popover-in`}
           >
             <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Bars</span>
@@ -4932,7 +4932,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 onReturnToOriginBook();
               }}
               aria-label={`Return to ${crossBookReturnEntry.bookTitle}, page ${crossBookReturnEntry.pageNumber}`}
-              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] max-w-[280px] px-3 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-xs font-semibold text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black shadow-md hover:opacity-95 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] max-w-[280px] px-3.5 py-2 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-xs font-semibold text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black shadow-md hover:opacity-95 whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">
@@ -4953,7 +4953,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 handleJumpBack();
               }}
               aria-label={`Return to page ${jumpHistory[jumpHistory.length - 1].pageNumber}`}
-              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 rounded-xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-md backdrop-blur-md hover:bg-[#1E4D45]/8 dark:hover:bg-[#1F2A33] eink:hover:bg-neutral-100 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-md backdrop-blur-md hover:bg-[#1E4D45]/8 dark:hover:bg-[#1F2A33] eink:hover:bg-neutral-100 whitespace-nowrap"
             >
               <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="font-mono-num">
@@ -5002,7 +5002,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                   e.stopPropagation();
                   handleUndoAnnotation();
                 }}
-                className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white/18 hover:bg-white/28 eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white font-semibold text-[11px] shrink-0 transition-colors"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/18 hover:bg-white/28 eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white font-semibold text-[11px] shrink-0 transition-colors"
               >
                 Undo
               </button>
@@ -5015,7 +5015,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                   e.stopPropagation();
                   statusNotice.onAction?.();
                 }}
-                className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white/18 hover:bg-white/28 eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white font-semibold text-[11px] shrink-0 transition-colors whitespace-nowrap"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/18 hover:bg-white/28 eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white font-semibold text-[11px] shrink-0 transition-colors whitespace-nowrap"
               >
                 {statusNotice.actionLabel}
               </button>
@@ -5218,7 +5218,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                     type="button"
                     data-testid="reader-relink-pdf-btn"
                     onClick={() => onRelinkPdf(book.id)}
-                    className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
                   >
                     <FilePlus2 className="w-4 h-4" aria-hidden="true" />
                     <span>Relink Local PDF</span>
@@ -5227,7 +5227,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 <button
                   type="button"
                   onClick={handleExitReader}
-                  className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white text-xs font-semibold"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white text-xs font-semibold"
                 >
                   Return to Library
                 </button>
@@ -5378,7 +5378,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                     type="button"
                     onClick={() => setMarkerDismissed(true)}
                     aria-label={`Dismiss ${cueLabel} indicator`}
-                    className="pointer-events-auto absolute right-1.5 bottom-full mb-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/95 dark:bg-[#0E1318]/95 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-black eink-dark:border-white text-[10px] font-medium tracking-wide text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white shadow-xs whitespace-nowrap"
+                    className="pointer-events-auto absolute right-1.5 bottom-full mb-1 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/95 dark:bg-[#0E1318]/95 eink:bg-white eink-dark:bg-black border border-[#1E4D45]/30 dark:border-[#4DA897]/40 eink:border-black eink-dark:border-white text-[10px] font-medium tracking-wide text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white shadow-xs whitespace-nowrap"
                   >
                     <span>{cueLabel}</span>
                     <X className="w-2.5 h-2.5 opacity-75" aria-hidden="true" />
@@ -6128,7 +6128,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                   onClick={() => {
                     void handleSkipToNextReadablePage();
                   }}
-                  className={`min-h-[40px] sm:min-h-[36px] px-3 rounded-lg inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${
+                  className={`min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${
                     isEinkDark
                       ? 'bg-white text-black border border-white'
                       : isEinkLight

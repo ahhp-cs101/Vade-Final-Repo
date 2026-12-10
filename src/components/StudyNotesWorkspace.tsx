@@ -73,29 +73,56 @@ import { saveTextFileWithAndroidSafFallback } from '../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../lib/clipboard';
 import type { EnqueueToastOptions } from '../lib/toastQueue';
 import {
+  computePacerChunkDwellMs,
+  findFirstReadableWordIndex,
+  findLastReadableChunkStartIndex,
+  findNextReadableWordIndex,
+  findNextSentenceStartWordIndex,
   loadBionicConfig,
+  loadWordPacerConfig,
+  resolveReadableWordRange,
   saveBionicConfig,
+  saveWordPacerConfig,
   type BionicReadingConfig,
+  type PacerWordTokenLike,
+  type WordPacerConfig,
 } from '../lib/bionicReading';
+import { createPacerCursorStore } from '../lib/pacerCursorStore';
 import {
   loadReadingRulerConfig,
   saveReadingRulerConfig,
   type ReadingRulerConfig,
 } from '../lib/readingRuler';
 import {
-  speakClinicalPassage,
+  buildPageSpeechChunks,
+  type SpeechSentenceChunk,
+} from '../lib/clinicalSpeechNormalizer';
+import {
+  openAndroidTtsSettings,
+  startHybridSpeechSession,
   stopAllActiveVadeSpeech,
-  subscribeGlobalSpeechState,
-  type GlobalSpeechStateSnapshot,
+  type SpeechEngineSource,
+  type SpeechPlaybackStatus,
   type SpeechSessionHandle,
+  type SpeechUnavailableInfo,
 } from '../lib/hybridSpeechEngine';
-import { DEFAULT_SPEECH_PREFERENCES, type SpeechPreferences } from '../lib/speechPreferences';
+import {
+  clampSpeechRate,
+  DEFAULT_SPEECH_PREFERENCES,
+  saveSpeechPreferences,
+  type SpeechPreferences,
+  type WordGlowDockMode,
+} from '../lib/speechPreferences';
 import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
 import type { ObsidianImportPlan } from '../lib/obsidianImporter';
 import { useBackHandler } from '../lib/backNavigation';
 import { useScrollLock } from '../lib/scrollLock';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
-import { toggleMarkdownChecklistLine } from '../lib/markdownEngine';
+import {
+  countStudyNoteWords,
+  stripObsidianMarkdownForPreview,
+  toggleMarkdownChecklistLine,
+} from '../lib/markdownEngine';
 import {
   applyMarkdownEditAction,
   canRedoEditHistory,
@@ -112,6 +139,7 @@ import { StudyNoteDockedToolbar } from './StudyNoteDockedToolbar';
 import { StudyNoteOverflowSheet } from './StudyNoteOverflowSheet';
 import { StudyVaultDrawerSheet } from './StudyVaultDrawerSheet';
 import { ReaderFocusRuler } from './reader/ReaderFocusRuler';
+import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
 import { ObsidianImportModal } from './ObsidianImportModal';
 import { HighlightPickerModal } from './HighlightPickerModal';
 import type { SmartCardSeed } from './SmartClozeComposerModal';
@@ -168,6 +196,8 @@ interface StudyNotesWorkspaceProps {
   displayTheme?: DisplayTheme;
   readerHandedness?: ReaderHandedness;
   speechPreferences?: SpeechPreferences;
+  onUpdateSpeechPreferences?: (prefs: SpeechPreferences) => void;
+  onNoteSpeechDockActiveChange?: (active: boolean) => void;
   externalActiveNoteId?: string | null;
   onClearExternalActiveNoteId?: () => void;
   onMobileFullScreenChange?: (active: boolean) => void;
@@ -213,6 +243,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   displayTheme = 'light',
   readerHandedness = 'right',
   speechPreferences = DEFAULT_SPEECH_PREFERENCES,
+  onUpdateSpeechPreferences,
+  onNoteSpeechDockActiveChange,
   externalActiveNoteId,
   onClearExternalActiveNoteId,
   onMobileFullScreenChange,
@@ -261,17 +293,43 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const [focusReadOpen, setFocusReadOpen] = useState(false);
   const [focusHistoryIds, setFocusHistoryIds] = useState<string[]>([]);
 
-  // Reader-grade Preview & Focus Read enhancements
+  // Reader-grade Preview & Focus Read enhancements + Follow & Listen Dock state
   const [bionicConfig, setBionicConfig] = useState<BionicReadingConfig>(() => loadBionicConfig());
   const [rulerConfig, setRulerConfig] = useState<ReadingRulerConfig>(() =>
     loadReadingRulerConfig()
   );
   const [noteFontSize, setNoteFontSize] = useState<number>(() => loadNoteFontSize());
 
-  // TTS state synced with global mini player
+  const [noteDockOpen, setNoteDockOpen] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem('vade_notes_follow_dock_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [pacerConfig, setPacerConfig] = useState<WordPacerConfig>(() => loadWordPacerConfig());
+  const [localSpeechPrefs, setLocalSpeechPrefs] = useState<SpeechPreferences>(speechPreferences);
+  const speechPrefsRef = useRef<SpeechPreferences>(localSpeechPrefs);
+  speechPrefsRef.current = localSpeechPrefs;
+
+  const pacerCursorStore = useMemo(() => createPacerCursorStore(1), []);
+  const noteWordsRef = useRef<ReadonlyArray<PacerWordTokenLike>>([]);
+  const [noteWordsCount, setNoteWordsCount] = useState(0);
+  const [noteWordsVersion, setNoteWordsVersion] = useState(0);
+  const [pacerIsPlaying, setPacerIsPlaying] = useState(false);
+  const pacerIsPlayingRef = useRef(false);
+  pacerIsPlayingRef.current = pacerIsPlaying;
+  const pacerTimerRef = useRef<number | null>(null);
+
+  const [noteSpeechStatus, setNoteSpeechStatus] = useState<SpeechPlaybackStatus>('idle');
+  const noteSpeechStatusRef = useRef<SpeechPlaybackStatus>('idle');
+  noteSpeechStatusRef.current = noteSpeechStatus;
+  const [noteSpeechSource, setNoteSpeechSource] = useState<SpeechEngineSource | null>(null);
   const noteSpeechSessionRef = useRef<SpeechSessionHandle | null>(null);
-  const speakingNoteIdRef = useRef<string | null>(null);
-  const [globalSpeech, setGlobalSpeech] = useState<GlobalSpeechStateSnapshot | null>(null);
+  const noteSpeechChunksRef = useRef<SpeechSentenceChunk[]>([]);
+  const noteSpeechChunkIdxRef = useRef<number>(0);
+  const noteSpeechRunNonceRef = useRef<number>(0);
+  const pendingAutoSpeechRef = useRef<boolean>(false);
 
   // Inline creation states (clean forms, no window.prompt)
   const [showNewNotebookForm, setShowNewNotebookForm] = useState(false);
@@ -297,22 +355,19 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   );
 
   useEffect(() => {
+    setLocalSpeechPrefs(speechPreferences);
+  }, [speechPreferences]);
+
+  useEffect(() => {
     return () => {
       if (saveIndicatorTimerRef.current !== null) {
         window.clearTimeout(saveIndicatorTimerRef.current);
       }
-    };
-  }, []);
-
-  useEffect(() => {
-    const unsub = subscribeGlobalSpeechState((snap) => {
-      setGlobalSpeech(snap);
-      if (!snap.active) {
-        speakingNoteIdRef.current = null;
-        noteSpeechSessionRef.current = null;
+      if (pacerTimerRef.current !== null) {
+        window.clearTimeout(pacerTimerRef.current);
       }
-    });
-    return unsub;
+      noteSpeechSessionRef.current?.stop();
+    };
   }, []);
 
   useEffect(() => {
@@ -976,49 +1031,520 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     });
   }, []);
 
-  const handleToggleReadNoteAloud = useCallback(() => {
-    if (!activeNote) return;
-    const isSpeakingThisNote =
-      Boolean(globalSpeech?.active) && speakingNoteIdRef.current === activeNote.id;
+  const isNoteDockActive =
+    Boolean(activeNote) &&
+    noteMode === 'read' &&
+    noteDockOpen &&
+    (isMobileNoteOpen || isDesktopSplit);
 
-    if (isSpeakingThisNote && globalSpeech) {
-      globalSpeech.togglePause();
-      return;
+  useEffect(() => {
+    onNoteSpeechDockActiveChange?.(isNoteDockActive);
+    return () => onNoteSpeechDockActiveChange?.(false);
+  }, [isNoteDockActive, onNoteSpeechDockActiveChange]);
+
+  const persistNoteDockOpen = useCallback((open: boolean) => {
+    setNoteDockOpen(open);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('vade_notes_follow_dock_v1', open ? '1' : '0');
+      }
+    } catch {
+      // Ignore storage failures
     }
+  }, []);
 
-    const spokenBody = [activeNote.title, activeNote.content]
-      .filter((s) => Boolean(s?.trim()))
-      .join('.\n\n');
-    if (!spokenBody.trim()) {
-      onNotify?.({ tone: 'info', message: 'Add some text to this note before listening.' });
-      return;
-    }
-
-    stopAllActiveVadeSpeech();
-    speakingNoteIdRef.current = activeNote.id;
-    noteSpeechSessionRef.current = speakClinicalPassage({
-      text: spokenBody,
-      prefs: speechPreferences,
-      mediaContext: {
-        title: activeNote.title || 'Study Note',
-        subtitle: 'Personal Study Notes',
-      },
-      onSpeechUnavailable: (info) => {
-        speakingNoteIdRef.current = null;
-        onNotify?.({ tone: 'warning', message: info.message });
-      },
-      onComplete: () => {
-        speakingNoteIdRef.current = null;
-        noteSpeechSessionRef.current = null;
-      },
-    });
-  }, [activeNote, globalSpeech, speechPreferences, onNotify]);
+  const updateNoteSpeechPrefs = useCallback(
+    (updater: (prev: SpeechPreferences) => SpeechPreferences) => {
+      setLocalSpeechPrefs((prev) => {
+        const next = saveSpeechPreferences(updater(prev));
+        speechPrefsRef.current = next;
+        onUpdateSpeechPreferences?.(next);
+        return next;
+      });
+    },
+    [onUpdateSpeechPreferences]
+  );
 
   const handleStopNoteSpeech = useCallback(() => {
-    stopAllActiveVadeSpeech();
-    speakingNoteIdRef.current = null;
-    noteSpeechSessionRef.current = null;
+    noteSpeechRunNonceRef.current += 1;
+    pendingAutoSpeechRef.current = false;
+    if (noteSpeechSessionRef.current) {
+      noteSpeechSessionRef.current.stop();
+      noteSpeechSessionRef.current = null;
+    }
+    noteSpeechChunksRef.current = [];
+    noteSpeechChunkIdxRef.current = 0;
+    setNoteSpeechStatus('idle');
+    setNoteSpeechSource(null);
   }, []);
+
+  // Pause/stop active note pacer or read aloud when leaving Read mode or switching notes
+  useEffect(() => {
+    if (!isNoteDockActive) {
+      setPacerIsPlaying(false);
+      handleStopNoteSpeech();
+    }
+  }, [isNoteDockActive, handleStopNoteSpeech]);
+
+  useEffect(() => {
+    setPacerIsPlaying(false);
+    handleStopNoteSpeech();
+    pacerCursorStore.setCursor(1, null, false);
+  }, [activeNote?.id, handleStopNoteSpeech, pacerCursorStore]);
+
+  const startNoteSpeechFromWord = useCallback(
+    (targetWordIndex = 0, preferLastChunk = false) => {
+      if (!activeNote) return;
+      const runNonce = ++noteSpeechRunNonceRef.current;
+      setPacerIsPlaying(false);
+      stopAllActiveVadeSpeech();
+      if (noteSpeechSessionRef.current) {
+        noteSpeechSessionRef.current.stop();
+        noteSpeechSessionRef.current = null;
+      }
+
+      const words = noteWordsRef.current;
+      const prefs = speechPrefsRef.current;
+      const chunks = buildPageSpeechChunks(1, words, {
+        expandClinicalNotation: prefs.expandClinicalNotation,
+        customRules: prefs.customPronunciations,
+      });
+
+      if (chunks.length === 0) {
+        setNoteSpeechStatus('idle');
+        onNotify?.({
+          tone: 'info',
+          message: 'Add readable text to this note before listening.',
+        });
+        return;
+      }
+
+      let startChunkIdx = 0;
+      if (preferLastChunk) {
+        startChunkIdx = chunks.length - 1;
+      } else if (targetWordIndex > 0) {
+        const matchedIdx = chunks.findIndex((c) => c.endWordIndex >= targetWordIndex);
+        startChunkIdx = matchedIdx >= 0 ? matchedIdx : 0;
+      }
+
+      const startWord = chunks[startChunkIdx].startWordIndex;
+      pacerCursorStore.setCursor(1, startWord, true);
+
+      noteSpeechChunksRef.current = chunks;
+      noteSpeechChunkIdxRef.current = startChunkIdx;
+
+      const session = startHybridSpeechSession({
+        chunks,
+        startChunkIndex: startChunkIdx,
+        prefs,
+        mediaContext: {
+          title: activeNote.title || 'Study Note',
+          subtitle: activeNotebookMeta?.name ?? 'Personal Study Notes',
+        },
+        callbacks: {
+          onStatusChange: (snap) => {
+            if (noteSpeechRunNonceRef.current !== runNonce) return;
+            setNoteSpeechStatus(snap.status);
+            setNoteSpeechSource(snap.source);
+            noteSpeechChunkIdxRef.current = snap.chunkIndex;
+          },
+          onWordChange: (_chunkPg, wordIdx) => {
+            if (noteSpeechRunNonceRef.current !== runNonce) return;
+            pacerCursorStore.setCursor(1, wordIdx, false);
+          },
+          onChunkStart: (chunk) => {
+            if (noteSpeechRunNonceRef.current !== runNonce) return;
+            noteSpeechChunkIdxRef.current = chunk.chunkIndex;
+          },
+          onSpeechUnavailable: (info: SpeechUnavailableInfo) => {
+            if (noteSpeechRunNonceRef.current !== runNonce) return;
+            noteSpeechSessionRef.current = null;
+            setNoteSpeechStatus('idle');
+            setNoteSpeechSource(null);
+            onNotify?.({
+              tone: 'warning',
+              message: info.message,
+              ...(info.platform === 'android'
+                ? {
+                    actionLabel: 'TTS Settings',
+                    onAction: () => {
+                      void openAndroidTtsSettings();
+                    },
+                  }
+                : {}),
+            });
+          },
+          onSequenceComplete: () => {
+            if (noteSpeechRunNonceRef.current !== runNonce) return;
+            noteSpeechSessionRef.current = null;
+            setNoteSpeechStatus('idle');
+          },
+          onRequestPrevTrack: () => {
+            void startNoteSpeechFromWord(0, false);
+          },
+          onRequestNextTrack: () => {
+            noteSpeechSessionRef.current?.stop();
+            noteSpeechSessionRef.current = null;
+            setNoteSpeechStatus('idle');
+          },
+        },
+      });
+
+      if (noteSpeechRunNonceRef.current !== runNonce) {
+        session.stop();
+        return;
+      }
+      noteSpeechSessionRef.current = session;
+    },
+    [activeNote, activeNotebookMeta?.name, onNotify, pacerCursorStore]
+  );
+
+  // Sync live rate/pitch/voice updates to active note speech session
+  useEffect(() => {
+    noteSpeechSessionRef.current?.updatePreferences(localSpeechPrefs);
+  }, [localSpeechPrefs]);
+
+  // Adaptive Visual Follow timer loop
+  useEffect(() => {
+    if (!isNoteDockActive || localSpeechPrefs.dockMode === 'speech' || !pacerIsPlaying) {
+      if (pacerTimerRef.current !== null) {
+        window.clearTimeout(pacerTimerRef.current);
+        pacerTimerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+
+    const scheduleNextTick = () => {
+      if (cancelled || !pacerIsPlayingRef.current) return;
+      const words = noteWordsRef.current;
+      if (words.length === 0) {
+        setPacerIsPlaying(false);
+        return;
+      }
+      const snap = pacerCursorStore.getSnapshot();
+      const curIdx = snap.wordIndex ?? findFirstReadableWordIndex(words);
+      if (curIdx === null) {
+        setPacerIsPlaying(false);
+        return;
+      }
+      if (snap.wordIndex === null) {
+        pacerCursorStore.setCursor(1, curIdx, false);
+      }
+
+      const activeIndices = resolveReadableWordRange(words, curIdx, pacerConfig.chunkSize);
+      const chunkTexts = activeIndices
+        .map((i) => words[i]?.text ?? '')
+        .filter(Boolean);
+      const dwellMs = computePacerChunkDwellMs(
+        chunkTexts,
+        pacerConfig.wpm,
+        pacerConfig.punctuationPauses
+      );
+
+      pacerTimerRef.current = window.setTimeout(() => {
+        if (cancelled || !pacerIsPlayingRef.current) return;
+        const latestWords = noteWordsRef.current;
+        const nextIdx = findNextReadableWordIndex(
+          latestWords,
+          curIdx,
+          1,
+          pacerConfig.chunkSize
+        );
+        if (nextIdx === null) {
+          setPacerIsPlaying(false);
+          onNotify?.({ tone: 'info', message: 'Reached end of note.' });
+          return;
+        }
+        pacerCursorStore.setCursor(1, nextIdx, false);
+        scheduleNextTick();
+      }, dwellMs);
+    };
+
+    scheduleNextTick();
+
+    return () => {
+      cancelled = true;
+      if (pacerTimerRef.current !== null) {
+        window.clearTimeout(pacerTimerRef.current);
+        pacerTimerRef.current = null;
+      }
+    };
+  }, [
+    isNoteDockActive,
+    localSpeechPrefs.dockMode,
+    pacerIsPlaying,
+    pacerConfig.wpm,
+    pacerConfig.chunkSize,
+    pacerConfig.punctuationPauses,
+    noteWordsVersion,
+    pacerCursorStore,
+    onNotify,
+  ]);
+
+  const handleNotePacerWordsChange = useCallback(
+    (words: ReadonlyArray<PacerWordTokenLike>) => {
+      noteWordsRef.current = words;
+      setNoteWordsCount(words.length);
+      setNoteWordsVersion((v) => v + 1);
+
+      const snap = pacerCursorStore.getSnapshot();
+      if (words.length === 0) {
+        if (snap.wordIndex !== null) pacerCursorStore.setCursor(1, null, false);
+        pendingAutoSpeechRef.current = false;
+        return;
+      }
+
+      if (snap.wordIndex === null || snap.wordIndex >= words.length) {
+        const first = findFirstReadableWordIndex(words);
+        if (first !== null) {
+          pacerCursorStore.setCursor(1, first, false);
+        }
+      }
+
+      if (pendingAutoSpeechRef.current) {
+        pendingAutoSpeechRef.current = false;
+        const nextSnap = pacerCursorStore.getSnapshot();
+        startNoteSpeechFromWord(nextSnap.wordIndex ?? 0, false);
+      }
+    },
+    [pacerCursorStore, startNoteSpeechFromWord]
+  );
+
+  const handleToggleNotePacerPlay = useCallback(() => {
+    if (!isNoteDockActive) return;
+    handleStopNoteSpeech();
+    if (pacerIsPlayingRef.current) {
+      setPacerIsPlaying(false);
+      return;
+    }
+    const words = noteWordsRef.current;
+    const first = findFirstReadableWordIndex(words);
+    if (first === null) {
+      onNotify?.({ tone: 'info', message: 'No readable text in this note.' });
+      return;
+    }
+    const snap = pacerCursorStore.getSnapshot();
+    if (snap.wordIndex === null || snap.wordIndex >= words.length) {
+      pacerCursorStore.setCursor(1, first, true);
+    }
+    setPacerIsPlaying(true);
+  }, [isNoteDockActive, handleStopNoteSpeech, pacerCursorStore, onNotify]);
+
+  const handleStepNotePacer = useCallback(
+    (direction: 1 | -1) => {
+      const words = noteWordsRef.current;
+      if (words.length === 0) return;
+      const snap = pacerCursorStore.getSnapshot();
+      const nextIdx =
+        snap.wordIndex !== null
+          ? findNextReadableWordIndex(words, snap.wordIndex, direction, pacerConfig.chunkSize)
+          : direction === 1
+            ? findFirstReadableWordIndex(words)
+            : findLastReadableChunkStartIndex(words, pacerConfig.chunkSize);
+      if (nextIdx !== null) {
+        pacerCursorStore.setCursor(1, nextIdx, true);
+      } else {
+        setPacerIsPlaying(false);
+      }
+    },
+    [pacerConfig.chunkSize, pacerCursorStore]
+  );
+
+  const handleStepNotePacerSentence = useCallback(
+    (direction: 1 | -1) => {
+      const words = noteWordsRef.current;
+      if (words.length === 0) return;
+      const snap = pacerCursorStore.getSnapshot();
+      const nextIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, direction);
+      if (nextIdx !== null) {
+        pacerCursorStore.setCursor(1, nextIdx, true);
+      } else {
+        setPacerIsPlaying(false);
+      }
+    },
+    [pacerCursorStore]
+  );
+
+  const handleAdjustNotePacerWpm = useCallback((delta: number) => {
+    setPacerConfig((prev) => {
+      const next: WordPacerConfig = {
+        ...prev,
+        wpm: Math.max(120, Math.min(600, prev.wpm + delta)),
+      };
+      saveWordPacerConfig(next);
+      return next;
+    });
+  }, []);
+
+  const handleCycleNotePacerChunkSize = useCallback(() => {
+    setPacerConfig((prev) => {
+      const nextChunk: 1 | 2 | 3 = prev.chunkSize === 1 ? 2 : prev.chunkSize === 2 ? 3 : 1;
+      const next: WordPacerConfig = { ...prev, chunkSize: nextChunk };
+      saveWordPacerConfig(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleNoteSpeechPlay = useCallback(() => {
+    if (!isNoteDockActive) return;
+    if (noteSpeechStatusRef.current === 'playing' || noteSpeechStatusRef.current === 'loading') {
+      noteSpeechSessionRef.current?.pause();
+      return;
+    }
+    if (noteSpeechStatusRef.current === 'paused' && noteSpeechSessionRef.current) {
+      noteSpeechSessionRef.current.resume();
+      return;
+    }
+    const snap = pacerCursorStore.getSnapshot();
+    startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
+  }, [isNoteDockActive, pacerCursorStore, startNoteSpeechFromWord]);
+
+  const handleNoteSpeechStepWord = useCallback(
+    (direction: 1 | -1) => {
+      const words = noteWordsRef.current;
+      if (words.length === 0) return;
+      const snap = pacerCursorStore.getSnapshot();
+      const nextWordIdx =
+        snap.wordIndex !== null
+          ? findNextReadableWordIndex(words, snap.wordIndex, direction, 1)
+          : direction === 1
+            ? findFirstReadableWordIndex(words)
+            : findLastReadableChunkStartIndex(words, 1);
+      if (nextWordIdx === null) return;
+      pacerCursorStore.setCursor(1, nextWordIdx, true);
+      if (noteSpeechSessionRef.current) {
+        const jumped = noteSpeechSessionRef.current.jumpToWord(nextWordIdx);
+        if (!jumped && noteSpeechStatusRef.current !== 'paused') {
+          startNoteSpeechFromWord(nextWordIdx, false);
+        }
+      }
+    },
+    [pacerCursorStore, startNoteSpeechFromWord]
+  );
+
+  const handleNoteSpeechStepSentence = useCallback(
+    (direction: 1 | -1) => {
+      const chunks = noteSpeechChunksRef.current;
+      const curChunkIdx = noteSpeechChunkIdxRef.current;
+      if (noteSpeechSessionRef.current && chunks.length > 0) {
+        const targetIdx = curChunkIdx + direction;
+        if (targetIdx >= 0 && targetIdx < chunks.length) {
+          noteSpeechSessionRef.current.jumpToChunk(targetIdx);
+        }
+        return;
+      }
+      const words = noteWordsRef.current;
+      const snap = pacerCursorStore.getSnapshot();
+      const nextSentenceIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, direction);
+      if (nextSentenceIdx !== null) {
+        startNoteSpeechFromWord(nextSentenceIdx, false);
+      }
+    },
+    [pacerCursorStore, startNoteSpeechFromWord]
+  );
+
+  const handleChangeNoteDockMode = useCallback(
+    (nextMode: WordGlowDockMode) => {
+      if (nextMode === 'speech') {
+        setPacerIsPlaying(false);
+      } else {
+        handleStopNoteSpeech();
+      }
+      updateNoteSpeechPrefs((prev) => ({ ...prev, dockMode: nextMode }));
+    },
+    [handleStopNoteSpeech, updateNoteSpeechPrefs]
+  );
+
+  const handleNoteSelectWord = useCallback(
+    (wordIndex: number) => {
+      const words = noteWordsRef.current;
+      const range =
+        words.length > 0 ? resolveReadableWordRange(words, wordIndex, 1) : [wordIndex];
+      const resolvedIdx = range[0] ?? wordIndex;
+      pacerCursorStore.setCursor(1, resolvedIdx, true);
+      if (
+        speechPrefsRef.current.dockMode === 'speech' &&
+        (noteSpeechSessionRef.current !== null || noteSpeechStatusRef.current !== 'idle')
+      ) {
+        startNoteSpeechFromWord(resolvedIdx, false);
+      }
+    },
+    [pacerCursorStore, startNoteSpeechFromWord]
+  );
+
+  const handleTopListenButtonClick = useCallback(() => {
+    if (!activeNote) return;
+    if (noteMode === 'edit') {
+      handleDoneEditing();
+    }
+    if (noteSpeechStatusRef.current === 'playing' || noteSpeechStatusRef.current === 'loading') {
+      noteSpeechSessionRef.current?.pause();
+      return;
+    }
+    if (pacerIsPlayingRef.current) {
+      setPacerIsPlaying(false);
+      return;
+    }
+    if (noteSpeechStatusRef.current === 'paused' && noteSpeechSessionRef.current) {
+      persistNoteDockOpen(true);
+      updateNoteSpeechPrefs((prev) => ({ ...prev, dockMode: 'speech' }));
+      noteSpeechSessionRef.current.resume();
+      return;
+    }
+
+    updateNoteSpeechPrefs((prev) => ({ ...prev, dockMode: 'speech' }));
+    if (isNoteDockActive && noteWordsRef.current.length > 0) {
+      const snap = pacerCursorStore.getSnapshot();
+      startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
+    } else {
+      pendingAutoSpeechRef.current = true;
+      persistNoteDockOpen(true);
+    }
+  }, [
+    activeNote,
+    noteMode,
+    handleDoneEditing,
+    persistNoteDockOpen,
+    updateNoteSpeechPrefs,
+    isNoteDockActive,
+    pacerCursorStore,
+    startNoteSpeechFromWord,
+  ]);
+
+  const handleToggleFollowListenDock = useCallback(() => {
+    if (noteDockOpen) {
+      setPacerIsPlaying(false);
+      handleStopNoteSpeech();
+      persistNoteDockOpen(false);
+    } else {
+      if (noteMode === 'edit') {
+        handleDoneEditing();
+      }
+      persistNoteDockOpen(true);
+    }
+  }, [noteDockOpen, noteMode, handleDoneEditing, handleStopNoteSpeech, persistNoteDockOpen]);
+
+  const handleCloseNoteDock = useCallback(() => {
+    setPacerIsPlaying(false);
+    handleStopNoteSpeech();
+    persistNoteDockOpen(false);
+  }, [handleStopNoteSpeech, persistNoteDockOpen]);
+
+  const resolveEmbedNoteForReader = useCallback(
+    (target: string) => {
+      const clean = target.trim();
+      if (!clean) return null;
+      const match = linkGraph.byNormalizedTitle.get(normalizeNoteTitleKey(clean));
+      if (!match || (activeNote && match.id === activeNote.id)) return null;
+      return {
+        title: match.title,
+        content: match.content,
+      };
+    },
+    [linkGraph.byNormalizedTitle, activeNote]
+  );
 
   const handleCreateFlashcardFromActiveNote = useCallback(() => {
     if (!activeNote || !onCreateFlashcardFromNote) return;
@@ -1208,14 +1734,10 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
 
   const canUndo = canUndoEditHistory(historyStack);
   const canRedo = canRedoEditHistory(historyStack);
-  const isSpeakingThisNote =
-    Boolean(activeNote) &&
-    Boolean(globalSpeech?.active) &&
-    speakingNoteIdRef.current === activeNote?.id;
-  const isSpeechPlaying = isSpeakingThisNote && globalSpeech?.status === 'playing';
-  const wordCount = activeNote?.content.trim()
-    ? activeNote.content.trim().split(/\s+/).length
-    : 0;
+  const isSpeechActive = noteSpeechStatus === 'playing' || noteSpeechStatus === 'loading';
+  const isSpeakingThisNote = noteSpeechStatus !== 'idle';
+  const isFollowingOrSpeaking = isSpeechActive || pacerIsPlaying;
+  const wordCount = activeNote ? countStudyNoteWords(activeNote.content) : 0;
 
   return (
     <div data-testid="study-notes-workspace" className={isMobileNoteOpen ? '' : 'mt-4 lg:mt-5'}>
@@ -1229,7 +1751,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 type="button"
                 data-testid="daily-study-log-btn"
                 onClick={handleOpenDaily}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.07] dark:bg-[#4DA897]/15 eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-[#1E4D45]/12 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.07] dark:bg-[#4DA897]/15 eink:bg-white eink-dark:bg-black text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-[#1E4D45]/12 transition-colors whitespace-nowrap shrink-0"
               >
                 <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">
@@ -1244,7 +1766,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 type="button"
                 data-testid="new-study-note-btn"
                 onClick={() => handleCreateNote()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>New Note</span>
@@ -1256,7 +1778,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               type="button"
               data-testid="study-vault-drawer-trigger"
               onClick={() => setShowVaultDrawer(true)}
-              className={`lg:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border text-xs font-medium shrink-0 transition-colors ${
+              className={`lg:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border text-xs font-medium shrink-0 transition-colors ${
                 activeFilterCount > 0
                   ? 'border-[#1E4D45]/45 dark:border-[#4DA897]/50 eink:border-black eink-dark:border-white bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black'
                   : 'border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
@@ -1273,7 +1795,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   type="button"
                   onClick={() => setShowObsidianImport(true)}
                   data-testid="open-obsidian-import-btn"
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap"
                 >
                   <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Import Vault</span>
@@ -1284,7 +1806,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 disabled={notes.length === 0}
                 onClick={() => void handleExportVaultCollection()}
                 data-testid="export-study-vault-md-btn"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] disabled:opacity-45 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] disabled:opacity-45 whitespace-nowrap"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Export Notes .md</span>
@@ -1343,7 +1865,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       setActiveNotebookId(scope.id);
                       setActiveFolderId('all');
                     }}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                       active
                         ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
                         : 'border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
@@ -1369,7 +1891,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       setActiveNotebookId(nb.id);
                       setActiveFolderId('all');
                     }}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                       active
                         ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
                         : 'border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
@@ -1393,7 +1915,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveFolderId('all')}
-                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F]"
+                    className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F]"
                   >
                     <Folder className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{activeFilterFolderName}</span>
@@ -1404,7 +1926,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTag(null)}
-                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] font-mono-num"
+                    className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white bg-white dark:bg-[#14191F] font-mono-num"
                   >
                     <span>#{activeTag}</span>
                     <X className="w-3 h-3 opacity-70" aria-hidden="true" />
@@ -1471,7 +1993,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 data-testid="add-notebook-toggle-btn"
                 onClick={() => setShowNewNotebookForm((v) => !v)}
                 aria-label="Create color-coded study notebook"
-                className="inline-flex items-center gap-1 min-h-[34px] px-2 rounded-lg text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Add</span>
@@ -1501,7 +2023,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         key={col}
                         type="button"
                         onClick={() => setNewNotebookColor(col)}
-                        className={`inline-flex items-center gap-1 min-h-[32px] px-2 rounded-lg text-[11px] border ${
+                        className={`inline-flex items-center gap-1 min-h-[32px] px-3 py-1.5 rounded-lg text-[11px] border ${
                           selected
                             ? 'border-[#1E4D45] bg-[#1E4D45]/10 dark:border-[#4DA897] dark:bg-[#4DA897]/20 eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
                             : 'border-slate-200 dark:border-[#26303B] text-slate-600 dark:text-slate-300'
@@ -1521,14 +2043,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowNewNotebookForm(false)}
-                    className="min-h-[36px] px-2.5 rounded-lg text-[11px] text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-lg text-[11px] text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     data-testid="create-notebook-submit-btn"
-                    className="min-h-[36px] px-3 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-[11px] font-semibold"
+                    className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-[11px] font-semibold"
                   >
                     Create
                   </button>
@@ -1553,7 +2075,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       setActiveNotebookId(scope.id);
                       setActiveFolderId('all');
                     }}
-                    className={`w-full min-h-[38px] px-2.5 rounded-xl flex items-center justify-between gap-2 text-xs transition-colors ${
+                    className={`w-full min-h-[38px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 text-xs transition-colors ${
                       active
                         ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
                         : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
@@ -1586,7 +2108,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         setActiveNotebookId(nb.id);
                         setActiveFolderId('all');
                       }}
-                      className="flex-1 min-w-0 min-h-[38px] px-2.5 flex items-center gap-2 text-left text-xs font-medium"
+                      className="flex-1 min-w-0 min-h-[38px] px-3.5 py-2 flex items-center gap-2 text-left text-xs font-medium"
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
@@ -1626,7 +2148,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveFolderId('all')}
-                    className="min-h-[34px] px-2 rounded-lg text-[11px] text-slate-500 hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                    className="min-h-[34px] px-3 py-1.5 rounded-lg text-[11px] text-slate-500 hover:bg-slate-100 dark:hover:bg-[#1D252F]"
                   >
                     All
                   </button>
@@ -1639,7 +2161,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     setShowNewFolderForm((v) => !v);
                   }}
                   aria-label="Create folder"
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2 rounded-lg text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg text-[11px] font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
                 >
                   <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Folder</span>
@@ -1676,14 +2198,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       setShowNewFolderForm(false);
                       setNewFolderParentId(null);
                     }}
-                    className="min-h-[36px] px-2.5 rounded-lg text-[11px] text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-lg text-[11px] text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     data-testid="create-folder-submit-btn"
-                    className="min-h-[36px] px-3 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-[11px] font-semibold"
+                    className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-[11px] font-semibold"
                   >
                     Create
                   </button>
@@ -1759,11 +2281,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 const isSelected = activeNote?.id === note.id;
                 const nb = note.notebookId ? notebooksById.get(note.notebookId) : undefined;
                 const meta = nb ? STUDY_NOTEBOOK_COLOR_META[nb.color] : null;
-                const cleanPreview = note.content
-                  .replace(/^#+\s*/gm, '')
-                  .replace(/\s+/g, ' ')
-                  .trim()
-                  .slice(0, 110);
+                const cleanPreview = stripObsidianMarkdownForPreview(note.content, 115);
                 return (
                   <button
                     key={note.id}
@@ -1865,7 +2383,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenDaily}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/45 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl border border-[#1E4D45]/35 dark:border-[#4DA897]/45 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white"
                 >
                   <CalendarDays className="w-4 h-4" aria-hidden="true" />
                   <span>Open Today&apos;s Log</span>
@@ -1873,7 +2391,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCreateNote()}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Create First Note</span>
@@ -1903,14 +2421,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       setMobilePane('browse');
                     }}
                     aria-label="Back to study notes list"
-                    className="lg:hidden inline-flex items-center gap-1 min-h-[44px] pl-1 pr-2.5 -ml-1 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
+                    className="lg:hidden inline-flex items-center gap-1 min-h-[44px] px-3 py-2 -ml-1 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] shrink-0"
                   >
                     <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Notes</span>
                   </button>
 
                   {isMobileNoteOpen && saveState !== 'idle' && (
-                    <span className="lg:hidden font-mono-num text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                    <span className="hidden sm:inline lg:hidden font-mono-num text-[11px] text-slate-400 dark:text-slate-500 truncate">
                       {saveState === 'saving' ? 'Saving…' : 'Saved'}
                     </span>
                   )}
@@ -1969,21 +2487,25 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   </div>
                 </div>
 
-                {/* Right: TTS Listen, Primary Edit/Done Mode Toggle, & Overflow Menu (···) */}
+                {/* Right: Follow & Listen, Primary Edit/Done Mode Toggle, & Overflow Menu (···) */}
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={handleToggleReadNoteAloud}
+                    onClick={handleTopListenButtonClick}
                     data-testid="study-note-tts-btn"
-                    aria-label={isSpeechPlaying ? 'Pause reading note aloud' : 'Read note aloud'}
-                    title={isSpeechPlaying ? 'Pause reading note aloud' : 'Read note aloud'}
-                    className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] lg:min-h-[38px] px-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                      isSpeakingThisNote
+                    aria-label={
+                      isFollowingOrSpeaking
+                        ? 'Pause Follow & Listen'
+                        : 'Open Follow & Listen bar and read aloud'
+                    }
+                    title="Follow & Listen"
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] lg:min-h-[38px] px-2.5 sm:px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      noteDockOpen || isSpeakingThisNote
                         ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                         : 'border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1D252F]'
                     }`}
                   >
-                    {isSpeechPlaying ? (
+                    {isFollowingOrSpeaking ? (
                       <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
                     ) : isSpeakingThisNote ? (
                       <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1991,7 +2513,13 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                     )}
                     <span className="hidden sm:inline">
-                      {isSpeechPlaying ? 'Pause' : isSpeakingThisNote ? 'Resume' : 'Listen'}
+                      {isSpeechActive
+                        ? 'Pause'
+                        : pacerIsPlaying
+                          ? 'Following'
+                          : isSpeakingThisNote
+                            ? 'Resume'
+                            : 'Listen'}
                     </span>
                   </button>
 
@@ -2011,7 +2539,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       type="button"
                       data-testid="study-note-edit-toggle-btn"
                       onClick={handleEnterEditMode}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-[38px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-[38px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                     >
                       <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Edit</span>
@@ -2021,7 +2549,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       type="button"
                       data-testid="study-note-done-toggle-btn"
                       onClick={handleDoneEditing}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-[38px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-[38px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>Done</span>
                     </button>
@@ -2046,7 +2574,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   isMobileNoteOpen && bottomInset > 0
                     ? {
                         paddingBottom: `${
-                          bottomInset + (noteMode === 'edit' ? 88 : 28)
+                          bottomInset + (noteMode === 'edit' ? 88 : isNoteDockActive ? 104 : 28)
                         }px`,
                       }
                     : undefined
@@ -2054,9 +2582,13 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 className={
                   isMobileNoteOpen
                     ? `flex-1 overflow-y-auto overscroll-contain ${
-                        noteMode === 'edit' ? 'pb-24' : 'pb-12'
+                        noteMode === 'edit'
+                          ? 'pb-24'
+                          : isNoteDockActive
+                            ? 'pb-28'
+                            : 'pb-12'
                       }`
-                    : 'space-y-4'
+                    : `space-y-4 ${isNoteDockActive ? 'pb-24' : ''}`
                 }
               >
                 <div
@@ -2129,6 +2661,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   {noteMode === 'read' ? (
                     <div
                       data-testid="study-note-preview"
+                      data-paper-mode={toPaperMode(displayTheme)}
+                      data-bionic-dim={bionicConfig.dimSuffix ? 'true' : 'false'}
                       className="relative min-h-[220px] max-w-[70ch]"
                     >
                       {activeNote.content.trim() ? (
@@ -2136,6 +2670,16 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           text={activeNote.content}
                           variant="default"
                           bionicConfig={bionicConfig}
+                          resolveEmbedNote={resolveEmbedNoteForReader}
+                          wordPacerEnabled={isNoteDockActive && !focusReadOpen}
+                          pacerPageNumber={1}
+                          pacerCursorStore={pacerCursorStore}
+                          pacerChunkSize={pacerConfig.chunkSize}
+                          isEinkMode={displayTheme === 'eink' || displayTheme === 'eink-dark'}
+                          onPacerWordsChange={
+                            focusReadOpen ? undefined : handleNotePacerWordsChange
+                          }
+                          onPacerSelectWord={handleNoteSelectWord}
                           wikilinkExists={(target) =>
                             linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target))
                           }
@@ -2157,7 +2701,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={handleEnterEditMode}
-                            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                            className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
                           >
                             <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Start Writing</span>
@@ -2350,6 +2894,43 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         </section>
       </div>
 
+      {/* Floating Follow & Listen Dock in Notes Read Mode */}
+      {isNoteDockActive && !focusReadOpen && (
+        <ReaderWordPacerDock
+          config={{ ...pacerConfig, enabled: true }}
+          paperMode={toPaperMode(displayTheme)}
+          isPlaying={pacerIsPlaying}
+          chromeVisible={false}
+          activePage={1}
+          totalPages={1}
+          activePageWordCount={noteWordsCount}
+          hasScannedNoWords={noteWordsCount === 0}
+          dockMode={localSpeechPrefs.dockMode}
+          speechPrefs={localSpeechPrefs}
+          speechStatus={noteSpeechStatus}
+          speechActiveSource={noteSpeechSource}
+          onChangeDockMode={handleChangeNoteDockMode}
+          onToggleSpeechPlay={handleToggleNoteSpeechPlay}
+          onSpeechStepPrevWord={() => handleNoteSpeechStepWord(-1)}
+          onSpeechStepNextWord={() => handleNoteSpeechStepWord(1)}
+          onSpeechStepPrevSentence={() => handleNoteSpeechStepSentence(-1)}
+          onSpeechStepNextSentence={() => handleNoteSpeechStepSentence(1)}
+          onSetSpeechRate={(nextRate) =>
+            updateNoteSpeechPrefs((prev) => ({ ...prev, rate: clampSpeechRate(nextRate) }))
+          }
+          onTogglePlay={handleToggleNotePacerPlay}
+          onStepPrev={() => handleStepNotePacer(-1)}
+          onStepNext={() => handleStepNotePacer(1)}
+          onStepPrevSentence={() => handleStepNotePacerSentence(-1)}
+          onStepNextSentence={() => handleStepNotePacerSentence(1)}
+          onAdjustWpm={handleAdjustNotePacerWpm}
+          onCycleChunkSize={handleCycleNotePacerChunkSize}
+          onSkipToNextReadablePage={() => {}}
+          onClose={handleCloseNoteDock}
+          contextLabel="note"
+        />
+      )}
+
       {/* Note Actions Overflow Sheet */}
       {activeNote && (
         <StudyNoteOverflowSheet
@@ -2360,6 +2941,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           availableFolders={availableFoldersForActiveNote}
           bionicEnabled={bionicConfig.enabled}
           rulerEnabled={rulerConfig.enabled}
+          followListenOpen={noteDockOpen}
           canCreateFlashcard={Boolean(onCreateFlashcardFromNote)}
           copiedJustNow={copiedNoteId === activeNote.id}
           onChangeNotebook={(nextNbId) => {
@@ -2383,6 +2965,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           onToggleRuler={() =>
             handleUpdateRulerConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
           }
+          onToggleFollowListen={handleToggleFollowListenDock}
           onOpenFocusRead={() => {
             setFocusHistoryIds([]);
             setFocusReadOpen(true);
@@ -2498,6 +3081,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           aria-modal="true"
           aria-label={`Focus reading: ${activeNote.title || 'Study Note'}`}
           data-testid="study-note-focus-read-modal"
+          data-paper-mode={toPaperMode(displayTheme)}
+          data-bionic-dim={bionicConfig.dimSuffix ? 'true' : 'false'}
           className="fixed inset-0 z-50 flex flex-col bg-[#FAF9F6] dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white overscroll-none"
         >
           {/* Focus Read Top Bar */}
@@ -2511,7 +3096,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     setFocusHistoryIds((h) => h.slice(0, -1));
                     if (prevId) setActiveNoteId(prevId);
                   }}
-                  className="inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium"
+                  className="inline-flex items-center gap-1 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Back</span>
@@ -2532,7 +3117,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   onClick={() => handleAdjustNoteFontSize(-1)}
                   aria-label="Decrease note font size"
                   disabled={noteFontSize <= 14}
-                  className="min-h-[40px] px-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
                 >
                   A-
                 </button>
@@ -2544,7 +3129,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   onClick={() => handleAdjustNoteFontSize(1)}
                   aria-label="Increase note font size"
                   disabled={noteFontSize >= 22}
-                  className="min-h-[40px] px-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
                 >
                   A+
                 </button>
@@ -2554,7 +3139,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 type="button"
                 onClick={handleToggleBionicNotes}
                 aria-pressed={bionicConfig.enabled}
-                className={`inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex items-center gap-1 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                   bionicConfig.enabled
                     ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                     : 'border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white'
@@ -2570,7 +3155,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   handleUpdateRulerConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
                 }
                 aria-pressed={rulerConfig.enabled}
-                className={`inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex items-center gap-1 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                   rulerConfig.enabled
                     ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                     : 'border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white'
@@ -2582,12 +3167,23 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
 
               <button
                 type="button"
-                onClick={handleToggleReadNoteAloud}
-                className="inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium whitespace-nowrap shrink-0 hover:bg-slate-100 dark:hover:bg-[#1A2129]"
+                onClick={handleTopListenButtonClick}
+                aria-pressed={noteDockOpen}
+                className={`inline-flex items-center gap-1 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  noteDockOpen || isSpeakingThisNote
+                    ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                    : 'border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white hover:bg-slate-100 dark:hover:bg-[#1A2129]'
+                }`}
               >
                 <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  {isSpeakingThisNote ? (isSpeechPlaying ? 'Pause' : 'Resume') : 'Listen'}
+                  {isSpeechActive
+                    ? 'Pause'
+                    : pacerIsPlaying
+                      ? 'Following'
+                      : isSpeakingThisNote
+                        ? 'Resume'
+                        : 'Listen'}
                 </span>
               </button>
 
@@ -2595,7 +3191,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={handleCreateFlashcardFromActiveNote}
-                  className="inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF] whitespace-nowrap shrink-0"
                 >
                   <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>+ Card</span>
@@ -2618,7 +3214,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           <div className="relative flex-1 overflow-y-auto overscroll-contain">
             <article
               style={{ fontSize: `${noteFontSize}px`, lineHeight: 1.7 }}
-              className="mx-auto max-w-[68ch] px-5 sm:px-8 py-8 pb-24 space-y-5"
+              className={`mx-auto max-w-[68ch] px-5 sm:px-8 py-8 space-y-5 ${
+                isNoteDockActive ? 'pb-32' : 'pb-24'
+              }`}
             >
               <header className="space-y-1.5 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
                 <h1 className="font-display text-2xl sm:text-3xl font-semibold leading-tight">
@@ -2636,6 +3234,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   text={activeNote.content}
                   variant="default"
                   bionicConfig={bionicConfig}
+                  resolveEmbedNote={resolveEmbedNoteForReader}
+                  wordPacerEnabled={isNoteDockActive && focusReadOpen}
+                  pacerPageNumber={1}
+                  pacerCursorStore={pacerCursorStore}
+                  pacerChunkSize={pacerConfig.chunkSize}
+                  isEinkMode={displayTheme === 'eink' || displayTheme === 'eink-dark'}
+                  onPacerWordsChange={focusReadOpen ? handleNotePacerWordsChange : undefined}
+                  onPacerSelectWord={handleNoteSelectWord}
                   wikilinkExists={(target) =>
                     linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target))
                   }
@@ -2671,7 +3277,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           setFocusReadOpen(false);
                           onOpenLocation(cite.bookId, cite.pageNumber, cite.topicId);
                         }}
-                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] text-xs font-medium hover:border-[#1E4D45]"
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] text-xs font-medium hover:border-[#1E4D45]"
                       >
                         <BookOpen className="w-3.5 h-3.5 text-[#1E4D45] dark:text-[#7CD0BF]" />
                         <span>{cite.bookTitle}</span>
@@ -2697,6 +3303,43 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               />
             )}
           </div>
+
+          {isNoteDockActive && (
+            <ReaderWordPacerDock
+              config={{ ...pacerConfig, enabled: true }}
+              paperMode={toPaperMode(displayTheme)}
+              isPlaying={pacerIsPlaying}
+              chromeVisible={false}
+              activePage={1}
+              totalPages={1}
+              activePageWordCount={noteWordsCount}
+              hasScannedNoWords={noteWordsCount === 0}
+              dockMode={localSpeechPrefs.dockMode}
+              speechPrefs={localSpeechPrefs}
+              speechStatus={noteSpeechStatus}
+              speechActiveSource={noteSpeechSource}
+              onChangeDockMode={handleChangeNoteDockMode}
+              onToggleSpeechPlay={handleToggleNoteSpeechPlay}
+              onSpeechStepPrevWord={() => handleNoteSpeechStepWord(-1)}
+              onSpeechStepNextWord={() => handleNoteSpeechStepWord(1)}
+              onSpeechStepPrevSentence={() => handleNoteSpeechStepSentence(-1)}
+              onSpeechStepNextSentence={() => handleNoteSpeechStepSentence(1)}
+              onSetSpeechRate={(nextRate) =>
+                updateNoteSpeechPrefs((prev) => ({ ...prev, rate: clampSpeechRate(nextRate) }))
+              }
+              onTogglePlay={handleToggleNotePacerPlay}
+              onStepPrev={() => handleStepNotePacer(-1)}
+              onStepNext={() => handleStepNotePacer(1)}
+              onStepPrevSentence={() => handleStepNotePacerSentence(-1)}
+              onStepNextSentence={() => handleStepNotePacerSentence(1)}
+              onAdjustWpm={handleAdjustNotePacerWpm}
+              onCycleChunkSize={handleCycleNotePacerChunkSize}
+              onSkipToNextReadablePage={() => {}}
+              onClose={handleCloseNoteDock}
+              contextLabel="note"
+              zClassName="z-[60]"
+            />
+          )}
         </div>
       )}
     </div>

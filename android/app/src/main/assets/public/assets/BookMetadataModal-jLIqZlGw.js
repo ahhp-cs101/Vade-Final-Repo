@@ -1,6 +1,6 @@
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
-import { At as Download, Ht as CircleCheck, Ut as CircleAlert, r as X, rn as BookMarked } from "./ui-vendor-PWNKF627.js";
+import { Lt as Download, Xt as CircleCheck, Zt as CircleAlert, dn as BookMarked, r as X } from "./ui-vendor-CDnfzs-w.js";
 import { i as cleanTextbookFileName, n as buildInitialBookDraft } from "./bookMetadata-CndXFhVS.js";
 import { t as useBackHandler } from "./backNavigation-DcH8YYhD.js";
 import { t as useDialogFocus } from "./focusManagement-BWsW1hTO.js";

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AudioLines,
   Check,
   Copy,
   Download,
@@ -14,8 +15,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { StudyNote, StudyNoteFolder, StudyNotebook } from '../types/vade';
+import type { StudyNote, StudyNotebook } from '../types/vade';
 import { STUDY_NOTEBOOK_COLOR_META } from '../lib/studyNotesVault';
+import { countStudyNoteWords } from '../lib/markdownEngine';
 import { useBackHandler } from '../lib/backNavigation';
 import { useScrollLock } from '../lib/scrollLock';
 
@@ -32,12 +34,14 @@ interface StudyNoteOverflowSheetProps {
   availableFolders: FolderChoice[];
   bionicEnabled: boolean;
   rulerEnabled: boolean;
+  followListenOpen: boolean;
   canCreateFlashcard: boolean;
   copiedJustNow: boolean;
   onChangeNotebook: (notebookId: string | undefined) => void;
   onChangeFolder: (folderId: string | undefined) => void;
   onToggleBionic: () => void;
   onToggleRuler: () => void;
+  onToggleFollowListen: () => void;
   onOpenFocusRead: () => void;
   onCreateFlashcard: () => void;
   onTogglePin: () => void;
@@ -54,12 +58,14 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
   availableFolders,
   bionicEnabled,
   rulerEnabled,
+  followListenOpen,
   canCreateFlashcard,
   copiedJustNow,
   onChangeNotebook,
   onChangeFolder,
   onToggleBionic,
   onToggleRuler,
+  onToggleFollowListen,
   onOpenFocusRead,
   onCreateFlashcard,
   onTogglePin,
@@ -119,8 +125,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
               {note.title || 'Untitled Note'}
             </h2>
             <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-              {note.content.trim() ? note.content.trim().split(/\s+/).length : 0} words ·{' '}
-              {note.bookCitations.length} citations
+              {countStudyNoteWords(note.content)} words · {note.bookCitations.length} citations
             </p>
           </div>
           <button
@@ -187,6 +192,31 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 px-1 pb-1">
               Reading &amp; Study Tools
             </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                onToggleFollowListen();
+                onClose();
+              }}
+              aria-pressed={followListenOpen}
+              data-testid="study-note-follow-listen-toggle"
+              className={rowCls}
+            >
+              <span className="inline-flex items-center gap-3">
+                <AudioLines className="w-4 h-4 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white" aria-hidden="true" />
+                <span>Follow &amp; Listen Bar</span>
+              </span>
+              <span
+                className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+                  followListenOpen
+                    ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+                    : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {followListenOpen ? 'On' : 'Off'}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -322,7 +352,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
-                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#1D252F]"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#1D252F]"
                   >
                     Keep
                   </button>
@@ -333,7 +363,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                       onDeleteNote();
                       onClose();
                     }}
-                    className="min-h-[40px] px-3 rounded-xl bg-rose-600 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold"
                   >
                     Delete
                   </button>

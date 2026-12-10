@@ -339,7 +339,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                             e.stopPropagation();
                             onMarkTopicUnread(completionTarget);
                           }}
-                          className="min-h-[40px] px-2 shrink-0 flex items-center gap-1 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630]"
+                          className="min-h-[40px] px-3 py-1.5 shrink-0 flex items-center gap-1 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1E2630]"
                         >
                           <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Unread</span>

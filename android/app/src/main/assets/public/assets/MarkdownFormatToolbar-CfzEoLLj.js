@@ -1,7 +1,7 @@
 import "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
-import { $ as List, B as Pencil, Et as Eye, h as Table2, in as Bold, it as Link2, lt as Highlighter, nn as BookOpen } from "./ui-vendor-PWNKF627.js";
-import { t as applyMarkdownEditAction } from "./markdownEditActions-D5JhErss.js";
+import { C as Sigma, H as Pencil, Nt as Eye, fn as Bold, h as Table2, ht as Highlighter, lt as Link2, rt as List, un as BookOpen } from "./ui-vendor-CDnfzs-w.js";
+import { t as applyMarkdownEditAction } from "./markdownEditActions-g_Mg3amE.js";
 require_react();
 var import_jsx_runtime = require_jsx_runtime();
 function applyMarkdownSnippetToValue(value, kind, selStart, selEnd) {
@@ -59,6 +59,17 @@ var MarkdownFormatToolbar = ({ textareaRef, value, onChange, preview, onTogglePr
 						className: "w-3 h-3 shrink-0",
 						"aria-hidden": "true"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Table" })]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					"data-testid": `${testIdPrefix}-math`,
+					onClick: () => handleInsert("math"),
+					"aria-label": "Insert MathJax formula",
+					className: btnCls,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sigma, {
+						className: "w-3 h-3 shrink-0",
+						"aria-hidden": "true"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Math" })]
 				}),
 				onInsertWikilink && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 					type: "button",

@@ -146,7 +146,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyDetails}
-                  className="inline-flex items-center gap-1 min-h-[36px] rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-600 dark:text-[#98A6B5] hover:bg-slate-200/70 dark:hover:bg-[#1E252D] eink:text-black eink:border eink:border-black eink-dark:text-white eink-dark:border eink-dark:border-white"
+                  className="inline-flex items-center gap-1 min-h-[36px] rounded-xl px-3.5 py-1.5 text-[11px] font-medium text-slate-600 dark:text-[#98A6B5] hover:bg-slate-200/70 dark:hover:bg-[#1E252D] eink:text-black eink:border eink:border-black eink-dark:text-white eink-dark:border eink-dark:border-white"
                 >
                   {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                   {copied ? 'Copied' : 'Copy'}
@@ -175,7 +175,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
                 onDismiss();
                 effectiveRetry();
               }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold border border-slate-300 dark:border-[#2F3946] bg-white dark:bg-[#182028] text-slate-800 dark:text-[#E8EDF2] hover:bg-slate-100 dark:hover:bg-[#232D38] eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white"
+              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold border border-slate-300 dark:border-[#2F3946] bg-white dark:bg-[#182028] text-slate-800 dark:text-[#E8EDF2] hover:bg-slate-100 dark:hover:bg-[#232D38] eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" />
               <span>{alert.retryLabel}</span>
@@ -185,7 +185,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
             type="button"
             data-testid="job-alert-dismiss-btn"
             onClick={onDismiss}
-            className="inline-flex items-center justify-center min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold bg-[#1E4D45] text-white hover:bg-[#173D36] dark:bg-[#4DA897] dark:text-[#0B0E11] dark:hover:bg-[#66BFAF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black"
+            className="inline-flex items-center justify-center min-h-[44px] rounded-xl px-5 py-2.5 text-xs font-semibold bg-[#1E4D45] text-white hover:bg-[#173D36] dark:bg-[#4DA897] dark:text-[#0B0E11] dark:hover:bg-[#66BFAF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black"
           >
             Got it
           </button>

@@ -1,20 +1,20 @@
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
-import { $ as List, At as Download, B as Pencil, Ct as FileText, Et as Eye, F as Plus, H as Pause, Ht as CircleCheck, I as Play, L as Pin, N as Redo2, P as Quote, Pt as Copy, Qt as CalendarDays, R as PinOff, Rt as CodeXml, St as FolderOpen, U as NotebookPen, Ut as CircleAlert, Xt as Check, Y as Maximize2, Yt as ChevronDown, b as SlidersHorizontal, c as Undo2, cn as ArrowUpRight, dn as ArrowLeft, dt as Heading2, f as Trash2, ft as Heading1, h as Table2, in as Bold, it as Link2, k as Ruler, kt as Ellipsis, lt as Highlighter, nn as BookOpen, nt as ListIndentDecrease, o as Volume2, ot as Layers, pt as Hash, qt as ChevronRight, r as X, rt as ListChecks, s as Upload, st as Italic, tt as ListIndentIncrease, ut as Heading3, vt as Folder, w as Search, xt as FolderPlus, y as Square } from "./ui-vendor-PWNKF627.js";
+import { $ as Maximize2, At as FileText, B as PinOff, C as Sigma, Dt as FolderPlus, E as Search, F as Redo2, Gt as CodeXml, H as Pencil, I as Quote, It as Ellipsis, K as NotebookPen, L as Plus, Lt as Download, Nt as Eye, Ot as FolderOpen, R as Play, Vt as Copy, W as Pause, Xt as CircleCheck, Z as MessageSquareQuote, Zt as CircleAlert, _t as Heading2, b as Sparkles, c as Undo2, ct as ListChecks, f as Trash2, fn as Bold, ft as Layers, gn as ArrowUpRight, gt as Heading3, h as Table2, ht as Highlighter, in as Check, j as Ruler, lt as Link2, mn as AudioLines, o as Volume2, on as CalendarDays, ot as ListIndentIncrease, pt as Italic, r as X, rn as ChevronDown, rt as List, s as Upload, st as ListIndentDecrease, tn as ChevronRight, un as BookOpen, vt as Heading1, wt as Folder, x as SlidersHorizontal, y as Square, yn as ArrowLeft, yt as Hash, z as Pin } from "./ui-vendor-CDnfzs-w.js";
 import { i as filterAndGroupNotebookEntries, n as HIGHLIGHT_SEMANTIC_META, r as exportNotebookToMarkdown, t as HIGHLIGHT_COLOR_LIST } from "./clinicalNotebook-CHk3MnRB.js";
 import { a as isNativeAndroid, g as saveTextFileWithAndroidSafFallback } from "./nativeSafBridge-yTDSVMwr.js";
 import { t as copyTextWithFallback } from "./clipboard-ZbRLLtnZ.js";
-import { _ as resolveNoteLinkGraph, a as createVaultEntityId, c as exportStudyNotesCollectionToMarkdown, d as formatLocalDateIso, f as formatTextbookCitationMarkdown, g as normalizeNoteTitleKey, h as mergeTagsWithInlineContent, i as collectStudyNoteTagStats, l as filterStudyNotes, m as getFolderBreadcrumbPath, n as STUDY_NOTEBOOK_COLOR_META, o as ensureDailyStudyLogNote, r as buildFolderTree, s as exportStudyNoteToMarkdown, t as NOTEBOOK_COLOR_ORDER, u as formatHighlightSnippetForNote, v as toSafeMarkdownFileName } from "./studyNotesVault-D0PbBJ48.js";
-import { a as pushEditHistory, c as MarkdownRichText, i as createEditHistory, n as canRedoEditHistory, o as redoEditHistory, r as canUndoEditHistory, s as undoEditHistory, t as applyMarkdownEditAction } from "./markdownEditActions-D5JhErss.js";
+import { _ as resolveNoteLinkGraph, a as createVaultEntityId, c as exportStudyNotesCollectionToMarkdown, d as formatLocalDateIso, f as formatTextbookCitationMarkdown, g as normalizeNoteTitleKey, h as mergeTagsWithInlineContent, i as collectStudyNoteTagStats, l as filterStudyNotes, m as getFolderBreadcrumbPath, n as STUDY_NOTEBOOK_COLOR_META, o as ensureDailyStudyLogNote, r as buildFolderTree, s as exportStudyNoteToMarkdown, t as NOTEBOOK_COLOR_ORDER, u as formatHighlightSnippetForNote, v as toSafeMarkdownFileName } from "./studyNotesVault-DX45roJb.js";
+import { a as pushEditHistory, c as MarkdownRichText, i as createEditHistory, n as canRedoEditHistory, o as redoEditHistory, r as canUndoEditHistory, s as undoEditHistory, t as applyMarkdownEditAction } from "./markdownEditActions-g_Mg3amE.js";
 import { i as getNotebookViewSession, s as updateNotebookViewSession, t as attachWindowScrollPreservation } from "./viewSessionState-D1jde7Vf.js";
-import { h as loadBionicConfig, v as saveBionicConfig } from "./bionicReading-BHPj6982.js";
-import { a as saveReadingRulerConfig, i as loadReadingRulerConfig, t as ReaderFocusRuler } from "./ReaderFocusRuler-B-GsWo-y.js";
-import { c as subscribeGlobalSpeechState, i as speakClinicalPassage, o as stopAllActiveVadeSpeech } from "./hybridSpeechEngine-C0SfGUw1.js";
-import { t as DEFAULT_SPEECH_PREFERENCES } from "./speechPreferences-Tyo4beRP.js";
+import { _ as resolveReadableWordRange, a as computePacerChunkDwellMs, c as findLastReadableChunkStartIndex, d as findNextSentenceStartWordIndex, g as loadWordPacerConfig, h as loadBionicConfig, s as findFirstReadableWordIndex, u as findNextReadableWordIndex, v as saveBionicConfig, y as saveWordPacerConfig } from "./bionicReading-BHPj6982.js";
+import { a as loadReadingRulerConfig, n as ReaderFocusRuler, o as saveReadingRulerConfig, s as createPacerCursorStore, t as ReaderWordPacerDock } from "./ReaderWordPacerDock-DFuQjpBY.js";
+import { a as startHybridSpeechSession, l as buildPageSpeechChunks, o as stopAllActiveVadeSpeech, r as openAndroidTtsSettings } from "./hybridSpeechEngine-DLr1eePv.js";
+import { l as clampSpeechRate, m as saveSpeechPreferences, t as DEFAULT_SPEECH_PREFERENCES } from "./speechPreferences-Tyo4beRP.js";
 import { t as useBackHandler } from "./backNavigation-DcH8YYhD.js";
 import { n as useScrollLock } from "./scrollLock-ebcE9Eb-.js";
 import { n as useKeyboardViewport, t as PROSE_IME_PROPS } from "./keyboardViewport-CXW76ODj.js";
-import { i as toggleMarkdownChecklistLine } from "./markdownEngine-B0_fi0a-.js";
+import { d as toggleMarkdownChecklistLine, r as countStudyNoteWords, u as stripObsidianMarkdownForPreview } from "./markdownEngine-DOAIRfAS.js";
 import { t as useDialogFocus } from "./focusManagement-BWsW1hTO.js";
 // src/components/StudyNoteDockedToolbar.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -149,6 +149,19 @@ var StudyNoteDockedToolbar = ({ canUndo, canRedo, onUndo, onRedo, onFormat, onIn
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
+					"data-testid": "study-note-md-math",
+					onMouseDown: preventBlur,
+					onClick: () => onFormat("math"),
+					"aria-label": "Insert MathJax equation",
+					title: "MathJax formula ($...$ / $$...$$)",
+					className: iconBtnCls,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sigma, {
+						className: "w-4 h-4 shrink-0",
+						"aria-hidden": "true"
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
 					"data-testid": "study-note-md-blockquote",
 					onMouseDown: preventBlur,
 					onClick: () => onFormat("blockquote"),
@@ -156,6 +169,32 @@ var StudyNoteDockedToolbar = ({ canUndo, canRedo, onUndo, onRedo, onFormat, onIn
 					title: "Blockquote (>)",
 					className: iconBtnCls,
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Quote, {
+						className: "w-4 h-4 shrink-0",
+						"aria-hidden": "true"
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					"data-testid": "study-note-md-callout",
+					onMouseDown: preventBlur,
+					onClick: () => onFormat("callout"),
+					"aria-label": "Obsidian Callout",
+					title: "Obsidian Callout (> [!note])",
+					className: iconBtnCls,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquareQuote, {
+						className: "w-4 h-4 shrink-0",
+						"aria-hidden": "true"
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					"data-testid": "study-note-md-highlight",
+					onMouseDown: preventBlur,
+					onClick: () => onFormat("highlight"),
+					"aria-label": "Highlight text",
+					title: "Highlight (==text==)",
+					className: iconBtnCls,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, {
 						className: "w-4 h-4 shrink-0",
 						"aria-hidden": "true"
 					})
@@ -267,7 +306,7 @@ var StudyNoteDockedToolbar = ({ canUndo, canRedo, onUndo, onRedo, onFormat, onIn
 	});
 };
 // src/components/StudyNoteOverflowSheet.tsx
-var StudyNoteOverflowSheet = ({ open, onClose, note, notebooks, availableFolders, bionicEnabled, rulerEnabled, canCreateFlashcard, copiedJustNow, onChangeNotebook, onChangeFolder, onToggleBionic, onToggleRuler, onOpenFocusRead, onCreateFlashcard, onTogglePin, onCopyMarkdown, onExportMarkdown, onDeleteNote }) => {
+var StudyNoteOverflowSheet = ({ open, onClose, note, notebooks, availableFolders, bionicEnabled, rulerEnabled, followListenOpen, canCreateFlashcard, copiedJustNow, onChangeNotebook, onChangeFolder, onToggleBionic, onToggleRuler, onToggleFollowListen, onOpenFocusRead, onCreateFlashcard, onTogglePin, onCopyMarkdown, onExportMarkdown, onDeleteNote }) => {
 	const [confirmDelete, setConfirmDelete] = (0, import_react.useState)(false);
 	useScrollLock(open);
 	useBackHandler(() => {
@@ -310,9 +349,8 @@ var StudyNoteOverflowSheet = ({ open, onClose, note, notebooks, availableFolders
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 							className: "text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300",
 							children: [
-								note.content.trim() ? note.content.trim().split(/\s+/).length : 0,
-								" words ·",
-								" ",
+								countStudyNoteWords(note.content),
+								" words · ",
 								note.bookCitations.length,
 								" citations"
 							]
@@ -391,6 +429,26 @@ var StudyNoteOverflowSheet = ({ open, onClose, note, notebooks, availableFolders
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 px-1 pb-1",
 									children: "Reading & Study Tools"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => {
+										onToggleFollowListen();
+										onClose();
+									},
+									"aria-pressed": followListenOpen,
+									"data-testid": "study-note-follow-listen-toggle",
+									className: rowCls,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "inline-flex items-center gap-3",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AudioLines, {
+											className: "w-4 h-4 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white",
+											"aria-hidden": "true"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Follow & Listen Bar" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: `text-xs font-semibold px-2.5 py-1 rounded-lg border ${followListenOpen ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-500 dark:text-slate-400"}`,
+										children: followListenOpen ? "On" : "Off"
+									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
@@ -2282,7 +2340,7 @@ function detectWikilinkTrigger(text, cursorPos) {
 		query: segment
 	};
 }
-var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes, displayTheme = "light", readerHandedness = "right", speechPreferences = DEFAULT_SPEECH_PREFERENCES, externalActiveNoteId, onClearExternalActiveNoteId, onMobileFullScreenChange, onSaveNotebook, onDeleteNotebook, onSaveFolder, onDeleteFolder, onSaveNoteImmediate, onScheduleNoteAutosave, onDeleteNote, onOpenOrCreateDailyNote, onImportVault, onCreateFlashcardFromNote, onOpenLocation, onNotify }) => {
+var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes, displayTheme = "light", readerHandedness = "right", speechPreferences = DEFAULT_SPEECH_PREFERENCES, onUpdateSpeechPreferences, onNoteSpeechDockActiveChange, externalActiveNoteId, onClearExternalActiveNoteId, onMobileFullScreenChange, onSaveNotebook, onDeleteNotebook, onSaveFolder, onDeleteFolder, onSaveNoteImmediate, onScheduleNoteAutosave, onDeleteNote, onOpenOrCreateDailyNote, onImportVault, onCreateFlashcardFromNote, onOpenLocation, onNotify }) => {
 	const initialSession = getNotebookViewSession();
 	const isDesktopSplit = useIsDesktopSplit();
 	const { isKeyboardOpen, bottomInset } = useKeyboardViewport();
@@ -2306,9 +2364,34 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 	const [bionicConfig, setBionicConfig] = (0, import_react.useState)(() => loadBionicConfig());
 	const [rulerConfig, setRulerConfig] = (0, import_react.useState)(() => loadReadingRulerConfig());
 	const [noteFontSize, setNoteFontSize] = (0, import_react.useState)(() => loadNoteFontSize());
+	const [noteDockOpen, setNoteDockOpen] = (0, import_react.useState)(() => {
+		try {
+			return typeof localStorage !== "undefined" && localStorage.getItem("vade_notes_follow_dock_v1") === "1";
+		} catch {
+			return false;
+		}
+	});
+	const [pacerConfig, setPacerConfig] = (0, import_react.useState)(() => loadWordPacerConfig());
+	const [localSpeechPrefs, setLocalSpeechPrefs] = (0, import_react.useState)(speechPreferences);
+	const speechPrefsRef = (0, import_react.useRef)(localSpeechPrefs);
+	speechPrefsRef.current = localSpeechPrefs;
+	const pacerCursorStore = (0, import_react.useMemo)(() => createPacerCursorStore(1), []);
+	const noteWordsRef = (0, import_react.useRef)([]);
+	const [noteWordsCount, setNoteWordsCount] = (0, import_react.useState)(0);
+	const [noteWordsVersion, setNoteWordsVersion] = (0, import_react.useState)(0);
+	const [pacerIsPlaying, setPacerIsPlaying] = (0, import_react.useState)(false);
+	const pacerIsPlayingRef = (0, import_react.useRef)(false);
+	pacerIsPlayingRef.current = pacerIsPlaying;
+	const pacerTimerRef = (0, import_react.useRef)(null);
+	const [noteSpeechStatus, setNoteSpeechStatus] = (0, import_react.useState)("idle");
+	const noteSpeechStatusRef = (0, import_react.useRef)("idle");
+	noteSpeechStatusRef.current = noteSpeechStatus;
+	const [noteSpeechSource, setNoteSpeechSource] = (0, import_react.useState)(null);
 	const noteSpeechSessionRef = (0, import_react.useRef)(null);
-	const speakingNoteIdRef = (0, import_react.useRef)(null);
-	const [globalSpeech, setGlobalSpeech] = (0, import_react.useState)(null);
+	const noteSpeechChunksRef = (0, import_react.useRef)([]);
+	const noteSpeechChunkIdxRef = (0, import_react.useRef)(0);
+	const noteSpeechRunNonceRef = (0, import_react.useRef)(0);
+	const pendingAutoSpeechRef = (0, import_react.useRef)(false);
 	const [showNewNotebookForm, setShowNewNotebookForm] = (0, import_react.useState)(false);
 	const [newNotebookName, setNewNotebookName] = (0, import_react.useState)("");
 	const [newNotebookColor, setNewNotebookColor] = (0, import_react.useState)("amber");
@@ -2322,18 +2405,14 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 	const saveIndicatorTimerRef = (0, import_react.useRef)(null);
 	const [historyStack, setHistoryStack] = (0, import_react.useState)(() => createEditHistory(null, ""));
 	(0, import_react.useEffect)(() => {
+		setLocalSpeechPrefs(speechPreferences);
+	}, [speechPreferences]);
+	(0, import_react.useEffect)(() => {
 		return () => {
 			if (saveIndicatorTimerRef.current !== null) window.clearTimeout(saveIndicatorTimerRef.current);
+			if (pacerTimerRef.current !== null) window.clearTimeout(pacerTimerRef.current);
+			noteSpeechSessionRef.current?.stop();
 		};
-	}, []);
-	(0, import_react.useEffect)(() => {
-		return subscribeGlobalSpeechState((snap) => {
-			setGlobalSpeech(snap);
-			if (!snap.active) {
-				speakingNoteIdRef.current = null;
-				noteSpeechSessionRef.current = null;
-			}
-		});
 	}, []);
 	(0, import_react.useEffect)(() => {
 		if (externalActiveNoteId) {
@@ -2878,52 +2957,422 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 			return next;
 		});
 	}, []);
-	const handleToggleReadNoteAloud = (0, import_react.useCallback)(() => {
-		if (!activeNote) return;
-		if (Boolean(globalSpeech?.active) && speakingNoteIdRef.current === activeNote.id && globalSpeech) {
-			globalSpeech.togglePause();
-			return;
+	const isNoteDockActive = Boolean(activeNote) && noteMode === "read" && noteDockOpen && (isMobileNoteOpen || isDesktopSplit);
+	(0, import_react.useEffect)(() => {
+		onNoteSpeechDockActiveChange?.(isNoteDockActive);
+		return () => onNoteSpeechDockActiveChange?.(false);
+	}, [isNoteDockActive, onNoteSpeechDockActiveChange]);
+	const persistNoteDockOpen = (0, import_react.useCallback)((open) => {
+		setNoteDockOpen(open);
+		try {
+			if (typeof localStorage !== "undefined") localStorage.setItem("vade_notes_follow_dock_v1", open ? "1" : "0");
+		} catch {}
+	}, []);
+	const updateNoteSpeechPrefs = (0, import_react.useCallback)((updater) => {
+		setLocalSpeechPrefs((prev) => {
+			const next = saveSpeechPreferences(updater(prev));
+			speechPrefsRef.current = next;
+			onUpdateSpeechPreferences?.(next);
+			return next;
+		});
+	}, [onUpdateSpeechPreferences]);
+	const handleStopNoteSpeech = (0, import_react.useCallback)(() => {
+		noteSpeechRunNonceRef.current += 1;
+		pendingAutoSpeechRef.current = false;
+		if (noteSpeechSessionRef.current) {
+			noteSpeechSessionRef.current.stop();
+			noteSpeechSessionRef.current = null;
 		}
-		const spokenBody = [activeNote.title, activeNote.content].filter((s) => Boolean(s?.trim())).join(".\n\n");
-		if (!spokenBody.trim()) {
+		noteSpeechChunksRef.current = [];
+		noteSpeechChunkIdxRef.current = 0;
+		setNoteSpeechStatus("idle");
+		setNoteSpeechSource(null);
+	}, []);
+	(0, import_react.useEffect)(() => {
+		if (!isNoteDockActive) {
+			setPacerIsPlaying(false);
+			handleStopNoteSpeech();
+		}
+	}, [isNoteDockActive, handleStopNoteSpeech]);
+	(0, import_react.useEffect)(() => {
+		setPacerIsPlaying(false);
+		handleStopNoteSpeech();
+		pacerCursorStore.setCursor(1, null, false);
+	}, [
+		activeNote?.id,
+		handleStopNoteSpeech,
+		pacerCursorStore
+	]);
+	const startNoteSpeechFromWord = (0, import_react.useCallback)((targetWordIndex = 0, preferLastChunk = false) => {
+		if (!activeNote) return;
+		const runNonce = ++noteSpeechRunNonceRef.current;
+		setPacerIsPlaying(false);
+		stopAllActiveVadeSpeech();
+		if (noteSpeechSessionRef.current) {
+			noteSpeechSessionRef.current.stop();
+			noteSpeechSessionRef.current = null;
+		}
+		const words = noteWordsRef.current;
+		const prefs = speechPrefsRef.current;
+		const chunks = buildPageSpeechChunks(1, words, {
+			expandClinicalNotation: prefs.expandClinicalNotation,
+			customRules: prefs.customPronunciations
+		});
+		if (chunks.length === 0) {
+			setNoteSpeechStatus("idle");
 			onNotify?.({
 				tone: "info",
-				message: "Add some text to this note before listening."
+				message: "Add readable text to this note before listening."
 			});
 			return;
 		}
-		stopAllActiveVadeSpeech();
-		speakingNoteIdRef.current = activeNote.id;
-		noteSpeechSessionRef.current = speakClinicalPassage({
-			text: spokenBody,
-			prefs: speechPreferences,
+		let startChunkIdx = 0;
+		if (preferLastChunk) startChunkIdx = chunks.length - 1;
+		else if (targetWordIndex > 0) {
+			const matchedIdx = chunks.findIndex((c) => c.endWordIndex >= targetWordIndex);
+			startChunkIdx = matchedIdx >= 0 ? matchedIdx : 0;
+		}
+		const startWord = chunks[startChunkIdx].startWordIndex;
+		pacerCursorStore.setCursor(1, startWord, true);
+		noteSpeechChunksRef.current = chunks;
+		noteSpeechChunkIdxRef.current = startChunkIdx;
+		const session = startHybridSpeechSession({
+			chunks,
+			startChunkIndex: startChunkIdx,
+			prefs,
 			mediaContext: {
 				title: activeNote.title || "Study Note",
-				subtitle: "Personal Study Notes"
+				subtitle: activeNotebookMeta?.name ?? "Personal Study Notes"
 			},
-			onSpeechUnavailable: (info) => {
-				speakingNoteIdRef.current = null;
-				onNotify?.({
-					tone: "warning",
-					message: info.message
-				});
-			},
-			onComplete: () => {
-				speakingNoteIdRef.current = null;
-				noteSpeechSessionRef.current = null;
+			callbacks: {
+				onStatusChange: (snap) => {
+					if (noteSpeechRunNonceRef.current !== runNonce) return;
+					setNoteSpeechStatus(snap.status);
+					setNoteSpeechSource(snap.source);
+					noteSpeechChunkIdxRef.current = snap.chunkIndex;
+				},
+				onWordChange: (_chunkPg, wordIdx) => {
+					if (noteSpeechRunNonceRef.current !== runNonce) return;
+					pacerCursorStore.setCursor(1, wordIdx, false);
+				},
+				onChunkStart: (chunk) => {
+					if (noteSpeechRunNonceRef.current !== runNonce) return;
+					noteSpeechChunkIdxRef.current = chunk.chunkIndex;
+				},
+				onSpeechUnavailable: (info) => {
+					if (noteSpeechRunNonceRef.current !== runNonce) return;
+					noteSpeechSessionRef.current = null;
+					setNoteSpeechStatus("idle");
+					setNoteSpeechSource(null);
+					onNotify?.({
+						tone: "warning",
+						message: info.message,
+						...info.platform === "android" ? {
+							actionLabel: "TTS Settings",
+							onAction: () => {
+								openAndroidTtsSettings();
+							}
+						} : {}
+					});
+				},
+				onSequenceComplete: () => {
+					if (noteSpeechRunNonceRef.current !== runNonce) return;
+					noteSpeechSessionRef.current = null;
+					setNoteSpeechStatus("idle");
+				},
+				onRequestPrevTrack: () => {
+					startNoteSpeechFromWord(0, false);
+				},
+				onRequestNextTrack: () => {
+					noteSpeechSessionRef.current?.stop();
+					noteSpeechSessionRef.current = null;
+					setNoteSpeechStatus("idle");
+				}
 			}
 		});
+		if (noteSpeechRunNonceRef.current !== runNonce) {
+			session.stop();
+			return;
+		}
+		noteSpeechSessionRef.current = session;
 	}, [
 		activeNote,
-		globalSpeech,
-		speechPreferences,
+		activeNotebookMeta?.name,
+		onNotify,
+		pacerCursorStore
+	]);
+	(0, import_react.useEffect)(() => {
+		noteSpeechSessionRef.current?.updatePreferences(localSpeechPrefs);
+	}, [localSpeechPrefs]);
+	(0, import_react.useEffect)(() => {
+		if (!isNoteDockActive || localSpeechPrefs.dockMode === "speech" || !pacerIsPlaying) {
+			if (pacerTimerRef.current !== null) {
+				window.clearTimeout(pacerTimerRef.current);
+				pacerTimerRef.current = null;
+			}
+			return;
+		}
+		let cancelled = false;
+		const scheduleNextTick = () => {
+			if (cancelled || !pacerIsPlayingRef.current) return;
+			const words = noteWordsRef.current;
+			if (words.length === 0) {
+				setPacerIsPlaying(false);
+				return;
+			}
+			const snap = pacerCursorStore.getSnapshot();
+			const curIdx = snap.wordIndex ?? findFirstReadableWordIndex(words);
+			if (curIdx === null) {
+				setPacerIsPlaying(false);
+				return;
+			}
+			if (snap.wordIndex === null) pacerCursorStore.setCursor(1, curIdx, false);
+			const chunkTexts = resolveReadableWordRange(words, curIdx, pacerConfig.chunkSize).map((i) => words[i]?.text ?? "").filter(Boolean);
+			const dwellMs = computePacerChunkDwellMs(chunkTexts, pacerConfig.wpm, pacerConfig.punctuationPauses);
+			pacerTimerRef.current = window.setTimeout(() => {
+				if (cancelled || !pacerIsPlayingRef.current) return;
+				const latestWords = noteWordsRef.current;
+				const nextIdx = findNextReadableWordIndex(latestWords, curIdx, 1, pacerConfig.chunkSize);
+				if (nextIdx === null) {
+					setPacerIsPlaying(false);
+					onNotify?.({
+						tone: "info",
+						message: "Reached end of note."
+					});
+					return;
+				}
+				pacerCursorStore.setCursor(1, nextIdx, false);
+				scheduleNextTick();
+			}, dwellMs);
+		};
+		scheduleNextTick();
+		return () => {
+			cancelled = true;
+			if (pacerTimerRef.current !== null) {
+				window.clearTimeout(pacerTimerRef.current);
+				pacerTimerRef.current = null;
+			}
+		};
+	}, [
+		isNoteDockActive,
+		localSpeechPrefs.dockMode,
+		pacerIsPlaying,
+		pacerConfig.wpm,
+		pacerConfig.chunkSize,
+		pacerConfig.punctuationPauses,
+		noteWordsVersion,
+		pacerCursorStore,
 		onNotify
 	]);
-	const handleStopNoteSpeech = (0, import_react.useCallback)(() => {
-		stopAllActiveVadeSpeech();
-		speakingNoteIdRef.current = null;
-		noteSpeechSessionRef.current = null;
+	const handleNotePacerWordsChange = (0, import_react.useCallback)((words) => {
+		noteWordsRef.current = words;
+		setNoteWordsCount(words.length);
+		setNoteWordsVersion((v) => v + 1);
+		const snap = pacerCursorStore.getSnapshot();
+		if (words.length === 0) {
+			if (snap.wordIndex !== null) pacerCursorStore.setCursor(1, null, false);
+			pendingAutoSpeechRef.current = false;
+			return;
+		}
+		if (snap.wordIndex === null || snap.wordIndex >= words.length) {
+			const first = findFirstReadableWordIndex(words);
+			if (first !== null) pacerCursorStore.setCursor(1, first, false);
+		}
+		if (pendingAutoSpeechRef.current) {
+			pendingAutoSpeechRef.current = false;
+			const nextSnap = pacerCursorStore.getSnapshot();
+			startNoteSpeechFromWord(nextSnap.wordIndex ?? 0, false);
+		}
+	}, [pacerCursorStore, startNoteSpeechFromWord]);
+	const handleToggleNotePacerPlay = (0, import_react.useCallback)(() => {
+		if (!isNoteDockActive) return;
+		handleStopNoteSpeech();
+		if (pacerIsPlayingRef.current) {
+			setPacerIsPlaying(false);
+			return;
+		}
+		const words = noteWordsRef.current;
+		const first = findFirstReadableWordIndex(words);
+		if (first === null) {
+			onNotify?.({
+				tone: "info",
+				message: "No readable text in this note."
+			});
+			return;
+		}
+		const snap = pacerCursorStore.getSnapshot();
+		if (snap.wordIndex === null || snap.wordIndex >= words.length) pacerCursorStore.setCursor(1, first, true);
+		setPacerIsPlaying(true);
+	}, [
+		isNoteDockActive,
+		handleStopNoteSpeech,
+		pacerCursorStore,
+		onNotify
+	]);
+	const handleStepNotePacer = (0, import_react.useCallback)((direction) => {
+		const words = noteWordsRef.current;
+		if (words.length === 0) return;
+		const snap = pacerCursorStore.getSnapshot();
+		const nextIdx = snap.wordIndex !== null ? findNextReadableWordIndex(words, snap.wordIndex, direction, pacerConfig.chunkSize) : direction === 1 ? findFirstReadableWordIndex(words) : findLastReadableChunkStartIndex(words, pacerConfig.chunkSize);
+		if (nextIdx !== null) pacerCursorStore.setCursor(1, nextIdx, true);
+		else setPacerIsPlaying(false);
+	}, [pacerConfig.chunkSize, pacerCursorStore]);
+	const handleStepNotePacerSentence = (0, import_react.useCallback)((direction) => {
+		const words = noteWordsRef.current;
+		if (words.length === 0) return;
+		const snap = pacerCursorStore.getSnapshot();
+		const nextIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, direction);
+		if (nextIdx !== null) pacerCursorStore.setCursor(1, nextIdx, true);
+		else setPacerIsPlaying(false);
+	}, [pacerCursorStore]);
+	const handleAdjustNotePacerWpm = (0, import_react.useCallback)((delta) => {
+		setPacerConfig((prev) => {
+			const next = {
+				...prev,
+				wpm: Math.max(120, Math.min(600, prev.wpm + delta))
+			};
+			saveWordPacerConfig(next);
+			return next;
+		});
 	}, []);
+	const handleCycleNotePacerChunkSize = (0, import_react.useCallback)(() => {
+		setPacerConfig((prev) => {
+			const nextChunk = prev.chunkSize === 1 ? 2 : prev.chunkSize === 2 ? 3 : 1;
+			const next = {
+				...prev,
+				chunkSize: nextChunk
+			};
+			saveWordPacerConfig(next);
+			return next;
+		});
+	}, []);
+	const handleToggleNoteSpeechPlay = (0, import_react.useCallback)(() => {
+		if (!isNoteDockActive) return;
+		if (noteSpeechStatusRef.current === "playing" || noteSpeechStatusRef.current === "loading") {
+			noteSpeechSessionRef.current?.pause();
+			return;
+		}
+		if (noteSpeechStatusRef.current === "paused" && noteSpeechSessionRef.current) {
+			noteSpeechSessionRef.current.resume();
+			return;
+		}
+		const snap = pacerCursorStore.getSnapshot();
+		startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
+	}, [
+		isNoteDockActive,
+		pacerCursorStore,
+		startNoteSpeechFromWord
+	]);
+	const handleNoteSpeechStepWord = (0, import_react.useCallback)((direction) => {
+		const words = noteWordsRef.current;
+		if (words.length === 0) return;
+		const snap = pacerCursorStore.getSnapshot();
+		const nextWordIdx = snap.wordIndex !== null ? findNextReadableWordIndex(words, snap.wordIndex, direction, 1) : direction === 1 ? findFirstReadableWordIndex(words) : findLastReadableChunkStartIndex(words, 1);
+		if (nextWordIdx === null) return;
+		pacerCursorStore.setCursor(1, nextWordIdx, true);
+		if (noteSpeechSessionRef.current) {
+			if (!noteSpeechSessionRef.current.jumpToWord(nextWordIdx) && noteSpeechStatusRef.current !== "paused") startNoteSpeechFromWord(nextWordIdx, false);
+		}
+	}, [pacerCursorStore, startNoteSpeechFromWord]);
+	const handleNoteSpeechStepSentence = (0, import_react.useCallback)((direction) => {
+		const chunks = noteSpeechChunksRef.current;
+		const curChunkIdx = noteSpeechChunkIdxRef.current;
+		if (noteSpeechSessionRef.current && chunks.length > 0) {
+			const targetIdx = curChunkIdx + direction;
+			if (targetIdx >= 0 && targetIdx < chunks.length) noteSpeechSessionRef.current.jumpToChunk(targetIdx);
+			return;
+		}
+		const words = noteWordsRef.current;
+		const snap = pacerCursorStore.getSnapshot();
+		const nextSentenceIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, direction);
+		if (nextSentenceIdx !== null) startNoteSpeechFromWord(nextSentenceIdx, false);
+	}, [pacerCursorStore, startNoteSpeechFromWord]);
+	const handleChangeNoteDockMode = (0, import_react.useCallback)((nextMode) => {
+		if (nextMode === "speech") setPacerIsPlaying(false);
+		else handleStopNoteSpeech();
+		updateNoteSpeechPrefs((prev) => ({
+			...prev,
+			dockMode: nextMode
+		}));
+	}, [handleStopNoteSpeech, updateNoteSpeechPrefs]);
+	const handleNoteSelectWord = (0, import_react.useCallback)((wordIndex) => {
+		const words = noteWordsRef.current;
+		const resolvedIdx = (words.length > 0 ? resolveReadableWordRange(words, wordIndex, 1) : [wordIndex])[0] ?? wordIndex;
+		pacerCursorStore.setCursor(1, resolvedIdx, true);
+		if (speechPrefsRef.current.dockMode === "speech" && (noteSpeechSessionRef.current !== null || noteSpeechStatusRef.current !== "idle")) startNoteSpeechFromWord(resolvedIdx, false);
+	}, [pacerCursorStore, startNoteSpeechFromWord]);
+	const handleTopListenButtonClick = (0, import_react.useCallback)(() => {
+		if (!activeNote) return;
+		if (noteMode === "edit") handleDoneEditing();
+		if (noteSpeechStatusRef.current === "playing" || noteSpeechStatusRef.current === "loading") {
+			noteSpeechSessionRef.current?.pause();
+			return;
+		}
+		if (pacerIsPlayingRef.current) {
+			setPacerIsPlaying(false);
+			return;
+		}
+		if (noteSpeechStatusRef.current === "paused" && noteSpeechSessionRef.current) {
+			persistNoteDockOpen(true);
+			updateNoteSpeechPrefs((prev) => ({
+				...prev,
+				dockMode: "speech"
+			}));
+			noteSpeechSessionRef.current.resume();
+			return;
+		}
+		updateNoteSpeechPrefs((prev) => ({
+			...prev,
+			dockMode: "speech"
+		}));
+		if (isNoteDockActive && noteWordsRef.current.length > 0) {
+			const snap = pacerCursorStore.getSnapshot();
+			startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
+		} else {
+			pendingAutoSpeechRef.current = true;
+			persistNoteDockOpen(true);
+		}
+	}, [
+		activeNote,
+		noteMode,
+		handleDoneEditing,
+		persistNoteDockOpen,
+		updateNoteSpeechPrefs,
+		isNoteDockActive,
+		pacerCursorStore,
+		startNoteSpeechFromWord
+	]);
+	const handleToggleFollowListenDock = (0, import_react.useCallback)(() => {
+		if (noteDockOpen) {
+			setPacerIsPlaying(false);
+			handleStopNoteSpeech();
+			persistNoteDockOpen(false);
+		} else {
+			if (noteMode === "edit") handleDoneEditing();
+			persistNoteDockOpen(true);
+		}
+	}, [
+		noteDockOpen,
+		noteMode,
+		handleDoneEditing,
+		handleStopNoteSpeech,
+		persistNoteDockOpen
+	]);
+	const handleCloseNoteDock = (0, import_react.useCallback)(() => {
+		setPacerIsPlaying(false);
+		handleStopNoteSpeech();
+		persistNoteDockOpen(false);
+	}, [handleStopNoteSpeech, persistNoteDockOpen]);
+	const resolveEmbedNoteForReader = (0, import_react.useCallback)((target) => {
+		const clean = target.trim();
+		if (!clean) return null;
+		const match = linkGraph.byNormalizedTitle.get(normalizeNoteTitleKey(clean));
+		if (!match || activeNote && match.id === activeNote.id) return null;
+		return {
+			title: match.title,
+			content: match.content
+		};
+	}, [linkGraph.byNormalizedTitle, activeNote]);
 	const handleCreateFlashcardFromActiveNote = (0, import_react.useCallback)(() => {
 		if (!activeNote || !onCreateFlashcardFromNote) return;
 		const el = textareaRef.current;
@@ -3089,9 +3538,10 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 	});
 	const canUndo = canUndoEditHistory(historyStack);
 	const canRedo = canRedoEditHistory(historyStack);
-	const isSpeakingThisNote = Boolean(activeNote) && Boolean(globalSpeech?.active) && speakingNoteIdRef.current === activeNote?.id;
-	const isSpeechPlaying = isSpeakingThisNote && globalSpeech?.status === "playing";
-	const wordCount = activeNote?.content.trim() ? activeNote.content.trim().split(/\s+/).length : 0;
+	const isSpeechActive = noteSpeechStatus === "playing" || noteSpeechStatus === "loading";
+	const isSpeakingThisNote = noteSpeechStatus !== "idle";
+	const isFollowingOrSpeaking = isSpeechActive || pacerIsPlaying;
+	const wordCount = activeNote ? countStudyNoteWords(activeNote.content) : 0;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		"data-testid": "study-notes-workspace",
 		className: isMobileNoteOpen ? "" : "mt-4 lg:mt-5",
@@ -3609,7 +4059,7 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 								const isSelected = activeNote?.id === note.id;
 								const nb = note.notebookId ? notebooksById.get(note.notebookId) : void 0;
 								const meta = nb ? STUDY_NOTEBOOK_COLOR_META[nb.color] : null;
-								const cleanPreview = note.content.replace(/^#+\s*/gm, "").replace(/\s+/g, " ").trim().slice(0, 110);
+								const cleanPreview = stripObsidianMarkdownForPreview(note.content, 115);
 								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									"data-testid": `study-note-list-item-${note.id}`,
@@ -3744,7 +4194,7 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Notes" })]
 										}),
 										isMobileNoteOpen && saveState !== "idle" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "lg:hidden font-mono-num text-[11px] text-slate-400 dark:text-slate-500 truncate",
+											className: "hidden sm:inline lg:hidden font-mono-num text-[11px] text-slate-400 dark:text-slate-500 truncate",
 											children: saveState === "saving" ? "Saving…" : "Saved"
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -3796,12 +4246,12 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 									children: [
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
-											onClick: handleToggleReadNoteAloud,
+											onClick: handleTopListenButtonClick,
 											"data-testid": "study-note-tts-btn",
-											"aria-label": isSpeechPlaying ? "Pause reading note aloud" : "Read note aloud",
-											title: isSpeechPlaying ? "Pause reading note aloud" : "Read note aloud",
-											className: `inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] lg:min-h-[38px] px-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${isSpeakingThisNote ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1D252F]"}`,
-											children: [isSpeechPlaying ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, {
+											"aria-label": isFollowingOrSpeaking ? "Pause Follow & Listen" : "Open Follow & Listen bar and read aloud",
+											title: "Follow & Listen",
+											className: `inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] lg:min-h-[38px] px-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${noteDockOpen || isSpeakingThisNote ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1D252F]"}`,
+											children: [isFollowingOrSpeaking ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, {
 												className: "w-4 h-4 shrink-0",
 												"aria-hidden": "true"
 											}) : isSpeakingThisNote ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {
@@ -3812,7 +4262,7 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 												"aria-hidden": "true"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "hidden sm:inline",
-												children: isSpeechPlaying ? "Pause" : isSpeakingThisNote ? "Resume" : "Listen"
+												children: isSpeechActive ? "Pause" : pacerIsPlaying ? "Following" : isSpeakingThisNote ? "Resume" : "Listen"
 											})]
 										}),
 										isSpeakingThisNote && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -3854,8 +4304,8 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								style: isMobileNoteOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset + (noteMode === "edit" ? 88 : 28)}px` } : void 0,
-								className: isMobileNoteOpen ? `flex-1 overflow-y-auto overscroll-contain ${noteMode === "edit" ? "pb-24" : "pb-12"}` : "space-y-4",
+								style: isMobileNoteOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset + (noteMode === "edit" ? 88 : isNoteDockActive ? 104 : 28)}px` } : void 0,
+								className: isMobileNoteOpen ? `flex-1 overflow-y-auto overscroll-contain ${noteMode === "edit" ? "pb-24" : isNoteDockActive ? "pb-28" : "pb-12"}` : `space-y-4 ${isNoteDockActive ? "pb-24" : ""}`,
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: isMobileNoteOpen ? "mx-auto max-w-[70ch] px-4 sm:px-6 pt-5 space-y-5" : "space-y-4",
 									children: [
@@ -3905,11 +4355,21 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 										})] }),
 										noteMode === "read" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											"data-testid": "study-note-preview",
+											"data-paper-mode": toPaperMode(displayTheme),
+											"data-bionic-dim": bionicConfig.dimSuffix ? "true" : "false",
 											className: "relative min-h-[220px] max-w-[70ch]",
 											children: [activeNote.content.trim() ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MarkdownRichText, {
 												text: activeNote.content,
 												variant: "default",
 												bionicConfig,
+												resolveEmbedNote: resolveEmbedNoteForReader,
+												wordPacerEnabled: isNoteDockActive && !focusReadOpen,
+												pacerPageNumber: 1,
+												pacerCursorStore,
+												pacerChunkSize: pacerConfig.chunkSize,
+												isEinkMode: displayTheme === "eink" || displayTheme === "eink-dark",
+												onPacerWordsChange: focusReadOpen ? void 0 : handleNotePacerWordsChange,
+												onPacerSelectWord: handleNoteSelectWord,
 												wikilinkExists: (target) => linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target)),
 												onToggleTaskLine: handleToggleChecklistAtLine,
 												onWikilinkClick: (target) => handleOpenOrCreateWikilinkTarget(target),
@@ -4078,6 +4538,43 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 					})
 				})]
 			}),
+			isNoteDockActive && !focusReadOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReaderWordPacerDock, {
+				config: {
+					...pacerConfig,
+					enabled: true
+				},
+				paperMode: toPaperMode(displayTheme),
+				isPlaying: pacerIsPlaying,
+				chromeVisible: false,
+				activePage: 1,
+				totalPages: 1,
+				activePageWordCount: noteWordsCount,
+				hasScannedNoWords: noteWordsCount === 0,
+				dockMode: localSpeechPrefs.dockMode,
+				speechPrefs: localSpeechPrefs,
+				speechStatus: noteSpeechStatus,
+				speechActiveSource: noteSpeechSource,
+				onChangeDockMode: handleChangeNoteDockMode,
+				onToggleSpeechPlay: handleToggleNoteSpeechPlay,
+				onSpeechStepPrevWord: () => handleNoteSpeechStepWord(-1),
+				onSpeechStepNextWord: () => handleNoteSpeechStepWord(1),
+				onSpeechStepPrevSentence: () => handleNoteSpeechStepSentence(-1),
+				onSpeechStepNextSentence: () => handleNoteSpeechStepSentence(1),
+				onSetSpeechRate: (nextRate) => updateNoteSpeechPrefs((prev) => ({
+					...prev,
+					rate: clampSpeechRate(nextRate)
+				})),
+				onTogglePlay: handleToggleNotePacerPlay,
+				onStepPrev: () => handleStepNotePacer(-1),
+				onStepNext: () => handleStepNotePacer(1),
+				onStepPrevSentence: () => handleStepNotePacerSentence(-1),
+				onStepNextSentence: () => handleStepNotePacerSentence(1),
+				onAdjustWpm: handleAdjustNotePacerWpm,
+				onCycleChunkSize: handleCycleNotePacerChunkSize,
+				onSkipToNextReadablePage: () => {},
+				onClose: handleCloseNoteDock,
+				contextLabel: "note"
+			}),
 			activeNote && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StudyNoteOverflowSheet, {
 				open: showOverflowSheet,
 				onClose: () => setShowOverflowSheet(false),
@@ -4086,6 +4583,7 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 				availableFolders: availableFoldersForActiveNote,
 				bionicEnabled: bionicConfig.enabled,
 				rulerEnabled: rulerConfig.enabled,
+				followListenOpen: noteDockOpen,
 				canCreateFlashcard: Boolean(onCreateFlashcardFromNote),
 				copiedJustNow: copiedNoteId === activeNote.id,
 				onChangeNotebook: (nextNbId) => {
@@ -4102,6 +4600,7 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 					...prev,
 					enabled: !prev.enabled
 				})),
+				onToggleFollowListen: handleToggleFollowListenDock,
 				onOpenFocusRead: () => {
 					setFocusHistoryIds([]);
 					setFocusReadOpen(true);
@@ -4203,189 +4702,241 @@ var StudyNotesWorkspace = ({ books, annotations = [], notebooks, folders, notes,
 				"aria-modal": "true",
 				"aria-label": `Focus reading: ${activeNote.title || "Study Note"}`,
 				"data-testid": "study-note-focus-read-modal",
+				"data-paper-mode": toPaperMode(displayTheme),
+				"data-bionic-dim": bionicConfig.dimSuffix ? "true" : "false",
 				className: "fixed inset-0 z-50 flex flex-col bg-[#FAF9F6] dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white overscroll-none",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-					className: "px-4 sm:px-6 py-2.5 border-b border-slate-200/85 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-white/90 dark:bg-[#11161C]/95 eink:bg-white eink-dark:bg-black pt-safe",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-2 min-w-0",
-						children: [focusHistoryIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: () => {
-								const prevId = focusHistoryIds[focusHistoryIds.length - 1];
-								setFocusHistoryIds((h) => h.slice(0, -1));
-								if (prevId) setActiveNoteId(prevId);
-							},
-							className: "inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, {
-								className: "w-3.5 h-3.5",
-								"aria-hidden": "true"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Back" })]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "min-w-0",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-								className: "font-display text-base sm:text-lg font-semibold truncate",
-								children: activeNote.title || "Untitled Note"
-							})
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar max-w-full",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "inline-flex items-center rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden shrink-0",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => handleAdjustNoteFontSize(-1),
-										"aria-label": "Decrease note font size",
-										disabled: noteFontSize <= 14,
-										className: "min-h-[40px] px-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40",
-										children: "A-"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "px-2 font-mono-num text-[11px] text-slate-500 dark:text-slate-400",
-										children: [noteFontSize, "px"]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => handleAdjustNoteFontSize(1),
-										"aria-label": "Increase note font size",
-										disabled: noteFontSize >= 22,
-										className: "min-h-[40px] px-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40",
-										children: "A+"
-									})
-								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+						className: "px-4 sm:px-6 py-2.5 border-b border-slate-200/85 dark:border-[#1E252D] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-white/90 dark:bg-[#11161C]/95 eink:bg-white eink-dark:bg-black pt-safe",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2 min-w-0",
+							children: [focusHistoryIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
-								onClick: handleToggleBionicNotes,
-								"aria-pressed": bionicConfig.enabled,
-								className: `inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${bionicConfig.enabled ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, {
-									className: "w-3.5 h-3.5 shrink-0",
-									"aria-hidden": "true"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Bionic" })]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: () => handleUpdateRulerConfig((prev) => ({
-									...prev,
-									enabled: !prev.enabled
-								})),
-								"aria-pressed": rulerConfig.enabled,
-								className: `inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${rulerConfig.enabled ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ruler, {
-									className: "w-3.5 h-3.5 shrink-0",
-									"aria-hidden": "true"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ruler" })]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: handleToggleReadNoteAloud,
-								className: "inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium whitespace-nowrap shrink-0 hover:bg-slate-100 dark:hover:bg-[#1A2129]",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
-									className: "w-3.5 h-3.5 shrink-0",
-									"aria-hidden": "true"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isSpeakingThisNote ? isSpeechPlaying ? "Pause" : "Resume" : "Listen" })]
-							}),
-							onCreateFlashcardFromNote && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: handleCreateFlashcardFromActiveNote,
-								className: "inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF] whitespace-nowrap shrink-0",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layers, {
-									className: "w-3.5 h-3.5 shrink-0",
-									"aria-hidden": "true"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "+ Card" })]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => setFocusReadOpen(false),
-								"aria-label": "Exit focus reading",
-								"data-testid": "close-focus-read-btn",
-								className: "min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white hover:bg-slate-100 dark:hover:bg-[#1A2129] shrink-0",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
-							})
-						]
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "relative flex-1 overflow-y-auto overscroll-contain",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
-						style: {
-							fontSize: `${noteFontSize}px`,
-							lineHeight: 1.7
-						},
-						className: "mx-auto max-w-[68ch] px-5 sm:px-8 py-8 pb-24 space-y-5",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-								className: "space-y-1.5 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-									className: "font-display text-2xl sm:text-3xl font-semibold leading-tight",
-									children: activeNote.title || "Untitled Note"
-								}), activeNote.tags.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "font-mono-num text-xs text-slate-500 dark:text-slate-400",
-									children: activeNote.tags.map((t) => `#${t}`).join(" · ")
-								})]
-							}),
-							activeNote.content.trim() ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MarkdownRichText, {
-								text: activeNote.content,
-								variant: "default",
-								bionicConfig,
-								wikilinkExists: (target) => linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target)),
-								onToggleTaskLine: handleToggleChecklistAtLine,
-								onWikilinkClick: (target) => handleFocusOpenWikilink(target),
-								onTagClick: (tag) => {
-									setActiveTag(tag);
-									setFocusReadOpen(false);
-									setMobilePane("browse");
+								onClick: () => {
+									const prevId = focusHistoryIds[focusHistoryIds.length - 1];
+									setFocusHistoryIds((h) => h.slice(0, -1));
+									if (prevId) setActiveNoteId(prevId);
 								},
-								onBookCitationClick: (bookId, pageNumber, topicId) => {
-									setFocusReadOpen(false);
-									onOpenLocation(bookId, pageNumber, topicId);
-								}
-							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-sm italic text-slate-500 dark:text-slate-400",
-								children: "Nothing written in this note yet."
-							}),
-							activeNote.bookCitations.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", {
-								className: "pt-6 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-2",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-xs font-semibold text-slate-500 dark:text-slate-400",
-									children: "Linked Textbook Pages"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "flex flex-wrap gap-2",
-									children: activeNote.bookCitations.map((cite) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										onClick: () => {
-											setFocusReadOpen(false);
-											onOpenLocation(cite.bookId, cite.pageNumber, cite.topicId);
-										},
-										className: "inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] text-xs font-medium hover:border-[#1E4D45]",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BookOpen, { className: "w-3.5 h-3.5 text-[#1E4D45] dark:text-[#7CD0BF]" }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: cite.bookTitle }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-												className: "font-mono-num text-slate-500",
-												children: ["p. ", cite.pageNumber]
-											})
-										]
-									}, cite.id))
-								})]
-							})
-						]
-					}), rulerConfig.enabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReaderFocusRuler, {
-						config: rulerConfig,
-						paperMode: toPaperMode(displayTheme),
-						readerHandedness,
-						reflowMode: true,
-						zoom: 1,
-						reflowMetrics: {
-							fontSize: noteFontSize,
-							lineHeight: 1.7
+								className: "inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, {
+									className: "w-3.5 h-3.5",
+									"aria-hidden": "true"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Back" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "min-w-0",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+									className: "font-display text-base sm:text-lg font-semibold truncate",
+									children: activeNote.title || "Untitled Note"
+								})
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar max-w-full",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "inline-flex items-center rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden shrink-0",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => handleAdjustNoteFontSize(-1),
+											"aria-label": "Decrease note font size",
+											disabled: noteFontSize <= 14,
+											className: "min-h-[40px] px-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40",
+											children: "A-"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "px-2 font-mono-num text-[11px] text-slate-500 dark:text-slate-400",
+											children: [noteFontSize, "px"]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => handleAdjustNoteFontSize(1),
+											"aria-label": "Increase note font size",
+											disabled: noteFontSize >= 22,
+											className: "min-h-[40px] px-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40",
+											children: "A+"
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handleToggleBionicNotes,
+									"aria-pressed": bionicConfig.enabled,
+									className: `inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${bionicConfig.enabled ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, {
+										className: "w-3.5 h-3.5 shrink-0",
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Bionic" })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => handleUpdateRulerConfig((prev) => ({
+										...prev,
+										enabled: !prev.enabled
+									})),
+									"aria-pressed": rulerConfig.enabled,
+									className: `inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${rulerConfig.enabled ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ruler, {
+										className: "w-3.5 h-3.5 shrink-0",
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ruler" })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handleTopListenButtonClick,
+									"aria-pressed": noteDockOpen,
+									className: `inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${noteDockOpen || isSpeakingThisNote ? "border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black" : "border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white hover:bg-slate-100 dark:hover:bg-[#1A2129]"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, {
+										className: "w-3.5 h-3.5 shrink-0",
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isSpeechActive ? "Pause" : pacerIsPlaying ? "Following" : isSpeakingThisNote ? "Resume" : "Listen" })]
+								}),
+								onCreateFlashcardFromNote && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handleCreateFlashcardFromActiveNote,
+									className: "inline-flex items-center gap-1 min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF] whitespace-nowrap shrink-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layers, {
+										className: "w-3.5 h-3.5 shrink-0",
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "+ Card" })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setFocusReadOpen(false),
+									"aria-label": "Exit focus reading",
+									"data-testid": "close-focus-read-btn",
+									className: "min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white hover:bg-slate-100 dark:hover:bg-[#1A2129] shrink-0",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+								})
+							]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative flex-1 overflow-y-auto overscroll-contain",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+							style: {
+								fontSize: `${noteFontSize}px`,
+								lineHeight: 1.7
+							},
+							className: `mx-auto max-w-[68ch] px-5 sm:px-8 py-8 space-y-5 ${isNoteDockActive ? "pb-32" : "pb-24"}`,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+									className: "space-y-1.5 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+										className: "font-display text-2xl sm:text-3xl font-semibold leading-tight",
+										children: activeNote.title || "Untitled Note"
+									}), activeNote.tags.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "font-mono-num text-xs text-slate-500 dark:text-slate-400",
+										children: activeNote.tags.map((t) => `#${t}`).join(" · ")
+									})]
+								}),
+								activeNote.content.trim() ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MarkdownRichText, {
+									text: activeNote.content,
+									variant: "default",
+									bionicConfig,
+									resolveEmbedNote: resolveEmbedNoteForReader,
+									wordPacerEnabled: isNoteDockActive && focusReadOpen,
+									pacerPageNumber: 1,
+									pacerCursorStore,
+									pacerChunkSize: pacerConfig.chunkSize,
+									isEinkMode: displayTheme === "eink" || displayTheme === "eink-dark",
+									onPacerWordsChange: focusReadOpen ? handleNotePacerWordsChange : void 0,
+									onPacerSelectWord: handleNoteSelectWord,
+									wikilinkExists: (target) => linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target)),
+									onToggleTaskLine: handleToggleChecklistAtLine,
+									onWikilinkClick: (target) => handleFocusOpenWikilink(target),
+									onTagClick: (tag) => {
+										setActiveTag(tag);
+										setFocusReadOpen(false);
+										setMobilePane("browse");
+									},
+									onBookCitationClick: (bookId, pageNumber, topicId) => {
+										setFocusReadOpen(false);
+										onOpenLocation(bookId, pageNumber, topicId);
+									}
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-sm italic text-slate-500 dark:text-slate-400",
+									children: "Nothing written in this note yet."
+								}),
+								activeNote.bookCitations.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", {
+									className: "pt-6 border-t border-slate-200/80 dark:border-[#1E252D] eink:border-black eink-dark:border-white space-y-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs font-semibold text-slate-500 dark:text-slate-400",
+										children: "Linked Textbook Pages"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex flex-wrap gap-2",
+										children: activeNote.bookCitations.map((cite) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => {
+												setFocusReadOpen(false);
+												onOpenLocation(cite.bookId, cite.pageNumber, cite.topicId);
+											},
+											className: "inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] text-xs font-medium hover:border-[#1E4D45]",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BookOpen, { className: "w-3.5 h-3.5 text-[#1E4D45] dark:text-[#7CD0BF]" }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: cite.bookTitle }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "font-mono-num text-slate-500",
+													children: ["p. ", cite.pageNumber]
+												})
+											]
+										}, cite.id))
+									})]
+								})
+							]
+						}), rulerConfig.enabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReaderFocusRuler, {
+							config: rulerConfig,
+							paperMode: toPaperMode(displayTheme),
+							readerHandedness,
+							reflowMode: true,
+							zoom: 1,
+							reflowMetrics: {
+								fontSize: noteFontSize,
+								lineHeight: 1.7
+							},
+							topInset: 16,
+							bottomInset: 16,
+							onChangeConfig: handleUpdateRulerConfig
+						})]
+					}),
+					isNoteDockActive && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReaderWordPacerDock, {
+						config: {
+							...pacerConfig,
+							enabled: true
 						},
-						topInset: 16,
-						bottomInset: 16,
-						onChangeConfig: handleUpdateRulerConfig
-					})]
-				})]
+						paperMode: toPaperMode(displayTheme),
+						isPlaying: pacerIsPlaying,
+						chromeVisible: false,
+						activePage: 1,
+						totalPages: 1,
+						activePageWordCount: noteWordsCount,
+						hasScannedNoWords: noteWordsCount === 0,
+						dockMode: localSpeechPrefs.dockMode,
+						speechPrefs: localSpeechPrefs,
+						speechStatus: noteSpeechStatus,
+						speechActiveSource: noteSpeechSource,
+						onChangeDockMode: handleChangeNoteDockMode,
+						onToggleSpeechPlay: handleToggleNoteSpeechPlay,
+						onSpeechStepPrevWord: () => handleNoteSpeechStepWord(-1),
+						onSpeechStepNextWord: () => handleNoteSpeechStepWord(1),
+						onSpeechStepPrevSentence: () => handleNoteSpeechStepSentence(-1),
+						onSpeechStepNextSentence: () => handleNoteSpeechStepSentence(1),
+						onSetSpeechRate: (nextRate) => updateNoteSpeechPrefs((prev) => ({
+							...prev,
+							rate: clampSpeechRate(nextRate)
+						})),
+						onTogglePlay: handleToggleNotePacerPlay,
+						onStepPrev: () => handleStepNotePacer(-1),
+						onStepNext: () => handleStepNotePacer(1),
+						onStepPrevSentence: () => handleStepNotePacerSentence(-1),
+						onStepNextSentence: () => handleStepNotePacerSentence(1),
+						onAdjustWpm: handleAdjustNotePacerWpm,
+						onCycleChunkSize: handleCycleNotePacerChunkSize,
+						onSkipToNextReadablePage: () => {},
+						onClose: handleCloseNoteDock,
+						contextLabel: "note",
+						zClassName: "z-[60]"
+					})
+				]
 			})
 		]
 	});
@@ -4401,7 +4952,7 @@ var COLOR_ORDER = [
 ];
 var NOTEBOOK_PAGE_STEP = 40;
 var noop = () => {};
-var NotebookView = ({ books, annotations, studyNotebooks = [], studyNoteFolders = [], studyNotes = [], displayTheme, readerHandedness, speechPreferences, externalActiveNoteId, onClearExternalActiveNoteId, onMobileFullScreenChange, onSaveStudyNotebook = noop, onDeleteStudyNotebook = noop, onSaveStudyNoteFolder = noop, onDeleteStudyNoteFolder = noop, onSaveStudyNoteImmediate = noop, onScheduleStudyNoteAutosave = noop, onDeleteStudyNote = noop, onOpenOrCreateDailyStudyNote, onImportStudyVault, onCreateFlashcardFromNote, onSendEntryToStudyNote, onOpenLocation, onCreateCardFromEntry, onOpenSmartClozeFromEntry, onDeleteAnnotation, onNotify }) => {
+var NotebookView = ({ books, annotations, studyNotebooks = [], studyNoteFolders = [], studyNotes = [], displayTheme, readerHandedness, speechPreferences, onUpdateSpeechPreferences, onNoteSpeechDockActiveChange, externalActiveNoteId, onClearExternalActiveNoteId, onMobileFullScreenChange, onSaveStudyNotebook = noop, onDeleteStudyNotebook = noop, onSaveStudyNoteFolder = noop, onDeleteStudyNoteFolder = noop, onSaveStudyNoteImmediate = noop, onScheduleStudyNoteAutosave = noop, onDeleteStudyNote = noop, onOpenOrCreateDailyStudyNote, onImportStudyVault, onCreateFlashcardFromNote, onSendEntryToStudyNote, onOpenLocation, onCreateCardFromEntry, onOpenSmartClozeFromEntry, onDeleteAnnotation, onNotify }) => {
 	const [mode, setMode] = (0, import_react.useState)(() => externalActiveNoteId ? "notes" : getNotebookViewSession().mode);
 	const [selectedBookId, setSelectedBookId] = (0, import_react.useState)(() => getNotebookViewSession().selectedBookId);
 	const [selectedColor, setSelectedColor] = (0, import_react.useState)(() => getNotebookViewSession().selectedColor);
@@ -4563,11 +5114,11 @@ var NotebookView = ({ books, annotations, studyNotebooks = [], studyNoteFolders 
 		"data-testid": "notebook-view",
 		className: hideOuterHeaderOnMobile ? "mx-auto w-full max-w-6xl lg:px-8 lg:pt-6 lg:pb-12" : "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `${hideOuterHeaderOnMobile ? "hidden lg:flex" : "flex"} flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`,
+			className: `${hideOuterHeaderOnMobile ? "hidden lg:flex" : "flex"} flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`,
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "min-w-0 flex-1",
+				className: "min-w-0",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-					className: "font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white break-words",
+					className: "font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white",
 					children: "Clinical Notebook"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "mt-1 text-xs font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300",
@@ -4592,11 +5143,11 @@ var NotebookView = ({ books, annotations, studyNotebooks = [], studyNoteFolders 
 					] })
 				})]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex flex-wrap items-center gap-2 max-w-full",
+				className: "flex flex-wrap items-center gap-2 w-full sm:w-auto",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					role: "tablist",
 					"aria-label": "Notebook workspace mode",
-					className: "inline-grid grid-cols-2 p-0.5 rounded-xl bg-slate-100 dark:bg-[#12171D] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white",
+					className: "grid grid-cols-2 w-full sm:w-auto sm:inline-grid p-0.5 rounded-xl bg-slate-100 dark:bg-[#12171D] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
 						role: "tab",
@@ -4654,6 +5205,8 @@ var NotebookView = ({ books, annotations, studyNotebooks = [], studyNoteFolders 
 			displayTheme,
 			readerHandedness,
 			speechPreferences,
+			onUpdateSpeechPreferences,
+			onNoteSpeechDockActiveChange,
 			externalActiveNoteId,
 			onClearExternalActiveNoteId,
 			onMobileFullScreenChange: setIsMobileNoteFocused,

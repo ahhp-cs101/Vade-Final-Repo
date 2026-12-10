@@ -325,7 +325,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
           data-testid="lightbox-close-btn"
           onClick={onClose}
           aria-label="Close visual preview"
-          className={`min-h-[44px] min-w-[44px] px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D45] ${subtleBtnClass}`}
+          className={`min-h-[44px] min-w-[44px] px-2.5 sm:px-4 sm:py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D45] ${subtleBtnClass}`}
         >
           <X className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">Close</span>
@@ -427,7 +427,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
                   setImgFailed(false);
                   setRetryNonce((n) => n + 1);
                 }}
-                className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${subtleBtnClass}`}
+                className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${subtleBtnClass}`}
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 Retry
@@ -439,7 +439,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
                     onClose();
                     onOpenInPageView(media.pageNumber);
                   }}
-                  className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${primaryBtnClass}`}
+                  className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${primaryBtnClass}`}
                 >
                   <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                   Open in Page View
@@ -472,7 +472,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
             data-testid="lightbox-zoom-reset"
             onClick={() => setZoom(1)}
             aria-label="Reset zoom to fit"
-            className={`min-h-[44px] px-3 rounded-xl text-xs font-mono-num font-semibold whitespace-nowrap shrink-0 transition-colors ${subtleBtnClass}`}
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono-num font-semibold whitespace-nowrap shrink-0 transition-colors ${subtleBtnClass}`}
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -494,7 +494,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
               data-testid="lightbox-original-colors-toggle"
               aria-pressed={showOriginalColors}
               onClick={() => setShowOriginalColors((v) => !v)}
-              className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 showOriginalColors ? primaryBtnClass : subtleBtnClass
               }`}
             >
@@ -516,7 +516,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
                 onClose();
                 onOpenInPageView(media.pageNumber);
               }}
-              className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${primaryBtnClass}`}
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${primaryBtnClass}`}
             >
               <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Open in Page View</span>

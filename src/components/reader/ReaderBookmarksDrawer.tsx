@@ -319,7 +319,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                     window.setTimeout(() => labelInputRef.current?.focus(), 0);
                   }
                 }}
-                className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${
                   formMode === 'folder'
                     ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black border-transparent'
                     : 'bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white'
@@ -341,7 +341,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setCategoryDraft(cat)}
-                      className={`min-h-[40px] px-1.5 rounded-xl text-[11px] font-medium border flex items-center justify-center gap-1 transition-colors ${
+                      className={`min-h-[40px] px-2.5 py-1.5 rounded-xl text-[11px] font-medium border flex items-center justify-center gap-1 transition-colors ${
                         selected
                           ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black border-transparent'
                           : 'bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white'
@@ -411,7 +411,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
               <button
                 type="submit"
                 data-testid="pin-current-page-submit"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink:hover:bg-neutral-800 eink-dark:bg-white eink-dark:hover:bg-neutral-200 text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink:hover:bg-neutral-800 eink-dark:bg-white eink-dark:hover:bg-neutral-200 text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors shrink-0"
               >
                 {formMode === 'folder' ? (
                   <>
@@ -434,7 +434,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
               <button
                 type="button"
                 onClick={() => setFilterCategory('all')}
-                className={`min-h-[40px] px-2.5 rounded-xl text-[11px] font-medium whitespace-nowrap transition-colors ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-medium whitespace-nowrap transition-colors ${
                   filterCategory === 'all'
                     ? 'bg-slate-900 dark:bg-slate-100 eink:bg-black eink-dark:bg-white text-white dark:text-slate-900 eink:text-white eink-dark:text-black'
                     : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'
@@ -450,7 +450,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                     key={cat}
                     type="button"
                     onClick={() => setFilterCategory(cat)}
-                    className={`min-h-[40px] px-2.5 rounded-xl text-[11px] font-medium whitespace-nowrap transition-colors ${
+                    className={`min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-medium whitespace-nowrap transition-colors ${
                       filterCategory === cat
                         ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
                         : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'

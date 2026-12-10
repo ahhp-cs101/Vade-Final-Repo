@@ -1,17 +1,17 @@
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
-import { At as Download, Dt as EyeOff, Et as Eye, F as Plus, Ht as CircleCheck, c as Undo2, f as Trash2, nn as BookOpen, o as Volume2, w as Search, y as Square } from "./ui-vendor-PWNKF627.js";
+import { E as Search, L as Plus, Lt as Download, Nt as Eye, Pt as EyeOff, Xt as CircleCheck, c as Undo2, f as Trash2, o as Volume2, un as BookOpen, y as Square } from "./ui-vendor-CDnfzs-w.js";
 import { w as resolveReviewQueueState, x as previewFsrsIntervals } from "./topicEngine-DOO-oYna.js";
 import { t as useBackHandler } from "./backNavigation-DcH8YYhD.js";
 import { o as resolveReviewShortcutAction, r as isEditableEventTarget } from "./ergonomicsPreferences-DzUkjaSL.js";
 import { D as getCardImageBlob } from "./vadeStorage-CYKTKyoh.js";
-import { c as MarkdownRichText } from "./markdownEditActions-D5JhErss.js";
-import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-CtpTF7c5.js";
+import { c as MarkdownRichText } from "./markdownEditActions-g_Mg3amE.js";
+import { t as MarkdownFormatToolbar } from "./MarkdownFormatToolbar-CfzEoLLj.js";
 import { a as isClozeCardText } from "./smartClozeEngine-C2xESI6J.js";
 import { g as saveTextFileWithAndroidSafFallback } from "./nativeSafBridge-yTDSVMwr.js";
 import { n as useKeyboardViewport, t as PROSE_IME_PROPS } from "./keyboardViewport-CXW76ODj.js";
 import { d as loadSpeechPreferences } from "./speechPreferences-Tyo4beRP.js";
-import { i as speakClinicalPassage, o as stopAllActiveVadeSpeech, r as openAndroidTtsSettings } from "./hybridSpeechEngine-C0SfGUw1.js";
+import { i as speakClinicalPassage, o as stopAllActiveVadeSpeech, r as openAndroidTtsSettings } from "./hybridSpeechEngine-DLr1eePv.js";
 // src/lib/cardImagePreloadCache.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var DEFAULT_MAX_CARD_IMAGE_URLS = 6;
@@ -577,11 +577,11 @@ var ReviewView = ({ cards, books, onGradeCard, onDeleteCard, onJumpToSource, onA
 		className: "mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white",
+				className: "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "min-w-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-						className: "font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white break-words",
+						className: "font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white",
 						children: "Spaced Recall"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 						className: "mt-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 font-mono-num",
@@ -593,14 +593,14 @@ var ReviewView = ({ cards, books, onGradeCard, onDeleteCard, onJumpToSource, onA
 						]
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex flex-wrap items-center gap-2 max-w-full",
+					className: "flex flex-wrap items-center gap-2 w-full sm:w-auto",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#14191F] eink:bg-white eink-dark:bg-black border border-slate-200/70 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white max-w-full",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
 								onClick: () => setSubMode("queue"),
-								className: `min-h-[40px] px-3 py-1.5 vade-fluid-btn font-medium rounded-xl transition-colors ${subMode === "queue" ? "bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200"}`,
+								className: `min-h-[40px] px-3 py-1.5 vade-fluid-btn font-medium rounded-xl transition-colors whitespace-nowrap ${subMode === "queue" ? "bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200"}`,
 								children: [
 									"Queue (",
 									dueCards.length,
@@ -609,7 +609,7 @@ var ReviewView = ({ cards, books, onGradeCard, onDeleteCard, onJumpToSource, onA
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
 								onClick: () => setSubMode("archive"),
-								className: `min-h-[40px] px-3 py-1.5 vade-fluid-btn font-medium rounded-xl transition-colors ${subMode === "archive" ? "bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200"}`,
+								className: `min-h-[40px] px-3 py-1.5 vade-fluid-btn font-medium rounded-xl transition-colors whitespace-nowrap ${subMode === "archive" ? "bg-white dark:bg-[#1F2833] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs" : "text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-800 dark:hover:text-slate-200"}`,
 								children: [
 									"All (",
 									cards.length,
@@ -623,7 +623,7 @@ var ReviewView = ({ cards, books, onGradeCard, onDeleteCard, onJumpToSource, onA
 							onClick: handleUndo,
 							title: lastGradedRating ? `Undo last "${lastGradedRating}" rating (Z)` : "Undo last rating (Z)",
 							"aria-label": lastGradedRating ? `Undo last ${lastGradedRating} rating` : "Undo last rating",
-							className: "inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink:bg-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900",
+							className: "inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink:bg-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 whitespace-nowrap",
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Undo2, {
 									className: "w-4 h-4 shrink-0",
@@ -639,7 +639,7 @@ var ReviewView = ({ cards, books, onGradeCard, onDeleteCard, onJumpToSource, onA
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => setShowAddForm((v) => !v),
-							className: "inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink:bg-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900",
+							className: "inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#232B35] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white eink:bg-white eink-dark:bg-black vade-fluid-btn font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 whitespace-nowrap",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {
 								className: "w-4 h-4 shrink-0",
 								"aria-hidden": "true"

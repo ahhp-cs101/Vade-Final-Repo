@@ -283,7 +283,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                   ? `Save ${unsavedAnnotCount} highlights into PDF`
                   : 'Save highlights into PDF'
               }
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] px-2.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
                 unsavedAnnotCount > 0
                   ? 'bg-amber-700/12 text-amber-800 dark:bg-amber-500/18 dark:text-amber-300 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black border border-amber-600/30 eink:border-black eink-dark:border-white'
                   : 'border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
@@ -327,7 +327,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                       onClick={() => {
                         if (!isActive) onSwitchTab?.(tab.bookId);
                       }}
-                      className="h-full pl-2.5 pr-1 flex items-center gap-1.5 min-w-0 text-left text-[11px] font-medium"
+                      className="h-full pl-3 pr-1.5 py-1.5 flex items-center gap-1.5 min-w-0 text-left text-[11px] font-medium"
                     >
                       <span className={`truncate ${isActive ? 'font-semibold' : ''}`}>
                         {tab.title}
@@ -364,7 +364,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                   aria-label="Open another textbook volume in a tab"
                   aria-expanded={showVolumePicker}
                   onClick={() => setShowVolumePicker((o) => !o)}
-                  className={`min-h-[38px] sm:min-h-[34px] px-2.5 rounded-xl inline-flex items-center gap-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  className={`min-h-[38px] sm:min-h-[34px] px-2.5 sm:px-3.5 py-1.5 rounded-xl inline-flex items-center gap-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
                     showVolumePicker
                       ? 'bg-[#1E4D45]/12 text-[#1E4D45] dark:bg-[#4DA897]/20 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                       : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1C232C]'
@@ -394,7 +394,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                           setShowVolumePicker(false);
                           onAddTab(vol.id);
                         }}
-                        className="w-full min-h-[44px] px-2.5 py-2 rounded-xl flex items-center gap-2.5 text-left hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-left hover:bg-slate-100 dark:hover:bg-[#1D252F] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
                       >
                         <BookOpen
                           className="w-4 h-4 shrink-0 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
@@ -476,7 +476,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                     aria-pressed={straightLineHighlight}
                     data-testid="straight-line-hl-toggle"
                     onClick={onToggleStraightLineHighlight}
-                    className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl border text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl border text-[11px] font-medium transition-colors whitespace-nowrap ${
                       straightLineHighlight
                         ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/18 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
                         : 'border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -495,7 +495,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                       aria-pressed={penSubTool === 'draw'}
                       aria-label="Pen draw mode"
                       onClick={() => onSelectPenSubTool('draw')}
-                      className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-medium transition-colors ${
                         penSubTool === 'draw'
                           ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                           : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]'
@@ -512,7 +512,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                       onClick={() =>
                         onSelectPenSubTool(penSubTool === 'erase' ? 'draw' : 'erase')
                       }
-                      className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-medium transition-colors ${
                         penSubTool === 'erase'
                           ? 'bg-rose-600 text-white eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                           : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]'
@@ -530,7 +530,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                           aria-label={`Pen stroke ${opt.label}`}
                           aria-pressed={penStrokeWidth === opt.widthPdf}
                           onClick={() => onSelectPenStrokeWidth(opt.widthPdf)}
-                          className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-medium transition-colors ${
+                          className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-medium transition-colors ${
                             penStrokeWidth === opt.widthPdf
                               ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                               : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]'
@@ -549,7 +549,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                     aria-pressed={palmRejection}
                     data-testid="palm-rejection-toggle"
                     onClick={onTogglePalmRejection}
-                    className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl border text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl border text-[11px] font-medium transition-colors whitespace-nowrap ${
                       palmRejection
                         ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/18 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
                         : 'border-slate-200 dark:border-[#2A333E] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -569,7 +569,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
               type="button"
               data-testid="tool-subbar-done"
               onClick={onFinishTool}
-              className="min-h-[36px] px-3 rounded-xl bg-slate-100 dark:bg-[#1F2731] eink:bg-black eink-dark:bg-white text-slate-700 dark:text-slate-200 eink:text-white eink-dark:text-black font-semibold shrink-0 whitespace-nowrap"
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1F2731] eink:bg-black eink-dark:bg-white text-slate-700 dark:text-slate-200 eink:text-white eink-dark:text-black font-semibold shrink-0 whitespace-nowrap"
             >
               Done
             </button>

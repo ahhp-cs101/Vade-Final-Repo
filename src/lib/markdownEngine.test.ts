@@ -270,5 +270,185 @@ test('markdownEditActions handles headings, checklists, italic, code, blockquote
   assert.equal(r1.snapshot?.text, '**Initial** edit');
 });
 
+test('MathJax inline ($...$, \\(...\\)) and display ($$...$$, \\[...\\], \\begin{align}) parse cleanly without breaking currency or code', async () => {
+  const { latexToSpokenText } = await import('./mathSpeech');
+  const { applyMarkdownEditAction } = await import('./markdownEditActions');
+
+  // Inline $...$ and \(...\) plus non-math currency guardrails
+  const mixed = 'Dose costs $5 to $10 today, and $\\text{MAP} = \\text{DBP} + \\frac{1}{3}\\text{PP}$ while \\(PaO_2 / FiO_2 < 300\\) and `$notMath$` stays code plus \\$50 escaped.';
+  const inline = parseInlineMarkdown(mixed);
+  const mathNodes = inline.filter((n) => n.type === 'math');
+  assert.equal(mathNodes.length, 2);
+  assert.deepEqual(mathNodes[0], {
+    type: 'math',
+    tex: '\\text{MAP} = \\text{DBP} + \\frac{1}{3}\\text{PP}',
+    display: false,
+  });
+  assert.deepEqual(mathNodes[1], {
+    type: 'math',
+    tex: 'PaO_2 / FiO_2 < 300',
+    display: false,
+  });
+  const codeNodes = inline.filter((n) => n.type === 'code');
+  assert.equal(codeNodes.length, 1);
+  if (codeNodes[0]?.type === 'code') {
+    assert.equal(codeNodes[0].text, '$notMath$');
+  }
+  assert.equal(hasMarkdownSyntax('Henderson-Hasselbalch: $\\text{pH} = \\text{p}K_a + \\log_{10} R$'), true);
+  assert.equal(hasMarkdownSyntax('Range is $5 to $10 only.'), false);
+
+  // Display math blocks: $$, \[, and \begin{align}
+  const mdBlocks = [
+    'Henderson-Hasselbalch:',
+    '',
+    '$$',
+    '\\text{pH} = 6.1 + \\log_{10}\\left(\\frac{[\\text{HCO}_3^-]}{0.03 \\times P_a\\text{CO}_2}\\right)',
+    '$$',
+    '',
+    '\\[\\Delta P = Q \\times R\\]',
+    '',
+    '\\begin{align}',
+    'a &= b + c \\\\',
+    'd &= e^2',
+    '\\end{align}',
+  ].join('\n');
+
+  const blocks = parseMarkdownBlocks(mdBlocks);
+  const mathBlocks = blocks.filter((b) => b.type === 'math');
+  assert.equal(mathBlocks.length, 3);
+  if (mathBlocks[0].type === 'math') {
+    assert.match(mathBlocks[0].tex, /\\text\{pH\} = 6\.1/);
+  }
+  if (mathBlocks[1].type === 'math') {
+    assert.equal(mathBlocks[1].tex, '\\Delta P = Q \\times R');
+  }
+  if (mathBlocks[2].type === 'math') {
+    assert.match(mathBlocks[2].tex, /\\begin\{align\}/);
+  }
+
+  // Cloze containing nested LaTeX braces
+  const clozeWithMath = parseInlineMarkdown('Equation: {{c1::$\\frac{1}{2}mv^2$::kinetic energy}}');
+  const clozeNode = clozeWithMath.find((n) => n.type === 'cloze');
+  assert.ok(clozeNode && clozeNode.type === 'cloze');
+  assert.equal(clozeNode.answer, '$\\frac{1}{2}mv^2$');
+  assert.equal(clozeNode.hint, 'kinetic energy');
+
+  // Speech normalization strips raw TeX syntax cleanly
+  const spokenFormula = latexToSpokenText('\\Delta P = \\frac{\\alpha \\times x^2}{\\sqrt{R}}');
+  assert.match(spokenFormula, /Delta P equals alpha times x squared over square root of R/);
+  const spokenDoc = stripMarkdownForSpeech('## Formula\n\n$$\\text{MAP} = \\frac{\\text{SBP} + 2\\text{DBP}}{3}$$');
+  assert.ok(!spokenDoc.includes('\\frac'));
+  assert.match(spokenDoc, /MAP equals SBP \+ 2 DBP over 3/);
+
+  // Math toolbar edit action (inline & multi-line)
+  const inlineMathEdit = applyMarkdownEditAction('Value: x^2 + 1', 'math', 7, 14);
+  assert.equal(inlineMathEdit.nextValue, 'Value: $x^2 + 1$');
+  const multiMathEdit = applyMarkdownEditAction('a = 1\nb = 2', 'math', 0, 11);
+  assert.equal(multiMathEdit.nextValue, '$$\na = 1\nb = 2\n$$');
+});
+
+test('Obsidian YAML frontmatter, comments, callouts, footnotes, embeds, extended tasks, preview, and word counts parse cleanly', async () => {
+  const {
+    countStudyNoteWords,
+    parseMarkdownDocument,
+    resolveWikilinkParts,
+    stripObsidianComments,
+    stripObsidianMarkdownForPreview,
+  } = await import('./markdownEngine');
+  const { applyMarkdownEditAction } = await import('./markdownEditActions');
+
+  const obsidianMd = [
+    '---',
+    'title: Perioperative Seizure Control',
+    'aliases: [Status Epilepticus, Seizure Prophylaxis]',
+    'tags: [neurology, #icu/rounds]',
+    'published: true',
+    '---',
+    '%% private reminder never shown in preview %%',
+    '',
+    '> [!warning]+ Red Flag Dose',
+    '> Give **levetiracetam** ==60 mg/kg== IV.',
+    '> Check [^renal] adjustment and inline pearl^[Max 4500 mg].',
+    '',
+    '- [/] Draw trough level ^trough-item',
+    '- [ ] Verify airway tray',
+    '',
+    'See ![[Airway Management#Checklist|Airway Embed]] and [[Status Epilepticus#^block-1]].',
+    '',
+    '[^renal]: Reduce maintenance dose when CrCl < 50 mL/min.',
+  ].join('\n');
+
+  const doc = parseMarkdownDocument(obsidianMd);
+  assert.ok(doc.frontmatter);
+  assert.deepEqual(doc.frontmatter.tags, ['neurology', 'icu/rounds']);
+  assert.deepEqual(doc.frontmatter.aliases, ['Status Epilepticus', 'Seizure Prophylaxis']);
+  assert.equal(doc.frontmatter.bodyLineOffset, 6);
+
+  // Comment outside code is stripped while inside inline code stays intact
+  assert.equal(
+    stripObsidianComments('Keep `%%in-code%%` and %%secret%% gone'),
+    'Keep `%%in-code%%` and  gone'
+  );
+
+  // Callout block parsed with type, title, fold, and nested children
+  const callout = doc.blocks.find((b) => b.type === 'callout');
+  assert.ok(callout && callout.type === 'callout');
+  assert.equal(callout.calloutType, 'warning');
+  assert.equal(callout.title, 'Red Flag Dose');
+  assert.equal(callout.fold, 'open');
+  assert.ok(callout.blocks.length >= 1);
+
+  // Extended task marks & block IDs preserve exact line index despite 6-line frontmatter offset
+  const taskList = doc.blocks.find((b) => b.type === 'list');
+  assert.ok(taskList && taskList.type === 'list');
+  assert.equal(taskList.items[0].taskMark, '/');
+  assert.equal(taskList.items[0].blockId, 'trough-item');
+  assert.equal(taskList.items[1].lineIndex, 13);
+
+  const toggledLine13 = toggleMarkdownChecklistLine(obsidianMd, 13);
+  assert.match(toggledLine13, /^- \[x\] Verify airway tray$/m);
+
+  // Footnote definitions parsed cleanly
+  assert.equal(doc.footnotes.length, 1);
+  assert.equal(doc.footnotes[0].id, 'renal');
+
+  // Anchor & embed wikilinks resolve cleanly
+  assert.deepEqual(resolveWikilinkParts('Note Title#Section 2#^abc123'), {
+    noteTarget: 'Note Title',
+    heading: 'Section 2',
+    blockId: 'abc123',
+  });
+  const embedLinks = parseInlineMarkdown('See ![[Airway Management#Checklist|Airway Embed]]');
+  const embedNode = embedLinks.find((n) => n.type === 'wikilink');
+  assert.ok(embedNode && embedNode.type === 'wikilink');
+  assert.equal(embedNode.embed, true);
+  assert.equal(embedNode.target, 'Airway Management#Checklist');
+  assert.equal(embedNode.noteTarget, 'Airway Management');
+  assert.equal(embedNode.heading, 'Checklist');
+  assert.equal(embedNode.label, 'Airway Embed');
+
+  // List preview never leaks raw YAML frontmatter or Obsidian comments
+  const preview = stripObsidianMarkdownForPreview(obsidianMd, 120);
+  assert.ok(!preview.includes('aliases:'));
+  assert.ok(!preview.includes('private reminder'));
+  assert.ok(!preview.includes('---'));
+  assert.match(preview, /Red Flag Dose|Give levetiracetam/);
+
+  // Word count excludes YAML frontmatter & comments
+  assert.ok(countStudyNoteWords(obsidianMd) > 10 && countStudyNoteWords(obsidianMd) < 40);
+
+  // Callout edit action formats selected text cleanly
+  const calloutEdit = applyMarkdownEditAction('Check potassium first', 'callout', 0, 21);
+  assert.equal(calloutEdit.nextValue, '> [!note] Clinical Pearl\n> Check potassium first');
+
+  // Speech normalization turns callouts and embeds into clean spoken prose
+  const spoken = stripMarkdownForSpeech(obsidianMd);
+  assert.ok(!spoken.includes('[!warning]'));
+  assert.ok(!spoken.includes('private reminder'));
+  assert.match(spoken, /Warning\. Red Flag Dose/);
+  assert.match(spoken, /Airway Embed/);
+});
+
+
 
 

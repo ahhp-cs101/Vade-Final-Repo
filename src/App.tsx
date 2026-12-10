@@ -128,6 +128,7 @@ export default function App() {
   const [tocEditorBookId, setTocEditorBookId] = useState<string | null>(null);
   const [pendingStudyNoteId, setPendingStudyNoteId] = useState<string | null>(null);
   const [isMobileNoteFocused, setIsMobileNoteFocused] = useState(false);
+  const [isNoteSpeechDockActive, setIsNoteSpeechDockActive] = useState(false);
   const [globalSpeech, setGlobalSpeech] = useState<GlobalSpeechStateSnapshot>(() =>
     getGlobalSpeechStateSnapshot()
   );
@@ -754,7 +755,7 @@ export default function App() {
                       type="button"
                       onClick={() => setActiveTab(item.id)}
                       aria-current={active ? 'page' : undefined}
-                      className={`min-h-[40px] px-3.5 py-1.5 rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
+                      className={`min-h-[40px] px-4 py-2 rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
                         active
                           ? 'border-[#1E4D45]/35 dark:border-[#4DA897]/45 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-white eink:text-white eink-dark:text-black font-semibold'
                           : 'border-transparent text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-[#192029] hover:text-slate-900 dark:hover:text-slate-100'
@@ -773,7 +774,7 @@ export default function App() {
                   onClick={() => setShowGlobalSearch(true)}
                   aria-label="Global search"
                   title="Search textbooks, highlights & flashcards (Ctrl+K)"
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:px-3.5 rounded-xl border border-slate-200 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:px-4 sm:py-2 rounded-xl border border-slate-200 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
                 >
                   <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Search</span>
@@ -784,7 +785,7 @@ export default function App() {
                   onClick={() => setShowPreferencesDrawer(true)}
                   aria-label="Display and settings"
                   title="Display themes, ergonomics & backups"
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:px-3.5 rounded-xl border border-slate-200 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:px-4 sm:py-2 rounded-xl border border-slate-200 dark:border-[#252E38] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] text-xs font-medium transition-colors shrink-0"
                 >
                   <SlidersHorizontal
                     className="w-4 h-4 shrink-0 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white"
@@ -885,6 +886,8 @@ export default function App() {
                         displayTheme={workspace.displayTheme}
                         readerHandedness={workspace.readerHandedness}
                         speechPreferences={workspace.speechPreferences}
+                        onUpdateSpeechPreferences={workspace.handleChangeSpeechPreferences}
+                        onNoteSpeechDockActiveChange={setIsNoteSpeechDockActive}
                         externalActiveNoteId={pendingStudyNoteId}
                         onClearExternalActiveNoteId={handleClearPendingStudyNoteId}
                         onMobileFullScreenChange={setIsMobileNoteFocused}
@@ -1312,7 +1315,9 @@ export default function App() {
             role="region"
             aria-label="Read aloud playback controls"
             className={`${
-              activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:flex' : 'flex'
+              activeTab === 'notebook' && (isMobileNoteFocused || isNoteSpeechDockActive)
+                ? 'hidden'
+                : 'flex'
             } fixed right-3 left-3 md:left-auto md:max-w-sm z-40 px-3 py-1.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2 vade-popover-in ${
               !indexing.autoIndexDismissed &&
               (indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)

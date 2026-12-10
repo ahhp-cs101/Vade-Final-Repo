@@ -246,7 +246,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                 data-testid="send-note-dest-daily"
                 onClick={() => setDestinationMode('daily')}
                 aria-pressed={destinationMode === 'daily'}
-                className={`min-h-[42px] px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                   destinationMode === 'daily'
                     ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                     : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-200 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -260,7 +260,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                 data-testid="send-note-dest-existing"
                 onClick={() => setDestinationMode('existing')}
                 aria-pressed={destinationMode === 'existing'}
-                className={`min-h-[42px] px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                   destinationMode === 'existing'
                     ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                     : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-200 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -274,7 +274,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                 data-testid="send-note-dest-new"
                 onClick={() => setDestinationMode('new')}
                 aria-pressed={destinationMode === 'new'}
-                className={`min-h-[42px] px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                   destinationMode === 'new'
                     ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                     : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-200 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -322,7 +322,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                         key={n.id}
                         type="button"
                         onClick={() => setSelectedExistingNoteId(n.id)}
-                        className={`w-full min-h-[42px] px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                        className={`w-full min-h-[42px] px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
                           active
                             ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 text-[#1E4D45] dark:text-[#7CD0BF] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
                             : 'text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192028]'
@@ -439,7 +439,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
               disabled={submitting || (destinationMode === 'existing' && !selectedExistingNoteId)}
               onClick={() => handleConfirm(false)}
               data-testid="confirm-send-stay-btn"
-              className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192028] disabled:opacity-45"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#192028] disabled:opacity-45"
             >
               Save &amp; Keep Reading
             </button>
@@ -448,7 +448,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
               disabled={submitting || (destinationMode === 'existing' && !selectedExistingNoteId)}
               onClick={() => handleConfirm(true)}
               data-testid="confirm-send-open-btn"
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
             >
               <NotebookPen className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Save &amp; Open Note</span>

@@ -72,6 +72,8 @@ interface ReaderWordPacerDockProps {
   onCycleChunkSize: () => void;
   onSkipToNextReadablePage: () => void;
   onClose: () => void;
+  contextLabel?: 'book' | 'note';
+  zClassName?: string;
 }
 
 /**
@@ -108,6 +110,8 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
   onCycleChunkSize,
   onSkipToNextReadablePage,
   onClose,
+  contextLabel = 'book',
+  zClassName = 'z-40',
 }) => {
   const [openMenu, setOpenMenu] = useState<DockMenuKind>('none');
   const [speedMenuRightPx, setSpeedMenuRightPx] = useState<number>(0);
@@ -284,7 +288,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
       }
       data-testid="reader-word-pacer-dock"
       onClick={(e) => e.stopPropagation()}
-      className={`pointer-events-none fixed inset-x-2 sm:inset-x-4 ${bottomOffsetClass} z-40 flex flex-col items-center gap-2`}
+      className={`pointer-events-none fixed inset-x-2 sm:inset-x-4 ${bottomOffsetClass} ${zClassName} flex flex-col items-center gap-2`}
     >
       {hasScannedNoWords && (
         <div
@@ -292,13 +296,15 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
           className={`pointer-events-auto max-w-full inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium ${surfaceClass}`}
         >
           <span className="truncate">
-            No selectable text on page {activePage}
+            {contextLabel === 'note'
+              ? 'No readable text in this note'
+              : `No selectable text on page ${activePage}`}
           </span>
-          {activePage < totalPages && (
+          {contextLabel !== 'note' && activePage < totalPages && (
             <button
               type="button"
               onClick={onSkipToNextReadablePage}
-              className={`min-h-[40px] sm:min-h-[36px] px-3 rounded-lg inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap shrink-0 ${playBtnClass}`}
+              className={`min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${playBtnClass}`}
             >
               <SkipForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Skip to Text</span>
@@ -465,7 +471,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 : 'Mode: Follow (Visual Pace). Tap to switch mode'
             }
             onClick={() => setOpenMenu((prev) => (prev === 'mode' ? 'none' : 'mode'))}
-            className={`h-11 min-w-[44px] px-2 flex items-center justify-center gap-0.5 rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+            className={`h-11 min-w-[44px] px-2.5 py-2 flex items-center justify-center gap-1 rounded-xl transition-colors whitespace-nowrap shrink-0 ${
               openMenu === 'mode' ? `border ${triggerOpenClass}` : subtleBtnClass
             }`}
           >
@@ -530,7 +536,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   closeMenus();
                   onToggleSpeechPlay();
                 }}
-                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
+                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-4 py-2 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
               >
                 {speechStatus === 'loading' ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -557,7 +563,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   closeMenus();
                   onTogglePlay();
                 }}
-                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
+                className={`h-11 min-w-[44px] sm:min-w-[48px] mx-0.5 px-2.5 sm:px-4 py-2 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${playBtnClass}`}
               >
                 {isPlaying ? (
                   <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -616,7 +622,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 aria-expanded={openMenu === 'speed'}
                 aria-label={`Playback speed ${formattedRate}. Tap for speed menu`}
                 onClick={() => setOpenMenu((prev) => (prev === 'speed' ? 'none' : 'speed'))}
-                className={`h-11 min-w-[46px] px-2 flex items-center justify-center gap-0.5 rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`h-11 min-w-[48px] px-3 py-2 flex items-center justify-center gap-1 rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   openMenu === 'speed' ? `border ${triggerOpenClass}` : subtleBtnClass
                 }`}
               >
@@ -700,7 +706,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   closeMenus();
                   onCycleChunkSize();
                 }}
-                className={`h-11 min-w-[36px] sm:min-w-[44px] px-1.5 flex items-center justify-center rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
+                className={`h-11 min-w-[40px] sm:min-w-[44px] px-2.5 py-2 flex items-center justify-center rounded-xl font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
               >
                 {chunkLabel[config.chunkSize]}
               </button>

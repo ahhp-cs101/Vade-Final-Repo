@@ -425,3 +425,47 @@ test('buildInlineBookCitationMarkdown and formatHighlightSnippetForNote emit cli
   assert.match(snippet, /\(vade-cite:\/\/b_miller\/412\?topic=t_peep\)/);
 });
 
+test('Obsidian YAML frontmatter tags, comments, embeds, and heading/block wikilinks index cleanly in the study vault', () => {
+  const mdWithYaml = [
+    '---',
+    'tags:',
+    '  - Neurology',
+    '  - "#icu/seizure"',
+    'aliases: [Seizure Management]',
+    '---',
+    '%% [[Ignored Comment Link]] #ignored-tag %%',
+    'Compare ![[Prone Positioning#Indication|Prone Indication]] and [[PEEP Titration Protocol#^peep-rule]].',
+    'Jump locally to [[#Indication]] only.',
+  ].join('\n');
+
+  const mergedTags = mergeTagsWithInlineContent([], mdWithYaml);
+  assert.deepEqual(mergedTags, ['neurology', 'icu/seizure']);
+
+  const links = extractWikilinks(mdWithYaml);
+  assert.equal(links.length, 2);
+  assert.equal(links[0].embed, true);
+  assert.equal(links[0].target, 'Prone Positioning');
+  assert.equal(links[0].heading, 'Indication');
+  assert.equal(links[0].label, 'Prone Indication');
+  assert.equal(links[1].target, 'PEEP Titration Protocol');
+  assert.equal(links[1].blockId, 'peep-rule');
+
+  const obsidianNote: StudyNote = {
+    id: 'note_obs',
+    title: 'Obsidian Test Note',
+    content: mdWithYaml,
+    tags: mergedTags,
+    bookCitations: [],
+    pinned: false,
+    createdAt: 2000,
+    updatedAt: 2000,
+  };
+  const graph = resolveNoteLinkGraph([...SAMPLE_NOTES, obsidianNote]);
+  const obsLinks = graph.byNoteId.get('note_obs');
+  assert.ok(obsLinks);
+  assert.equal(obsLinks.outgoing.length, 2);
+  assert.equal(obsLinks.outgoing[0].resolvedNote?.id, 'note_prone');
+  assert.equal(obsLinks.outgoing[1].resolvedNote?.id, 'note_peep');
+});
+
+

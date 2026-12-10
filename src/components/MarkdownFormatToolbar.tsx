@@ -1,11 +1,11 @@
 import React from 'react';
-import { Bold, BookOpen, Eye, Highlighter, Link2, List, Pencil, Table2 } from 'lucide-react';
+import { Bold, BookOpen, Eye, Highlighter, Link2, List, Pencil, Sigma, Table2 } from 'lucide-react';
 import {
   applyMarkdownEditAction,
   type MarkdownEditKind,
 } from '../lib/markdownEditActions';
 
-export type MarkdownInsertKind = 'bold' | 'list' | 'table';
+export type MarkdownInsertKind = 'bold' | 'list' | 'table' | 'math';
 export type { MarkdownEditKind };
 
 interface MarkdownFormatToolbarProps {
@@ -59,7 +59,7 @@ export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
     }, 15);
   };
 
-  const btnHeight = compact ? 'min-h-[36px] px-2' : 'min-h-[40px] px-2.5';
+  const btnHeight = compact ? 'min-h-[36px] px-3 py-1.5' : 'min-h-[40px] px-3.5 py-2';
   const btnCls = `${btnHeight} inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap shrink-0 transition-colors`;
 
   return (
@@ -94,6 +94,16 @@ export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
         >
           <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
           <span>Table</span>
+        </button>
+        <button
+          type="button"
+          data-testid={`${testIdPrefix}-math`}
+          onClick={() => handleInsert('math')}
+          aria-label="Insert MathJax formula"
+          className={btnCls}
+        >
+          <Sigma className="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span>Math</span>
         </button>
         {onInsertWikilink && (
           <button

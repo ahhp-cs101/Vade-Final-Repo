@@ -34,7 +34,7 @@
   h1, h2, .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .font-mono-num {
@@ -483,4 +483,80 @@ html.eink-dark :focus-visible {
   color: inherit !important;
 }
 
+/* Offline MathJax SVG styling across Light, Dark, E-Ink, and E-Ink Dark themes */
+.vade-mathjax {
+  direction: ltr;
+}
 
+.vade-mathjax svg {
+  display: inline;
+  overflow: visible;
+  min-height: 1px;
+  min-width: 1px;
+  max-width: none;
+}
+
+.vade-mathjax[data-mjx-display='true'] svg {
+  display: block;
+}
+
+.vade-mathjax path[data-c],
+.vade-mathjax use[data-c] {
+  stroke-width: 3;
+}
+
+.vade-mathjax g[data-mml-node='mtable'] > line[data-line],
+.vade-mathjax svg[data-table] > g > line[data-line],
+.vade-mathjax g[data-mml-node='mtable'] > rect[data-frame],
+.vade-mathjax svg[data-table] > g > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+.vade-mathjax g[data-mml-node='mtable'] > .mjx-dashed,
+.vade-mathjax svg[data-table] > g > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+.vade-mathjax g[data-mml-node='mtable'] > .mjx-dotted,
+.vade-mathjax svg[data-table] > g > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0, 140;
+}
+
+.vade-mathjax g[data-mml-node='merror'] > g {
+  fill: #b91c1c;
+  stroke: #b91c1c;
+}
+
+.vade-mathjax g[data-mml-node='merror'] > rect[data-background] {
+  fill: #fef2f2;
+  stroke: none;
+}
+
+html.dark .vade-mathjax g[data-mml-node='merror'] > g {
+  fill: #fca5a5;
+  stroke: #fca5a5;
+}
+
+html.dark .vade-mathjax g[data-mml-node='merror'] > rect[data-background] {
+  fill: rgba(127, 29, 29, 0.35);
+}
+
+html.eink .vade-mathjax g[data-mml-node='merror'] > g {
+  fill: #000000;
+  stroke: #000000;
+}
+
+html.eink .vade-mathjax g[data-mml-node='merror'] > rect[data-background] {
+  fill: #e5e5e5;
+}
+
+html.eink-dark .vade-mathjax g[data-mml-node='merror'] > g {
+  fill: #ffffff;
+  stroke: #ffffff;
+}
+
+html.eink-dark .vade-mathjax g[data-mml-node='merror'] > rect[data-background] {
+  fill: #262626;
+}

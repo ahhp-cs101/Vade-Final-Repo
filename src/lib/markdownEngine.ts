@@ -1,15 +1,43 @@
 /**
- * Lightweight, zero-dependency GFM Markdown + Cloze Deletion parser for Vade
- * Clinical Notes and Spaced-Recall Flashcards.
+ * Lightweight, zero-dependency Obsidian-flavored GFM Markdown + MathJax + Cloze parser
+ * for Vade Clinical Notes and Spaced-Recall Flashcards.
  *
  * Security: produces a pure typed AST rendered via React elements — never raw HTML.
- * Supports headings, paragraphs, bold/italic/strikethrough/highlight, inline code,
- * fenced code blocks, ordered/unordered/task lists, blockquotes, horizontal rules,
- * safe links (http/https/mailto), pipe tables with column alignment, and inline
- * `{{c1::answer}}` / `{{c1::answer::hint}}` cloze segments (including inside table cells).
+ * Supports:
+ * - Obsidian YAML Frontmatter Properties (`--- ... ---`), stripped from body & previews
+ * - Obsidian Comments (`%% ... %%`, inline and multi-line outside code)
+ * - Obsidian Callouts (`> [!note]`, `> [!tip]+ Custom`, `> [!warning]- Collapsed`, etc.)
+ * - Obsidian Wikilinks & Section/Block Links (`[[Note]]`, `[[Note|Alias]]`, `[[Note#Heading]]`, `[[Note#^block-id]]`, `[[#Heading]]`)
+ * - Obsidian Note Embeds (`![[Note]]`, `![[Note#Heading]]`, `![[Note|Alias]]`)
+ * - Extended Checkboxes (`- [ ]`, `- [x]`, `- [/]`, `- [-]`, `- [>]`, `- [<]`, `- [!]`, `- [?]`, `- [*]`)
+ * - Footnotes (`[^1]`, `^[inline note]`, `[^1]: footnote body`) & Block IDs (`^block-id`)
+ * - Headings, paragraphs, bold/italic/strikethrough/highlight (`== ==`), inline/fenced code,
+ *   ordered/unordered lists, blockquotes, horizontal rules, safe links, pipe tables, MathJax,
+ *   Vade citations (`vade-cite://`), hashtags (`#tag`), and Anki clozes (`{{c1::...}}`).
  */
 
+import { latexToSpokenText } from './mathSpeech';
+
 export type TableAlign = 'left' | 'center' | 'right';
+
+export interface ObsidianProperty {
+  key: string;
+  value: string | string[];
+}
+
+export interface MarkdownFrontmatter {
+  raw: string;
+  properties: ObsidianProperty[];
+  tags: string[];
+  aliases: string[];
+  body: string;
+  bodyLineOffset: number;
+}
+
+export interface MarkdownFootnoteDef {
+  id: string;
+  blocks: MarkdownBlock[];
+}
 
 export type InlineNode =
   | { type: 'text'; text: string }
@@ -19,24 +47,45 @@ export type InlineNode =
   | { type: 'del'; children: InlineNode[] }
   | { type: 'mark'; children: InlineNode[] }
   | { type: 'code'; text: string }
+  | { type: 'math'; tex: string; display: boolean }
   | { type: 'link'; href: string; children: InlineNode[] }
   | { type: 'citation'; bookId: string; pageNumber: number; topicId?: string; label: string }
-  | { type: 'wikilink'; target: string; label?: string }
+  | {
+      type: 'wikilink';
+      target: string;
+      noteTarget?: string;
+      heading?: string;
+      blockId?: string;
+      label?: string;
+      embed?: boolean;
+    }
   | { type: 'hashtag'; tag: string }
+  | { type: 'footnoteRef'; id: string }
+  | { type: 'inlineFootnote'; children: InlineNode[] }
   | { type: 'cloze'; index: number; answer: string; hint?: string };
 
 export interface MarkdownListItem {
   children: InlineNode[];
   checked?: boolean;
+  taskMark?: string;
   lineIndex?: number;
+  blockId?: string;
   subItems?: MarkdownListItem[];
 }
 
 export type MarkdownBlock =
-  | { type: 'heading'; depth: 1 | 2 | 3 | 4 | 5 | 6; children: InlineNode[] }
-  | { type: 'paragraph'; children: InlineNode[] }
+  | { type: 'heading'; depth: 1 | 2 | 3 | 4 | 5 | 6; children: InlineNode[]; blockId?: string }
+  | { type: 'paragraph'; children: InlineNode[]; blockId?: string }
   | { type: 'blockquote'; blocks: MarkdownBlock[] }
+  | {
+      type: 'callout';
+      calloutType: string;
+      title: string;
+      fold?: 'open' | 'closed';
+      blocks: MarkdownBlock[];
+    }
   | { type: 'code'; lang?: string; code: string }
+  | { type: 'math'; tex: string }
   | { type: 'hr' }
   | { type: 'list'; ordered: boolean; start: number; items: MarkdownListItem[] }
   | {
@@ -46,11 +95,22 @@ export type MarkdownBlock =
       rows: InlineNode[][][];
     };
 
+export interface ParsedMarkdownDocument {
+  frontmatter: MarkdownFrontmatter | null;
+  blocks: MarkdownBlock[];
+  footnotes: MarkdownFootnoteDef[];
+}
+
 export const MARKDOWN_TABLE_TEMPLATE = [
   '| Feature | Clinical Pearl |',
   '| :--- | :--- |',
   '| Mechanism |  |',
   '| Dose / Target |  |',
+].join('\n');
+
+export const OBSIDIAN_CALLOUT_TEMPLATE = [
+  '> [!note] Clinical Pearl',
+  '> Key diagnostic or bedside takeaway.',
 ].join('\n');
 
 const SAFE_LINK_PROTOCOL_RE = /^(?:https?:\/\/|mailto:|#)/i;
@@ -110,13 +170,408 @@ export function parseVadeCiteUrl(
   };
 }
 
+/**
+ * Splits an Obsidian wikilink target like `Airway#RSI`, `Airway#^b1`, or `#Heading`
+ * into its base note title, optional heading, and optional block ID.
+ */
+export function resolveWikilinkParts(rawTarget: string): {
+  noteTarget: string;
+  heading?: string;
+  blockId?: string;
+} {
+  const trimmed = rawTarget.trim();
+  const hashIdx = trimmed.indexOf('#');
+  if (hashIdx === -1) {
+    return { noteTarget: trimmed };
+  }
+  const noteTarget = trimmed.slice(0, hashIdx).trim();
+  const fragment = trimmed.slice(hashIdx + 1).trim();
+  if (!fragment) {
+    return { noteTarget };
+  }
+  if (fragment.startsWith('^') && fragment.length > 1) {
+    return { noteTarget, blockId: fragment.slice(1).trim() };
+  }
+  const blockHashIdx = fragment.indexOf('#^');
+  if (blockHashIdx !== -1) {
+    const heading = fragment.slice(0, blockHashIdx).trim();
+    const blockId = fragment.slice(blockHashIdx + 2).trim();
+    return {
+      noteTarget,
+      ...(heading ? { heading } : {}),
+      ...(blockId ? { blockId } : {}),
+    };
+  }
+  return { noteTarget, heading: fragment };
+}
+
+function stripYamlQuotes(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function parseYamlListValues(rawVal: string, normalizeTags: boolean): string[] {
+  const cleanVal = (s: string) => {
+    const unquoted = stripYamlQuotes(s);
+    return normalizeTags ? unquoted.replace(/^#+/, '').trim().toLowerCase() : unquoted;
+  };
+  const trimmed = rawVal.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    const inner = trimmed.slice(1, -1);
+    return inner.split(',').map(cleanVal).filter(Boolean);
+  }
+  if (trimmed.includes(',')) {
+    return trimmed.split(',').map(cleanVal).filter(Boolean);
+  }
+  const one = cleanVal(trimmed);
+  return one ? [one] : [];
+}
+
+/**
+ * Extracts Obsidian-compatible YAML frontmatter (`--- ... ---`) at the top of a note.
+ * Preserves `bodyLineOffset` so checklist line indices still align with raw document lines.
+ */
+export function parseMarkdownFrontmatter(rawText: string): MarkdownFrontmatter | null {
+  if (!rawText) return null;
+  const normalized = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const match = normalized.match(/^---\n([\s\S]*?)\n---(?:\n|$)/) ?? normalized.match(/^---\n---(?:\n|$)/);
+  if (!match) return null;
+
+  const yamlBlock = match.length > 1 ? (match[1] ?? '') : '';
+  const consumed = match[0];
+  const body = normalized.slice(consumed.length);
+  const bodyLineOffset = consumed.split('\n').length - 1;
+
+  const properties: ObsidianProperty[] = [];
+  const tags: string[] = [];
+  const aliases: string[] = [];
+
+  let activeProp: ObsidianProperty | null = null;
+  let activeKeyLower = '';
+
+  const pushTag = (raw: string) => {
+    const t = stripYamlQuotes(raw).replace(/^#+/, '').trim().toLowerCase();
+    if (t && !tags.includes(t)) tags.push(t);
+  };
+  const pushAlias = (raw: string) => {
+    const a = stripYamlQuotes(raw);
+    if (a && !aliases.includes(a)) aliases.push(a);
+  };
+
+  for (const line of yamlBlock.split('\n')) {
+    const bulletMatch = line.match(/^\s+-\s+(.+)$/);
+    if (bulletMatch && activeProp) {
+      const item = stripYamlQuotes(bulletMatch[1]);
+      if (item) {
+        if (Array.isArray(activeProp.value)) {
+          activeProp.value.push(item);
+        } else if (activeProp.value) {
+          activeProp.value = [activeProp.value, item];
+        } else {
+          activeProp.value = [item];
+        }
+        if (activeKeyLower === 'tags' || activeKeyLower === 'tag') pushTag(item);
+        if (activeKeyLower === 'aliases' || activeKeyLower === 'alias') pushAlias(item);
+      }
+      continue;
+    }
+
+    const kvMatch = line.match(/^([A-Za-z0-9_.-]+):\s*(.*)$/);
+    if (!kvMatch) {
+      if (!line.trim()) {
+        activeProp = null;
+        activeKeyLower = '';
+      }
+      continue;
+    }
+
+    const key = kvMatch[1].trim();
+    const keyLower = key.toLowerCase();
+    const rawVal = kvMatch[2].trim();
+
+    if (!rawVal) {
+      const prop: ObsidianProperty = { key, value: [] };
+      properties.push(prop);
+      activeProp = prop;
+      activeKeyLower = keyLower;
+      continue;
+    }
+
+    if (rawVal.startsWith('[') && rawVal.endsWith(']')) {
+      const arr = parseYamlListValues(rawVal, false);
+      const prop: ObsidianProperty = { key, value: arr };
+      properties.push(prop);
+      activeProp = prop;
+      activeKeyLower = keyLower;
+      if (keyLower === 'tags' || keyLower === 'tag') {
+        for (const v of arr) pushTag(v);
+      } else if (keyLower === 'aliases' || keyLower === 'alias') {
+        for (const v of arr) pushAlias(v);
+      }
+      continue;
+    }
+
+    const scalar = stripYamlQuotes(rawVal);
+    const prop: ObsidianProperty = { key, value: scalar };
+    properties.push(prop);
+    activeProp = prop;
+    activeKeyLower = keyLower;
+
+    if (keyLower === 'tags' || keyLower === 'tag') {
+      for (const v of parseYamlListValues(rawVal, true)) pushTag(v);
+    } else if (keyLower === 'aliases' || keyLower === 'alias') {
+      for (const v of parseYamlListValues(rawVal, false)) pushAlias(v);
+    }
+  }
+
+  return {
+    raw: consumed,
+    properties,
+    tags,
+    aliases,
+    body,
+    bodyLineOffset,
+  };
+}
+
+/**
+ * Strips Obsidian `%% ... %%` comments (inline & multi-line) outside fenced code blocks
+ * and inline code spans while preserving exact line breaks so line indices remain stable.
+ */
+export function stripObsidianComments(rawText: string): string {
+  if (!rawText || !rawText.includes('%%')) return rawText;
+  const normalized = rawText.replace(/\r\n?/g, '\n');
+  const lines = normalized.split('\n');
+  const outLines: string[] = [];
+  let inFence = false;
+  let inBlockComment = false;
+
+  for (const line of lines) {
+    if (!inBlockComment && /^\s{0,3}```/.test(line)) {
+      inFence = !inFence;
+      outLines.push(line);
+      continue;
+    }
+    if (inFence) {
+      outLines.push(line);
+      continue;
+    }
+
+    let i = 0;
+    let out = '';
+    while (i < line.length) {
+      if (inBlockComment) {
+        const closePos = line.indexOf('%%', i);
+        if (closePos === -1) {
+          i = line.length;
+        } else {
+          inBlockComment = false;
+          i = closePos + 2;
+        }
+        continue;
+      }
+
+      if (line[i] === '`') {
+        const closeTick = line.indexOf('`', i + 1);
+        if (closeTick !== -1) {
+          out += line.slice(i, closeTick + 1);
+          i = closeTick + 1;
+          continue;
+        }
+      }
+
+      if (line[i] === '%' && line[i + 1] === '%' && isUnescapedAt(line, i)) {
+        const closeSameLine = line.indexOf('%%', i + 2);
+        if (closeSameLine !== -1) {
+          i = closeSameLine + 2;
+          continue;
+        }
+        inBlockComment = true;
+        i = line.length;
+        continue;
+      }
+
+      out += line[i];
+      i += 1;
+    }
+    outLines.push(out);
+  }
+
+  return outLines.join('\n');
+}
+
+const CALLOUT_HEADER_RE = /^\[!([a-zA-Z][a-zA-Z0-9_-]*)\]([+-])?(?:\s+(.*))?$/;
+const CALLOUT_DEFAULT_TITLES: Record<string, string> = {
+  note: 'Note',
+  abstract: 'Abstract',
+  summary: 'Summary',
+  tldr: 'TL;DR',
+  info: 'Info',
+  todo: 'To-Do',
+  tip: 'Tip',
+  hint: 'Hint',
+  important: 'Important',
+  success: 'Success',
+  check: 'Check',
+  done: 'Done',
+  question: 'Question',
+  help: 'Help',
+  faq: 'FAQ',
+  warning: 'Warning',
+  caution: 'Caution',
+  attention: 'Attention',
+  failure: 'Failure',
+  fail: 'Fail',
+  missing: 'Missing',
+  danger: 'Danger',
+  error: 'Error',
+  bug: 'Bug',
+  example: 'Example',
+  quote: 'Quote',
+  cite: 'Cite',
+};
+
+function formatCalloutDefaultTitle(kind: string): string {
+  const lower = kind.toLowerCase();
+  if (CALLOUT_DEFAULT_TITLES[lower]) return CALLOUT_DEFAULT_TITLES[lower];
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
 const HEADING_RE = /^(#{1,6})\s+(.+?)\s*#*$/;
 const FENCE_OPEN_RE = /^```([a-zA-Z0-9_-]*)\s*$/;
 const HR_RE = /^([-*_])(?:\s*\1){2,}\s*$/;
 const UL_ITEM_RE = /^(\s*)([-*+])\s+(.*)$/;
 const OL_ITEM_RE = /^(\s*)(\d+)[.)]\s+(.*)$/;
-const TASK_PREFIX_RE = /^\[( |x|X)\]\s+(.*)$/;
+const TASK_PREFIX_RE = /^\[( |x|X|\/|-|>|<|!|\?|\*)\]\s+(.*)$/;
 const TABLE_SEP_CELL_RE = /^:?-{2,}:?$/;
+const FOOTNOTE_DEF_START_RE = /^\[\^([A-Za-z0-9_-]+)\]:\s*(.*)$/;
+const TRAILING_BLOCK_ID_RE = /\s+\^([A-Za-z0-9][A-Za-z0-9-]{0,48})\s*$/;
+const LATEX_MATH_ENV_OPEN_RE =
+  /^\\begin\{(equation\*?|align\*?|aligned|gather\*?|multline\*?|eqnarray\*?|cases|split|pmatrix|bmatrix|vmatrix|Vmatrix)\}/;
+
+function extractTrailingBlockId(text: string): { cleanText: string; blockId?: string } {
+  if (!text.includes('^')) return { cleanText: text };
+  const m = text.match(TRAILING_BLOCK_ID_RE);
+  if (!m) return { cleanText: text };
+  return {
+    cleanText: text.slice(0, m.index ?? text.length).trimEnd(),
+    blockId: m[1],
+  };
+}
+
+function isUnescapedAt(str: string, idx: number): boolean {
+  let backslashes = 0;
+  let k = idx - 1;
+  while (k >= 0 && str[k] === '\\') {
+    backslashes++;
+    k--;
+  }
+  return backslashes % 2 === 0;
+}
+
+function findNextUnescapedSeq(str: string, seq: string, fromIdx: number): number {
+  let pos = fromIdx;
+  while (pos < str.length) {
+    const found = str.indexOf(seq, pos);
+    if (found === -1) return -1;
+    if (isUnescapedAt(str, found)) return found;
+    pos = found + 1;
+  }
+  return -1;
+}
+
+function tryConsumeBlockMath(
+  lines: string[],
+  startIdx: number
+): { tex: string; nextIdx: number } | null {
+  const firstTrimmed = lines[startIdx].trim();
+
+  if (firstTrimmed.startsWith('$$')) {
+    const afterOpen = firstTrimmed.slice(2);
+    const sameLineClose = findNextUnescapedSeq(afterOpen, '$$', 0);
+    if (sameLineClose !== -1) {
+      const trailing = afterOpen.slice(sameLineClose + 2).trim();
+      const inner = afterOpen.slice(0, sameLineClose).trim();
+      if (!trailing && inner) {
+        return { tex: inner, nextIdx: startIdx + 1 };
+      }
+      return null;
+    }
+
+    const collected: string[] = [];
+    if (afterOpen.trim()) collected.push(afterOpen);
+    for (let j = startIdx + 1; j < lines.length; j++) {
+      const cur = lines[j];
+      const curTrim = cur.trim();
+      const closeIdx = findNextUnescapedSeq(curTrim, '$$', 0);
+      if (closeIdx !== -1 && curTrim.slice(closeIdx + 2).trim() === '') {
+        const beforeClose = curTrim.slice(0, closeIdx);
+        if (beforeClose.trim()) collected.push(beforeClose);
+        const tex = collected.join('\n').trim();
+        return tex ? { tex, nextIdx: j + 1 } : null;
+      }
+      collected.push(cur);
+    }
+    return null;
+  }
+
+  if (firstTrimmed.startsWith('\\[')) {
+    const afterOpen = firstTrimmed.slice(2);
+    const sameLineClose = findNextUnescapedSeq(afterOpen, '\\]', 0);
+    if (sameLineClose !== -1) {
+      const trailing = afterOpen.slice(sameLineClose + 2).trim();
+      const inner = afterOpen.slice(0, sameLineClose).trim();
+      if (!trailing && inner) {
+        return { tex: inner, nextIdx: startIdx + 1 };
+      }
+      return null;
+    }
+
+    const collected: string[] = [];
+    if (afterOpen.trim()) collected.push(afterOpen);
+    for (let j = startIdx + 1; j < lines.length; j++) {
+      const cur = lines[j];
+      const curTrim = cur.trim();
+      const closeIdx = findNextUnescapedSeq(curTrim, '\\]', 0);
+      if (closeIdx !== -1 && curTrim.slice(closeIdx + 2).trim() === '') {
+        const beforeClose = curTrim.slice(0, closeIdx);
+        if (beforeClose.trim()) collected.push(beforeClose);
+        const tex = collected.join('\n').trim();
+        return tex ? { tex, nextIdx: j + 1 } : null;
+      }
+      collected.push(cur);
+    }
+    return null;
+  }
+
+  const envMatch = firstTrimmed.match(LATEX_MATH_ENV_OPEN_RE);
+  if (envMatch) {
+    const endToken = `\\end{${envMatch[1]}}`;
+    const sameLineEnd = firstTrimmed.indexOf(endToken, envMatch[0].length);
+    if (sameLineEnd !== -1 && firstTrimmed.slice(sameLineEnd + endToken.length).trim() === '') {
+      return { tex: firstTrimmed, nextIdx: startIdx + 1 };
+    }
+    const collected = [lines[startIdx]];
+    for (let j = startIdx + 1; j < lines.length; j++) {
+      collected.push(lines[j]);
+      const curTrim = lines[j].trim();
+      const endPos = curTrim.indexOf(endToken);
+      if (endPos !== -1 && curTrim.slice(endPos + endToken.length).trim() === '') {
+        return { tex: collected.join('\n').trim(), nextIdx: j + 1 };
+      }
+    }
+    return null;
+  }
+
+  return null;
+}
 
 function splitPipeRow(line: string): string[] {
   let working = line.trim();
@@ -150,7 +605,6 @@ function parseTableSeparatorRow(line: string): TableAlign[] | null {
   if (!trimmed.includes('-')) return null;
   const cells = splitPipeRow(trimmed);
   if (cells.length === 0) return null;
-  // Require at least one pipe in header or separator for single-column tables, or >= 2 cells
   if (cells.length === 1 && !trimmed.includes('|')) return null;
   const aligns: TableAlign[] = [];
   for (const cell of cells) {
@@ -168,7 +622,6 @@ function parseTableSeparatorRow(line: string): TableAlign[] | null {
 function looksLikeTableRow(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed || !trimmed.includes('|')) return false;
-  // Avoid matching a blockquote or fence line as a table row
   if (trimmed.startsWith('>') || trimmed.startsWith('```')) return false;
   return true;
 }
@@ -204,8 +657,98 @@ export function parseInlineMarkdown(
       continue;
     }
 
+    // Inline code span `...` (takes precedence over math/markdown tokens inside backticks)
+    if (ch === '`') {
+      const closeIdx = input.indexOf('`', i + 1);
+      if (closeIdx > i + 1) {
+        flushText();
+        nodes.push({ type: 'code', text: input.slice(i + 1, closeIdx) });
+        i = closeIdx + 1;
+        continue;
+      }
+    }
+
+    // Obsidian inline comment %%...%% if parseInlineMarkdown called directly
+    if (ch === '%' && input[i + 1] === '%' && isUnescapedAt(input, i)) {
+      const closeComment = input.indexOf('%%', i + 2);
+      if (closeComment !== -1) {
+        i = closeComment + 2;
+        continue;
+      }
+    }
+
+    // Inline MathJax \( ... \)
+    if (ch === '\\' && input[i + 1] === '(') {
+      const closeIdx = findNextUnescapedSeq(input, '\\)', i + 2);
+      if (closeIdx > i + 2) {
+        const tex = input.slice(i + 2, closeIdx).trim();
+        if (tex) {
+          flushText();
+          nodes.push({ type: 'math', tex, display: false });
+          i = closeIdx + 2;
+          continue;
+        }
+      }
+    }
+
+    // Inline/Display MathJax $$ ... $$ within paragraph or table cell
+    if (ch === '$' && input[i + 1] === '$') {
+      const closeIdx = findNextUnescapedSeq(input, '$$', i + 2);
+      if (closeIdx > i + 2) {
+        const tex = input.slice(i + 2, closeIdx).trim();
+        if (tex) {
+          flushText();
+          nodes.push({ type: 'math', tex, display: true });
+          i = closeIdx + 2;
+          continue;
+        }
+      }
+    }
+
+    // Inline MathJax $ ... $ (single-line, Pandoc/Obsidian guardrails against currency $5–$10)
+    if (
+      ch === '$' &&
+      input[i + 1] !== '$' &&
+      i + 1 < input.length &&
+      !/\s/.test(input[i + 1])
+    ) {
+      let matchedEnd = -1;
+      let j = i + 1;
+      while (j < input.length && input[j] !== '\n') {
+        if (input[j] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (input[j] === '$') {
+          if (
+            input[j + 1] !== '$' &&
+            j > i + 1 &&
+            !/\s/.test(input[j - 1]) &&
+            !/[0-9]/.test(input[j + 1] ?? '')
+          ) {
+            matchedEnd = j;
+          }
+          break;
+        }
+        j += 1;
+      }
+      if (matchedEnd > i + 1) {
+        const tex = input.slice(i + 1, matchedEnd).trim();
+        if (tex) {
+          flushText();
+          nodes.push({ type: 'math', tex, display: false });
+          i = matchedEnd + 1;
+          continue;
+        }
+      }
+    }
+
     // Backslash escape for common punctuation
-    if (ch === '\\' && i + 1 < input.length && /[\\`*_{}[\]()#+\-.!|~=]/.test(input[i + 1])) {
+    if (
+      ch === '\\' &&
+      i + 1 < input.length &&
+      /[\\`*_{}[\]()#+\-.!|~=$%^]/.test(input[i + 1])
+    ) {
       textBuf += input[i + 1];
       i += 2;
       continue;
@@ -220,42 +763,116 @@ export function parseInlineMarkdown(
       continue;
     }
 
-    // Cloze deletion {{c1::answer}} or {{c1::answer::hint}}
+    // Cloze deletion {{c1::answer}} or {{c1::answer::hint}} (brace-depth aware for LaTeX)
     if (parseCloze && ch === '{' && input[i + 1] === '{') {
-      const clozeMatch = input
-        .slice(i)
-        .match(/^\{\{c(\d+)::([^}]+?)\}\}/i);
-      if (clozeMatch) {
-        flushText();
-        const rawInner = clozeMatch[2];
-        const hintSplitIdx = rawInner.indexOf('::');
-        const answer =
-          hintSplitIdx >= 0 ? rawInner.slice(0, hintSplitIdx).trim() : rawInner.trim();
-        const hint =
-          hintSplitIdx >= 0 ? rawInner.slice(hintSplitIdx + 2).trim() || undefined : undefined;
-        nodes.push({
-          type: 'cloze',
-          index: Number(clozeMatch[1]) || 1,
-          answer,
-          ...(hint ? { hint } : {}),
-        });
-        i += clozeMatch[0].length;
-        continue;
+      const openM = input.slice(i).match(/^\{\{c(\d+)::/i);
+      if (openM) {
+        let scan = i + openM[0].length;
+        let braceDepth = 0;
+        let closeIdx = -1;
+        while (scan < input.length) {
+          if (input[scan] === '\\' && scan + 1 < input.length) {
+            scan += 2;
+            continue;
+          }
+          if (input[scan] === '{') {
+            braceDepth++;
+            scan++;
+            continue;
+          }
+          if (input[scan] === '}') {
+            if (braceDepth > 0) {
+              braceDepth--;
+              scan++;
+              continue;
+            }
+            if (input[scan + 1] === '}') {
+              closeIdx = scan;
+              break;
+            }
+          }
+          scan++;
+        }
+        if (closeIdx > i + openM[0].length) {
+          flushText();
+          const rawInner = input.slice(i + openM[0].length, closeIdx);
+          const hintSplitIdx = rawInner.indexOf('::');
+          const answer =
+            hintSplitIdx >= 0 ? rawInner.slice(0, hintSplitIdx).trim() : rawInner.trim();
+          const hint =
+            hintSplitIdx >= 0 ? rawInner.slice(hintSplitIdx + 2).trim() || undefined : undefined;
+          nodes.push({
+            type: 'cloze',
+            index: Number(openM[1]) || 1,
+            answer,
+            ...(hint ? { hint } : {}),
+          });
+          i = closeIdx + 2;
+          continue;
+        }
       }
     }
 
-    // Inline code span `...`
-    if (ch === '`') {
-      const closeIdx = input.indexOf('`', i + 1);
-      if (closeIdx > i + 1) {
-        flushText();
-        nodes.push({ type: 'code', text: input.slice(i + 1, closeIdx) });
-        i = closeIdx + 1;
-        continue;
+    // Obsidian Inline Footnote ^[footnote content]
+    if (ch === '^' && input[i + 1] === '[') {
+      let depthBracket = 1;
+      let scan = i + 2;
+      let closeBracket = -1;
+      while (scan < input.length && input[scan] !== '\n') {
+        if (input[scan] === '[') depthBracket++;
+        else if (input[scan] === ']') {
+          depthBracket--;
+          if (depthBracket === 0) {
+            closeBracket = scan;
+            break;
+          }
+        }
+        scan++;
+      }
+      if (closeBracket > i + 2) {
+        const inner = input.slice(i + 2, closeBracket).trim();
+        if (inner) {
+          flushText();
+          nodes.push({
+            type: 'inlineFootnote',
+            children: parseInlineMarkdown(inner, { parseCloze, depth: depth + 1 }),
+          });
+          i = closeBracket + 1;
+          continue;
+        }
       }
     }
 
-    // Obsidian Wikilink [[Target]] or [[Target|Display Label]]
+    // Obsidian Embed ![[Target]] / ![[Target#Heading|Alias]]
+    if (ch === '!' && input[i + 1] === '[' && input[i + 2] === '[') {
+      const closeDouble = input.indexOf(']]', i + 3);
+      const nextNewline = input.indexOf('\n', i + 3);
+      if (closeDouble > i + 3 && (nextNewline === -1 || closeDouble < nextNewline)) {
+        const inner = input.slice(i + 3, closeDouble).trim();
+        if (inner && !inner.includes('[')) {
+          const pipeIdx = inner.indexOf('|');
+          const target = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
+          const label = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() || undefined : undefined;
+          if (target) {
+            const parts = resolveWikilinkParts(target);
+            flushText();
+            nodes.push({
+              type: 'wikilink',
+              target,
+              noteTarget: parts.noteTarget,
+              ...(parts.heading ? { heading: parts.heading } : {}),
+              ...(parts.blockId ? { blockId: parts.blockId } : {}),
+              ...(label ? { label } : {}),
+              embed: true,
+            });
+            i = closeDouble + 2;
+            continue;
+          }
+        }
+      }
+    }
+
+    // Obsidian Wikilink [[Target]] / [[Target#Heading|Alias]] / [[Target#^block|Alias]]
     if (ch === '[' && input[i + 1] === '[') {
       const closeDouble = input.indexOf(']]', i + 2);
       const nextNewline = input.indexOf('\n', i + 2);
@@ -266,16 +883,31 @@ export function parseInlineMarkdown(
           const target = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
           const label = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() || undefined : undefined;
           if (target) {
+            const parts = resolveWikilinkParts(target);
             flushText();
             nodes.push({
               type: 'wikilink',
               target,
+              noteTarget: parts.noteTarget,
+              ...(parts.heading ? { heading: parts.heading } : {}),
+              ...(parts.blockId ? { blockId: parts.blockId } : {}),
               ...(label ? { label } : {}),
             });
             i = closeDouble + 2;
             continue;
           }
         }
+      }
+    }
+
+    // Obsidian Footnote reference [^id] (not followed by `:` or `(`)
+    if (ch === '[' && input[i + 1] === '^') {
+      const fnM = input.slice(i).match(/^\[\^([A-Za-z0-9_-]+)\](?!:|\()/);
+      if (fnM) {
+        flushText();
+        nodes.push({ type: 'footnoteRef', id: fnM[1] });
+        i += fnM[0].length;
+        continue;
       }
     }
 
@@ -440,7 +1072,6 @@ export function parseInlineMarkdown(
         while (searchFrom < input.length) {
           const found = input.indexOf(ch, searchFrom);
           if (found === -1) break;
-          // Ignore double markers inside *...*
           if (input[found + 1] === ch) {
             searchFrom = found + 2;
             continue;
@@ -479,16 +1110,19 @@ export function parseInlineMarkdown(
   return nodes;
 }
 
-export function parseMarkdownBlocks(
-  rawText: string,
-  options?: { parseCloze?: boolean }
-): MarkdownBlock[] {
-  const parseCloze = options?.parseCloze ?? true;
-  const normalized = rawText.replace(/\r\n?/g, '\n');
-  if (!normalized.trim()) return [];
+function parseBodyBlocksInternal(
+  bodyText: string,
+  options: { parseCloze: boolean; lineOffset: number }
+): { blocks: MarkdownBlock[]; footnotes: MarkdownFootnoteDef[] } {
+  const { parseCloze, lineOffset } = options;
+  const cleanedBody = stripObsidianComments(bodyText);
+  if (!cleanedBody.trim()) {
+    return { blocks: [], footnotes: [] };
+  }
 
-  const lines = normalized.split('\n');
+  const lines = cleanedBody.split('\n');
   const blocks: MarkdownBlock[] = [];
+  const footnotes: MarkdownFootnoteDef[] = [];
   let idx = 0;
 
   const isBlockBoundary = (lineIdx: number): boolean => {
@@ -497,9 +1131,11 @@ export function parseMarkdownBlocks(
     const trimmed = line.trim();
     if (!trimmed) return true;
     if (FENCE_OPEN_RE.test(trimmed)) return true;
+    if (tryConsumeBlockMath(lines, lineIdx) !== null) return true;
     if (HEADING_RE.test(trimmed)) return true;
     if (HR_RE.test(trimmed)) return true;
     if (trimmed.startsWith('>')) return true;
+    if (FOOTNOTE_DEF_START_RE.test(trimmed)) return true;
     if (UL_ITEM_RE.test(line) || OL_ITEM_RE.test(line)) return true;
     if (
       lineIdx + 1 < lines.length &&
@@ -537,14 +1173,59 @@ export function parseMarkdownBlocks(
       continue;
     }
 
-    // 2. ATX Heading
+    // 1b. MathJax Display Block
+    const mathBlock = tryConsumeBlockMath(lines, idx);
+    if (mathBlock) {
+      blocks.push({ type: 'math', tex: mathBlock.tex });
+      idx = mathBlock.nextIdx;
+      continue;
+    }
+
+    // 1c. Obsidian Footnote Definition (`[^id]: body`)
+    const fnDefMatch = trimmed.match(FOOTNOTE_DEF_START_RE);
+    if (fnDefMatch) {
+      const fnId = fnDefMatch[1];
+      const defLines: string[] = [];
+      if (fnDefMatch[2].trim()) defLines.push(fnDefMatch[2]);
+      idx += 1;
+      while (idx < lines.length) {
+        const cont = lines[idx];
+        if (!cont.trim()) {
+          if (idx + 1 < lines.length && /^(?:\s{2,}|\t)\S/.test(lines[idx + 1])) {
+            defLines.push('');
+            idx += 1;
+            continue;
+          }
+          break;
+        }
+        if (/^(?:\s{2,}|\t)/.test(cont)) {
+          defLines.push(cont.replace(/^(?:\s{2,4}|\t)/, ''));
+          idx += 1;
+          continue;
+        }
+        break;
+      }
+      const parsedFn = parseBodyBlocksInternal(defLines.join('\n'), {
+        parseCloze,
+        lineOffset: lineOffset + idx,
+      });
+      footnotes.push({
+        id: fnId,
+        blocks: parsedFn.blocks,
+      });
+      continue;
+    }
+
+    // 2. ATX Heading (with optional trailing ^block-id)
     const headingMatch = trimmed.match(HEADING_RE);
     if (headingMatch) {
       const depth = Math.min(6, Math.max(1, headingMatch[1].length)) as 1 | 2 | 3 | 4 | 5 | 6;
+      const { cleanText, blockId } = extractTrailingBlockId(headingMatch[2]);
       blocks.push({
         type: 'heading',
         depth,
-        children: parseInlineMarkdown(headingMatch[2], { parseCloze }),
+        children: parseInlineMarkdown(cleanText, { parseCloze }),
+        ...(blockId ? { blockId } : {}),
       });
       idx += 1;
       continue;
@@ -566,7 +1247,6 @@ export function parseMarkdownBlocks(
         idx += 2;
         const rows: InlineNode[][][] = [];
         while (idx < lines.length && looksLikeTableRow(lines[idx])) {
-          // Stop if another header+separator starts cleanly? Usually consecutive rows belong to table
           const rawCells = splitPipeRow(lines[idx]);
           rows.push(
             Array.from({ length: colCount }, (_, c) =>
@@ -592,21 +1272,49 @@ export function parseMarkdownBlocks(
       continue;
     }
 
-    // 5. Blockquote (> ...)
+    // 5. Blockquote or Obsidian Callout (> [!type]...)
     if (trimmed.startsWith('>')) {
       const quoteLines: string[] = [];
+      const startQuoteIdx = idx;
       while (idx < lines.length && lines[idx].trim().startsWith('>')) {
         quoteLines.push(lines[idx].trim().replace(/^>\s?/, ''));
         idx += 1;
       }
-      blocks.push({
-        type: 'blockquote',
-        blocks: parseMarkdownBlocks(quoteLines.join('\n'), { parseCloze }),
-      });
+      const firstLine = (quoteLines[0] ?? '').trim();
+      const calloutM = firstLine.match(CALLOUT_HEADER_RE);
+      if (calloutM) {
+        const calloutType = calloutM[1].toLowerCase();
+        const foldMarker = calloutM[2];
+        const fold =
+          foldMarker === '+' ? 'open' : foldMarker === '-' ? 'closed' : undefined;
+        const explicitTitle = calloutM[3]?.trim();
+        const title = explicitTitle || formatCalloutDefaultTitle(calloutType);
+        const innerLines = quoteLines.slice(1);
+        const innerParsed = parseBodyBlocksInternal(innerLines.join('\n'), {
+          parseCloze,
+          lineOffset: lineOffset + startQuoteIdx + 1,
+        });
+        blocks.push({
+          type: 'callout',
+          calloutType,
+          title,
+          ...(fold ? { fold } : {}),
+          blocks: innerParsed.blocks,
+        });
+      } else {
+        const innerParsed = parseBodyBlocksInternal(quoteLines.join('\n'), {
+          parseCloze,
+          lineOffset: lineOffset + startQuoteIdx,
+        });
+        blocks.push({
+          type: 'blockquote',
+          blocks: innerParsed.blocks,
+        });
+      }
       continue;
     }
 
-    // 6. Ordered or Unordered List (supports simple 1-level nested items by indentation)
+    // 6. Ordered or Unordered List (supports 1-level nested items + extended Obsidian tasks)
     const firstUl = line.match(UL_ITEM_RE);
     const firstOl = line.match(OL_ITEM_RE);
     if (firstUl || firstOl) {
@@ -625,24 +1333,29 @@ export function parseMarkdownBlocks(
 
         const indent = m[1].length;
         const curOrdered = Boolean(olM && !ulM);
-        // Nested indented sub-item attached to previous top-level item
         if (indent >= baseIndent + 2 && items.length > 0) {
-          const itemLineIndex = idx;
+          const itemLineIndex = lineOffset + idx;
           let rawSub = m[3];
           let checked: boolean | undefined;
+          let taskMark: string | undefined;
           if (!curOrdered) {
             const taskM = rawSub.match(TASK_PREFIX_RE);
             if (taskM) {
-              checked = taskM[1].toLowerCase() === 'x';
+              const mark = taskM[1].toLowerCase() === 'x' ? 'x' : taskM[1];
+              checked = mark === 'x';
+              taskMark = mark;
               rawSub = taskM[2];
             }
           }
+          const { cleanText, blockId } = extractTrailingBlockId(rawSub);
           const parent = items[items.length - 1];
           if (!parent.subItems) parent.subItems = [];
           parent.subItems.push({
-            children: parseInlineMarkdown(rawSub, { parseCloze }),
+            children: parseInlineMarkdown(cleanText, { parseCloze }),
             lineIndex: itemLineIndex,
             ...(checked !== undefined ? { checked } : {}),
+            ...(taskMark ? { taskMark } : {}),
+            ...(blockId ? { blockId } : {}),
           });
           idx += 1;
           continue;
@@ -650,19 +1363,21 @@ export function parseMarkdownBlocks(
 
         if (curOrdered !== ordered && indent <= baseIndent) break;
 
-        const itemLineIndex = idx;
+        const itemLineIndex = lineOffset + idx;
         let rawItem = m[3];
         let checked: boolean | undefined;
+        let taskMark: string | undefined;
         if (!ordered) {
           const taskM = rawItem.match(TASK_PREFIX_RE);
           if (taskM) {
-            checked = taskM[1].toLowerCase() === 'x';
+            const mark = taskM[1].toLowerCase() === 'x' ? 'x' : taskM[1];
+            checked = mark === 'x';
+            taskMark = mark;
             rawItem = taskM[2];
           }
         }
         idx += 1;
 
-        // Gather soft-wrapped continuation lines indented under this list item
         while (idx < lines.length) {
           const cont = lines[idx];
           if (!cont.trim()) break;
@@ -675,10 +1390,13 @@ export function parseMarkdownBlocks(
           }
         }
 
+        const { cleanText, blockId } = extractTrailingBlockId(rawItem);
         items.push({
-          children: parseInlineMarkdown(rawItem, { parseCloze }),
+          children: parseInlineMarkdown(cleanText, { parseCloze }),
           lineIndex: itemLineIndex,
           ...(checked !== undefined ? { checked } : {}),
+          ...(taskMark ? { taskMark } : {}),
+          ...(blockId ? { blockId } : {}),
         });
       }
 
@@ -693,13 +1411,47 @@ export function parseMarkdownBlocks(
       paraLines.push(lines[idx].trimEnd());
       idx += 1;
     }
-    blocks.push({
-      type: 'paragraph',
-      children: parseInlineMarkdown(paraLines.join('\n'), { parseCloze }),
-    });
+    const { cleanText, blockId } = extractTrailingBlockId(paraLines.join('\n'));
+    if (cleanText.trim()) {
+      blocks.push({
+        type: 'paragraph',
+        children: parseInlineMarkdown(cleanText, { parseCloze }),
+        ...(blockId ? { blockId } : {}),
+      });
+    }
   }
 
-  return blocks;
+  return { blocks, footnotes };
+}
+
+/**
+ * Full Obsidian-aware document parser returning optional YAML frontmatter,
+ * content blocks, and extracted footnote definitions.
+ */
+export function parseMarkdownDocument(
+  rawText: string,
+  options?: { parseCloze?: boolean }
+): ParsedMarkdownDocument {
+  const parseCloze = options?.parseCloze ?? true;
+  if (!rawText) {
+    return { frontmatter: null, blocks: [], footnotes: [] };
+  }
+  const normalized = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const frontmatter = parseMarkdownFrontmatter(normalized);
+  const body = frontmatter ? frontmatter.body : normalized;
+  const lineOffset = frontmatter ? frontmatter.bodyLineOffset : 0;
+  const { blocks, footnotes } = parseBodyBlocksInternal(body, {
+    parseCloze,
+    lineOffset,
+  });
+  return { frontmatter, blocks, footnotes };
+}
+
+export function parseMarkdownBlocks(
+  rawText: string,
+  options?: { parseCloze?: boolean }
+): MarkdownBlock[] {
+  return parseMarkdownDocument(rawText, options).blocks;
 }
 
 export function toggleMarkdownChecklistLine(rawText: string, lineIndex: number): string {
@@ -709,7 +1461,7 @@ export function toggleMarkdownChecklistLine(rawText: string, lineIndex: number):
   if (lineIndex >= lines.length) return rawText;
 
   const line = lines[lineIndex];
-  const m = line.match(/^(\s*[-*+]\s+\[)( |x|X)(\]\s+.*)$/);
+  const m = line.match(/^(\s*[-*+]\s+\[)( |x|X|\/|-|>|<|!|\?|\*)(\]\s+.*)$/);
   if (!m) return rawText;
 
   const nextMark = m[2].toLowerCase() === 'x' ? ' ' : 'x';
@@ -720,21 +1472,26 @@ export function toggleMarkdownChecklistLine(rawText: string, lineIndex: number):
 export function hasMarkdownSyntax(text: string): boolean {
   if (!text) return false;
   return (
-    /(^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```)/m.test(text) ||
+    /^---\n[\s\S]*?\n---(?:\n|$)/.test(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')) ||
+    /(^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\[\^[^\]]+\]:)/m.test(text) ||
     /(^|\n)\s*\|?.+\|.+\n\s*\|?\s*:?-{2,}:?\s*\|/m.test(text) ||
-    /\*\*[^*]+\*\*|~~[^~]+~~|==[^=]+==|`[^`]+`|\[[^\]]+\]\([^)]+\)|\[\[[^[\]\n]+\]\]/.test(text)
+    /\*\*[^*]+\*\*|~~[^~]+~~|==[^=]+==|`[^`]+`|\[[^\]]+\]\([^)]+\)|!?\[\[[^[\]\n]+\]\]|%%[\s\S]+?%%|\[\^[A-Za-z0-9_-]+\]|\^\[[^\]\n]+\]/.test(
+      text
+    ) ||
+    /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([^\n]+?\\\)|\$[^\s$][^\n$]*?(?<!\\|\s)\$(?![0-9])/.test(
+      text
+    )
   );
 }
 
 /**
- * Strips Markdown formatting tokens and converts pipe tables / lists / headings
- * into clean, natural spoken prose while preserving `{{c1::...}}` cloze syntax
- * so downstream speech normalization handles cloze masking accurately.
+ * Strips Markdown & Obsidian syntax (frontmatter, comments, callouts, wikilinks, embeds,
+ * citations, formatting, tables, MathJax) into clean spoken prose while preserving `{{c1::...}}`.
  */
 export function stripMarkdownForSpeech(rawText: string): string {
   if (!rawText) return '';
-  const blocks = parseMarkdownBlocks(rawText, { parseCloze: false });
-  if (blocks.length === 0) return rawText.trim();
+  const doc = parseMarkdownDocument(rawText, { parseCloze: false });
+  if (doc.blocks.length === 0) return '';
 
   const flattenInline = (nodes: InlineNode[]): string =>
     nodes
@@ -746,12 +1503,22 @@ export function stripMarkdownForSpeech(rawText: string): string {
             return ', ';
           case 'code':
             return node.text;
-          case 'wikilink':
-            return node.label ?? node.target;
+          case 'math':
+            return latexToSpokenText(node.tex);
+          case 'wikilink': {
+            if (node.label) return node.label;
+            if (node.noteTarget) return node.noteTarget;
+            if (node.heading) return node.heading;
+            return node.target.replace(/^#/, '');
+          }
           case 'citation':
             return node.label;
           case 'hashtag':
             return node.tag;
+          case 'footnoteRef':
+            return '';
+          case 'inlineFootnote':
+            return '';
           case 'strong':
           case 'em':
           case 'del':
@@ -770,7 +1537,19 @@ export function stripMarkdownForSpeech(rawText: string): string {
       if (blk.type === 'heading' || blk.type === 'paragraph') {
         const s = flattenInline(blk.children).replace(/\s+/g, ' ').trim();
         if (s) parts.push(s);
+      } else if (blk.type === 'math') {
+        const spoken = latexToSpokenText(blk.tex);
+        if (spoken) parts.push(spoken.endsWith('.') ? spoken : `${spoken}.`);
       } else if (blk.type === 'blockquote') {
+        parts.push(...flattenBlocks(blk.blocks));
+      } else if (blk.type === 'callout') {
+        const typeLabel = formatCalloutDefaultTitle(blk.calloutType);
+        const titleTrim = blk.title.trim();
+        if (titleTrim && titleTrim.toLowerCase() !== typeLabel.toLowerCase()) {
+          parts.push(`${typeLabel}. ${titleTrim.endsWith('.') ? titleTrim : `${titleTrim}.`}`);
+        } else {
+          parts.push(`${typeLabel}.`);
+        }
         parts.push(...flattenBlocks(blk.blocks));
       } else if (blk.type === 'list') {
         for (const item of blk.items) {
@@ -810,5 +1589,43 @@ export function stripMarkdownForSpeech(rawText: string): string {
     return parts;
   };
 
-  return flattenBlocks(blocks).join(' ').replace(/\s+/g, ' ').trim();
+  return flattenBlocks(doc.blocks).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Generates clean single-line prose for Study Note cards and search snippets,
+ * omitting YAML frontmatter properties, Obsidian `%%...%%` comments, callout markers,
+ * footnotes, and Markdown formatting tokens.
+ */
+export function stripObsidianMarkdownForPreview(rawText: string, maxLength = 140): string {
+  if (!rawText) return '';
+  const spoken = stripMarkdownForSpeech(rawText);
+  if (!spoken) {
+    // Fallback if note only had frontmatter or headings: summarize aliases/tags cleanly
+    const fm = parseMarkdownFrontmatter(rawText);
+    if (fm && fm.tags.length > 0) {
+      return fm.tags.map((t) => `#${t}`).join(' ').slice(0, maxLength);
+    }
+    return '';
+  }
+  const singleLine = spoken.replace(/\s+/g, ' ').trim();
+  if (singleLine.length <= maxLength) return singleLine;
+  return `${singleLine.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
+}
+
+/**
+ * Counts body words in a study note excluding YAML frontmatter, Obsidian comments,
+ * and structural Markdown punctuation (`>`, `- [ ]`, `^block-id`, `[!callout]`).
+ */
+export function countStudyNoteWords(rawText: string): number {
+  if (!rawText) return 0;
+  const fm = parseMarkdownFrontmatter(rawText);
+  const body = stripObsidianComments(fm ? fm.body : rawText)
+    .replace(/^\s*(?:>\s*)+/gm, '')
+    .replace(/\[![a-zA-Z0-9_-]+\][+-]?/g, '')
+    .replace(/^\s*[-*+]\s+(?:\[.\]\s+)?/gm, '')
+    .replace(/\s+\^[A-Za-z0-9][A-Za-z0-9-]{0,48}\s*$/gm, '')
+    .trim();
+  if (!body) return 0;
+  return body.split(/\s+/).filter((tok) => /[A-Za-z0-9]/.test(tok)).length;
 }

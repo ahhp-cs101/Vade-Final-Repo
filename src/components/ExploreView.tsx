@@ -428,7 +428,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             <button
               type="button"
               onClick={onImportPdf}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-sm font-semibold transition-colors"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-sm font-semibold transition-colors"
             >
               <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Import PDF Textbooks</span>
@@ -438,7 +438,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 type="button"
                 data-testid="explore-empty-setup-btn"
                 onClick={onOpenSetup}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
               >
                 <span>Setup, Folders &amp; Restore</span>
               </button>
@@ -545,7 +545,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       setShowAllMatching(false);
                       setShuffleSeed(0);
                     }}
-                    className="min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap"
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] whitespace-nowrap"
                   >
                     6 Random Picks
                   </button>
@@ -555,7 +555,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   data-testid="explore-random-refresh-btn"
                   disabled={feed.items.length === 0}
                   onClick={handleRefreshRandomPicks}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-40"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-40"
                 >
                   <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{isShowingFullFeed ? 'Shuffle Matches' : 'New Random Picks'}</span>
@@ -582,7 +582,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     disabled={disabled}
                     data-testid={`explore-scope-${opt.id}`}
                     onClick={() => handleSelectScopeMode(opt.id)}
-                    className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap truncate disabled:opacity-40 ${
+                    className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap truncate disabled:opacity-40 ${
                       active
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
                         : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-slate-100'
@@ -641,7 +641,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         setExcludeRandomKeys(new Set());
                         setVisibleLimit(PAGE_STEP);
                       }}
-                      className="min-h-[36px] px-2 text-[11px] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
                     >
                       Select all
                     </button>
@@ -652,7 +652,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         setExcludeRandomKeys(new Set());
                         setVisibleLimit(PAGE_STEP);
                       }}
-                      className="min-h-[36px] px-2 text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:underline"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:underline"
                     >
                       Clear
                     </button>
@@ -669,7 +669,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         aria-checked={checked}
                         data-testid={`explore-multi-book-${b.id}`}
                         onClick={() => handleToggleMultiBook(b.id)}
-                        className={`min-h-[42px] px-2.5 py-1.5 rounded-xl border text-left flex items-center justify-between gap-2 text-xs transition-colors ${
+                        className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                           checked
                             ? 'border-[#1E4D45]/45 dark:border-[#4DA897]/50 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[#1E4D45]/[0.08] dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-medium'
                             : 'border-slate-200/80 dark:border-[#232B35] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/70 dark:hover:bg-[#1A2129]'
@@ -749,7 +749,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                           setExcludeRandomKeys(new Set());
                           setVisibleLimit(PAGE_STEP);
                         }}
-                        className={`min-h-[42px] sm:min-h-[40px] px-3.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        className={`min-h-[42px] sm:min-h-[40px] px-4 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                           active
                             ? 'bg-[#1E4D45] text-white dark:bg-[#4DA897] dark:text-[#0B0E11] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                             : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-200/60 dark:hover:bg-[#1A2129]'
@@ -770,7 +770,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       setShowAllMatching((v) => !v);
                       setVisibleLimit(PAGE_STEP);
                     }}
-                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] transition-colors whitespace-nowrap"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1A2129] transition-colors whitespace-nowrap"
                   >
                     {showAllMatching
                       ? 'Show 6 random picks'
@@ -798,7 +798,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   setSingleBookId(null);
                   setShowAllMatching(false);
                 }}
-                className="min-h-[40px] px-4 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+                className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
               >
                 Clear filters
               </button>
@@ -879,7 +879,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                             data-testid={`explore-unread-btn-${topic.id}`}
                             aria-label={`Mark ${topic.title} unread`}
                             onClick={() => onMarkTopicUnread(book.id, topic.id)}
-                            className="inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] transition-colors whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:min-w-0 px-3 sm:px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] transition-colors whitespace-nowrap"
                           >
                             <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span className="hidden sm:inline">Unread</span>
@@ -891,7 +891,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                             data-testid={`explore-complete-btn-${topic.id}`}
                             aria-label={`Mark ${topic.title} done`}
                             onClick={() => onToggleTopicComplete(book.id, topic.id)}
-                            className="inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] transition-colors whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:min-w-0 px-3 sm:px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F] transition-colors whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span className="hidden sm:inline">Done</span>
@@ -901,7 +901,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                           type="button"
                           onClick={() => onOpenBook(book.id, resumePage, topic.id)}
                           aria-label={`Open ${topic.title}`}
-                          className="min-h-[44px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap"
+                          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors whitespace-nowrap"
                         >
                           Read
                         </button>
@@ -916,7 +916,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                           data-testid={`explore-related-toggle-${topic.id}`}
                           aria-expanded={isRelatedOpen}
                           onClick={() => handleToggleRelated(itemKey)}
-                          className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 -ml-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:text-[#1E4D45] dark:hover:text-[#7CD0BF] hover:bg-slate-100/80 dark:hover:bg-[#1D252F] transition-colors"
+                          className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1.5 -ml-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:text-[#1E4D45] dark:hover:text-[#7CD0BF] hover:bg-slate-100/80 dark:hover:bg-[#1D252F] transition-colors"
                         >
                           <Library className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Related in other books</span>
@@ -955,7 +955,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   setShowAllMatching(true);
                   setVisibleLimit(PAGE_STEP);
                 }}
-                className="min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
               >
                 Browse all {feed.items.length} matching topics
               </button>
@@ -968,7 +968,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 type="button"
                 data-testid="explore-load-more-btn"
                 onClick={() => setVisibleLimit((n) => n + PAGE_STEP)}
-                className="min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#14191F] eink:bg-white eink-dark:bg-black text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
               >
                 Show more topics ({feed.items.length - visibleLimit} remaining)
               </button>
@@ -1009,7 +1009,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     continueReadingTarget.topic?.id
                   )
                 }
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold transition-colors"
               >
                 <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Resume · p. {continueReadingTarget.page}</span>
@@ -1037,7 +1037,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               type="button"
               data-testid="desktop-review-due-btn"
               onClick={onOpenReview}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] transition-colors"
             >
               <Layers className="w-4 h-4 text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
               <span>{dueCards.length > 0 ? 'Review Due Cards' : 'Open Recall Deck'}</span>
@@ -1062,7 +1062,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectScopeMode('all')}
-                className={`w-full min-h-[42px] px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between gap-2 text-xs transition-colors ${
+                className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                   scopeMode === 'all'
                     ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
                     : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#1A2129]'
@@ -1094,7 +1094,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         setVisibleLimit(PAGE_STEP);
                       }
                     }}
-                    className={`w-full min-h-[42px] px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between gap-2 text-xs transition-colors ${
+                    className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                       active
                         ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
                         : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#1A2129]'

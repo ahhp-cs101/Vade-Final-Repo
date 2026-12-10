@@ -1,6 +1,6 @@
 import { m as isPacerBodyWord } from "./bionicReading-BHPj6982.js";
 import { i as registerPlugin, t as Capacitor } from "./dist-BsfMueFZ.js";
-import { r as stripMarkdownForSpeech } from "./markdownEngine-B0_fi0a-.js";
+import { c as stripMarkdownForSpeech } from "./markdownEngine-DOAIRfAS.js";
 // src/lib/clinicalSpeechNormalizer.ts
 var UNIT_SPECS = {
 	mcg: {

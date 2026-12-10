@@ -1,6 +1,6 @@
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
-import { Ct as FileText, Ft as Contrast, G as Moon, Ht as CircleCheck, St as FolderOpen, T as SearchCheck, Ut as CircleAlert, Xt as Check, an as Bell, bt as FolderSearch, d as TriangleAlert, g as Sun, jt as Database, mt as HardDrive, nn as BookOpen, s as Upload, un as ArrowRight, wt as FilePlus2, y as Square, yt as FolderSync } from "./ui-vendor-PWNKF627.js";
+import { At as FileText, D as SearchCheck, Et as FolderSearch, Ht as Contrast, J as Moon, Ot as FolderOpen, Rt as Database, Tt as FolderSync, Xt as CircleCheck, Zt as CircleAlert, bt as HardDrive, d as TriangleAlert, g as Sun, in as Check, jt as FilePlus2, pn as Bell, s as Upload, un as BookOpen, vn as ArrowRight, y as Square } from "./ui-vendor-CDnfzs-w.js";
 import { r as getAppIconSrc } from "./displayTheme-B6XbJsBt.js";
 import { r as requestStudyNotificationPermission, t as getNotificationPermissionStatus } from "./firstRunSetup-CZ3BBkam.js";
 import { c as matchIndexBackupBooksToLibrary, l as parseIndexBackupInput, r as parseAndValidateVadeBackupInput } from "./backupRestore-CdrF3KAo.js";

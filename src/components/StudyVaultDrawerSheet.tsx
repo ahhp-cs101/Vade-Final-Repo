@@ -161,7 +161,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
               <button
                 type="button"
                 onClick={onToggleNewNotebookForm}
-                className="inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Add Notebook</span>
@@ -190,7 +190,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                         key={col}
                         type="button"
                         onClick={() => onChangeNewNotebookColor(col)}
-                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-lg text-xs border ${
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs border ${
                           selected
                             ? 'border-[#1E4D45] bg-[#1E4D45]/10 dark:border-[#4DA897] dark:bg-[#4DA897]/20 eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
                             : 'border-slate-200 dark:border-[#26303B] text-slate-600 dark:text-slate-300'
@@ -210,13 +210,13 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                   <button
                     type="button"
                     onClick={onToggleNewNotebookForm}
-                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[40px] px-4 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
                   >
                     Create
                   </button>
@@ -241,7 +241,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                       onSelectNotebook(scope.id);
                       onClose();
                     }}
-                    className={`w-full min-h-[44px] px-3 rounded-xl flex items-center justify-between gap-2 text-sm transition-colors ${
+                    className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-2 text-sm transition-colors ${
                       active
                         ? 'bg-[#1E4D45]/10 dark:bg-[#4DA897]/15 eink:bg-black eink-dark:bg-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-white eink-dark:text-black font-semibold'
                         : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
@@ -272,7 +272,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                         onSelectNotebook(nb.id);
                         onClose();
                       }}
-                      className="flex-1 min-w-0 min-h-[44px] px-3 flex items-center gap-2.5 text-left text-sm font-medium"
+                      className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 flex items-center gap-2.5 text-left text-sm font-medium"
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
@@ -310,7 +310,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                       onSelectFolder('all');
                       onClose();
                     }}
-                    className="min-h-[36px] px-2.5 rounded-xl text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-[#1D252F]"
                   >
                     Show All
                   </button>
@@ -318,7 +318,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => onStartNewFolder(null)}
-                  className="inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                  className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
                 >
                   <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>New Folder</span>
@@ -351,13 +351,13 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                   <button
                     type="button"
                     onClick={onCancelNewFolder}
-                    className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:hover:bg-[#1D252F]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[40px] px-4 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
                   >
                     Create
                   </button>
@@ -428,7 +428,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                   onClose();
                   onOpenObsidianImport();
                 }}
-                className="w-full min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]"
+                className="w-full min-h-[48px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]"
               >
                 <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Import Vault</span>
@@ -441,7 +441,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                 onClose();
                 onExportVaultCollection();
               }}
-              className="w-full min-h-[48px] px-4 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] disabled:opacity-45"
+              className="w-full min-h-[48px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129] disabled:opacity-45"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Export Notes .md</span>

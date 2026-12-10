@@ -1,20 +1,48 @@
-import React, { useMemo } from 'react';
-import { BookOpen } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  parseMarkdownBlocks,
+  AlertOctagon,
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  FlaskConical,
+  HelpCircle,
+  Info,
+  Lightbulb,
+  ListTodo,
+  Quote as QuoteIcon,
+  SlidersHorizontal,
+} from 'lucide-react';
+import {
+  parseInlineMarkdown,
+  parseMarkdownDocument,
   type InlineNode,
   type MarkdownBlock,
+  type MarkdownFrontmatter,
   type MarkdownListItem,
   type TableAlign,
 } from '../lib/markdownEngine';
+import { latexToSpokenText } from '../lib/mathSpeech';
 import {
   computeBionicSplit,
+  resolveReadableWordRange,
   splitTextIntoWordTokens,
   type BionicReadingConfig,
+  type PacerChunkSize,
+  type PacerWordTokenLike,
 } from '../lib/bionicReading';
+import type { PacerCursorStore } from '../lib/pacerCursorStore';
+import { MathJaxFormula } from './MathJaxFormula';
 
 export type MarkdownRenderVariant = 'default' | 'prompt' | 'note' | 'compact';
 export type MarkdownClozeMode = 'none' | 'masked' | 'revealed' | 'plain';
+
+export interface EmbeddedNoteContent {
+  title: string;
+  content: string;
+}
 
 interface MarkdownInlineCallbacks {
   onWikilinkClick?: (target: string, e: React.MouseEvent) => void;
@@ -27,15 +55,45 @@ interface MarkdownInlineCallbacks {
   ) => void;
   onToggleTaskLine?: (lineIndex: number) => void;
   wikilinkExists?: (target: string) => boolean;
+  resolveEmbedNote?: (target: string) => EmbeddedNoteContent | null;
   bionicConfig?: BionicReadingConfig;
+  wordTracker?: {
+    enabled: boolean;
+    pageNumber: number;
+    words: PacerWordTokenLike[];
+    onSelectWord?: (wordIndex: number) => void;
+  };
+  footnoteIndexMap?: Map<string, number>;
+  inlineFootnotes?: InlineNode[][];
+  embedDepth?: number;
 }
 
-interface MarkdownRichTextProps extends MarkdownInlineCallbacks {
+interface MarkdownRichTextProps {
   text: string;
   variant?: MarkdownRenderVariant;
   clozeMode?: MarkdownClozeMode;
   className?: string;
   'data-testid'?: string;
+  onWikilinkClick?: (target: string, e: React.MouseEvent) => void;
+  onTagClick?: (tag: string, e: React.MouseEvent) => void;
+  onBookCitationClick?: (
+    bookId: string,
+    pageNumber: number,
+    topicId?: string,
+    e?: React.MouseEvent
+  ) => void;
+  onToggleTaskLine?: (lineIndex: number) => void;
+  wikilinkExists?: (target: string) => boolean;
+  resolveEmbedNote?: (target: string) => EmbeddedNoteContent | null;
+  bionicConfig?: BionicReadingConfig;
+  showFrontmatterProperties?: boolean;
+  wordPacerEnabled?: boolean;
+  pacerPageNumber?: number;
+  pacerCursorStore?: PacerCursorStore;
+  pacerChunkSize?: PacerChunkSize;
+  isEinkMode?: boolean;
+  onPacerWordsChange?: (words: ReadonlyArray<PacerWordTokenLike>) => void;
+  onPacerSelectWord?: (wordIndex: number) => void;
 }
 
 const ALIGN_CLASS: Record<TableAlign, string> = {
@@ -44,34 +102,84 @@ const ALIGN_CLASS: Record<TableAlign, string> = {
   right: 'text-right',
 };
 
-function renderBionicTextRun(
-  text: string,
-  config: BionicReadingConfig,
+function renderTokenTextContent(
+  tokenText: string,
+  bionic: BionicReadingConfig | undefined,
   keyPrefix: string
 ): React.ReactNode {
+  if (!bionic?.enabled) return tokenText;
+  const split = computeBionicSplit(tokenText, bionic.strength);
+  if (!split.isReadable || split.segments.length === 0) {
+    return tokenText;
+  }
+  return (
+    <>
+      {split.leading}
+      {split.segments.map((seg, sIdx) => (
+        <React.Fragment key={`${keyPrefix}-b-${sIdx}`}>
+          {seg.prefix && <strong className="font-semibold text-inherit">{seg.prefix}</strong>}
+          {seg.suffix && (
+            <span className={bionic.dimSuffix ? 'vade-bionic-suffix opacity-70' : ''}>
+              {seg.suffix}
+            </span>
+          )}
+          {seg.sep}
+        </React.Fragment>
+      ))}
+      {split.trailing}
+    </>
+  );
+}
+
+function renderInteractiveWordsRun(
+  text: string,
+  keyPrefix: string,
+  callbacks?: MarkdownInlineCallbacks,
+  allowWordClick = true
+): React.ReactNode {
+  const tracker = callbacks?.wordTracker;
+  const bionic = callbacks?.bionicConfig;
+
+  if (!tracker?.enabled && !bionic?.enabled) {
+    return text;
+  }
+
   const tokens = splitTextIntoWordTokens(text);
   return tokens.map((tok, idx) => {
-    if (tok.isSpace || !tok.isReadable) {
-      return <React.Fragment key={`${keyPrefix}-t-${idx}`}>{tok.text}</React.Fragment>;
+    const tokKey = `${keyPrefix}-t-${idx}`;
+    if (tok.isSpace) {
+      return <React.Fragment key={tokKey}>{tok.text}</React.Fragment>;
     }
-    const split = computeBionicSplit(tok.text, config.strength);
-    if (!split.isReadable || split.segments.length === 0) {
-      return <React.Fragment key={`${keyPrefix}-t-${idx}`}>{tok.text}</React.Fragment>;
+
+    if (tracker?.enabled) {
+      const wordIdx = tracker.words.length;
+      tracker.words.push({ text: tok.text, isBodyContent: tok.isReadable });
+      const canClickWord = allowWordClick && tok.isReadable && Boolean(tracker.onSelectWord);
+      return (
+        <span
+          key={tokKey}
+          data-pacer-page={tracker.pageNumber}
+          data-pacer-word-idx={wordIdx}
+          onClick={
+            canClickWord
+              ? (e) => {
+                  e.stopPropagation();
+                  tracker.onSelectWord!(wordIdx);
+                }
+              : undefined
+          }
+          className={`vade-pacer-word ${canClickWord ? 'cursor-pointer' : ''}`}
+        >
+          {renderTokenTextContent(tok.text, bionic, tokKey)}
+        </span>
+      );
+    }
+
+    if (!tok.isReadable) {
+      return <React.Fragment key={tokKey}>{tok.text}</React.Fragment>;
     }
     return (
-      <span key={`${keyPrefix}-t-${idx}`}>
-        {split.leading}
-        {split.segments.map((seg, sIdx) => (
-          <React.Fragment key={sIdx}>
-            {seg.prefix && <strong className="font-semibold text-inherit">{seg.prefix}</strong>}
-            {seg.suffix && (
-              <span className={config.dimSuffix ? 'opacity-70' : ''}>{seg.suffix}</span>
-            )}
-            {seg.sep}
-          </React.Fragment>
-        ))}
-        {split.trailing}
-      </span>
+      <span key={tokKey}>{renderTokenTextContent(tok.text, bionic, tokKey)}</span>
     );
   });
 }
@@ -82,19 +190,17 @@ function renderInlineNodes(
   keyPrefix: string,
   callbacks?: MarkdownInlineCallbacks
 ): React.ReactNode {
-  const bionic = callbacks?.bionicConfig;
+  const tracker = callbacks?.wordTracker;
+
   return nodes.map((node, idx) => {
     const key = `${keyPrefix}-${idx}`;
     switch (node.type) {
       case 'text':
-        if (bionic?.enabled) {
-          return (
-            <React.Fragment key={key}>
-              {renderBionicTextRun(node.text, bionic, key)}
-            </React.Fragment>
-          );
-        }
-        return <React.Fragment key={key}>{node.text}</React.Fragment>;
+        return (
+          <React.Fragment key={key}>
+            {renderInteractiveWordsRun(node.text, key, callbacks)}
+          </React.Fragment>
+        );
       case 'break':
         return <br key={key} />;
       case 'strong':
@@ -124,7 +230,21 @@ function renderInlineNodes(
             {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </mark>
         );
-      case 'code':
+      case 'code': {
+        if (tracker?.enabled) {
+          const wordIdx = tracker.words.length;
+          tracker.words.push({ text: node.text, isBodyContent: true });
+          return (
+            <code
+              key={key}
+              data-pacer-page={tracker.pageNumber}
+              data-pacer-word-idx={wordIdx}
+              className="vade-pacer-word font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-[#1E252D] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words"
+            >
+              {node.text}
+            </code>
+          );
+        }
         return (
           <code
             key={key}
@@ -133,6 +253,25 @@ function renderInlineNodes(
             {node.text}
           </code>
         );
+      }
+      case 'math': {
+        if (tracker?.enabled) {
+          const spokenTex = latexToSpokenText(node.tex) || 'formula';
+          const wordIdx = tracker.words.length;
+          tracker.words.push({ text: spokenTex, isBodyContent: true });
+          return (
+            <span
+              key={key}
+              data-pacer-page={tracker.pageNumber}
+              data-pacer-word-idx={wordIdx}
+              className="vade-pacer-word inline-block"
+            >
+              <MathJaxFormula tex={node.tex} display={node.display} />
+            </span>
+          );
+        }
+        return <MathJaxFormula key={key} tex={node.tex} display={node.display} />;
+      }
       case 'link':
         return (
           <a
@@ -146,6 +285,12 @@ function renderInlineNodes(
           </a>
         );
       case 'citation': {
+        const renderedLabel = renderInteractiveWordsRun(
+          node.label,
+          key,
+          callbacks,
+          false
+        );
         if (callbacks?.onBookCitationClick) {
           return (
             <button
@@ -159,7 +304,7 @@ function renderInlineNodes(
               className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-[#1E4D45]/30 dark:border-[#4DA897]/35 eink:border-black eink-dark:border-white bg-[#1E4D45]/8 dark:bg-[#4DA897]/12 eink:bg-white eink-dark:bg-black text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline hover:bg-[#1E4D45]/15 dark:hover:bg-[#4DA897]/20 transition-colors break-words text-left"
             >
               <BookOpen className="w-3 h-3 shrink-0" />
-              <span className="font-mono-num">{node.label}</span>
+              <span className="font-mono-num">{renderedLabel}</span>
             </button>
           );
         }
@@ -169,23 +314,66 @@ function renderInlineNodes(
             className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-slate-300/80 dark:border-[#2E3845] eink:border-black eink-dark:border-white text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline"
           >
             <BookOpen className="w-3 h-3 shrink-0" />
-            <span className="font-mono-num">{node.label}</span>
+            <span className="font-mono-num">{renderedLabel}</span>
           </span>
         );
       }
       case 'wikilink': {
-        const display = node.label ?? node.target;
-        const resolved = callbacks?.wikilinkExists ? callbacks.wikilinkExists(node.target) : true;
-        if (callbacks?.onWikilinkClick) {
+        const noteTarget = node.noteTarget ?? node.target;
+        const defaultDisplay = node.heading
+          ? noteTarget
+            ? `${noteTarget} › ${node.heading}`
+            : `#${node.heading}`
+          : node.blockId
+            ? noteTarget || `#^${node.blockId}`
+            : node.target;
+        const display = node.label ?? defaultDisplay;
+        const renderedDisplay = renderInteractiveWordsRun(
+          display,
+          key,
+          callbacks,
+          false
+        );
+        const clickTarget = noteTarget || node.target;
+        const resolved =
+          !noteTarget
+            ? true
+            : callbacks?.wikilinkExists
+              ? callbacks.wikilinkExists(noteTarget)
+              : true;
+
+        const handleAnchorScroll = () => {
+          if (typeof document === 'undefined') return;
+          if (node.blockId) {
+            document
+              .getElementById(`vade-block-${node.blockId}`)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else if (node.heading) {
+            const slug = node.heading.trim().toLowerCase().replace(/\s+/g, '-');
+            document
+              .getElementById(`vade-heading-${slug}`)
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        };
+
+        if (callbacks?.onWikilinkClick || !noteTarget) {
           return (
             <button
               key={key}
               type="button"
-              onClick={(e) => callbacks.onWikilinkClick!(node.target, e)}
+              onClick={(e) => {
+                if (!noteTarget) {
+                  handleAnchorScroll();
+                  return;
+                }
+                callbacks?.onWikilinkClick?.(clickTarget, e);
+              }}
               title={
-                resolved
-                  ? `Open note: ${node.target}`
-                  : `Create note: ${node.target}`
+                !noteTarget
+                  ? `Jump to ${display}`
+                  : resolved
+                    ? `Open note: ${clickTarget}`
+                    : `Create note: ${clickTarget}`
               }
               className={`inline font-medium underline underline-offset-2 transition-opacity hover:opacity-80 break-words text-left ${
                 resolved
@@ -193,7 +381,9 @@ function renderInlineNodes(
                   : 'text-slate-600 dark:text-slate-400 decoration-dashed decoration-slate-400 dark:decoration-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300'
               }`}
             >
-              {display}
+              {node.embed ? `[Embed: ` : null}
+              {renderedDisplay}
+              {node.embed ? `]` : null}
             </button>
           );
         }
@@ -202,11 +392,14 @@ function renderInlineNodes(
             key={key}
             className="font-medium underline underline-offset-2 decoration-[#1E4D45]/45 dark:decoration-[#7CD0BF]/45 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white break-words"
           >
-            {display}
+            {node.embed ? `[Embed: ` : null}
+            {renderedDisplay}
+            {node.embed ? `]` : null}
           </span>
         );
       }
       case 'hashtag': {
+        const renderedTag = renderInteractiveWordsRun(node.tag, key, callbacks, false);
         if (callbacks?.onTagClick) {
           return (
             <button
@@ -215,7 +408,7 @@ function renderInlineNodes(
               onClick={(e) => callbacks.onTagClick!(node.tag.toLowerCase(), e)}
               className="inline font-mono-num text-[0.92em] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words"
             >
-              #{node.tag}
+              #{renderedTag}
             </button>
           );
         }
@@ -224,13 +417,69 @@ function renderInlineNodes(
             key={key}
             className="font-mono-num text-[0.92em] font-medium text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white break-words"
           >
-            #{node.tag}
+            #{renderedTag}
           </span>
         );
       }
+      case 'footnoteRef': {
+        const numLabel = callbacks?.footnoteIndexMap?.get(node.id) ?? node.id;
+        return (
+          <sup key={key} className="ml-0.5 align-super text-[0.72em] font-mono-num">
+            <a
+              href={`#vade-fn-${encodeURIComponent(node.id)}`}
+              onClick={(e) => {
+                const target = document.getElementById(`vade-fn-${node.id}`);
+                if (target) {
+                  e.preventDefault();
+                  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+              }}
+              className="font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+            >
+              [{numLabel}]
+            </a>
+          </sup>
+        );
+      }
+      case 'inlineFootnote': {
+        const baseCount = callbacks?.footnoteIndexMap?.size ?? 0;
+        const idxPos = callbacks?.inlineFootnotes
+          ? callbacks.inlineFootnotes.indexOf(node.children) + 1
+          : 0;
+        const displayNum = idxPos > 0 ? String(baseCount + idxPos) : '*';
+        const anchorId = `inline-${idxPos || idx}`;
+        return (
+          <sup key={key} className="ml-0.5 align-super text-[0.72em] font-mono-num">
+            <a
+              href={`#vade-fn-${anchorId}`}
+              onClick={(e) => {
+                const target = document.getElementById(`vade-fn-${anchorId}`);
+                if (target) {
+                  e.preventDefault();
+                  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+              }}
+              className="font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+            >
+              [{displayNum}]
+            </a>
+          </sup>
+        );
+      }
       case 'cloze': {
+        const answerContainsMath = /\$|\\\(|\\\[/.test(node.answer);
+        const renderAnswerContent = () =>
+          answerContainsMath
+            ? renderInlineNodes(
+                parseInlineMarkdown(node.answer, { parseCloze: false }),
+                'none',
+                `${key}-cloze`,
+                callbacks
+              )
+            : node.answer;
+
         if (clozeMode === 'plain') {
-          return <React.Fragment key={key}>{node.answer}</React.Fragment>;
+          return <React.Fragment key={key}>{renderAnswerContent()}</React.Fragment>;
         }
         if (clozeMode === 'none') {
           return (
@@ -250,12 +499,38 @@ function renderInlineNodes(
                 : 'bg-slate-200/80 dark:bg-[#232C37] eink:bg-neutral-200 eink-dark:bg-neutral-800 text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
             }`}
           >
-            {revealed ? node.answer : node.hint ? `[ ${node.hint} ]` : '[ … ]'}
+            {revealed
+              ? renderAnswerContent()
+              : node.hint
+                ? `[ ${node.hint} ]`
+                : '[ … ]'}
           </span>
         );
       }
     }
   });
+}
+
+function getExtendedTaskGlyph(mark: string | undefined, checked: boolean | undefined): string {
+  if (checked || mark === 'x') return '✓';
+  switch (mark) {
+    case '/':
+      return '◐';
+    case '-':
+      return '—';
+    case '>':
+      return '→';
+    case '<':
+      return '←';
+    case '!':
+      return '!';
+    case '?':
+      return '?';
+    case '*':
+      return '★';
+    default:
+      return '';
+  }
 }
 
 function renderListItems(
@@ -268,22 +543,33 @@ function renderListItems(
   return items.map((item, idx) => {
     const key = `${keyPrefix}-li-${idx}`;
     const isTask = typeof item.checked === 'boolean';
+    const isCancelled = item.taskMark === '-';
+    const isMarkedImportant = item.taskMark === '!' || item.taskMark === '*';
     const canToggleTask =
       isTask && typeof callbacks?.onToggleTaskLine === 'function' && typeof item.lineIndex === 'number';
+    const glyph = getExtendedTaskGlyph(item.taskMark, item.checked);
+
     const checkboxVisual = (
       <span
         aria-hidden="true"
         className={`inline-flex items-center justify-center w-4 h-4 rounded border text-[10px] font-bold shrink-0 transition-colors ${
           item.checked
             ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-            : 'border-slate-300 dark:border-slate-600 eink:border-black eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black'
+            : isMarkedImportant
+              ? 'border-amber-500 text-amber-700 bg-amber-50 dark:border-amber-400 dark:text-amber-300 dark:bg-amber-950/30 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
+              : 'border-slate-300 dark:border-slate-600 eink:border-black eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
         }`}
       >
-        {item.checked ? '✓' : ''}
+        {glyph}
       </span>
     );
+
     return (
-      <li key={key} className={isTask ? 'list-none -ml-4 flex items-start gap-1.5' : 'leading-relaxed'}>
+      <li
+        key={key}
+        id={item.blockId ? `vade-block-${item.blockId}` : undefined}
+        className={isTask ? 'list-none -ml-4 flex items-start gap-1.5' : 'leading-relaxed'}
+      >
         {isTask ? (
           <>
             {canToggleTask ? (
@@ -304,7 +590,7 @@ function renderListItems(
               <span className="mt-1 shrink-0">{checkboxVisual}</span>
             )}
             <div className="min-w-0 flex-1">
-              <span className={item.checked ? 'line-through opacity-70' : ''}>
+              <span className={item.checked || isCancelled ? 'line-through opacity-70' : ''}>
                 {renderInlineNodes(item.children, clozeMode, key, callbacks)}
               </span>
               {item.subItems && item.subItems.length > 0 && (
@@ -333,6 +619,217 @@ function renderListItems(
   });
 }
 
+interface CalloutStyleSpec {
+  containerCls: string;
+  titleCls: string;
+  Icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
+}
+
+function getCalloutStyle(calloutType: string): CalloutStyleSpec {
+  const kind = calloutType.toLowerCase();
+  const baseEink =
+    'eink:border-[1.5px] eink:border-black eink:bg-white eink-dark:border-[1.5px] eink-dark:border-white eink-dark:bg-black';
+  const titleEink = 'eink:text-black eink-dark:text-white';
+
+  if (kind === 'tip' || kind === 'hint' || kind === 'important') {
+    return {
+      containerCls: `border-[#1E4D45]/25 dark:border-[#4DA897]/30 bg-[#1E4D45]/[0.06] dark:bg-[#4DA897]/[0.08] ${baseEink}`,
+      titleCls: `text-[#1E4D45] dark:text-[#7CD0BF] ${titleEink}`,
+      Icon: Lightbulb,
+    };
+  }
+  if (kind === 'success' || kind === 'check' || kind === 'done') {
+    return {
+      containerCls: `border-emerald-300/80 dark:border-emerald-700/50 bg-emerald-50/75 dark:bg-emerald-950/25 ${baseEink}`,
+      titleCls: `text-emerald-800 dark:text-emerald-300 ${titleEink}`,
+      Icon: CheckCircle2,
+    };
+  }
+  if (kind === 'warning' || kind === 'caution' || kind === 'attention' || kind === 'question' || kind === 'help' || kind === 'faq') {
+    return {
+      containerCls: `border-amber-300/85 dark:border-amber-700/55 bg-amber-50/75 dark:bg-amber-950/25 ${baseEink}`,
+      titleCls: `text-amber-900 dark:text-amber-300 ${titleEink}`,
+      Icon: kind === 'question' || kind === 'help' || kind === 'faq' ? HelpCircle : AlertTriangle,
+    };
+  }
+  if (kind === 'failure' || kind === 'fail' || kind === 'missing' || kind === 'danger' || kind === 'error' || kind === 'bug') {
+    return {
+      containerCls: `border-rose-300/85 dark:border-rose-800/60 bg-rose-50/75 dark:bg-rose-950/25 ${baseEink}`,
+      titleCls: `text-rose-800 dark:text-rose-300 ${titleEink}`,
+      Icon: AlertOctagon,
+    };
+  }
+  if (kind === 'example') {
+    return {
+      containerCls: `border-violet-300/80 dark:border-violet-800/55 bg-violet-50/65 dark:bg-violet-950/25 ${baseEink}`,
+      titleCls: `text-violet-800 dark:text-violet-300 ${titleEink}`,
+      Icon: FlaskConical,
+    };
+  }
+  if (kind === 'quote' || kind === 'cite') {
+    return {
+      containerCls: `border-slate-200/90 dark:border-[#2A333E] bg-slate-50/75 dark:bg-[#0E1217]/80 ${baseEink}`,
+      titleCls: `text-slate-700 dark:text-slate-200 ${titleEink}`,
+      Icon: QuoteIcon,
+    };
+  }
+  if (kind === 'todo') {
+    return {
+      containerCls: `border-sky-300/80 dark:border-sky-800/55 bg-sky-50/70 dark:bg-sky-950/25 ${baseEink}`,
+      titleCls: `text-sky-800 dark:text-sky-300 ${titleEink}`,
+      Icon: ListTodo,
+    };
+  }
+  if (kind === 'abstract' || kind === 'summary' || kind === 'tldr') {
+    return {
+      containerCls: `border-cyan-300/80 dark:border-cyan-800/55 bg-cyan-50/70 dark:bg-cyan-950/25 ${baseEink}`,
+      titleCls: `text-cyan-800 dark:text-cyan-300 ${titleEink}`,
+      Icon: FileText,
+    };
+  }
+  // 'note' / 'info' / custom callouts
+  return {
+    containerCls: `border-slate-200/90 dark:border-[#293542] bg-slate-50/85 dark:bg-[#11171F]/85 ${baseEink}`,
+    titleCls: `text-[#1E4D45] dark:text-[#7CD0BF] ${titleEink}`,
+    Icon: Info,
+  };
+}
+
+const ObsidianCalloutBlock: React.FC<{
+  block: Extract<MarkdownBlock, { type: 'callout' }>;
+  variant: MarkdownRenderVariant;
+  clozeMode: MarkdownClozeMode;
+  callbacks?: MarkdownInlineCallbacks;
+}> = ({ block, variant, clozeMode, callbacks }) => {
+  const [expanded, setExpanded] = useState(block.fold !== 'closed');
+  useEffect(() => {
+    setExpanded(block.fold !== 'closed');
+  }, [block.fold, block.title]);
+
+  const spec = getCalloutStyle(block.calloutType);
+  const { Icon } = spec;
+  const isCompact = variant === 'note' || variant === 'compact';
+  const foldable = block.fold === 'open' || block.fold === 'closed';
+  const hasBody = block.blocks.length > 0;
+
+  return (
+    <div
+      data-testid={`obsidian-callout-${block.calloutType}`}
+      className={`rounded-xl border ${spec.containerCls} ${
+        isCompact ? 'px-3 py-2' : 'px-3.5 py-2.5'
+      }`}
+    >
+      {foldable ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className={`w-full flex items-center justify-between gap-2 text-left font-semibold text-xs sm:text-[13px] ${spec.titleCls}`}
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+            <span className="break-words">{block.title}</span>
+          </span>
+          {expanded ? (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+          )}
+        </button>
+      ) : (
+        <div
+          className={`flex items-center gap-2 font-semibold text-xs sm:text-[13px] ${spec.titleCls}`}
+        >
+          <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+          <span className="break-words">{block.title}</span>
+        </div>
+      )}
+
+      {hasBody && (!foldable || expanded) && (
+        <div className="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-neutral-200">
+          {block.blocks.map((inner, innerIdx) =>
+            renderBlock(inner, innerIdx, variant, clozeMode, false, callbacks)
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const ObsidianFrontmatterCard: React.FC<{
+  frontmatter: MarkdownFrontmatter;
+  onTagClick?: (tag: string, e: React.MouseEvent) => void;
+}> = ({ frontmatter, onTagClick }) => {
+  const [open, setOpen] = useState(false);
+
+  if (frontmatter.properties.length === 0) return null;
+
+  return (
+    <div
+      data-testid="obsidian-properties-card"
+      className="rounded-xl border border-slate-200/85 dark:border-[#242D37] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1319]/80 eink:bg-white eink-dark:bg-black overflow-hidden"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="w-full min-h-[40px] px-3 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/70 dark:hover:bg-[#192029]/70 transition-colors"
+      >
+        <span className="inline-flex items-center gap-2 min-w-0">
+          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+          <span className="truncate">Properties ({frontmatter.properties.length})</span>
+        </span>
+        {open ? (
+          <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
+        )}
+      </button>
+
+      {open && (
+        <dl className="border-t border-slate-200/80 dark:border-[#242D37] eink:border-black eink-dark:border-white divide-y divide-slate-200/60 dark:divide-[#202832] eink:divide-black/30 eink-dark:divide-white/30 text-xs">
+          {frontmatter.properties.map((prop, idx) => {
+            const isTagProp = prop.key.toLowerCase() === 'tags' || prop.key.toLowerCase() === 'tag';
+            const values = Array.isArray(prop.value) ? prop.value : [prop.value];
+            return (
+              <div
+                key={`${prop.key}-${idx}`}
+                className="grid grid-cols-[minmax(88px,auto)_1fr] gap-3 px-3 py-2 items-baseline"
+              >
+                <dt className="font-mono-num text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                  {prop.key}
+                </dt>
+                <dd className="min-w-0 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white break-words">
+                  {isTagProp && onTagClick ? (
+                    <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+                      {values.map((v, vi) => {
+                        const clean = v.replace(/^#+/, '').trim();
+                        if (!clean) return null;
+                        return (
+                          <button
+                            key={`${clean}-${vi}`}
+                            type="button"
+                            onClick={(e) => onTagClick(clean.toLowerCase(), e)}
+                            className="font-mono-num text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline"
+                          >
+                            #{clean}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <span>{values.filter(Boolean).join(', ') || '—'}</span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+    </div>
+  );
+};
+
 function renderBlock(
   block: MarkdownBlock,
   idx: number,
@@ -352,16 +849,28 @@ function renderBlock(
             ? 'text-sm font-semibold'
             : 'font-display text-lg sm:text-xl font-semibold'
           : block.depth === 2
-          ? isCompact
-            ? 'text-[13px] font-semibold'
-            : 'font-display text-base sm:text-lg font-semibold'
-          : isCompact
-          ? 'text-xs font-semibold'
-          : 'text-sm sm:text-base font-semibold';
+            ? isCompact
+              ? 'text-[13px] font-semibold'
+              : 'font-display text-base sm:text-lg font-semibold'
+            : isCompact
+              ? 'text-xs font-semibold'
+              : 'text-sm sm:text-base font-semibold';
       const Tag = block.depth <= 2 ? 'h3' : 'h4';
+      const plainHeadingText = block.children
+        .map((c) => (c.type === 'text' ? c.text : ''))
+        .join('')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-');
+      const headingId = block.blockId
+        ? `vade-block-${block.blockId}`
+        : plainHeadingText
+          ? `vade-heading-${plainHeadingText}`
+          : undefined;
       return (
         <Tag
           key={key}
+          id={headingId}
           className={`${sizeCls} text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white leading-snug break-words`}
         >
           {renderInlineNodes(block.children, clozeMode, key, callbacks)}
@@ -370,10 +879,63 @@ function renderBlock(
     }
 
     case 'paragraph': {
+      // Transclude standalone Obsidian Embed `![[Target]]` when resolver exists & embed depth < 2
+      if (
+        block.children.length === 1 &&
+        block.children[0].type === 'wikilink' &&
+        block.children[0].embed &&
+        callbacks?.resolveEmbedNote &&
+        (callbacks.embedDepth ?? 0) < 2
+      ) {
+        const embedNode = block.children[0];
+        const targetNoteTitle = embedNode.noteTarget ?? embedNode.target;
+        const embedded = targetNoteTitle ? callbacks.resolveEmbedNote(targetNoteTitle) : null;
+        if (embedded) {
+          return (
+            <div
+              key={key}
+              data-testid="obsidian-embed-card"
+              className="rounded-xl border border-slate-200/90 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/85 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200/75 dark:border-[#232B35] eink:border-black/40 eink-dark:border-white/40 pb-1.5">
+                {callbacks.onWikilinkClick ? (
+                  <button
+                    type="button"
+                    onClick={(e) => callbacks.onWikilinkClick!(targetNoteTitle, e)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white hover:underline text-left"
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{embedNode.label ?? embedded.title}</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white">
+                    <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{embedNode.label ?? embedded.title}</span>
+                  </span>
+                )}
+              </div>
+              <MarkdownRichText
+                text={embedded.content}
+                variant="compact"
+                clozeMode={clozeMode}
+                showFrontmatterProperties={false}
+                onWikilinkClick={callbacks.onWikilinkClick}
+                onTagClick={callbacks.onTagClick}
+                onBookCitationClick={callbacks.onBookCitationClick}
+                wikilinkExists={callbacks.wikilinkExists}
+                resolveEmbedNote={callbacks.resolveEmbedNote}
+                bionicConfig={callbacks.bionicConfig}
+              />
+            </div>
+          );
+        }
+      }
+
       if (singleParagraphPrompt) {
         return (
           <p
             key={key}
+            id={block.blockId ? `vade-block-${block.blockId}` : undefined}
             className="font-display text-xl sm:text-2xl leading-snug text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white break-words"
           >
             {renderInlineNodes(block.children, clozeMode, key, callbacks)}
@@ -381,7 +943,11 @@ function renderBlock(
         );
       }
       return (
-        <p key={key} className="leading-relaxed break-words">
+        <p
+          key={key}
+          id={block.blockId ? `vade-block-${block.blockId}` : undefined}
+          className="leading-relaxed break-words"
+        >
           {renderInlineNodes(block.children, clozeMode, key, callbacks)}
         </p>
       );
@@ -401,6 +967,17 @@ function renderBlock(
         </blockquote>
       );
 
+    case 'callout':
+      return (
+        <ObsidianCalloutBlock
+          key={key}
+          block={block}
+          variant={variant}
+          clozeMode={clozeMode}
+          callbacks={callbacks}
+        />
+      );
+
     case 'code':
       return (
         <pre
@@ -411,6 +988,16 @@ function renderBlock(
         >
           <code>{block.code}</code>
         </pre>
+      );
+
+    case 'math':
+      return (
+        <MathJaxFormula
+          key={key}
+          tex={block.tex}
+          display={true}
+          compact={isCompact}
+        />
       );
 
     case 'hr':
@@ -503,6 +1090,38 @@ function renderBlock(
   }
 }
 
+function collectInlineFootnotesFromBlocks(blocks: MarkdownBlock[]): InlineNode[][] {
+  const out: InlineNode[][] = [];
+  const walkInline = (nodes: InlineNode[]) => {
+    for (const n of nodes) {
+      if (n.type === 'inlineFootnote') {
+        out.push(n.children);
+      } else if ('children' in n && Array.isArray(n.children)) {
+        walkInline(n.children);
+      }
+    }
+  };
+  const walkBlocks = (list: MarkdownBlock[]) => {
+    for (const b of list) {
+      if (b.type === 'heading' || b.type === 'paragraph') walkInline(b.children);
+      else if (b.type === 'blockquote' || b.type === 'callout') walkBlocks(b.blocks);
+      else if (b.type === 'list') {
+        for (const it of b.items) {
+          walkInline(it.children);
+          if (it.subItems) {
+            for (const sub of it.subItems) walkInline(sub.children);
+          }
+        }
+      } else if (b.type === 'table') {
+        for (const h of b.headers) walkInline(h);
+        for (const r of b.rows) for (const c of r) walkInline(c);
+      }
+    }
+  };
+  walkBlocks(blocks);
+  return out;
+}
+
 export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
   ({
     text,
@@ -515,45 +1134,180 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     onBookCitationClick,
     onToggleTaskLine,
     wikilinkExists,
+    resolveEmbedNote,
     bionicConfig,
+    showFrontmatterProperties,
+    wordPacerEnabled = false,
+    pacerPageNumber = 1,
+    pacerCursorStore,
+    pacerChunkSize = 1,
+    isEinkMode = false,
+    onPacerWordsChange,
+    onPacerSelectWord,
   }) => {
-    const blocks = useMemo(
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    const parsedDoc = useMemo(
       () =>
-        parseMarkdownBlocks(text, {
+        parseMarkdownDocument(text, {
           parseCloze: clozeMode !== 'none',
         }),
       [text, clozeMode]
     );
 
-    const callbacks = useMemo<MarkdownInlineCallbacks | undefined>(() => {
-      if (
-        !onWikilinkClick &&
-        !onTagClick &&
-        !onBookCitationClick &&
-        !onToggleTaskLine &&
-        !wikilinkExists &&
-        !bionicConfig?.enabled
-      ) {
-        return undefined;
-      }
-      return {
+    const { frontmatter, blocks, footnotes } = parsedDoc;
+
+    const footnoteIndexMap = useMemo(() => {
+      const m = new Map<string, number>();
+      footnotes.forEach((fn, i) => m.set(fn.id, i + 1));
+      return m;
+    }, [footnotes]);
+
+    const inlineFootnotes = useMemo(
+      () => collectInlineFootnotesFromBlocks(blocks),
+      [blocks]
+    );
+
+    // Collect rendered word tokens synchronously for Follow & Listen synchronization
+    const wordTracker = useMemo(
+      () => ({
+        enabled: wordPacerEnabled,
+        pageNumber: pacerPageNumber,
+        words: [] as PacerWordTokenLike[],
+        onSelectWord: onPacerSelectWord,
+      }),
+      [wordPacerEnabled, pacerPageNumber, onPacerSelectWord]
+    );
+    // Reset array cleanly before each render pass
+    wordTracker.words = [];
+
+    const callbacks = useMemo<MarkdownInlineCallbacks>(
+      () => ({
         onWikilinkClick,
         onTagClick,
         onBookCitationClick,
         onToggleTaskLine,
         wikilinkExists,
+        resolveEmbedNote,
         bionicConfig,
+        wordTracker,
+        footnoteIndexMap,
+        inlineFootnotes,
+      }),
+      [
+        onWikilinkClick,
+        onTagClick,
+        onBookCitationClick,
+        onToggleTaskLine,
+        wikilinkExists,
+        resolveEmbedNote,
+        bionicConfig,
+        wordTracker,
+        footnoteIndexMap,
+        inlineFootnotes,
+      ]
+    );
+
+    const pacerWordsRef = useRef<PacerWordTokenLike[]>([]);
+    const lastEmittedSigRef = useRef<string>('');
+    const renderedWords = wordTracker.words;
+    pacerWordsRef.current = renderedWords;
+
+    const wordsSignature = useMemo(() => {
+      if (!wordPacerEnabled) return '';
+      return `${renderedWords.length}:${renderedWords
+        .slice(0, 12)
+        .map((w) => w.text)
+        .join('|')}:${renderedWords[renderedWords.length - 1]?.text ?? ''}`;
+    }, [wordPacerEnabled, renderedWords]);
+
+    useEffect(() => {
+      if (!onPacerWordsChange) return;
+      if (!wordPacerEnabled) {
+        if (lastEmittedSigRef.current !== '') {
+          lastEmittedSigRef.current = '';
+          onPacerWordsChange([]);
+        }
+        return;
+      }
+      if (wordsSignature !== lastEmittedSigRef.current) {
+        lastEmittedSigRef.current = wordsSignature;
+        onPacerWordsChange(pacerWordsRef.current);
+      }
+    }, [wordPacerEnabled, wordsSignature, onPacerWordsChange]);
+
+    // Zero-rerender imperative DOM Word Glow sync subscribed to pacerCursorStore
+    useEffect(() => {
+      const root = containerRef.current;
+      if (!root) return;
+
+      const clearAll = () => {
+        root.querySelectorAll('[data-pacer-active="true"]').forEach((el) => {
+          el.removeAttribute('data-pacer-active');
+        });
       };
+
+      if (!wordPacerEnabled || !pacerCursorStore) {
+        clearAll();
+        return;
+      }
+
+      let lastFocusNonce = -1;
+
+      const syncHighlight = () => {
+        clearAll();
+        const snap = pacerCursorStore.getSnapshot();
+        if (snap.activePage !== pacerPageNumber || snap.wordIndex === null) {
+          return;
+        }
+        const activeIndices = resolveReadableWordRange(
+          pacerWordsRef.current,
+          snap.wordIndex,
+          pacerChunkSize
+        );
+        let firstEl: HTMLElement | null = null;
+        for (const wIdx of activeIndices) {
+          const matches = root.querySelectorAll(`[data-pacer-word-idx="${wIdx}"]`);
+          for (let mIdx = 0; mIdx < matches.length; mIdx++) {
+            const el = matches[mIdx];
+            el.setAttribute('data-pacer-active', 'true');
+            if (firstEl === null && el instanceof HTMLElement) {
+              firstEl = el;
+            }
+          }
+        }
+        const activeTargetEl: HTMLElement | null = firstEl;
+        const shouldScroll =
+          snap.focusNonce !== lastFocusNonce ||
+          (activeTargetEl !== null &&
+            (activeTargetEl.getBoundingClientRect().top < 84 ||
+              activeTargetEl.getBoundingClientRect().bottom >
+                (window.innerHeight || 800) - 132));
+        lastFocusNonce = snap.focusNonce;
+        if (shouldScroll && activeTargetEl) {
+          activeTargetEl.scrollIntoView({
+            block: 'center',
+            behavior: isEinkMode ? 'auto' : 'smooth',
+          });
+        }
+      };
+
+      syncHighlight();
+      return pacerCursorStore.subscribe(syncHighlight);
     }, [
-      onWikilinkClick,
-      onTagClick,
-      onBookCitationClick,
-      onToggleTaskLine,
-      wikilinkExists,
-      bionicConfig,
+      wordPacerEnabled,
+      pacerCursorStore,
+      pacerPageNumber,
+      pacerChunkSize,
+      isEinkMode,
+      wordsSignature,
     ]);
 
-    if (blocks.length === 0) return null;
+    const showProps =
+      Boolean(frontmatter && frontmatter.properties.length > 0) &&
+      (showFrontmatterProperties ?? variant === 'default');
+
+    if (blocks.length === 0 && !showProps && footnotes.length === 0) return null;
 
     const singleParagraphPrompt =
       variant === 'prompt' && blocks.length === 1 && blocks[0].type === 'paragraph';
@@ -562,18 +1316,69 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
       variant === 'compact'
         ? 'space-y-1.5 text-xs sm:text-sm'
         : variant === 'note'
-        ? 'space-y-2 text-xs leading-relaxed'
-        : variant === 'prompt'
-        ? 'space-y-2.5 text-[15px] sm:text-base'
-        : 'space-y-2.5 text-[15px] leading-relaxed';
+          ? 'space-y-2 text-xs leading-relaxed'
+          : variant === 'prompt'
+            ? 'space-y-2.5 text-[15px] sm:text-base'
+            : 'space-y-2.5 text-[15px] leading-relaxed';
+
+    const renderedFootnotes = [
+      ...footnotes.map((fn, i) => ({
+        key: `fn-${fn.id}-${i}`,
+        domId: `vade-fn-${fn.id}`,
+        label: String(i + 1),
+        blocks: fn.blocks,
+        inlineChildren: null as InlineNode[] | null,
+      })),
+      ...inlineFootnotes.map((children, i) => ({
+        key: `ifn-${i}`,
+        domId: `vade-fn-inline-${i + 1}`,
+        label: String(footnotes.length + i + 1),
+        blocks: [] as MarkdownBlock[],
+        inlineChildren: children,
+      })),
+    ];
 
     return (
       <div
+        ref={containerRef}
         data-testid={testId}
         className={`min-w-0 ${spacingClass} ${className}`.trim()}
       >
+        {showProps && frontmatter && (
+          <ObsidianFrontmatterCard frontmatter={frontmatter} onTagClick={onTagClick} />
+        )}
+
         {blocks.map((blk, idx) =>
           renderBlock(blk, idx, variant, clozeMode, singleParagraphPrompt, callbacks)
+        )}
+
+        {renderedFootnotes.length > 0 && variant !== 'compact' && variant !== 'note' && (
+          <section
+            aria-label="Footnotes"
+            data-testid="obsidian-footnotes-section"
+            className="mt-4 pt-3 border-t border-slate-200/85 dark:border-[#242D37] eink:border-black eink-dark:border-white/50 space-y-1.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200"
+          >
+            <ol className="space-y-1.5 list-none pl-0">
+              {renderedFootnotes.map((fn) => (
+                <li
+                  key={fn.key}
+                  id={fn.domId}
+                  className="flex items-start gap-2 leading-relaxed"
+                >
+                  <span className="font-mono-num font-semibold text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white shrink-0">
+                    [{fn.label}]
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {fn.inlineChildren
+                      ? renderInlineNodes(fn.inlineChildren, clozeMode, fn.key, callbacks)
+                      : fn.blocks.map((b, bi) =>
+                          renderBlock(b, bi, 'compact', clozeMode, false, callbacks)
+                        )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
       </div>
     );

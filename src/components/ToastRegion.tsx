@@ -96,7 +96,7 @@ export const ToastRegion: React.FC<ToastRegionProps> = ({
                 toast.onAction?.();
                 onDismiss(toast.id);
               }}
-              className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-[#1E4D45]/10 dark:hover:bg-[#4DA897]/15 shrink-0 whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#1E4D45] dark:text-[#66BFAF] eink:text-black eink-dark:text-white hover:bg-[#1E4D45]/10 dark:hover:bg-[#4DA897]/15 shrink-0 whitespace-nowrap"
             >
               {toast.actionLabel}
             </button>

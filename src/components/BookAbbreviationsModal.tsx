@@ -373,7 +373,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                 disabled={scanning || isMissingPdf}
                 data-testid="scan-book-abbreviations-btn"
                 onClick={handleScanPdf}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-50 shrink-0 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-50 shrink-0 whitespace-nowrap"
               >
                 <ScanText
                   className={`w-3.5 h-3.5 ${scanning ? 'animate-pulse' : ''}`}
@@ -451,7 +451,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                   setMatchCaseTouched(true);
                   setMatchCaseInput((v) => !v);
                 }}
-                className={`min-h-[40px] px-3 rounded-xl border text-[11px] font-medium transition-colors ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-[11px] font-medium transition-colors ${
                   matchCaseInput
                     ? 'border-[#1E4D45] bg-[#1E4D45]/10 text-[#1E4D45] dark:border-[#4DA897] dark:bg-[#4DA897]/15 dark:text-[#7CD0BF] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
                     : 'border-slate-200 dark:border-[#26303B] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -463,7 +463,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
               <button
                 type="submit"
                 data-testid="book-abbr-add-btn"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Add Entry</span>
@@ -493,7 +493,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                       type="button"
                       data-testid="clear-pdf-abbreviations-btn"
                       onClick={handleClearPdfExtracted}
-                      className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+                      className="min-h-[36px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#26303B] eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
                     >
                       Clear PDF scan ({pdfExtractedCount})
                     </button>
@@ -502,7 +502,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                     type="button"
                     data-testid="clear-all-abbreviations-btn"
                     onClick={handleClearAll}
-                    className="min-h-[36px] px-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-rose-700 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 eink:border eink:border-black eink-dark:border eink-dark:border-white text-[11px] font-medium text-rose-700 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30"
                   >
                     Clear {pdfExtractedCount === entries.length ? `PDF scan (${entries.length})` : 'All'}
                   </button>
@@ -585,7 +585,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                         aria-label={`Toggle case sensitivity for ${entry.abbr}`}
                         title={entry.matchCase ? 'Case-sensitive (tap to match any case)' : 'Any case (tap to match case)'}
                         onClick={() => handleToggleMatchCase(entry.id)}
-                        className={`min-h-[44px] min-w-[40px] px-2 rounded-lg text-[11px] font-mono-num font-semibold transition-colors ${
+                        className={`min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-lg text-[11px] font-mono-num font-semibold transition-colors ${
                           entry.matchCase
                             ? 'text-[#1E4D45] dark:text-[#7CD0BF] eink:text-black eink-dark:text-white'
                             : 'text-slate-400 dark:text-slate-500 eink:text-neutral-600 eink-dark:text-neutral-400'

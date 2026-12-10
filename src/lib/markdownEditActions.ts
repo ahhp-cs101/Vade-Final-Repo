@@ -1,9 +1,10 @@
-import { MARKDOWN_TABLE_TEMPLATE } from './markdownEngine';
+import { MARKDOWN_TABLE_TEMPLATE, OBSIDIAN_CALLOUT_TEMPLATE } from './markdownEngine';
 
 export type MarkdownEditKind =
   | 'bold'
   | 'italic'
   | 'code'
+  | 'math'
   | 'highlight'
   | 'h1'
   | 'h2'
@@ -12,6 +13,7 @@ export type MarkdownEditKind =
   | 'checklist'
   | 'list'
   | 'blockquote'
+  | 'callout'
   | 'indent'
   | 'outdent'
   | 'table';
@@ -322,6 +324,23 @@ export function applyMarkdownEditAction(
       return toggleInlineDelimiter(value, start, end, '`', 'code');
     }
 
+    case 'math': {
+      if (selected.includes('\n')) {
+        const before = value.slice(0, start);
+        const after = value.slice(end);
+        const needTop = before.length > 0 && !before.endsWith('\n') ? '\n' : '';
+        const needBot = after.length > 0 && !after.startsWith('\n') ? '\n' : '';
+        const fenced = `${needTop}$$\n${selected}\n$$${needBot}`;
+        const mathStart = before.length + needTop.length + 3;
+        return {
+          nextValue: before + fenced + after,
+          nextCursorStart: mathStart,
+          nextCursorEnd: mathStart + selected.length,
+        };
+      }
+      return toggleInlineDelimiter(value, start, end, '$', 'x^2');
+    }
+
     case 'h1':
       return applyHeadingTransform(value, start, end, 1);
     case 'h2':
@@ -335,14 +354,15 @@ export function applyMarkdownEditAction(
       return transformSelectedLines(value, start, end, (lines) => {
         const nonEmpty = lines.filter((l) => l.trim().length > 0);
         const allAreChecklist =
-          nonEmpty.length > 0 && nonEmpty.every((l) => /^\s*[-*+]\s+\[(?: |x|X)\]\s*/.test(l));
+          nonEmpty.length > 0 &&
+          nonEmpty.every((l) => /^\s*[-*+]\s+\[(?: |x|X|\/|-|>|<|!|\?|\*)\]\s*/.test(l));
         let firstDelta = 0;
         let totalDelta = 0;
         const nextLines = lines.map((line, i) => {
           let nextLine = line;
           if (allAreChecklist) {
-            nextLine = line.replace(/^(\s*)[-*+]\s+\[(?: |x|X)\]\s*/, '$1');
-          } else if (/^\s*[-*+]\s+\[(?: |x|X)\]\s*/.test(line)) {
+            nextLine = line.replace(/^(\s*)[-*+]\s+\[(?: |x|X|\/|-|>|<|!|\?|\*)\]\s*/, '$1');
+          } else if (/^\s*[-*+]\s+\[(?: |x|X|\/|-|>|<|!|\?|\*)\]\s*/.test(line)) {
             nextLine = line;
           } else if (/^\s*[-*+]\s+/.test(line)) {
             nextLine = line.replace(/^(\s*)[-*+]\s+/, '$1- [ ] ');
@@ -377,6 +397,39 @@ export function applyMarkdownEditAction(
         });
         return { nextLines, firstLineDelta: firstDelta, totalDelta };
       });
+
+    case 'callout': {
+      if (selected.trim().length > 0) {
+        const quotedBody = selected
+          .split('\n')
+          .map((line) => `> ${line}`)
+          .join('\n');
+        const before = value.slice(0, start);
+        const after = value.slice(end);
+        const leading =
+          before.length === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+        const trailing = after.length === 0 || after.startsWith('\n') ? '' : '\n';
+        const insertion = `${leading}> [!note] Clinical Pearl\n${quotedBody}${trailing}`;
+        const titleStart = before.length + leading.length + 10;
+        return {
+          nextValue: before + insertion + after,
+          nextCursorStart: titleStart,
+          nextCursorEnd: titleStart + 'Clinical Pearl'.length,
+        };
+      }
+      const before = value.slice(0, start);
+      const after = value.slice(end);
+      const leading =
+        before.length === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      const trailing = after.length === 0 || after.startsWith('\n') ? '' : '\n';
+      const insertion = `${leading}${OBSIDIAN_CALLOUT_TEMPLATE}${trailing}`;
+      const titleStart = before.length + leading.length + 10;
+      return {
+        nextValue: before + insertion + after,
+        nextCursorStart: titleStart,
+        nextCursorEnd: titleStart + 'Clinical Pearl'.length,
+      };
+    }
 
     case 'indent':
       return transformSelectedLines(value, start, end, (lines) => {

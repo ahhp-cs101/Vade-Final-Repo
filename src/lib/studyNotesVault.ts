@@ -6,6 +6,11 @@ import type {
   StudyNotebook,
 } from '../types/vade';
 import { HIGHLIGHT_SEMANTIC_META } from './clinicalNotebook';
+import {
+  parseMarkdownFrontmatter,
+  resolveWikilinkParts,
+  stripObsidianComments,
+} from './markdownEngine';
 
 export const NOTEBOOK_COLOR_ORDER: HighlightColor[] = [
   'amber',
@@ -31,7 +36,11 @@ export const STUDY_NOTEBOOK_COLOR_META: Record<
 export interface WikilinkOccurrence {
   raw: string;
   target: string;
+  noteTarget?: string;
+  heading?: string;
+  blockId?: string;
   label?: string;
+  embed?: boolean;
 }
 
 export interface BacklinkEntry {
@@ -70,11 +79,13 @@ export function normalizeNoteTitleKey(title: string): string {
 }
 
 /**
- * Strips fenced code blocks and inline code spans before scanning for inline
- * Obsidian `#tags` or `[[wikilinks]]` so CSS hex colors / code snippets don't pollute metadata.
+ * Strips YAML frontmatter, Obsidian comments, fenced code blocks, and inline code spans
+ * before scanning for inline Obsidian `#tags` or `[[wikilinks]]`.
  */
 function stripCodeFromMarkdown(raw: string): string {
-  return raw
+  const fm = parseMarkdownFrontmatter(raw);
+  const body = stripObsidianComments(fm ? fm.body : raw);
+  return body
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`\n]+`/g, ' ');
 }
@@ -102,53 +113,68 @@ export function extractInlineHashtags(markdown: string): string[] {
 }
 
 /**
- * Extracts Obsidian-style `[[Target]]` and `[[Target|Alias]]` wikilinks.
+ * Extracts Obsidian-style `[[Target]]`, `[[Target#Heading|Alias]]`, `[[Target#^block-id]]`,
+ * and `![[Embedded Note]]` wikilinks.
  */
 export function extractWikilinks(markdown: string): WikilinkOccurrence[] {
   if (!markdown) return [];
   const cleaned = stripCodeFromMarkdown(markdown);
   const results: WikilinkOccurrence[] = [];
-  const re = /\[\[([^[\]\n]+?)\]\]/g;
+  const re = /(!?)\[\[([^[\]\n]+?)\]\]/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(cleaned)) !== null) {
-    const inner = match[1].trim();
+    const isEmbed = match[1] === '!';
+    const inner = match[2].trim();
     if (!inner) continue;
     const pipeIdx = inner.indexOf('|');
-    const target = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
+    const rawTarget = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
     const label = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() || undefined : undefined;
-    if (!target) continue;
-    results.push({ raw: match[0], target, ...(label ? { label } : {}) });
+    if (!rawTarget) continue;
+    const parts = resolveWikilinkParts(rawTarget);
+    // Skip same-note `#Heading` / `#^block` anchors when building inter-note links
+    if (!parts.noteTarget) continue;
+    results.push({
+      raw: match[0],
+      target: parts.noteTarget,
+      noteTarget: parts.noteTarget,
+      ...(parts.heading ? { heading: parts.heading } : {}),
+      ...(parts.blockId ? { blockId: parts.blockId } : {}),
+      ...(label ? { label } : {}),
+      ...(isEmbed ? { embed: true } : {}),
+    });
   }
   return results;
 }
 
 /**
- * Extracts unique normalized note targets linked via `[[...]]`.
+ * Extracts unique normalized note targets linked via `[[...]]` or `![[...]]`.
  */
 export function extractWikilinkTargets(markdown: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const link of extractWikilinks(markdown)) {
-    const key = normalizeNoteTitleKey(link.target);
+    const targetName = link.noteTarget ?? link.target;
+    const key = normalizeNoteTitleKey(targetName);
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    out.push(link.target);
+    out.push(targetName);
   }
   return out;
 }
 
 /**
- * Merges explicitly pinned tags with inline `#tags` extracted from note content.
- * Keeps explicit manual tags intact while ensuring inline prose `#tags` stay indexed.
+ * Merges explicitly pinned tags with YAML frontmatter tags and inline `#tags` extracted from note content.
  */
 export function mergeTagsWithInlineContent(
   explicitTags: string[],
   content: string
 ): string[] {
+  const fm = parseMarkdownFrontmatter(content);
+  const yamlTags = fm?.tags ?? [];
   const inline = extractInlineHashtags(content);
   const merged = new Set<string>();
   const ordered: string[] = [];
-  for (const raw of [...explicitTags, ...inline]) {
+  for (const raw of [...explicitTags, ...yamlTags, ...inline]) {
     const clean = raw.trim().replace(/^#+/, '').toLowerCase();
     if (!clean || merged.has(clean)) continue;
     merged.add(clean);
@@ -196,14 +222,15 @@ export function resolveNoteLinkGraph(notes: StudyNote[]): NoteLinkGraph {
     const lines = source.content.split(/\r?\n/);
 
     for (const occ of links) {
-      const normKey = normalizeNoteTitleKey(occ.target);
+      const targetName = occ.noteTarget ?? occ.target;
+      const normKey = normalizeNoteTitleKey(targetName);
       if (!normKey) continue;
       const targetNote = byNormalizedTitle.get(normKey) ?? null;
 
       if (!seenTargetsForOutgoing.has(normKey)) {
         seenTargetsForOutgoing.add(normKey);
         sourceEntry.outgoing.push({
-          target: occ.target,
+          target: targetName,
           ...(occ.label ? { label: occ.label } : {}),
           resolvedNote: targetNote && targetNote.id !== source.id ? targetNote : targetNote,
         });

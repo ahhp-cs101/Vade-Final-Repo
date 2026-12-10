@@ -197,7 +197,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             setCustomFront(null);
             setCustomBack(null);
           }}
-          className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
+          className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
             mode === 'cloze'
               ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
               : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
@@ -215,7 +215,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             setCustomFront(null);
             setCustomBack(null);
           }}
-          className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
+          className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
             mode === 'qa'
               ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
               : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
@@ -246,7 +246,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleCandidate(cand.id)}
-                  className={`min-h-[40px] sm:min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+                  className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
                     active
                       ? 'bg-[#1E4D45] dark:bg-[#4DA897] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black'
                       : 'border border-slate-200 dark:border-[#2A333E] eink:border eink:border-black eink-dark:border eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-50 dark:hover:bg-[#1A2129]'
@@ -469,7 +469,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
           >
             Cancel
           </button>
@@ -478,7 +478,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
             data-testid="cloze-save-btn"
             disabled={effectiveFront.trim().length < 4 || savedNotice}
             onClick={handleSave}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
           >
             {savedNotice ? (
               <>

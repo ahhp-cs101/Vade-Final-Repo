@@ -357,7 +357,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                         type="button"
                         onClick={() => setDuplicateResolution(mode.id)}
                         aria-pressed={active}
-                        className={`min-h-[40px] px-2 rounded-xl border text-[11px] font-semibold transition-colors ${
+                        className={`min-h-[40px] px-3 py-2 rounded-xl border text-[11px] font-semibold transition-colors ${
                           active
                             ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
                             : 'border-slate-200 dark:border-[#2A333E] bg-white dark:bg-[#0E1217] text-slate-700 dark:text-slate-200 eink:border-black eink:text-black eink-dark:border-white eink-dark:text-white'
@@ -377,7 +377,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               type="button"
               disabled={importing}
               onClick={onClose}
-              className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-[#1D252F]"
             >
               Cancel
             </button>
@@ -386,7 +386,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               disabled={!plan || totalPendingChanges === 0 || importing}
               onClick={handleConfirm}
               data-testid="confirm-obsidian-import-btn"
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1E4D45] hover:bg-[#173D37] dark:bg-[#4DA897] dark:hover:bg-[#5DBBA9] eink:bg-black eink-dark:bg-white text-white dark:text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold disabled:opacity-45"
             >
               <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
