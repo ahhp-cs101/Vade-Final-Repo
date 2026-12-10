@@ -127,6 +127,7 @@ export default function App() {
   const [abbreviationsModalBookId, setAbbreviationsModalBookId] = useState<string | null>(null);
   const [tocEditorBookId, setTocEditorBookId] = useState<string | null>(null);
   const [pendingStudyNoteId, setPendingStudyNoteId] = useState<string | null>(null);
+  const [isMobileNoteFocused, setIsMobileNoteFocused] = useState(false);
   const [globalSpeech, setGlobalSpeech] = useState<GlobalSpeechStateSnapshot>(() =>
     getGlobalSpeechStateSnapshot()
   );
@@ -709,7 +710,11 @@ export default function App() {
       ) : (
         <>
           {/* Top Bar */}
-          <header className="sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md rounded-b-2xl border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white overflow-hidden">
+          <header
+            className={`${
+              activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:block ' : ''
+            }sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md rounded-b-2xl border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white overflow-hidden`}
+          >
             <div className="mx-auto min-h-[56px] md:min-h-[60px] py-1.5 max-w-6xl px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-6">
               {/* Brand */}
               <button
@@ -882,6 +887,7 @@ export default function App() {
                         speechPreferences={workspace.speechPreferences}
                         externalActiveNoteId={pendingStudyNoteId}
                         onClearExternalActiveNoteId={handleClearPendingStudyNoteId}
+                        onMobileFullScreenChange={setIsMobileNoteFocused}
                         onSaveStudyNotebook={workspace.handleSaveStudyNotebook}
                         onDeleteStudyNotebook={workspace.handleDeleteStudyNotebook}
                         onSaveStudyNoteFolder={workspace.handleSaveStudyNoteFolder}
@@ -945,7 +951,7 @@ export default function App() {
           </main>
 
           {/* Mobile Bottom Tab Bar */}
-          {!workspace.activeReaderBook && (
+          {!workspace.activeReaderBook && !(activeTab === 'notebook' && isMobileNoteFocused) && (
             <nav
               aria-label="Mobile navigation"
               className="md:hidden fixed bottom-0 left-0 right-0 z-30 rounded-t-2xl bg-white/95 dark:bg-[#0E1217]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border-t border-x border-slate-200 dark:border-[#1E252D] eink:border-t-[1.5px] eink:border-x-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-x-[1.5px] eink-dark:border-white pb-safe overflow-hidden"
@@ -1305,7 +1311,9 @@ export default function App() {
             data-testid="global-speech-mini-player"
             role="region"
             aria-label="Read aloud playback controls"
-            className={`fixed right-3 left-3 md:left-auto md:max-w-sm z-40 px-3 py-1.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg flex items-center justify-between gap-2 vade-popover-in ${
+            className={`${
+              activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:flex' : 'flex'
+            } fixed right-3 left-3 md:left-auto md:max-w-sm z-40 px-3 py-1.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black backdrop-blur-md border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2 vade-popover-in ${
               !indexing.autoIndexDismissed &&
               (indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)
                 ? 'bottom-[calc(132px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-[76px]'
@@ -1383,7 +1391,9 @@ export default function App() {
             data-testid="quiet-auto-index-bar"
             role="status"
             aria-live="polite"
-            className="fixed bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4 right-3 left-3 md:left-auto md:max-w-sm z-40 px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg flex items-center justify-between gap-2.5"
+            className={`${
+              activeTab === 'notebook' && isMobileNoteFocused ? 'hidden lg:flex' : 'flex'
+            } fixed bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:bottom-4 right-3 left-3 md:left-auto md:max-w-sm z-40 px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-[#14191F]/95 eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#26303B] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-lg items-center justify-between gap-2.5`}
           >
             <div className="min-w-0 flex items-center gap-2">
               {!indexing.autoIndexPaused && (
@@ -1433,10 +1443,16 @@ export default function App() {
         <ToastRegion
           toasts={toasts}
           onDismiss={dismissToast}
-          hasBottomNav={!workspace.activeReaderBook && !workspace.needsFirstRunSetup && !workspace.loading}
+          hasBottomNav={
+            !workspace.activeReaderBook &&
+            !workspace.needsFirstRunSetup &&
+            !workspace.loading &&
+            !(activeTab === 'notebook' && isMobileNoteFocused)
+          }
           hasAutoIndexBar={
             !workspace.activeReaderBook &&
             !workspace.needsFirstRunSetup &&
+            !(activeTab === 'notebook' && isMobileNoteFocused) &&
             (globalSpeech.active ||
               (!indexing.autoIndexDismissed &&
                 Boolean(indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0)))

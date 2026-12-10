@@ -61,6 +61,7 @@ interface NotebookViewProps {
   speechPreferences?: SpeechPreferences;
   externalActiveNoteId?: string | null;
   onClearExternalActiveNoteId?: () => void;
+  onMobileFullScreenChange?: (active: boolean) => void;
   onSaveStudyNotebook?: (notebook: StudyNotebook) => void;
   onDeleteStudyNotebook?: (notebookId: string) => void;
   onSaveStudyNoteFolder?: (folder: StudyNoteFolder) => void;
@@ -94,6 +95,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   speechPreferences,
   externalActiveNoteId,
   onClearExternalActiveNoteId,
+  onMobileFullScreenChange,
   onSaveStudyNotebook = noop,
   onDeleteStudyNotebook = noop,
   onSaveStudyNoteFolder = noop,
@@ -132,10 +134,17 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
     () => getNotebookViewSession().visibleEntryLimit
   );
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [isMobileNoteFocused, setIsMobileNoteFocused] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [cardCreatedId, setCardCreatedId] = useState<string | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
   const cardCreatedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const active = mode === 'notes' && isMobileNoteFocused;
+    onMobileFullScreenChange?.(active);
+    return () => onMobileFullScreenChange?.(false);
+  }, [mode, isMobileNoteFocused, onMobileFullScreenChange]);
 
   useEffect(() => {
     return () => {
@@ -290,30 +299,40 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
     }
   };
 
+  const hideOuterHeaderOnMobile = mode === 'notes' && isMobileNoteFocused;
+
   return (
     <div
       data-testid="notebook-view"
-      className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12"
+      className={
+        hideOuterHeaderOnMobile
+          ? 'mx-auto w-full max-w-6xl lg:px-8 lg:pt-6 lg:pb-12'
+          : 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12'
+      }
     >
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
+      <div
+        className={`${
+          hideOuterHeaderOnMobile ? 'hidden lg:flex' : 'flex'
+        } flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#1E252D] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`}
+      >
         <div className="min-w-0 flex-1">
           <h1 className="font-display vade-fluid-heading font-medium text-[#14191F] dark:text-[#F1F5F9] eink:text-black eink-dark:text-white break-words">
             Clinical Notebook
           </h1>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
+          <p className="mt-1 text-xs font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
             {mode === 'notes' ? (
               <>
-                <span className="font-mono-num">{studyNotes.length}</span>{' '}
+                <span>{studyNotes.length}</span>{' '}
                 {studyNotes.length === 1 ? 'note' : 'notes'} ·{' '}
-                <span className="font-mono-num">{studyNotebooks.length}</span>{' '}
+                <span>{studyNotebooks.length}</span>{' '}
                 {studyNotebooks.length === 1 ? 'notebook' : 'notebooks'}
               </>
             ) : (
               <>
-                <span className="font-mono-num">{entries.length}</span>{' '}
+                <span>{entries.length}</span>{' '}
                 {entries.length === 1 ? 'passage' : 'passages'} ·{' '}
-                <span className="font-mono-num">{books.length}</span>{' '}
+                <span>{books.length}</span>{' '}
                 {books.length === 1 ? 'volume' : 'volumes'}
               </>
             )}
@@ -333,7 +352,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               aria-selected={mode === 'notes'}
               data-testid="notebook-mode-notes"
               onClick={() => setMode('notes')}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-[10px] text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 rounded-[10px] text-xs font-semibold transition-colors whitespace-nowrap ${
                 mode === 'notes'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -348,7 +367,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               aria-selected={mode === 'highlights'}
               data-testid="notebook-mode-highlights"
               onClick={() => setMode('highlights')}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-[10px] text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 rounded-[10px] text-xs font-semibold transition-colors whitespace-nowrap ${
                 mode === 'highlights'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -403,6 +422,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           speechPreferences={speechPreferences}
           externalActiveNoteId={externalActiveNoteId}
           onClearExternalActiveNoteId={onClearExternalActiveNoteId}
+          onMobileFullScreenChange={setIsMobileNoteFocused}
           onSaveNotebook={onSaveStudyNotebook}
           onDeleteNotebook={onDeleteStudyNotebook}
           onSaveFolder={onSaveStudyNoteFolder}

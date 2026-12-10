@@ -19,6 +19,7 @@ export interface NotebookViewSessionState {
   activeNoteId: string | null;
   noteSearchQuery: string;
   mobilePane: 'browse' | 'editor';
+  noteMode: 'read' | 'edit';
   selectedBookId: string;
   selectedColor: HighlightColor | 'all';
   selectedKind: NotebookKindFilter;
@@ -53,6 +54,7 @@ const DEFAULT_NOTEBOOK_STATE: NotebookViewSessionState = {
   activeNoteId: null,
   noteSearchQuery: '',
   mobilePane: 'browse',
+  noteMode: 'read',
   selectedBookId: 'all',
   selectedColor: 'all',
   selectedKind: 'all',

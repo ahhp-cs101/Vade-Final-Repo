@@ -28,6 +28,7 @@ export type InlineNode =
 export interface MarkdownListItem {
   children: InlineNode[];
   checked?: boolean;
+  lineIndex?: number;
   subItems?: MarkdownListItem[];
 }
 
@@ -626,6 +627,7 @@ export function parseMarkdownBlocks(
         const curOrdered = Boolean(olM && !ulM);
         // Nested indented sub-item attached to previous top-level item
         if (indent >= baseIndent + 2 && items.length > 0) {
+          const itemLineIndex = idx;
           let rawSub = m[3];
           let checked: boolean | undefined;
           if (!curOrdered) {
@@ -639,6 +641,7 @@ export function parseMarkdownBlocks(
           if (!parent.subItems) parent.subItems = [];
           parent.subItems.push({
             children: parseInlineMarkdown(rawSub, { parseCloze }),
+            lineIndex: itemLineIndex,
             ...(checked !== undefined ? { checked } : {}),
           });
           idx += 1;
@@ -647,6 +650,7 @@ export function parseMarkdownBlocks(
 
         if (curOrdered !== ordered && indent <= baseIndent) break;
 
+        const itemLineIndex = idx;
         let rawItem = m[3];
         let checked: boolean | undefined;
         if (!ordered) {
@@ -673,6 +677,7 @@ export function parseMarkdownBlocks(
 
         items.push({
           children: parseInlineMarkdown(rawItem, { parseCloze }),
+          lineIndex: itemLineIndex,
           ...(checked !== undefined ? { checked } : {}),
         });
       }
@@ -695,6 +700,21 @@ export function parseMarkdownBlocks(
   }
 
   return blocks;
+}
+
+export function toggleMarkdownChecklistLine(rawText: string, lineIndex: number): string {
+  if (!rawText || lineIndex < 0) return rawText;
+  const usesCrlf = rawText.includes('\r\n');
+  const lines = rawText.replace(/\r\n?/g, '\n').split('\n');
+  if (lineIndex >= lines.length) return rawText;
+
+  const line = lines[lineIndex];
+  const m = line.match(/^(\s*[-*+]\s+\[)( |x|X)(\]\s+.*)$/);
+  if (!m) return rawText;
+
+  const nextMark = m[2].toLowerCase() === 'x' ? ' ' : 'x';
+  lines[lineIndex] = `${m[1]}${nextMark}${m[3]}`;
+  return lines.join(usesCrlf ? '\r\n' : '\n');
 }
 
 export function hasMarkdownSyntax(text: string): boolean {

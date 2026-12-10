@@ -1,1 +1,0 @@
-export{n as analyzePdfStructure,a as deepScanPdfStructure,s as detectPdfPageOffsetQuick,d as indexBookFullTextOffline,v as searchPdfBookTextPages}from"./pdfReaderEngine-CwET4Fdc.js";

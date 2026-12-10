@@ -25,6 +25,7 @@ interface MarkdownInlineCallbacks {
     topicId?: string,
     e?: React.MouseEvent
   ) => void;
+  onToggleTaskLine?: (lineIndex: number) => void;
   wikilinkExists?: (target: string) => boolean;
   bionicConfig?: BionicReadingConfig;
 }
@@ -267,22 +268,45 @@ function renderListItems(
   return items.map((item, idx) => {
     const key = `${keyPrefix}-li-${idx}`;
     const isTask = typeof item.checked === 'boolean';
+    const canToggleTask =
+      isTask && typeof callbacks?.onToggleTaskLine === 'function' && typeof item.lineIndex === 'number';
+    const checkboxVisual = (
+      <span
+        aria-hidden="true"
+        className={`inline-flex items-center justify-center w-4 h-4 rounded border text-[10px] font-bold shrink-0 transition-colors ${
+          item.checked
+            ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
+            : 'border-slate-300 dark:border-slate-600 eink:border-black eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black'
+        }`}
+      >
+        {item.checked ? '✓' : ''}
+      </span>
+    );
     return (
-      <li key={key} className={isTask ? 'list-none -ml-4 flex items-start gap-2' : 'leading-relaxed'}>
+      <li key={key} className={isTask ? 'list-none -ml-4 flex items-start gap-1.5' : 'leading-relaxed'}>
         {isTask ? (
           <>
-            <span
-              aria-hidden="true"
-              className={`mt-1 inline-flex items-center justify-center w-3.5 h-3.5 rounded border text-[9px] font-bold shrink-0 ${
-                item.checked
-                  ? 'border-[#1E4D45] bg-[#1E4D45] text-white dark:border-[#4DA897] dark:bg-[#4DA897] dark:text-[#0B0E11] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black'
-                  : 'border-slate-300 dark:border-slate-600 eink:border-black eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black'
-              }`}
-            >
-              {item.checked ? '✓' : ''}
-            </span>
+            {canToggleTask ? (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={item.checked}
+                aria-label={item.checked ? 'Mark task incomplete' : 'Mark task complete'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  callbacks!.onToggleTaskLine!(item.lineIndex!);
+                }}
+                className="-ml-2 -my-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-slate-100/80 dark:hover:bg-[#1D252F]/80 shrink-0"
+              >
+                {checkboxVisual}
+              </button>
+            ) : (
+              <span className="mt-1 shrink-0">{checkboxVisual}</span>
+            )}
             <div className="min-w-0 flex-1">
-              <span>{renderInlineNodes(item.children, clozeMode, key, callbacks)}</span>
+              <span className={item.checked ? 'line-through opacity-70' : ''}>
+                {renderInlineNodes(item.children, clozeMode, key, callbacks)}
+              </span>
               {item.subItems && item.subItems.length > 0 && (
                 <ul className="mt-1 ml-4 list-disc space-y-0.5">
                   {renderListItems(item.subItems, false, clozeMode, `${key}-sub`, callbacks)}
@@ -489,6 +513,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     onWikilinkClick,
     onTagClick,
     onBookCitationClick,
+    onToggleTaskLine,
     wikilinkExists,
     bionicConfig,
   }) => {
@@ -505,6 +530,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         !onWikilinkClick &&
         !onTagClick &&
         !onBookCitationClick &&
+        !onToggleTaskLine &&
         !wikilinkExists &&
         !bionicConfig?.enabled
       ) {
@@ -514,10 +540,18 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         onWikilinkClick,
         onTagClick,
         onBookCitationClick,
+        onToggleTaskLine,
         wikilinkExists,
         bionicConfig,
       };
-    }, [onWikilinkClick, onTagClick, onBookCitationClick, wikilinkExists, bionicConfig]);
+    }, [
+      onWikilinkClick,
+      onTagClick,
+      onBookCitationClick,
+      onToggleTaskLine,
+      wikilinkExists,
+      bionicConfig,
+    ]);
 
     if (blocks.length === 0) return null;
 

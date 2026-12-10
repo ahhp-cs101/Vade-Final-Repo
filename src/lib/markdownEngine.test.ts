@@ -8,6 +8,7 @@ import {
   parseVadeCiteUrl,
   sanitizeMarkdownUrl,
   stripMarkdownForSpeech,
+  toggleMarkdownChecklistLine,
 } from './markdownEngine';
 import { applyMarkdownSnippetToValue } from '../components/MarkdownFormatToolbar';
 
@@ -197,5 +198,77 @@ test('parseVadeCiteUrl and parseInlineMarkdown parse clickable vade-cite textboo
   const spoken = stripMarkdownForSpeech(md);
   assert.equal(spoken, 'Verify PEEP table in Miller · Lung Protective · p. 412.');
 });
+
+test('toggleMarkdownChecklistLine toggles top-level and indented task items without disturbing other lines', () => {
+  const md = [
+    '- [ ] Preoxygenate patient',
+    '  - [x] Verify suction',
+    '- [ ] Ready laryngoscope',
+  ].join('\n');
+
+  const firstToggled = toggleMarkdownChecklistLine(md, 0);
+  assert.match(firstToggled, /^- \[x\] Preoxygenate patient/m);
+  assert.match(firstToggled, /^  - \[x\] Verify suction/m);
+
+  const nestedToggled = toggleMarkdownChecklistLine(firstToggled, 1);
+  assert.match(nestedToggled, /^  - \[ \] Verify suction/m);
+});
+
+test('markdownEditActions handles headings, checklists, italic, code, blockquote, highlight, and indent/outdent', async () => {
+  const {
+    applyMarkdownEditAction,
+    createEditHistory,
+    pushEditHistory,
+    undoEditHistory,
+    redoEditHistory,
+  } = await import('./markdownEditActions');
+
+  // Headings H1/H2/H3 and toggle off
+  const h1 = applyMarkdownEditAction('Airway Plan', 'h1', 0, 0);
+  assert.equal(h1.nextValue, '# Airway Plan');
+  const h2 = applyMarkdownEditAction(h1.nextValue, 'h2', 4, 4);
+  assert.equal(h2.nextValue, '## Airway Plan');
+  const hOff = applyMarkdownEditAction(h2.nextValue, 'h2', 4, 4);
+  assert.equal(hOff.nextValue, 'Airway Plan');
+
+  // Italic, code, highlight, blockquote
+  const italic = applyMarkdownEditAction('Give lidocaine IV', 'italic', 5, 14);
+  assert.equal(italic.nextValue, 'Give *lidocaine* IV');
+  const unwrapItalic = applyMarkdownEditAction(italic.nextValue, 'italic', 6, 15);
+  assert.equal(unwrapItalic.nextValue, 'Give lidocaine IV');
+
+  const inlineCode = applyMarkdownEditAction('Use 1.2 mg/kg', 'code', 4, 13);
+  assert.equal(inlineCode.nextValue, 'Use `1.2 mg/kg`');
+
+  const fencedCode = applyMarkdownEditAction('Line A\nLine B', 'code', 0, 13);
+  assert.equal(fencedCode.nextValue, '```\nLine A\nLine B\n```');
+
+  const mark = applyMarkdownEditAction('Critical pearl', 'highlight', 0, 8);
+  assert.equal(mark.nextValue, '==Critical== pearl');
+
+  const quote = applyMarkdownEditAction('Hold beta blockers', 'blockquote', 0, 4);
+  assert.equal(quote.nextValue, '> Hold beta blockers');
+
+  // Checklist + multi-line indent/outdent
+  const checked = applyMarkdownEditAction('Check cuff\nVerify ETCO2', 'checklist', 0, 18);
+  assert.equal(checked.nextValue, '- [ ] Check cuff\n- [ ] Verify ETCO2');
+
+  const indented = applyMarkdownEditAction(checked.nextValue, 'indent', 0, checked.nextValue.length);
+  assert.equal(indented.nextValue, '  - [ ] Check cuff\n  - [ ] Verify ETCO2');
+
+  const outdented = applyMarkdownEditAction(indented.nextValue, 'outdent', 0, indented.nextValue.length);
+  assert.equal(outdented.nextValue, '- [ ] Check cuff\n- [ ] Verify ETCO2');
+
+  // Undo / Redo history stack
+  let stack = createEditHistory('note-1', 'Initial', 7, 7);
+  stack = pushEditHistory(stack, { text: 'Initial edit', selStart: 12, selEnd: 12, source: 'toolbar' });
+  stack = pushEditHistory(stack, { text: '**Initial** edit', selStart: 2, selEnd: 9, source: 'toolbar' });
+
+  const u1 = undoEditHistory(stack);
+  assert.equal(u1.snapshot?.text, 'Initial edit');
+  const r1 = redoEditHistory(u1.nextStack);
+  assert.equal(r1.snapshot?.text, '**Initial** edit');
+});
+
 
 

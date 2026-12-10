@@ -1,8 +1,12 @@
 import React from 'react';
 import { Bold, BookOpen, Eye, Highlighter, Link2, List, Pencil, Table2 } from 'lucide-react';
-import { MARKDOWN_TABLE_TEMPLATE } from '../lib/markdownEngine';
+import {
+  applyMarkdownEditAction,
+  type MarkdownEditKind,
+} from '../lib/markdownEditActions';
 
 export type MarkdownInsertKind = 'bold' | 'list' | 'table';
+export type { MarkdownEditKind };
 
 interface MarkdownFormatToolbarProps {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -23,50 +27,7 @@ export function applyMarkdownSnippetToValue(
   selStart: number,
   selEnd: number
 ): { nextValue: string; nextCursorStart: number; nextCursorEnd: number } {
-  const start = Math.max(0, Math.min(value.length, selStart));
-  const end = Math.max(start, Math.min(value.length, selEnd));
-  const selected = value.slice(start, end);
-
-  if (kind === 'bold') {
-    const inner = selected || 'key term';
-    const insertion = `**${inner}**`;
-    const nextValue = value.slice(0, start) + insertion + value.slice(end);
-    return {
-      nextValue,
-      nextCursorStart: start + 2,
-      nextCursorEnd: start + 2 + inner.length,
-    };
-  }
-
-  if (kind === 'list') {
-    const before = value.slice(0, start);
-    const needLeadingNewline = before.length > 0 && !before.endsWith('\n');
-    const prefix = needLeadingNewline ? '\n- ' : '- ';
-    const inner = selected || 'Clinical point';
-    const insertion = `${prefix}${inner}`;
-    const nextValue = before + insertion + value.slice(end);
-    return {
-      nextValue,
-      nextCursorStart: before.length + prefix.length,
-      nextCursorEnd: before.length + prefix.length + inner.length,
-    };
-  }
-
-  // Table snippet
-  const before = value.slice(0, start);
-  const after = value.slice(end);
-  const leading =
-    before.length === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-  const trailing = after.length === 0 || after.startsWith('\n') ? '' : '\n';
-  const insertion = `${leading}${MARKDOWN_TABLE_TEMPLATE}${trailing}`;
-  const nextValue = before + insertion + after;
-  // Place cursor right after first header pipe so user can edit immediately
-  const cursorPos = before.length + leading.length + 2;
-  return {
-    nextValue,
-    nextCursorStart: cursorPos,
-    nextCursorEnd: cursorPos + 'Feature'.length,
-  };
+  return applyMarkdownEditAction(value, kind, selStart, selEnd);
 }
 
 export const MarkdownFormatToolbar: React.FC<MarkdownFormatToolbarProps> = ({
