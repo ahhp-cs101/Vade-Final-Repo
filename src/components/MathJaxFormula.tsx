@@ -1,19 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { MathJaxAstNode } from '../lib/mathjaxRenderer';
-import { latexToSpokenText } from '../lib/mathSpeech';
+import { formatLatexDisplayFallback, latexToSpokenText } from '../lib/mathSpeech';
 
 type CompileTeXFn = (rawTex: string, display: boolean) => MathJaxAstNode;
 
 let cachedCompiler: CompileTeXFn | null = null;
 let pendingCompilerPromise: Promise<CompileTeXFn> | null = null;
 
+function ensureMathJaxVersionGlobal(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.PACKAGE_VERSION === 'undefined') {
+    g.PACKAGE_VERSION = '3.2.1';
+  }
+}
+
 function loadMathJaxCompiler(): Promise<CompileTeXFn> {
   if (cachedCompiler) return Promise.resolve(cachedCompiler);
   if (!pendingCompilerPromise) {
-    pendingCompilerPromise = import('../lib/mathjaxRenderer').then((mod) => {
-      cachedCompiler = mod.compileTeXToSvgAst;
-      return mod.compileTeXToSvgAst;
-    });
+    ensureMathJaxVersionGlobal();
+    pendingCompilerPromise = import('../lib/mathjaxRenderer')
+      .then((mod) => {
+        cachedCompiler = mod.compileTeXToSvgAst;
+        return mod.compileTeXToSvgAst;
+      })
+      .catch((err) => {
+        pendingCompilerPromise = null;
+        throw err;
+      });
   }
   return pendingCompilerPromise;
 }
@@ -93,15 +106,23 @@ export const MathJaxFormula: React.FC<MathJaxFormulaProps> = React.memo(
     useEffect(() => {
       if (compiler) return;
       let active = true;
-      void loadMathJaxCompiler().then((fn) => {
-        if (active) setCompiler(() => fn);
-      });
+      void loadMathJaxCompiler()
+        .then((fn) => {
+          if (active) setCompiler(() => fn);
+        })
+        .catch(() => {
+          // Keep clean Unicode fallback if MathJax chunk fails to load
+        });
       return () => {
         active = false;
       };
     }, [compiler]);
 
     const spokenLabel = useMemo(() => latexToSpokenText(tex) || tex, [tex]);
+    const readableFallback = useMemo(
+      () => formatLatexDisplayFallback(tex) || tex,
+      [tex]
+    );
 
     const renderedElement = useMemo(() => {
       if (!compiler || !tex.trim()) return null;
@@ -120,25 +141,25 @@ export const MathJaxFormula: React.FC<MathJaxFormulaProps> = React.memo(
             role="math"
             aria-label={spokenLabel}
             data-testid="mathjax-display"
-            className={`max-w-full overflow-x-auto overscroll-x-contain text-center font-mono-num text-inherit ${
+            className={`max-w-full overflow-x-auto overscroll-x-contain text-center text-inherit ${
               compact ? 'my-1.5 text-xs' : 'my-2.5 text-sm'
             }`}
           >
-            <code className="inline-block px-2.5 py-1.5 rounded-lg bg-slate-100/80 dark:bg-[#192029] eink:bg-neutral-100 eink-dark:bg-neutral-900">
-              {tex}
-            </code>
+            <span className="inline-block px-2 py-1 font-serif tracking-wide">
+              {readableFallback}
+            </span>
           </div>
         );
       }
       return (
-        <code
+        <span
           role="math"
           aria-label={spokenLabel}
           data-testid="mathjax-inline"
-          className="font-mono-num text-[0.9em] px-1 py-0.5 rounded bg-slate-100/80 dark:bg-[#192029] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-inherit"
+          className="inline align-baseline mx-[0.04em] text-inherit"
         >
-          {tex}
-        </code>
+          {readableFallback}
+        </span>
       );
     }
 

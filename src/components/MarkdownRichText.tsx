@@ -259,12 +259,23 @@ function renderInlineNodes(
           const spokenTex = latexToSpokenText(node.tex) || 'formula';
           const wordIdx = tracker.words.length;
           tracker.words.push({ text: spokenTex, isBodyContent: true });
+          const canClickWord = Boolean(tracker.onSelectWord);
           return (
             <span
               key={key}
               data-pacer-page={tracker.pageNumber}
               data-pacer-word-idx={wordIdx}
-              className="vade-pacer-word inline-block"
+              onClick={
+                canClickWord
+                  ? (e) => {
+                      e.stopPropagation();
+                      tracker.onSelectWord!(wordIdx);
+                    }
+                  : undefined
+              }
+              className={`vade-pacer-word ${node.display ? 'block' : 'inline'} ${
+                canClickWord ? 'cursor-pointer' : ''
+              }`}
             >
               <MathJaxFormula tex={node.tex} display={node.display} />
             </span>
@@ -357,16 +368,29 @@ function renderInlineNodes(
         };
 
         if (callbacks?.onWikilinkClick || !noteTarget) {
+          const activateWikilink = (
+            e: React.MouseEvent | React.KeyboardEvent
+          ) => {
+            if (!noteTarget) {
+              handleAnchorScroll();
+              return;
+            }
+            callbacks?.onWikilinkClick?.(
+              clickTarget,
+              e as unknown as React.MouseEvent
+            );
+          };
           return (
-            <button
+            <span
               key={key}
-              type="button"
-              onClick={(e) => {
-                if (!noteTarget) {
-                  handleAnchorScroll();
-                  return;
+              role="button"
+              tabIndex={0}
+              onClick={activateWikilink}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  activateWikilink(e);
                 }
-                callbacks?.onWikilinkClick?.(clickTarget, e);
               }}
               title={
                 !noteTarget
@@ -375,22 +399,22 @@ function renderInlineNodes(
                     ? `Open note: ${clickTarget}`
                     : `Create note: ${clickTarget}`
               }
-              className={`inline font-medium underline underline-offset-2 transition-opacity hover:opacity-80 break-words text-left ${
+              className={`inline cursor-pointer font-medium underline underline-offset-2 transition-opacity hover:opacity-80 break-words ${
                 resolved
- ? 'text-[var(--vade-accent-text)] decoration-[var(--vade-accent-border)] eink:text-black eink-dark:text-white'
+                  ? 'text-[var(--vade-accent-text)] decoration-[var(--vade-accent-border)] eink:text-black eink-dark:text-white'
                   : 'text-slate-600 dark:text-slate-400 decoration-dashed decoration-slate-400 dark:decoration-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300'
               }`}
             >
               {node.embed ? `[Embed: ` : null}
               {renderedDisplay}
               {node.embed ? `]` : null}
-            </button>
+            </span>
           );
         }
         return (
           <span
             key={key}
- className="font-medium underline underline-offset-2 decoration-[var(--vade-accent-border)] text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words"
+            className="inline font-medium underline underline-offset-2 decoration-[var(--vade-accent-border)] text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words"
           >
             {node.embed ? `[Embed: ` : null}
             {renderedDisplay}
@@ -402,14 +426,24 @@ function renderInlineNodes(
         const renderedTag = renderInteractiveWordsRun(node.tag, key, callbacks, false);
         if (callbacks?.onTagClick) {
           return (
-            <button
+            <span
               key={key}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={(e) => callbacks.onTagClick!(node.tag.toLowerCase(), e)}
-              className="inline font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  callbacks.onTagClick!(
+                    node.tag.toLowerCase(),
+                    e as unknown as React.MouseEvent
+                  );
+                }
+              }}
+              className="inline cursor-pointer font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words"
             >
               #{renderedTag}
-            </button>
+            </span>
           );
         }
         return (
@@ -990,7 +1024,36 @@ function renderBlock(
         </pre>
       );
 
-    case 'math':
+    case 'math': {
+      const tracker = callbacks?.wordTracker;
+      if (tracker?.enabled) {
+        const spokenTex = latexToSpokenText(block.tex) || 'formula';
+        const wordIdx = tracker.words.length;
+        tracker.words.push({ text: spokenTex, isBodyContent: true });
+        const canClickWord = Boolean(tracker.onSelectWord);
+        return (
+          <div
+            key={key}
+            data-pacer-page={tracker.pageNumber}
+            data-pacer-word-idx={wordIdx}
+            onClick={
+              canClickWord
+                ? (e) => {
+                    e.stopPropagation();
+                    tracker.onSelectWord!(wordIdx);
+                  }
+                : undefined
+            }
+            className={`vade-pacer-word block rounded-lg ${canClickWord ? 'cursor-pointer' : ''}`}
+          >
+            <MathJaxFormula
+              tex={block.tex}
+              display={true}
+              compact={isCompact}
+            />
+          </div>
+        );
+      }
       return (
         <MathJaxFormula
           key={key}
@@ -999,6 +1062,7 @@ function renderBlock(
           compact={isCompact}
         />
       );
+    }
 
     case 'hr':
       return (

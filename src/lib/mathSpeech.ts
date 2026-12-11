@@ -66,8 +66,14 @@ const SYMBOL_WORDS: Record<string, string> = {
   to: 'to',
   longrightarrow: 'to',
   leftarrow: 'from',
+  longleftarrow: 'from',
   leftrightarrow: 'in equilibrium with',
   rightleftharpoons: 'in equilibrium with',
+  uparrow: 'increased',
+  downarrow: 'decreased',
+  updownarrow: 'variable',
+  Uparrow: 'markedly increased',
+  Downarrow: 'markedly decreased',
   Rightarrow: 'implies',
   implies: 'implies',
   iff: 'if and only if',
@@ -177,11 +183,11 @@ export function latexToSpokenText(rawTex: string): string {
     .replace(/\\%/g, ' percent')
     .replace(/\\\$/g, ' dollars');
 
-  // Unwrap text/unit wrappers
+  // Unwrap text/unit wrappers (preserve unspaced numeric hyphens like 20\text{-}30)
   s = replaceBracedMacro(
     s,
     ['text', 'mathrm', 'mathbf', 'mathit', 'mathsf', 'textbf', 'textit', 'ce', 'pu', 'operatorname'],
-    ([inner]) => ` ${inner} `,
+    ([inner]) => (/^[-–—/.%]$/.test(inner.trim()) ? inner.trim() : ` ${inner} `),
     1
   );
 
@@ -212,8 +218,9 @@ export function latexToSpokenText(rawTex: string): string {
     return ` ${cmd} `;
   });
 
-  // Replace common symbolic operators
+  // Replace common symbolic operators & unspaced numeric ranges
   s = s
+    .replace(/(\d+(?:\.\d+)?)[–—-](\d+(?:\.\d+)?)/g, '$1 to $2')
     .replace(/=/g, ' equals ')
     .replace(/</g, ' less than ')
     .replace(/>/g, ' greater than ')
@@ -223,4 +230,132 @@ export function latexToSpokenText(rawTex: string): string {
     .trim();
 
   return s;
+}
+
+const DISPLAY_SYMBOL_FALLBACKS: Record<string, string> = {
+  rightarrow: '→',
+  to: '→',
+  longrightarrow: '⟶',
+  leftarrow: '←',
+  longleftarrow: '⟵',
+  leftrightarrow: '↔',
+  rightleftharpoons: '⇌',
+  Rightarrow: '⇒',
+  Leftarrow: '⇐',
+  Leftrightarrow: '⇔',
+  implies: '⇒',
+  iff: '⇔',
+  uparrow: '↑',
+  downarrow: '↓',
+  updownarrow: '↕',
+  Uparrow: '⇑',
+  Downarrow: '⇓',
+  times: '×',
+  cdot: '·',
+  div: '÷',
+  pm: '±',
+  mp: '∓',
+  approx: '≈',
+  simeq: '≃',
+  cong: '≅',
+  equiv: '≡',
+  neq: '≠',
+  ne: '≠',
+  leq: '≤',
+  le: '≤',
+  geq: '≥',
+  ge: '≥',
+  ll: '≪',
+  gg: '≫',
+  propto: '∝',
+  infty: '∞',
+  partial: '∂',
+  nabla: '∇',
+  sum: '∑',
+  prod: '∏',
+  int: '∫',
+  sqrt: '√',
+  degree: '°',
+  circ: '°',
+  percent: '%',
+  alpha: 'α',
+  beta: 'β',
+  gamma: 'γ',
+  delta: 'δ',
+  epsilon: 'ε',
+  varepsilon: 'ε',
+  zeta: 'ζ',
+  eta: 'η',
+  theta: 'θ',
+  vartheta: 'ϑ',
+  iota: 'ι',
+  kappa: 'κ',
+  lambda: 'λ',
+  mu: 'μ',
+  nu: 'ν',
+  xi: 'ξ',
+  pi: 'π',
+  rho: 'ρ',
+  sigma: 'σ',
+  tau: 'τ',
+  upsilon: 'υ',
+  phi: 'φ',
+  varphi: 'φ',
+  chi: 'χ',
+  psi: 'ψ',
+  omega: 'ω',
+  Gamma: 'Γ',
+  Delta: 'Δ',
+  Theta: 'Θ',
+  Lambda: 'Λ',
+  Xi: 'Ξ',
+  Pi: 'Π',
+  Sigma: 'Σ',
+  Phi: 'Φ',
+  Psi: 'Ψ',
+  Omega: 'Ω',
+};
+
+/**
+ * Formats simple TeX expressions into clean Unicode symbols for pre-render or error fallback
+ * so users never see raw `\rightarrow` or `20\text{-}30\%` source codes inline.
+ */
+export function formatLatexDisplayFallback(rawTex: string): string {
+  if (!rawTex) return '';
+  let s = rawTex.trim();
+  if (!s) return '';
+
+  s = s
+    .replace(/\\(?:left|right|big|Big|bigg|Bigg)\b/g, '')
+    .replace(/\\%/g, '%')
+    .replace(/\\\$/g, '$')
+    .replace(/\\&/g, '&')
+    .replace(/\\_/g, '_')
+    .replace(/\\,/g, ' ')
+    .replace(/\\;/g, ' ')
+    .replace(/\\:/g, ' ')
+    .replace(/\\!/g, '');
+
+  s = replaceBracedMacro(
+    s,
+    ['text', 'mathrm', 'mathbf', 'mathit', 'mathsf', 'textbf', 'textit', 'ce', 'pu', 'operatorname'],
+    ([inner]) => inner,
+    1
+  );
+
+  s = replaceBracedMacro(
+    s,
+    ['frac', 'dfrac', 'tfrac'],
+    ([num, den]) => `${num}/${den}`,
+    2
+  );
+
+  s = s.replace(/\\([a-zA-Z]+)/g, (full, cmd: string) => {
+    if (cmd in DISPLAY_SYMBOL_FALLBACKS) {
+      return DISPLAY_SYMBOL_FALLBACKS[cmd];
+    }
+    return full;
+  });
+
+  return s.replace(/\{([^{}]*)\}/g, '$1').replace(/\s+/g, ' ').trim();
 }

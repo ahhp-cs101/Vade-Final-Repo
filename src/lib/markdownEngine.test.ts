@@ -98,6 +98,30 @@ test('parseMarkdownBlocks parses GFM pipe tables with alignment, escaped pipes, 
   if (row1Cell1[0].type === 'text') {
     assert.equal(row1Cell1[0].text, 'Fast | stable');
   }
+
+  // Pipes inside [[Target|Alias]] wikilinks, inline code, and inline math stay inside their cell
+  const complexTable = [
+    '| AED | Effect | Interaction |',
+    '| :--- | :--- | :--- |',
+    '| Carbamazepine | `CYP|UGT` | $\\downarrow$ duration of [[Propofol|Propofol (IV)]] |',
+  ].join('\n');
+  const complexBlocks = parseMarkdownBlocks(complexTable);
+  assert.equal(complexBlocks.length, 1);
+  assert.equal(complexBlocks[0].type, 'table');
+  if (complexBlocks[0].type === 'table') {
+    assert.equal(complexBlocks[0].rows[0].length, 3);
+    assert.equal(complexBlocks[0].rows[0][1][0]?.type, 'code');
+    const cell2 = complexBlocks[0].rows[0][2];
+    assert.ok(cell2.some((n) => n.type === 'math' && n.tex === '\\downarrow'));
+    assert.ok(
+      cell2.some(
+        (n) =>
+          n.type === 'wikilink' &&
+          n.target === 'Propofol' &&
+          n.label === 'Propofol (IV)'
+      )
+    );
+  }
 });
 
 test('sanitizeMarkdownUrl and parseInlineMarkdown block unsafe link protocols', () => {
@@ -336,6 +360,10 @@ test('MathJax inline ($...$, \\(...\\)) and display ($$...$$, \\[...\\], \\begin
   // Speech normalization strips raw TeX syntax cleanly
   const spokenFormula = latexToSpokenText('\\Delta P = \\frac{\\alpha \\times x^2}{\\sqrt{R}}');
   assert.match(spokenFormula, /Delta P equals alpha times x squared over square root of R/);
+  assert.equal(latexToSpokenText('\\uparrow'), 'increased');
+  assert.equal(latexToSpokenText('\\downarrow'), 'decreased');
+  assert.equal(latexToSpokenText('20\\text{-}30\\%'), '20 to 30 percent');
+  assert.equal(latexToSpokenText('30\\text{-}50'), '30 to 50');
   const spokenDoc = stripMarkdownForSpeech('## Formula\n\n$$\\text{MAP} = \\frac{\\text{SBP} + 2\\text{DBP}}{3}$$');
   assert.ok(!spokenDoc.includes('\\frac'));
   assert.match(spokenDoc, /MAP equals SBP \+ 2 DBP over 3/);

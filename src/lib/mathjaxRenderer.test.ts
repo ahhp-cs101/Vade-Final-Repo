@@ -32,3 +32,24 @@ test('compileTeXToSvgAst compiles inline fractions, chemistry, and matrices into
     assert.equal(malformed.tag, 'svg');
   }
 });
+
+test('compileTeXToSvgAst and formatLatexDisplayFallback handle clinical arrows, text hyphens, and percentages', async () => {
+  const { formatLatexDisplayFallback } = await import('./mathSpeech');
+  const expressions: Array<[string, string]> = [
+    ['\\rightarrow', '→'],
+    ['\\uparrow', '↑'],
+    ['\\downarrow', '↓'],
+    ['20\\text{-}30\\%', '20-30%'],
+    ['30\\text{-}50', '30-50'],
+  ];
+
+  for (const [tex, expectedFallback] of expressions) {
+    const svg = compileTeXToSvgAst(tex, false);
+    assert.equal(svg.type, 'element');
+    if (svg.type === 'element') {
+      assert.equal(svg.tag, 'svg');
+      assert.ok(svg.children.length > 0);
+    }
+    assert.equal(formatLatexDisplayFallback(tex), expectedFallback);
+  }
+});

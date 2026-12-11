@@ -6,7 +6,24 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const mathjaxPkgPath = path.resolve(
+    import.meta.dirname,
+    'node_modules/mathjax-full/package.json'
+  );
+  let mathjaxVersion = '3.2.1';
+  try {
+    if (fs.existsSync(mathjaxPkgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(mathjaxPkgPath, 'utf8')) as { version?: string };
+      if (parsed.version) mathjaxVersion = parsed.version;
+    }
+  } catch {
+    // Fallback to installed mathjax-full major/minor/patch version
+  }
+
   return {
+    define: {
+      PACKAGE_VERSION: JSON.stringify(mathjaxVersion),
+    },
     plugins: [
       react(),
       tailwindcss(),

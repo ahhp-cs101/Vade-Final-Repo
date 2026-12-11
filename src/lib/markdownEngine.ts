@@ -576,11 +576,15 @@ function tryConsumeBlockMath(
 function splitPipeRow(line: string): string[] {
   let working = line.trim();
   if (working.startsWith('|')) working = working.slice(1);
-  if (working.endsWith('|') && !working.endsWith('\\|')) {
+  if (working.endsWith('|') && isUnescapedAt(working, working.length - 1)) {
     working = working.slice(0, -1);
   }
   const cells: string[] = [];
   let cur = '';
+  let inCode = false;
+  let inMath = false;
+  let inWikilink = false;
+
   for (let i = 0; i < working.length; i++) {
     const ch = working[i];
     if (ch === '\\' && i + 1 < working.length && working[i + 1] === '|') {
@@ -588,7 +592,44 @@ function splitPipeRow(line: string): string[] {
       i++;
       continue;
     }
-    if (ch === '|') {
+
+    if (!inWikilink && !inMath && ch === '`') {
+      if (inCode) {
+        inCode = false;
+      } else if (working.indexOf('`', i + 1) !== -1) {
+        inCode = true;
+      }
+      cur += ch;
+      continue;
+    }
+
+    if (!inCode && !inMath && ch === '[' && working[i + 1] === '[') {
+      if (working.indexOf(']]', i + 2) !== -1) {
+        inWikilink = true;
+      }
+      cur += '[[';
+      i++;
+      continue;
+    }
+
+    if (inWikilink && ch === ']' && working[i + 1] === ']') {
+      inWikilink = false;
+      cur += ']]';
+      i++;
+      continue;
+    }
+
+    if (!inCode && !inWikilink && ch === '$' && isUnescapedAt(working, i)) {
+      if (inMath) {
+        inMath = false;
+      } else if (findNextUnescapedSeq(working, '$', i + 1) !== -1) {
+        inMath = true;
+      }
+      cur += ch;
+      continue;
+    }
+
+    if (ch === '|' && !inCode && !inMath && !inWikilink) {
       cells.push(cur.trim());
       cur = '';
     } else {
