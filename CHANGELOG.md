@@ -1,5 +1,14 @@
 # Vade Changelog
 
+## v6.0.0 (Android `versionCode 19`)
+
+### Dynamic Material Design 3 & Follow & Listen Polish
+- **Full Dynamic Theme Coverage Across Reader & Workspace:** Extended Material Design 3 / Android Dynamic Color tokens (`System Dynamic`, `Clinical Teal`, `Indigo Atlas`, `Warm Amber`, `Botanical Sage`, `Anatomical Rose`) to the Follow & Listen active word pill and glow (across PDF canvas SVG, Reflow mode, and Study Notes), the Follow & Listen floating dock, Focus Reading Ruler, text selection handles and action bars, lightbox, inline PDF links, navigation chrome, and workspace surfaces—while preserving pure monochrome E-Ink modes.
+
+### Library, Reader & Build Reliability
+- **Open PDF from Page 1 in Library:** Added a dedicated **Open PDF** action button (and book actions menu option) alongside **Continue** so textbooks can be opened directly from page 1 without losing resume-reading support.
+- **Quiet MuPDF Diagnostics & Lockfile Sync:** Silenced non-fatal MuPDF font ascent/descent stderr warnings during PDF layout extraction and synced `package-lock.json` and CI dependency installation for clean builds.
+
 ## v5.3.1 (Android `versionCode 18`)
 
 ### Bionic Reading & Word Glow Pacer
