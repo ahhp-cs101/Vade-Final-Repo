@@ -761,16 +761,23 @@ export async function saveStudyNotesBatch(notes: StudyNote[]): Promise<void> {
     }
   }
   const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_STUDY_NOTES, 'readwrite');
-    const store = tx.objectStore(STORE_STUDY_NOTES);
-    for (const note of notes) {
-      store.put(note);
+  const CHUNK_SIZE = 75;
+  for (let start = 0; start < notes.length; start += CHUNK_SIZE) {
+    const chunk = notes.slice(start, start + CHUNK_SIZE);
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_STUDY_NOTES, 'readwrite');
+      const store = tx.objectStore(STORE_STUDY_NOTES);
+      for (const note of chunk) {
+        store.put(note);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Study notes batch save aborted'));
+    });
+    if (start + CHUNK_SIZE < notes.length) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error('Study notes batch save aborted'));
-  });
+  }
 }
 
 export function scheduleCoalescedStudyNoteSave(note: StudyNote, delayMs = 450): void {

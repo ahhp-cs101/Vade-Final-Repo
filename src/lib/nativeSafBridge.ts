@@ -18,6 +18,23 @@ export interface SafScannedTextbookFolder {
   files: SafPickedPdf[];
 }
 
+export interface SafObsidianFileEntry {
+  uri?: string;
+  name: string;
+  relativePath: string;
+  fileSizeBytes: number;
+  lastModified: number;
+  content?: string | null;
+}
+
+export interface SafObsidianCollection {
+  vaultName: string;
+  markdownFiles: SafObsidianFileEntry[];
+  skippedBinaryCount: number;
+  skippedHiddenCount: number;
+  skippedErrorCount?: number;
+}
+
 export interface StudyWidgetSnapshot {
   topicTitle: string;
   bookSubtitle: string;
@@ -69,6 +86,8 @@ interface SafPdfPluginInterface {
   setOrientation(options: { mode: ReaderOrientationMode }): Promise<{ mode: string }>;
   setPdfReaderActive(options: { active: boolean }): Promise<void>;
   deleteImportedPdfFile?(options: { uri: string }): Promise<{ deleted: boolean }>;
+  pickObsidianVaultFolder?(): Promise<SafObsidianCollection>;
+  pickObsidianMarkdownFiles?(): Promise<SafObsidianCollection>;
 }
 
 const SafPdfPlugin = registerPlugin<SafPdfPluginInterface>('SafPdf');
@@ -692,5 +711,108 @@ export async function saveTextFileWithAndroidSafFallback(
   }
   return { method: 'download', fileName };
 }
+
+const OBSIDIAN_MAX_HYDRATE_BYTES = 2 * 1024 * 1024;
+
+async function readUtf8UriViaNativeRange(uri: string, expectedSize: number): Promise<string> {
+  const maxTotal =
+    expectedSize > 0 ? Math.min(expectedSize, OBSIDIAN_MAX_HYDRATE_BYTES) : OBSIDIAN_MAX_HYDRATE_BYTES;
+  const chunks: Uint8Array[] = [];
+  let offset = 0;
+
+  while (offset < maxTotal) {
+    const remaining = maxTotal - offset;
+    const readLen = Math.min(CHUNK_SIZE_BYTES, remaining);
+    const chunk = await readPdfRangeFromNativeSaf(uri, offset, readLen);
+    if (chunk.byteLength === 0) break;
+    chunks.push(chunk);
+    offset += chunk.byteLength;
+    if (expectedSize > 0 && offset >= expectedSize) break;
+    if (chunk.byteLength < readLen) break;
+  }
+
+  const totalBytes = new Uint8Array(offset);
+  let pos = 0;
+  for (const c of chunks) {
+    totalBytes.set(c, pos);
+    pos += c.byteLength;
+  }
+  let text = new TextDecoder('utf-8', { fatal: false }).decode(totalBytes);
+  if (text.startsWith('\uFEFF')) {
+    text = text.slice(1);
+  }
+  return text;
+}
+
+export async function hydrateNativeObsidianCollection(
+  raw: SafObsidianCollection,
+  onProgress?: (done: number, total: number) => void
+): Promise<{
+  vaultName: string;
+  files: { relativePath: string; name: string; content: string; lastModified: number }[];
+  skippedBinaryCount: number;
+  skippedHiddenCount: number;
+  skippedErrorCount: number;
+}> {
+  const entries = Array.isArray(raw.markdownFiles) ? raw.markdownFiles : [];
+  const total = entries.length;
+  const files: { relativePath: string; name: string; content: string; lastModified: number }[] = [];
+  let skippedErrorCount = raw.skippedErrorCount ?? 0;
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    try {
+      let content = typeof entry.content === 'string' ? entry.content : null;
+      if (content === null && entry.uri) {
+        content = await readUtf8UriViaNativeRange(entry.uri, entry.fileSizeBytes || 0);
+      }
+      if (typeof content !== 'string') {
+        skippedErrorCount += 1;
+      } else {
+        files.push({
+          relativePath: entry.relativePath || entry.name,
+          name: entry.name,
+          content,
+          lastModified: Number.isFinite(entry.lastModified) ? entry.lastModified : Date.now(),
+        });
+      }
+    } catch {
+      skippedErrorCount += 1;
+    }
+    if ((i + 1) % 10 === 0 || i + 1 === total) {
+      onProgress?.(i + 1, total);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  return {
+    vaultName: raw.vaultName || 'Obsidian Vault',
+    files,
+    skippedBinaryCount: raw.skippedBinaryCount ?? 0,
+    skippedHiddenCount: raw.skippedHiddenCount ?? 0,
+    skippedErrorCount,
+  };
+}
+
+export async function pickObsidianVaultFolderViaNativeSaf(
+  onProgress?: (done: number, total: number) => void
+) {
+  if (!isNativeAndroid() || typeof SafPdfPlugin.pickObsidianVaultFolder !== 'function') {
+    throw new Error('Native Android vault picker is unavailable on this platform.');
+  }
+  const raw = await SafPdfPlugin.pickObsidianVaultFolder();
+  return hydrateNativeObsidianCollection(raw, onProgress);
+}
+
+export async function pickObsidianMarkdownFilesViaNativeSaf(
+  onProgress?: (done: number, total: number) => void
+) {
+  if (!isNativeAndroid() || typeof SafPdfPlugin.pickObsidianMarkdownFiles !== 'function') {
+    throw new Error('Native Android markdown picker is unavailable on this platform.');
+  }
+  const raw = await SafPdfPlugin.pickObsidianMarkdownFiles();
+  return hydrateNativeObsidianCollection(raw, onProgress);
+}
+
 
 

@@ -407,4 +407,56 @@ public class SafPdfPluginTest {
         //noinspection ResultOfMethodCallIgnored
         outsideCache.delete();
     }
+
+    @Test
+    public void obsidianHelpersDetectMarkdownAndHiddenEntriesAccurately() {
+        assertTrue(SafPdfPlugin.isMarkdownFileName("Miller_Ch12.md"));
+        assertTrue(SafPdfPlugin.isMarkdownFileName("  pharmacology.MARKDOWN "));
+        assertFalse(SafPdfPlugin.isMarkdownFileName("notes.txt"));
+        assertFalse(SafPdfPlugin.isMarkdownFileName("diagram.png"));
+        assertFalse(SafPdfPlugin.isMarkdownFileName(null));
+
+        assertTrue(SafPdfPlugin.isHiddenEntryName(".obsidian"));
+        assertTrue(SafPdfPlugin.isHiddenEntryName("  .DS_Store"));
+        assertFalse(SafPdfPlugin.isHiddenEntryName("Cardiology.md"));
+        assertFalse(SafPdfPlugin.isHiddenEntryName(null));
+    }
+
+    @Test
+    public void readBoundedUtf8StreamStripsBomAndRejectsOversizedFiles() throws Exception {
+        byte[] withBom = "\uFEFF# Septic Shock\nNorepinephrine [[First-Line]]"
+            .getBytes(StandardCharsets.UTF_8);
+        String decoded = SafPdfPlugin.readBoundedUtf8Stream(
+            new java.io.ByteArrayInputStream(withBom),
+            4096
+        );
+        assertEquals("# Septic Shock\nNorepinephrine [[First-Line]]", decoded);
+
+        byte[] oversized = new byte[2048];
+        Arrays.fill(oversized, (byte) 'x');
+        try {
+            SafPdfPlugin.readBoundedUtf8Stream(
+                new java.io.ByteArrayInputStream(oversized),
+                1024
+            );
+            fail("Expected IOException when markdown stream exceeds limit");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().toLowerCase().contains("limit"));
+        }
+    }
+
+    @Test
+    public void extractFolderDisplayNameHandlesSafTreeUrisCleanly() {
+        Uri primaryVault = Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FClinicalVault"
+        );
+        assertEquals("ClinicalVault", SafPdfPlugin.extractFolderDisplayName(primaryVault, "Obsidian Vault"));
+
+        Uri simpleVault = Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3AMedNotes"
+        );
+        assertEquals("MedNotes", SafPdfPlugin.extractFolderDisplayName(simpleVault, "Obsidian Vault"));
+
+        assertEquals("Obsidian Vault", SafPdfPlugin.extractFolderDisplayName(null, "Obsidian Vault"));
+    }
 }

@@ -9,6 +9,12 @@ import {
   type ObsidianDuplicateResolution,
   type ObsidianImportPlan,
 } from '../lib/obsidianImporter';
+import {
+  isNativeAndroid,
+  isUserCancelledSafError,
+  pickObsidianMarkdownFilesViaNativeSaf,
+  pickObsidianVaultFolderViaNativeSaf,
+} from '../lib/nativeSafBridge';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
@@ -34,12 +40,14 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const filesInputRef = useRef<HTMLInputElement>(null);
+  const sessionTokenRef = useRef(0);
 
   const [collection, setCollection] = useState<DirectoryImportCollection | null>(null);
   const [fallbackNotebookName, setFallbackNotebookName] = useState<string>('Imported Obsidian Vault');
   const [duplicateResolution, setDuplicateResolution] =
     useState<ObsidianDuplicateResolution>('skip');
-  const [readingFiles, setReadingFiles] = useState(false);
+  const [readingSource, setReadingSource] = useState<'folder' | 'files' | null>(null);
+  const [readProgressLabel, setReadProgressLabel] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -60,12 +68,14 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
   );
 
   useEffect(() => {
+    sessionTokenRef.current += 1;
     if (open) {
       folderInputRef.current?.setAttribute('webkitdirectory', '');
       setCollection(null);
       setFallbackNotebookName('Imported Obsidian Vault');
       setDuplicateResolution('skip');
-      setReadingFiles(false);
+      setReadingSource(null);
+      setReadProgressLabel(null);
       setImporting(false);
       setErrorMsg(null);
     }
@@ -92,8 +102,64 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
   if (!open) return null;
 
+  const readingFiles = readingSource !== null;
+
+  const applyScannedCollection = (
+    result: DirectoryImportCollection,
+    sourceLabel: 'folder' | 'files'
+  ) => {
+    setCollection(result);
+    if (result.vaultName && sourceLabel === 'folder') {
+      setFallbackNotebookName(result.vaultName);
+    }
+    if (result.markdownFiles.length === 0) {
+      setErrorMsg(
+        sourceLabel === 'folder'
+          ? 'No Markdown (.md) notes were found inside the selected folder.'
+          : 'No Markdown (.md) notes were found in that selection.'
+      );
+    }
+  };
+
   const handlePickDirectory = async () => {
     setErrorMsg(null);
+    const activeToken = sessionTokenRef.current;
+
+    if (isNativeAndroid()) {
+      try {
+        setReadingSource('folder');
+        setReadProgressLabel('Opening folder…');
+        const res = await pickObsidianVaultFolderViaNativeSaf((done, total) => {
+          if (sessionTokenRef.current === activeToken) {
+            setReadProgressLabel(`Reading ${done}/${total}…`);
+          }
+        });
+        if (sessionTokenRef.current !== activeToken) return;
+        applyScannedCollection(
+          {
+            vaultName: res.vaultName,
+            markdownFiles: res.files,
+            skippedBinaryCount: res.skippedBinaryCount,
+            skippedHiddenCount: res.skippedHiddenCount,
+            skippedErrorCount: res.skippedErrorCount,
+          },
+          'folder'
+        );
+      } catch (err) {
+        if (sessionTokenRef.current === activeToken && !isUserCancelledSafError(err)) {
+          setErrorMsg(
+            err instanceof Error ? err.message : 'Unable to read the selected vault folder.'
+          );
+        }
+      } finally {
+        if (sessionTokenRef.current === activeToken) {
+          setReadingSource(null);
+          setReadProgressLabel(null);
+        }
+      }
+      return;
+    }
+
     const dirPicker = (
       window as unknown as {
         showDirectoryPicker?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
@@ -102,24 +168,29 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
     if (typeof dirPicker === 'function') {
       try {
-        setReadingFiles(true);
+        setReadingSource('folder');
+        setReadProgressLabel('Scanning Vault…');
         const dirHandle = await dirPicker({ mode: 'read' });
-        const result = await readObsidianDirectoryHandle(dirHandle);
-        setCollection(result);
-        if (result.vaultName) {
-          setFallbackNotebookName(result.vaultName);
-        }
-        if (result.markdownFiles.length === 0) {
-          setErrorMsg('No Markdown (.md) notes were found inside the selected folder.');
-        }
+        const result = await readObsidianDirectoryHandle(dirHandle, {
+          onProgress: (count) => {
+            if (sessionTokenRef.current === activeToken) {
+              setReadProgressLabel(`Scanning (${count})…`);
+            }
+          },
+        });
+        if (sessionTokenRef.current !== activeToken) return;
+        applyScannedCollection(result, 'folder');
       } catch (err) {
-        if ((err as Error)?.name !== 'AbortError') {
+        if (sessionTokenRef.current === activeToken && (err as Error)?.name !== 'AbortError') {
           setErrorMsg(
             err instanceof Error ? err.message : 'Unable to read the selected vault folder.'
           );
         }
       } finally {
-        setReadingFiles(false);
+        if (sessionTokenRef.current === activeToken) {
+          setReadingSource(null);
+          setReadProgressLabel(null);
+        }
       }
       return;
     }
@@ -129,25 +200,78 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
     folderInputRef.current?.click();
   };
 
-  const handleFileListSelected = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+  const handlePickMarkdownFiles = async () => {
     setErrorMsg(null);
-    setReadingFiles(true);
+    const activeToken = sessionTokenRef.current;
+
+    if (isNativeAndroid()) {
+      try {
+        setReadingSource('files');
+        setReadProgressLabel('Opening picker…');
+        const res = await pickObsidianMarkdownFilesViaNativeSaf((done, total) => {
+          if (sessionTokenRef.current === activeToken) {
+            setReadProgressLabel(`Reading ${done}/${total}…`);
+          }
+        });
+        if (sessionTokenRef.current !== activeToken) return;
+        applyScannedCollection(
+          {
+            vaultName: res.vaultName,
+            markdownFiles: res.files,
+            skippedBinaryCount: res.skippedBinaryCount,
+            skippedHiddenCount: res.skippedHiddenCount,
+            skippedErrorCount: res.skippedErrorCount,
+          },
+          'files'
+        );
+      } catch (err) {
+        if (sessionTokenRef.current === activeToken && !isUserCancelledSafError(err)) {
+          setErrorMsg(
+            err instanceof Error ? err.message : 'Unable to read the selected Markdown files.'
+          );
+        }
+      } finally {
+        if (sessionTokenRef.current === activeToken) {
+          setReadingSource(null);
+          setReadProgressLabel(null);
+        }
+      }
+      return;
+    }
+
+    filesInputRef.current?.click();
+  };
+
+  const handleFilesSnapshotSelected = async (
+    files: File[],
+    sourceLabel: 'folder' | 'files'
+  ) => {
+    if (files.length === 0) return;
+    const activeToken = sessionTokenRef.current;
+    setErrorMsg(null);
+    setReadingSource(sourceLabel);
+    setReadProgressLabel(`Reading ${files.length} file${files.length === 1 ? '' : 's'}…`);
     try {
-      const result = await readObsidianFilesFromFileList(files);
-      setCollection(result);
-      if (result.vaultName) {
-        setFallbackNotebookName(result.vaultName);
-      }
-      if (result.markdownFiles.length === 0) {
-        setErrorMsg('No Markdown (.md) notes were found in that selection.');
-      }
+      const result = await readObsidianFilesFromFileList(files, {
+        onProgress: (processed, total) => {
+          if (sessionTokenRef.current === activeToken) {
+            setReadProgressLabel(`Reading ${processed}/${total}…`);
+          }
+        },
+      });
+      if (sessionTokenRef.current !== activeToken) return;
+      applyScannedCollection(result, sourceLabel);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Failed to parse selected Markdown files.'
-      );
+      if (sessionTokenRef.current === activeToken) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Failed to parse selected Markdown files.'
+        );
+      }
     } finally {
-      setReadingFiles(false);
+      if (sessionTokenRef.current === activeToken) {
+        setReadingSource(null);
+        setReadProgressLabel(null);
+      }
     }
   };
 
@@ -215,26 +339,28 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             <code className="font-mono-num">.obsidian</code> are skipped automatically.
           </p>
 
-          {/* Hidden native inputs for folder / multi-file fallback */}
+          {/* Hidden browser inputs for non-native web folder / multi-file fallback */}
           <input
             ref={folderInputRef}
             type="file"
             multiple
             className="hidden"
             onChange={(e) => {
-              void handleFileListSelected(e.target.files);
+              const snapshot = e.target.files ? Array.from(e.target.files) : [];
               e.target.value = '';
+              void handleFilesSnapshotSelected(snapshot, 'folder');
             }}
           />
           <input
             ref={filesInputRef}
             type="file"
             multiple
-            accept=".md,.markdown,text/markdown"
+            accept=".md,.markdown,text/markdown,text/plain"
             className="hidden"
             onChange={(e) => {
-              void handleFileListSelected(e.target.files);
+              const snapshot = e.target.files ? Array.from(e.target.files) : [];
               e.target.value = '';
+              void handleFilesSnapshotSelected(snapshot, 'files');
             }}
           />
 
@@ -242,30 +368,38 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             <button
               type="button"
               disabled={readingFiles || importing}
-              onClick={handlePickDirectory}
+              onClick={() => void handlePickDirectory()}
               data-testid="pick-obsidian-folder-btn"
               className="vade-btn-secondary w-full !min-h-[40px] !border-[var(--vade-accent-border)] !bg-[var(--vade-accent-soft)] !text-[var(--vade-accent-text)] text-xs font-semibold"
             >
               <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{readingFiles ? 'Scanning Vault…' : 'Choose Vault Folder'}</span>
+              <span className="truncate">
+                {readingSource === 'folder'
+                  ? readProgressLabel || 'Scanning Vault…'
+                  : 'Choose Vault Folder'}
+              </span>
             </button>
 
             <button
               type="button"
               disabled={readingFiles || importing}
-              onClick={() => filesInputRef.current?.click()}
+              onClick={() => void handlePickMarkdownFiles()}
               data-testid="pick-obsidian-files-btn"
               className="vade-btn-secondary w-full !min-h-[40px] text-xs"
             >
               <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Pick .md Files</span>
+              <span className="truncate">
+                {readingSource === 'files'
+                  ? readProgressLabel || 'Reading Notes…'
+                  : 'Pick .md Files'}
+              </span>
             </button>
           </div>
 
           {errorMsg && (
             <div className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50/90 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{errorMsg}</span>
+              <span className="min-w-0 break-words">{errorMsg}</span>
             </div>
           )}
 
@@ -273,7 +407,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             <div className="space-y-3.5 pt-1">
               <div className="rounded-2xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  <span className="inline-flex items-center gap-1.5 truncate">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
                     <CheckCircle2
                       className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
@@ -314,10 +448,14 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
                 {(plan.skippedDuplicateCount > 0 ||
                   collection.skippedBinaryCount > 0 ||
-                  collection.skippedHiddenCount > 0) && (
-                  <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 pt-1">
+                  collection.skippedHiddenCount > 0 ||
+                  (collection.skippedErrorCount ?? 0) > 0) && (
+                  <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 pt-1 break-words">
                     Skipped: {plan.skippedDuplicateCount} duplicates · {collection.skippedBinaryCount}{' '}
                     attachments · {collection.skippedHiddenCount} hidden entries
+                    {(collection.skippedErrorCount ?? 0) > 0
+                      ? ` · ${collection.skippedErrorCount} unreadable`
+                      : ''}
                   </p>
                 )}
               </div>
@@ -357,7 +495,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                         type="button"
                         onClick={() => setDuplicateResolution(mode.id)}
                         aria-pressed={active}
-                        className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                        className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-0 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] font-semibold leading-tight text-center transition-colors ${
                           active
                             ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                             : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -372,7 +510,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
             <button
               type="button"
               disabled={importing}
@@ -384,7 +522,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             <button
               type="button"
               disabled={!plan || totalPendingChanges === 0 || importing}
-              onClick={handleConfirm}
+              onClick={() => void handleConfirm()}
               data-testid="confirm-obsidian-import-btn"
               className="vade-btn-primary text-xs"
             >

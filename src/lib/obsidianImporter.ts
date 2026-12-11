@@ -47,6 +47,7 @@ export interface DirectoryImportCollection {
   markdownFiles: ObsidianVaultFileEntry[];
   skippedBinaryCount: number;
   skippedHiddenCount: number;
+  skippedErrorCount?: number;
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -194,20 +195,69 @@ function isMarkdownFileName(name: string): boolean {
   return /\.(?:md|markdown)$/i.test(name);
 }
 
+export const MAX_OBSIDIAN_MARKDOWN_FILE_BYTES = 2 * 1024 * 1024;
+export const MAX_OBSIDIAN_TREE_DEPTH = 12;
+export const MAX_OBSIDIAN_FILES = 1500;
+export const OBSIDIAN_FILE_READ_TIMEOUT_MS = 12_000;
+
+async function readFileTextSafely(
+  file: File,
+  options?: { timeoutMs?: number; maxBytes?: number }
+): Promise<string> {
+  const maxBytes = options?.maxBytes ?? MAX_OBSIDIAN_MARKDOWN_FILE_BYTES;
+  const timeoutMs = options?.timeoutMs ?? OBSIDIAN_FILE_READ_TIMEOUT_MS;
+
+  if (typeof file.size === 'number' && file.size > maxBytes) {
+    throw new Error(`Markdown file exceeds ${(maxBytes / (1024 * 1024)).toFixed(0)} MB limit`);
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const readPromise = (async () => {
+      if (typeof file.text === 'function') {
+        return await file.text();
+      }
+      return await new Response(file).text();
+    })();
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`Timed out reading ${file.name || 'file'}`));
+      }, timeoutMs);
+    });
+
+    const raw = await Promise.race([readPromise, timeoutPromise]);
+    return raw.startsWith('\uFEFF') ? raw.slice(1) : raw;
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 /**
  * Normalizes browser `FileList` (either from `<input webkitdirectory>` or multi-`.md` file picker)
- * into clean Markdown entries while counting hidden (`.obsidian/`, `.trash/`) & binary files.
+ * into clean Markdown entries while counting hidden (`.obsidian/`, `.trash/`) & binary files,
+ * and tolerating individual unreadable/stalled files without hanging the UI thread.
  */
 export async function readObsidianFilesFromFileList(
-  fileList: FileList | File[]
+  fileList: FileList | File[],
+  options?: {
+    onProgress?: (processed: number, total: number) => void;
+    timeoutMs?: number;
+    maxFileBytes?: number;
+  }
 ): Promise<DirectoryImportCollection> {
   const files = Array.from(fileList);
   const markdownFiles: ObsidianVaultFileEntry[] = [];
   let skippedBinaryCount = 0;
   let skippedHiddenCount = 0;
+  let skippedErrorCount = 0;
   let detectedVaultName = '';
 
-  for (const file of files) {
+  const total = Math.min(files.length, MAX_OBSIDIAN_FILES);
+  for (let i = 0; i < total; i++) {
+    const file = files[i];
     const rawRel =
       ((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name)
         .replace(/\\/g, '/');
@@ -220,20 +270,29 @@ export async function readObsidianFilesFromFileList(
     const innerPath = segments.length > 1 ? segments.slice(1).join('/') : file.name;
     if (isHiddenPath(innerPath)) {
       skippedHiddenCount += 1;
-      continue;
-    }
-    if (!isMarkdownFileName(file.name)) {
+    } else if (!isMarkdownFileName(file.name)) {
       skippedBinaryCount += 1;
-      continue;
+    } else {
+      try {
+        const content = await readFileTextSafely(file, {
+          timeoutMs: options?.timeoutMs,
+          maxBytes: options?.maxFileBytes,
+        });
+        markdownFiles.push({
+          relativePath: innerPath,
+          name: file.name,
+          content,
+          lastModified: file.lastModified || Date.now(),
+        });
+      } catch {
+        skippedErrorCount += 1;
+      }
     }
 
-    const content = await file.text();
-    markdownFiles.push({
-      relativePath: innerPath,
-      name: file.name,
-      content,
-      lastModified: file.lastModified || Date.now(),
-    });
+    if ((i + 1) % 12 === 0 || i + 1 === total) {
+      options?.onProgress?.(i + 1, total);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
   }
 
   return {
@@ -241,6 +300,7 @@ export async function readObsidianFilesFromFileList(
     markdownFiles,
     skippedBinaryCount,
     skippedHiddenCount,
+    skippedErrorCount,
   };
 }
 
@@ -249,51 +309,77 @@ export async function readObsidianFilesFromFileList(
  * skipping `.obsidian`, `.trash`, `.git` and non-Markdown attachments cleanly.
  */
 export async function readObsidianDirectoryHandle(
-  rootHandle: FileSystemDirectoryHandle
+  rootHandle: FileSystemDirectoryHandle,
+  options?: {
+    onProgress?: (collected: number) => void;
+    timeoutMs?: number;
+    maxFileBytes?: number;
+  }
 ): Promise<DirectoryImportCollection> {
   const markdownFiles: ObsidianVaultFileEntry[] = [];
   let skippedBinaryCount = 0;
   let skippedHiddenCount = 0;
+  let skippedErrorCount = 0;
+  let visitedCount = 0;
 
   async function walk(
     dirHandle: FileSystemDirectoryHandle,
-    prefix: string
+    prefix: string,
+    depth: number
   ): Promise<void> {
+    if (depth > MAX_OBSIDIAN_TREE_DEPTH || markdownFiles.length >= MAX_OBSIDIAN_FILES) {
+      return;
+    }
     const iterable = dirHandle as unknown as {
       values: () => AsyncIterable<FileSystemHandle>;
     };
     for await (const entry of iterable.values()) {
+      if (markdownFiles.length >= MAX_OBSIDIAN_FILES) break;
       if (entry.name.startsWith('.')) {
         skippedHiddenCount += 1;
         continue;
       }
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.kind === 'directory') {
-        await walk(entry as FileSystemDirectoryHandle, relPath);
+        await walk(entry as FileSystemDirectoryHandle, relPath, depth + 1);
       } else if (entry.kind === 'file') {
         if (!isMarkdownFileName(entry.name)) {
           skippedBinaryCount += 1;
           continue;
         }
-        const file = await (entry as FileSystemFileHandle).getFile();
-        const content = await file.text();
-        markdownFiles.push({
-          relativePath: relPath,
-          name: file.name,
-          content,
-          lastModified: file.lastModified || Date.now(),
-        });
+        try {
+          const file = await (entry as FileSystemFileHandle).getFile();
+          const content = await readFileTextSafely(file, {
+            timeoutMs: options?.timeoutMs,
+            maxBytes: options?.maxFileBytes,
+          });
+          markdownFiles.push({
+            relativePath: relPath,
+            name: file.name,
+            content,
+            lastModified: file.lastModified || Date.now(),
+          });
+          visitedCount += 1;
+          if (visitedCount % 12 === 0) {
+            options?.onProgress?.(markdownFiles.length);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+        } catch {
+          skippedErrorCount += 1;
+        }
       }
     }
   }
 
-  await walk(rootHandle, '');
+  await walk(rootHandle, '', 0);
+  options?.onProgress?.(markdownFiles.length);
 
   return {
     vaultName: rootHandle.name || 'Imported Obsidian Vault',
     markdownFiles,
     skippedBinaryCount,
     skippedHiddenCount,
+    skippedErrorCount,
   };
 }
 

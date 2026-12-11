@@ -523,7 +523,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setGroupBy(opt.id)}
-                  className={`relative min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors truncate before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
+                  className={`relative min-h-[34px] min-w-0 px-1.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-colors truncate before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                     active
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
                       : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'

@@ -171,3 +171,58 @@ test('planObsidianVaultImport maps folders to Notebooks + nested folders, preser
   assert.equal(copyPlan.notesToCreate.length, 3);
   assert.ok(copyPlan.notesToCreate.some((n) => n.title === 'Septic Shock (Imported)'));
 });
+
+test('readObsidianFilesFromFileList tolerates stalled streams, oversized notes, and reports progress without hanging', async () => {
+  const validFile = new File(['\uFEFF# Airway\nRSI steps'], 'Airway.md', {
+    type: 'text/markdown',
+    lastModified: 1234,
+  });
+  Object.defineProperty(validFile, 'webkitRelativePath', {
+    value: 'VaultRoot/Airway/Airway.md',
+    configurable: true,
+  });
+
+  const oversizedFile = new File(['x'.repeat(256)], 'TooBig.md', {
+    type: 'text/markdown',
+    lastModified: 2000,
+  });
+  Object.defineProperty(oversizedFile, 'webkitRelativePath', {
+    value: 'VaultRoot/TooBig.md',
+    configurable: true,
+  });
+
+  // Simulate an Android OEM content:// stream whose File.text() promise never settles
+  const hungFile = new File(['ignored'], 'HungUri.md', {
+    type: 'text/markdown',
+    lastModified: 3000,
+  });
+  Object.defineProperty(hungFile, 'webkitRelativePath', {
+    value: 'VaultRoot/HungUri.md',
+    configurable: true,
+  });
+  Object.defineProperty(hungFile, 'text', {
+    value: () => new Promise<string>(() => {}),
+    configurable: true,
+  });
+
+  const progressUpdates: Array<[number, number]> = [];
+  const result = await readObsidianFilesFromFileList(
+    [oversizedFile, hungFile, validFile],
+    {
+      maxFileBytes: 128,
+      timeoutMs: 25,
+      onProgress: (processed, total) => {
+        progressUpdates.push([processed, total]);
+      },
+    }
+  );
+
+  assert.equal(result.vaultName, 'VaultRoot');
+  assert.equal(result.skippedErrorCount, 2);
+  assert.equal(result.markdownFiles.length, 1);
+  assert.equal(result.markdownFiles[0].relativePath, 'Airway/Airway.md');
+  assert.equal(result.markdownFiles[0].content, '# Airway\nRSI steps');
+  assert.ok(progressUpdates.length >= 1);
+  assert.deepEqual(progressUpdates[progressUpdates.length - 1], [3, 3]);
+});
+

@@ -1,1 +1,359 @@
-if(!self.define){let s,e={};const n=(n,l)=>(n=new URL(n+".js",l).href,e[n]||new Promise(e=>{if("document"in self){const s=document.createElement("script");s.src=n,s.onload=e,document.head.appendChild(s)}else s=n,importScripts(n),e()}).then(()=>{let s=e[n];if(!s)throw new Error(`Module ${n} didn’t register its module`);return s}));self.define=(l,i)=>{const r=s||("document"in self?document.currentScript.src:"")||location.href;if(e[r])return;let o={};const a=s=>n(s,r),u={module:{uri:r},exports:o,require:a};e[r]=Promise.all(l.map(s=>u[s]||a(s))).then(s=>(i(...s),o))}}define(["./workbox-835c8c05"],function(s){"use strict";self.skipWaiting(),s.clientsClaim(),s.precacheAndRoute([{url:"vade-icon-light.png",revision:"97749f24a87fa409c8f377d994f20f70"},{url:"vade-icon-dark.png",revision:"92112f7cf64acf8401a446ed867d8405"},{url:"pwa-maskable-512x512.png",revision:"4dcd5cf48a39117990aa62c62c3ff6d7"},{url:"pwa-192x192.png",revision:"7cb7b3fd4a8ded8f49622c02e3adec29"},{url:"pdf.worker.min.mjs",revision:"8841af8d647d71fecca8f783e1e35f8b"},{url:"index.html",revision:"84ae211d2b570f640b40ea09d6d0993b"},{url:"icon.svg",revision:"96f47408bd0f889ff9a7180cdab2139f"},{url:"favicon.ico",revision:"be02d06d32706c3ac5efd9e47bbf08f2"},{url:"apple-touch-icon.png",revision:"9c795a921f4f03b90c6c2afddd1f8b36"},{url:"assets/viewSessionState-D1jde7Vf.js",revision:null},{url:"assets/vadeStorage-CYKTKyoh.js",revision:null},{url:"assets/ui-vendor-qGPtsrPQ.js",revision:null},{url:"assets/topicEngine-DOO-oYna.js",revision:null},{url:"assets/tocTree-DmCi9Z9l.js",revision:null},{url:"assets/textTokenizer-Bkxjzhsw.js",revision:null},{url:"assets/studyNotesVault-Cy-II3Kz.js",revision:null},{url:"assets/speechPreferences-Tyo4beRP.js",revision:null},{url:"assets/smartClozeEngine-C2xESI6J.js",revision:null},{url:"assets/searchIndexEngine-Trvq3N8d.js",revision:null},{url:"assets/scrollLock-ebcE9Eb-.js",revision:null},{url:"assets/rolldown-runtime-C78Zp_UF.js",revision:null},{url:"assets/readerBookmarks-C0lBJw07.js",revision:null},{url:"assets/react-vendor-CWbqSnoh.js",revision:null},{url:"assets/pdfjs-vendor-Dv4_JyYU.js",revision:null},{url:"assets/pdfZoom-BGYPI_us.js",revision:null},{url:"assets/pdfReaderEngine-CMtVNw0R.js",revision:null},{url:"assets/pdfReaderEngine-07Vvgggh.js",revision:null},{url:"assets/pdfEngineAdapter-BJ7g_baG.js",revision:null},{url:"assets/pdfCoordinateTransform-Bvs0MCFC.js",revision:null},{url:"assets/pdfAnnotationWriter-Ddsk3zA5.js",revision:null},{url:"assets/pdf-lib-vendor-QvzjcN0s.js",revision:null},{url:"assets/nativeSafBridge-B5t_AfQo.js",revision:null},{url:"assets/mupdf-vendor-Cqf34nDm.js",revision:null},{url:"assets/mupdf-B2FTOI9W.js",revision:null},{url:"assets/md3Theme--UG1yc3e.js",revision:null},{url:"assets/mathjaxRenderer-DtRF3Hjb.js",revision:null},{url:"assets/markdownEngine-CBgClRbe.js",revision:null},{url:"assets/markdownEditActions-B5LJjapc.js",revision:null},{url:"assets/keyboardViewport-4eoSigVJ.js",revision:null},{url:"assets/intelligenceWorker-DqWG_bwt.js",revision:null},{url:"assets/intelligenceClient-DkGyJV4f.js",revision:null},{url:"assets/index-nneMTww5.css",revision:null},{url:"assets/index-hD4ueSPs.js",revision:null},{url:"assets/hybridSpeechEngine-aKoTRdwC.js",revision:null},{url:"assets/focusManagement-BWsW1hTO.js",revision:null},{url:"assets/firstRunSetup-CZ3BBkam.js",revision:null},{url:"assets/ergonomicsPreferences-DzUkjaSL.js",revision:null},{url:"assets/displayTheme-BmZcSScx.js",revision:null},{url:"assets/clipboard-ZbRLLtnZ.js",revision:null},{url:"assets/clinicalNotebook-CHk3MnRB.js",revision:null},{url:"assets/cardImageCodec-BBesx_Sw.js",revision:null},{url:"assets/bookMetadata-CndXFhVS.js",revision:null},{url:"assets/bionicReading-BHPj6982.js",revision:null},{url:"assets/backupRestore-CdrF3KAo.js",revision:null},{url:"assets/backNavigation-DcH8YYhD.js",revision:null},{url:"assets/annotationGeometry-awbS-uSb.js",revision:null},{url:"assets/__vite-browser-external-DLrI8pV5.js",revision:null},{url:"assets/WorkspacePreferencesDrawer-Dgia_vd7.js",revision:null},{url:"assets/TocEditorModal-CXRJYJlt.js",revision:null},{url:"assets/SmartClozeComposerModal-DgyuvER6.js",revision:null},{url:"assets/SendToStudyNoteModal-CCAAHTM8.js",revision:null},{url:"assets/ReviewView--EP6RV_0.js",revision:null},{url:"assets/ReaderWordPacerDock-Bd2cAoHS.js",revision:null},{url:"assets/PdfReaderView-DwQNllnM.js",revision:null},{url:"assets/NotebookView-C38MAYN6.js",revision:null},{url:"assets/MarkdownFormatToolbar-DLJXYUTG.js",revision:null},{url:"assets/LibraryView-BJW9GFRA.js",revision:null},{url:"assets/JobAlertModal-04e4rwTL.js",revision:null},{url:"assets/GlobalSearchModal-D40TTWnv.js",revision:null},{url:"assets/FirstRunSetupView-BDIvXdnU.js",revision:null},{url:"assets/DeleteBookModal-BRiSsYLB.js",revision:null},{url:"assets/BookMetadataModal-BTzXCIay.js",revision:null},{url:"assets/BookAbbreviationsModal-DjY8J9D_.js",revision:null},{url:"assets/BackupRestoreModal-BXzQGHvH.js",revision:null},{url:"apple-touch-icon.png",revision:"9c795a921f4f03b90c6c2afddd1f8b36"},{url:"favicon.ico",revision:"be02d06d32706c3ac5efd9e47bbf08f2"},{url:"pdf.worker.min.mjs",revision:"8841af8d647d71fecca8f783e1e35f8b"},{url:"pwa-192x192.png",revision:"7cb7b3fd4a8ded8f49622c02e3adec29"},{url:"pwa-maskable-512x512.png",revision:"4dcd5cf48a39117990aa62c62c3ff6d7"},{url:"vade-icon-dark.png",revision:"92112f7cf64acf8401a446ed867d8405"},{url:"vade-icon-light.png",revision:"97749f24a87fa409c8f377d994f20f70"},{url:"manifest.webmanifest",revision:"98842b775d16e39a06c0905a04871c4f"}],{}),s.cleanupOutdatedCaches(),s.registerRoute(new s.NavigationRoute(s.createHandlerBoundToURL("index.html"))),s.registerRoute(/\.wasm$/i,new s.CacheFirst({cacheName:"mupdf-wasm-cache",plugins:[new s.ExpirationPlugin({maxEntries:2,maxAgeSeconds:31536e3}),new s.CacheableResponsePlugin({statuses:[0,200]})]}),"GET"),s.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i,new s.CacheFirst({cacheName:"google-fonts-cache",plugins:[new s.ExpirationPlugin({maxEntries:10,maxAgeSeconds:31536e3}),new s.CacheableResponsePlugin({statuses:[0,200]})]}),"GET"),s.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i,new s.CacheFirst({cacheName:"gstatic-fonts-cache",plugins:[new s.ExpirationPlugin({maxEntries:15,maxAgeSeconds:31536e3}),new s.CacheableResponsePlugin({statuses:[0,200]})]}),"GET")});
+/**
+ * Copyright 2018 Google Inc. All Rights Reserved.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// If the loader is already loaded, just stop.
+if (!self.define) {
+  let registry = {};
+
+  // Used for `eval` and `importScripts` where we can't get script URL by other means.
+  // In both cases, it's safe to use a global var because those functions are synchronous.
+  let nextDefineUri;
+
+  const singleRequire = (uri, parentUri) => {
+    uri = new URL(uri + ".js", parentUri).href;
+    return registry[uri] || (
+      
+        new Promise(resolve => {
+          if ("document" in self) {
+            const script = document.createElement("script");
+            script.src = uri;
+            script.onload = resolve;
+            document.head.appendChild(script);
+          } else {
+            nextDefineUri = uri;
+            importScripts(uri);
+            resolve();
+          }
+        })
+      
+      .then(() => {
+        let promise = registry[uri];
+        if (!promise) {
+          throw new Error(`Module ${uri} didn’t register its module`);
+        }
+        return promise;
+      })
+    );
+  };
+
+  self.define = (depsNames, factory) => {
+    const uri = nextDefineUri || ("document" in self ? document.currentScript.src : "") || location.href;
+    if (registry[uri]) {
+      // Module is already loading or loaded.
+      return;
+    }
+    let exports = {};
+    const require = depUri => singleRequire(depUri, uri);
+    const specialDeps = {
+      module: { uri },
+      exports,
+      require
+    };
+    registry[uri] = Promise.all(depsNames.map(
+      depName => specialDeps[depName] || require(depName)
+    )).then(deps => {
+      factory(...deps);
+      return exports;
+    });
+  };
+}
+define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
+
+  self.skipWaiting();
+  workbox.clientsClaim();
+  /**
+   * The precacheAndRoute() method efficiently caches and responds to
+   * requests for URLs in the manifest.
+   * See https://goo.gl/S9QRab
+   */
+  workbox.precacheAndRoute([{
+    "url": "vade-icon-light.png",
+    "revision": "97749f24a87fa409c8f377d994f20f70"
+  }, {
+    "url": "vade-icon-dark.png",
+    "revision": "92112f7cf64acf8401a446ed867d8405"
+  }, {
+    "url": "pwa-maskable-512x512.png",
+    "revision": "4dcd5cf48a39117990aa62c62c3ff6d7"
+  }, {
+    "url": "pwa-192x192.png",
+    "revision": "7cb7b3fd4a8ded8f49622c02e3adec29"
+  }, {
+    "url": "pdf.worker.min.mjs",
+    "revision": "8841af8d647d71fecca8f783e1e35f8b"
+  }, {
+    "url": "index.html",
+    "revision": "df5d7dccd6237c1eb3e30848139bc0c9"
+  }, {
+    "url": "icon.svg",
+    "revision": "96f47408bd0f889ff9a7180cdab2139f"
+  }, {
+    "url": "favicon.ico",
+    "revision": "be02d06d32706c3ac5efd9e47bbf08f2"
+  }, {
+    "url": "apple-touch-icon.png",
+    "revision": "9c795a921f4f03b90c6c2afddd1f8b36"
+  }, {
+    "url": "assets/viewSessionState-Ct3nY3UO.js",
+    "revision": null
+  }, {
+    "url": "assets/vadeStorage-DVc1HRlO.js",
+    "revision": null
+  }, {
+    "url": "assets/ui-vendor-D3fNi0oD.js",
+    "revision": null
+  }, {
+    "url": "assets/topicEngine-BnDk3IgS.js",
+    "revision": null
+  }, {
+    "url": "assets/tocTree-DaMbIWn4.js",
+    "revision": null
+  }, {
+    "url": "assets/textTokenizer-DQeWFTh2.js",
+    "revision": null
+  }, {
+    "url": "assets/studyNotesVault-CDwJ4S48.js",
+    "revision": null
+  }, {
+    "url": "assets/speechPreferences-CeEI-12M.js",
+    "revision": null
+  }, {
+    "url": "assets/smartClozeEngine-CDO7Cvkc.js",
+    "revision": null
+  }, {
+    "url": "assets/searchIndexEngine-D-utRm3M.js",
+    "revision": null
+  }, {
+    "url": "assets/scrollLock-yTBMsX_t.js",
+    "revision": null
+  }, {
+    "url": "assets/rolldown-runtime-Dl_DZoUm.js",
+    "revision": null
+  }, {
+    "url": "assets/readerBookmarks-BPbOgesR.js",
+    "revision": null
+  }, {
+    "url": "assets/react-vendor-BvdF64T4.js",
+    "revision": null
+  }, {
+    "url": "assets/pdfjs-vendor-Buisi7Vc.js",
+    "revision": null
+  }, {
+    "url": "assets/pdfZoom-C-2mbTSC.js",
+    "revision": null
+  }, {
+    "url": "assets/pdfReaderEngine-tPltObo-.js",
+    "revision": null
+  }, {
+    "url": "assets/pdfReaderEngine-B9mDB3ma.js",
+    "revision": null
+  }, {
+    "url": "assets/pdfEngineAdapter-De7ayH62.js",
+    "revision": null
+  }, {
+    "url": "assets/pdfCoordinateTransform-BXLve01c.js",
+    "revision": null
+  }, {
+    "url": "assets/pdfAnnotationWriter-DOPdg2if.js",
+    "revision": null
+  }, {
+    "url": "assets/pdf-lib-vendor-BYltRrIp.js",
+    "revision": null
+  }, {
+    "url": "assets/nativeSafBridge-BNrXvu7P.js",
+    "revision": null
+  }, {
+    "url": "assets/mupdf-vendor-CIqNcWkh.js",
+    "revision": null
+  }, {
+    "url": "assets/mupdf-DhfgIMVD.js",
+    "revision": null
+  }, {
+    "url": "assets/md3Theme-ChV5tne0.js",
+    "revision": null
+  }, {
+    "url": "assets/mathjaxRenderer-CQDq0i7K.js",
+    "revision": null
+  }, {
+    "url": "assets/markdownEngine-D-hQsAbB.js",
+    "revision": null
+  }, {
+    "url": "assets/markdownEditActions-CcDj9hM1.js",
+    "revision": null
+  }, {
+    "url": "assets/keyboardViewport-CYda2vE4.js",
+    "revision": null
+  }, {
+    "url": "assets/intelligenceWorker-Bm5wwAmc.js",
+    "revision": null
+  }, {
+    "url": "assets/intelligenceClient-tMgj9VJg.js",
+    "revision": null
+  }, {
+    "url": "assets/index-DSU-ZZjJ.css",
+    "revision": null
+  }, {
+    "url": "assets/index-Ble7K3V4.js",
+    "revision": null
+  }, {
+    "url": "assets/hybridSpeechEngine-C7Q8_tk-.js",
+    "revision": null
+  }, {
+    "url": "assets/focusManagement-B0KNGr8P.js",
+    "revision": null
+  }, {
+    "url": "assets/firstRunSetup-mlr1W-VM.js",
+    "revision": null
+  }, {
+    "url": "assets/ergonomicsPreferences-DpiRyrOt.js",
+    "revision": null
+  }, {
+    "url": "assets/displayTheme-D3SycDr2.js",
+    "revision": null
+  }, {
+    "url": "assets/clipboard-BQ15gG_f.js",
+    "revision": null
+  }, {
+    "url": "assets/clinicalNotebook-DZkoOF2j.js",
+    "revision": null
+  }, {
+    "url": "assets/cardImageCodec-gYvoRnM-.js",
+    "revision": null
+  }, {
+    "url": "assets/bookMetadata-xNxWy9xN.js",
+    "revision": null
+  }, {
+    "url": "assets/bionicReading-C94dd4Cr.js",
+    "revision": null
+  }, {
+    "url": "assets/backupRestore-C1N9pWhr.js",
+    "revision": null
+  }, {
+    "url": "assets/backNavigation-BitABS00.js",
+    "revision": null
+  }, {
+    "url": "assets/annotationGeometry-DQvxwiAs.js",
+    "revision": null
+  }, {
+    "url": "assets/__vite-browser-external_node_fs-DcJpXVlF.js",
+    "revision": null
+  }, {
+    "url": "assets/__vite-browser-external_module-CvMe3aQy.js",
+    "revision": null
+  }, {
+    "url": "assets/WorkspacePreferencesDrawer-B9wOn_pg.js",
+    "revision": null
+  }, {
+    "url": "assets/TocEditorModal-BQ5AhMRo.js",
+    "revision": null
+  }, {
+    "url": "assets/SmartClozeComposerModal-BKXVgBYt.js",
+    "revision": null
+  }, {
+    "url": "assets/SendToStudyNoteModal-yz9B6iyl.js",
+    "revision": null
+  }, {
+    "url": "assets/ReviewView-vw6_nENh.js",
+    "revision": null
+  }, {
+    "url": "assets/ReaderWordPacerDock-CZmFNYrc.js",
+    "revision": null
+  }, {
+    "url": "assets/PdfReaderView-Cjxzu3eD.js",
+    "revision": null
+  }, {
+    "url": "assets/NotebookView-Bcger2aD.js",
+    "revision": null
+  }, {
+    "url": "assets/MarkdownFormatToolbar-C4GHzMnx.js",
+    "revision": null
+  }, {
+    "url": "assets/LibraryView-C3AOwC19.js",
+    "revision": null
+  }, {
+    "url": "assets/JobAlertModal-q2rHd07u.js",
+    "revision": null
+  }, {
+    "url": "assets/GlobalSearchModal-BIyHGdXK.js",
+    "revision": null
+  }, {
+    "url": "assets/FirstRunSetupView-AUoAW0uP.js",
+    "revision": null
+  }, {
+    "url": "assets/DeleteBookModal-BXUBvP1G.js",
+    "revision": null
+  }, {
+    "url": "assets/BookMetadataModal-CagQgaJN.js",
+    "revision": null
+  }, {
+    "url": "assets/BookAbbreviationsModal-BItCM1Mt.js",
+    "revision": null
+  }, {
+    "url": "assets/BackupRestoreModal-BfW-ADPP.js",
+    "revision": null
+  }, {
+    "url": "apple-touch-icon.png",
+    "revision": "9c795a921f4f03b90c6c2afddd1f8b36"
+  }, {
+    "url": "favicon.ico",
+    "revision": "be02d06d32706c3ac5efd9e47bbf08f2"
+  }, {
+    "url": "pdf.worker.min.mjs",
+    "revision": "8841af8d647d71fecca8f783e1e35f8b"
+  }, {
+    "url": "pwa-192x192.png",
+    "revision": "7cb7b3fd4a8ded8f49622c02e3adec29"
+  }, {
+    "url": "pwa-maskable-512x512.png",
+    "revision": "4dcd5cf48a39117990aa62c62c3ff6d7"
+  }, {
+    "url": "vade-icon-dark.png",
+    "revision": "92112f7cf64acf8401a446ed867d8405"
+  }, {
+    "url": "vade-icon-light.png",
+    "revision": "97749f24a87fa409c8f377d994f20f70"
+  }, {
+    "url": "manifest.webmanifest",
+    "revision": "98842b775d16e39a06c0905a04871c4f"
+  }], {});
+  workbox.cleanupOutdatedCaches();
+  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html")));
+  workbox.registerRoute(/\.wasm$/i, new workbox.CacheFirst({
+    "cacheName": "mupdf-wasm-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 2,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
+    "cacheName": "google-fonts-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 10,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i, new workbox.CacheFirst({
+    "cacheName": "gstatic-fonts-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 15,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+
+}));

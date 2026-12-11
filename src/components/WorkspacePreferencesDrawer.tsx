@@ -820,7 +820,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       role="radio"
                       aria-checked={active}
                       onClick={() => updateSpeechPrefs((prev) => ({ ...prev, rate }))}
-                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-1.5 py-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] min-w-0 px-0.5 sm:px-1.5 py-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
@@ -855,7 +855,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       aria-checked={active}
                       data-testid={`speech-pitch-${pitch}`}
                       onClick={() => updateSpeechPrefs((prev) => ({ ...prev, pitch }))}
-                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-1.5 py-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] min-w-0 px-0.5 sm:px-1.5 py-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'

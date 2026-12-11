@@ -534,7 +534,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 {isShowingFullFeed && !hasSearchQuery && (
                   <button
                     type="button"
@@ -580,7 +580,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     disabled={disabled}
                     data-testid={`explore-scope-${opt.id}`}
                     onClick={() => handleSelectScopeMode(opt.id)}
-                    className={`relative min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap truncate disabled:opacity-40 before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
+                    className={`relative min-h-[34px] min-w-0 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap truncate disabled:opacity-40 before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                       active
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
                         : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-slate-100'

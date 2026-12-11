@@ -133,11 +133,11 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-3 px-4 pt-1 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-          <div>
-            <h2 className="font-display text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
               Vault &amp; Organization
             </h2>
-            <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+            <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
               {notebooks.length} notebooks · {folders.length} folders · {tagStats.length} tags
             </p>
           </div>
@@ -145,7 +145,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close vault filters"
-            className="vade-icon-btn"
+            className="vade-icon-btn shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

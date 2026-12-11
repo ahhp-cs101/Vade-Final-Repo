@@ -580,7 +580,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                   aria-selected={active}
                   data-testid={`toc-editor-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] min-w-0 px-1.5 sm:px-3 py-1 rounded-lg inline-flex items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-white dark:bg-[#1C232C] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'

@@ -1285,6 +1285,353 @@ public class SafPdfPlugin extends Plugin {
         });
     }
 
+    static final int MAX_OBSIDIAN_TREE_DEPTH = 12;
+    static final int MAX_OBSIDIAN_MARKDOWN_FILES = 1500;
+    static final int MAX_OBSIDIAN_FILE_BYTES = 2 * 1024 * 1024;
+    static final int MAX_OBSIDIAN_INLINE_TOTAL_BYTES = 3 * 1024 * 1024;
+
+    static boolean isMarkdownFileName(String name) {
+        if (name == null) return false;
+        String lower = name.trim().toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".md") || lower.endsWith(".markdown");
+    }
+
+    static boolean isHiddenEntryName(String name) {
+        if (name == null) return false;
+        return name.trim().startsWith(".");
+    }
+
+    static String extractFolderDisplayName(Uri treeUri, String fallback) {
+        if (treeUri == null) return fallback;
+        try {
+            String treeId = DocumentsContract.getTreeDocumentId(treeUri);
+            if (treeId != null && !treeId.trim().isEmpty()) {
+                int colon = treeId.lastIndexOf(':');
+                String raw = colon >= 0 && colon + 1 < treeId.length()
+                    ? treeId.substring(colon + 1)
+                    : treeId;
+                int slash = raw.lastIndexOf('/');
+                String leaf = slash >= 0 && slash + 1 < raw.length() ? raw.substring(slash + 1) : raw;
+                if (!leaf.trim().isEmpty()) {
+                    return leaf.trim();
+                }
+            }
+        } catch (Exception ignored) {
+            // Fall back to URI segment below
+        }
+        String lastSegment = treeUri.getLastPathSegment();
+        if (lastSegment != null && !lastSegment.trim().isEmpty()) {
+            int colon = lastSegment.lastIndexOf(':');
+            String raw = colon >= 0 && colon + 1 < lastSegment.length()
+                ? lastSegment.substring(colon + 1)
+                : lastSegment;
+            int slash = raw.lastIndexOf('/');
+            String leaf = slash >= 0 && slash + 1 < raw.length() ? raw.substring(slash + 1) : raw;
+            if (!leaf.trim().isEmpty()) {
+                return leaf.trim();
+            }
+        }
+        return fallback;
+    }
+
+    static String readBoundedUtf8Stream(InputStream in, int maxBytes) throws IOException {
+        if (in == null) {
+            throw new IOException("Null input stream");
+        }
+        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[16 * 1024];
+            int total = 0;
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                total += n;
+                if (total > maxBytes) {
+                    throw new IOException("Markdown file exceeds size limit");
+                }
+                baos.write(buf, 0, n);
+            }
+            String text = new String(baos.toByteArray(), StandardCharsets.UTF_8);
+            if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
+                text = text.substring(1);
+            }
+            return text;
+        }
+    }
+
+    private static final class ObsidianScanState {
+        int skippedBinaryCount = 0;
+        int skippedHiddenCount = 0;
+        int skippedErrorCount = 0;
+        long inlineBytesUsed = 0L;
+    }
+
+    @PluginMethod
+    public void pickObsidianVaultFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        );
+        startActivityForResult(call, intent, "onObsidianVaultFolderPicked");
+    }
+
+    @ActivityCallback
+    private void onObsidianVaultFolderPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.reject("User cancelled Obsidian vault folder selection");
+            return;
+        }
+        Uri treeUri = result.getData().getData();
+        if (treeUri == null) {
+            call.reject("No Obsidian vault folder URI returned");
+            return;
+        }
+
+        ContentResolver resolver = getContext().getContentResolver();
+        try {
+            resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // Temporary tree read grant still allows immediate vault scan
+        }
+
+        ioExecutor.execute(() -> {
+            String rootDocId;
+            try {
+                rootDocId = DocumentsContract.getTreeDocumentId(treeUri);
+            } catch (Exception e) {
+                call.reject("Invalid Obsidian vault folder URI: " + e.getMessage());
+                return;
+            }
+            String vaultName = extractFolderDisplayName(treeUri, "Obsidian Vault");
+            JSArray markdownFiles = new JSArray();
+            ObsidianScanState state = new ObsidianScanState();
+
+            try {
+                scanObsidianTreeRecursive(resolver, treeUri, rootDocId, "", 0, state, markdownFiles);
+            } catch (Exception e) {
+                call.reject("Could not read Obsidian vault folder: " + e.getMessage(), e);
+                return;
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("vaultName", vaultName);
+            ret.put("markdownFiles", markdownFiles);
+            ret.put("skippedBinaryCount", state.skippedBinaryCount);
+            ret.put("skippedHiddenCount", state.skippedHiddenCount);
+            ret.put("skippedErrorCount", state.skippedErrorCount);
+            call.resolve(ret);
+        });
+    }
+
+    private void scanObsidianTreeRecursive(
+        ContentResolver resolver,
+        Uri treeUri,
+        String parentDocId,
+        String relPrefix,
+        int depth,
+        ObsidianScanState state,
+        JSArray outFiles
+    ) {
+        if (depth > MAX_OBSIDIAN_TREE_DEPTH || outFiles.length() >= MAX_OBSIDIAN_MARKDOWN_FILES) {
+            return;
+        }
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId);
+        String[] projection = new String[] {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        };
+
+        try (Cursor cursor = resolver.query(childrenUri, projection, null, null, null)) {
+            if (cursor == null) return;
+            while (cursor.moveToNext() && outFiles.length() < MAX_OBSIDIAN_MARKDOWN_FILES) {
+                String docId = cursor.getString(0);
+                String name = cursor.getString(1);
+                String mime = cursor.getString(2);
+                long size = cursor.isNull(3) ? 0L : Math.max(0L, cursor.getLong(3));
+                long lastModified = cursor.isNull(4) ? System.currentTimeMillis() : cursor.getLong(4);
+
+                if (docId == null || name == null || name.trim().isEmpty()) continue;
+                String cleanName = name.trim();
+                if (isHiddenEntryName(cleanName)) {
+                    state.skippedHiddenCount++;
+                    continue;
+                }
+
+                String relPath = relPrefix.isEmpty() ? cleanName : (relPrefix + "/" + cleanName);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    scanObsidianTreeRecursive(resolver, treeUri, docId, relPath, depth + 1, state, outFiles);
+                    continue;
+                }
+
+                boolean isMd = isMarkdownFileName(cleanName)
+                    || (mime != null && mime.toLowerCase(java.util.Locale.ROOT).contains("markdown"));
+                if (!isMd) {
+                    state.skippedBinaryCount++;
+                    continue;
+                }
+
+                if (size > MAX_OBSIDIAN_FILE_BYTES) {
+                    state.skippedErrorCount++;
+                    continue;
+                }
+
+                Uri docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                JSObject item = new JSObject();
+                item.put("uri", docUri.toString());
+                item.put("name", cleanName);
+                item.put("relativePath", relPath);
+                item.put("fileSizeBytes", size);
+                item.put("lastModified", lastModified);
+
+                long estimatedBytes = size > 0L ? size : 16L * 1024L;
+                if (state.inlineBytesUsed + estimatedBytes <= MAX_OBSIDIAN_INLINE_TOTAL_BYTES) {
+                    try (InputStream in = resolver.openInputStream(docUri)) {
+                        String text = readBoundedUtf8Stream(in, MAX_OBSIDIAN_FILE_BYTES);
+                        state.inlineBytesUsed += text.getBytes(StandardCharsets.UTF_8).length;
+                        item.put("content", text);
+                    } catch (Exception readErr) {
+                        state.skippedErrorCount++;
+                        continue;
+                    }
+                }
+                outFiles.put(item);
+            }
+        } catch (Exception ignored) {
+            state.skippedErrorCount++;
+        }
+    }
+
+    @PluginMethod
+    public void pickObsidianMarkdownFiles(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        // Use */* so Android & OEM file pickers never grey out .md files registered as octet-stream or text/plain
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(call, intent, "onObsidianMarkdownFilesPicked");
+    }
+
+    @ActivityCallback
+    private void onObsidianMarkdownFilesPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.reject("User cancelled Markdown file selection");
+            return;
+        }
+
+        Intent data = result.getData();
+        List<Uri> uris = new ArrayList<>();
+        ClipData clipData = data.getClipData();
+        if (clipData != null && clipData.getItemCount() > 0) {
+            for (int i = 0; i < clipData.getItemCount(); i++) {
+                ClipData.Item item = clipData.getItemAt(i);
+                if (item != null && item.getUri() != null) {
+                    uris.add(item.getUri());
+                }
+            }
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+
+        if (uris.isEmpty()) {
+            call.reject("No Markdown files selected");
+            return;
+        }
+
+        ContentResolver resolver = getContext().getContentResolver();
+        ioExecutor.execute(() -> {
+            JSArray markdownFiles = new JSArray();
+            ObsidianScanState state = new ObsidianScanState();
+
+            for (Uri uri : uris) {
+                if (markdownFiles.length() >= MAX_OBSIDIAN_MARKDOWN_FILES) break;
+                try {
+                    String displayName = queryDisplayName(resolver, uri);
+                    if (displayName == null || displayName.trim().isEmpty()) {
+                        state.skippedErrorCount++;
+                        continue;
+                    }
+                    String cleanName = displayName.trim();
+                    if (isHiddenEntryName(cleanName)) {
+                        state.skippedHiddenCount++;
+                        continue;
+                    }
+                    String mime = null;
+                    try {
+                        mime = resolver.getType(uri);
+                    } catch (Exception ignored) {
+                        // Fallback to extension check
+                    }
+                    boolean isMd = isMarkdownFileName(cleanName)
+                        || (mime != null && mime.toLowerCase(java.util.Locale.ROOT).contains("markdown"));
+                    if (!isMd) {
+                        state.skippedBinaryCount++;
+                        continue;
+                    }
+
+                    long size = queryFileSize(resolver, uri);
+                    if (size > MAX_OBSIDIAN_FILE_BYTES) {
+                        state.skippedErrorCount++;
+                        continue;
+                    }
+                    long lastModified = queryLastModified(resolver, uri);
+
+                    JSObject item = new JSObject();
+                    item.put("uri", uri.toString());
+                    item.put("name", cleanName);
+                    item.put("relativePath", cleanName);
+                    item.put("fileSizeBytes", Math.max(0L, size));
+                    item.put("lastModified", lastModified);
+
+                    long estimatedBytes = size > 0L ? size : 16L * 1024L;
+                    if (state.inlineBytesUsed + estimatedBytes <= MAX_OBSIDIAN_INLINE_TOTAL_BYTES) {
+                        try (InputStream in = resolver.openInputStream(uri)) {
+                            String text = readBoundedUtf8Stream(in, MAX_OBSIDIAN_FILE_BYTES);
+                            state.inlineBytesUsed += text.getBytes(StandardCharsets.UTF_8).length;
+                            item.put("content", text);
+                        } catch (Exception readErr) {
+                            state.skippedErrorCount++;
+                            continue;
+                        }
+                    }
+                    markdownFiles.put(item);
+                } catch (Exception ignored) {
+                    state.skippedErrorCount++;
+                }
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("vaultName", "Selected Markdown Notes");
+            ret.put("markdownFiles", markdownFiles);
+            ret.put("skippedBinaryCount", state.skippedBinaryCount);
+            ret.put("skippedHiddenCount", state.skippedHiddenCount);
+            ret.put("skippedErrorCount", state.skippedErrorCount);
+            call.resolve(ret);
+        });
+    }
+
+    private static long queryLastModified(ContentResolver resolver, Uri uri) {
+        try (Cursor cursor = resolver.query(
+            uri,
+            new String[] { DocumentsContract.Document.COLUMN_LAST_MODIFIED },
+            null,
+            null,
+            null
+        )) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
+                long value = cursor.getLong(0);
+                if (value > 0L) return value;
+            }
+        } catch (Exception ignored) {
+            // Fallback to current timestamp
+        }
+        return System.currentTimeMillis();
+    }
+
     @PluginMethod
     public void updateStudyWidget(PluginCall call) {
         String topicTitle = call.getString("topicTitle", "Open Vade for Today's Read");

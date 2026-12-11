@@ -1746,12 +1746,12 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         <div className="space-y-3">
           {/* Action Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-            <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 data-testid="daily-study-log-btn"
                 onClick={handleOpenDaily}
-                className="vade-btn-secondary border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold"
+                className="vade-btn-secondary !px-3 sm:!px-4 border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold"
               >
                 <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">
@@ -1766,7 +1766,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 type="button"
                 data-testid="new-study-note-btn"
                 onClick={() => handleCreateNote()}
-                className="vade-btn-primary"
+                className="vade-btn-primary !px-3 sm:!px-4"
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>New Note</span>
@@ -1778,7 +1778,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               type="button"
               data-testid="study-vault-drawer-trigger"
               onClick={() => setShowVaultDrawer(true)}
-              className={`lg:hidden vade-btn-secondary ${
+              className={`lg:hidden vade-btn-secondary !px-3 sm:!px-4 ml-auto sm:ml-0 ${
                 activeFilterCount > 0
                   ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                   : ''
@@ -1845,7 +1845,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             <div
               role="tablist"
               aria-label="Filter notes by notebook"
-              className="flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar pb-0.5"
+              className="flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar py-1"
             >
               {(
                 [
@@ -2421,7 +2421,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       setMobilePane('browse');
                     }}
                     aria-label="Back to study notes list"
-                    className="lg:hidden vade-btn-ghost -ml-2 px-3 text-sm font-medium text-slate-700 dark:text-slate-200"
+                    className="lg:hidden vade-btn-ghost shrink-0 -ml-2 !px-2.5 sm:!px-3 text-sm font-medium text-slate-700 dark:text-slate-200"
                   >
                     <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Notes</span>
@@ -2539,7 +2539,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       type="button"
                       data-testid="study-note-edit-toggle-btn"
                       onClick={handleEnterEditMode}
-                      className="vade-btn-primary !min-h-[34px] !py-1 !px-3.5 text-xs"
+                      className="vade-btn-primary !min-h-[34px] !py-1 !px-3 sm:!px-3.5 text-xs"
                     >
                       <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Edit</span>
@@ -2549,7 +2549,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       type="button"
                       data-testid="study-note-done-toggle-btn"
                       onClick={handleDoneEditing}
-                      className="vade-btn-primary !min-h-[34px] !py-1 !px-3.5 text-xs"
+                      className="vade-btn-primary !min-h-[34px] !py-1 !px-3 sm:!px-3.5 text-xs"
                     >
                       <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Done</span>
@@ -3110,7 +3110,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar max-w-full">
+            <div className="flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar max-w-full py-1">
               {/* Font size steppers */}
               <div className="inline-flex items-center rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden shrink-0">
                 <button

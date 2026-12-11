@@ -442,7 +442,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
         {/* Category Filter Tabs + Reference Toggle */}
         <div className="px-4 py-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black shrink-0">
-          <div className="flex items-center gap-1 overflow-x-auto min-w-0 py-0.5">
+          <div className="flex items-center gap-1 overflow-x-auto min-w-0 py-1">
             {FILTER_TABS.map((tab) => {
               const active = filter === tab.id;
               return (

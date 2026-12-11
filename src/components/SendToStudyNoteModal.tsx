@@ -246,42 +246,42 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                 data-testid="send-note-dest-daily"
                 onClick={() => setDestinationMode('daily')}
                 aria-pressed={destinationMode === 'daily'}
-                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-0 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                   destinationMode === 'daily'
                     ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Today’s Log</span>
+                <span className="truncate">Today’s Log</span>
               </button>
               <button
                 type="button"
                 data-testid="send-note-dest-existing"
                 onClick={() => setDestinationMode('existing')}
                 aria-pressed={destinationMode === 'existing'}
-                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-0 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                   destinationMode === 'existing'
                     ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Existing</span>
+                <span className="truncate">Existing</span>
               </button>
               <button
                 type="button"
                 data-testid="send-note-dest-new"
                 onClick={() => setDestinationMode('new')}
                 aria-pressed={destinationMode === 'new'}
-                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-0 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                   destinationMode === 'new'
                     ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <FilePlus2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>New Note</span>
+                <span className="truncate">New Note</span>
               </button>
             </div>
           </div>
