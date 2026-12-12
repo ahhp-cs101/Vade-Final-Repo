@@ -3903,6 +3903,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     >
                       {activeNote.content.trim() ? (
                         <MarkdownRichText
+                          key={activeNote.id}
                           text={activeNote.content}
                           variant="default"
                           displayTheme={displayTheme}
@@ -4327,6 +4328,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           >
                             {activeNote.content.trim() ? (
                               <MarkdownRichText
+                                key={activeNote.id}
                                 text={activeNote.content}
                                 variant="default"
                                 displayTheme={displayTheme}
@@ -4881,6 +4883,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
 
               {activeNote.content.trim() ? (
                 <MarkdownRichText
+                  key={activeNote.id}
                   text={activeNote.content}
                   variant="default"
                   displayTheme={displayTheme}

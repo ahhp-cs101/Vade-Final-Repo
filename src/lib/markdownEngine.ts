@@ -444,7 +444,7 @@ export function stripObsidianComments(rawText: string): string {
   return outLines.join('\n');
 }
 
-const CALLOUT_HEADER_RE = /^\[!([a-zA-Z][a-zA-Z0-9_-]*)\]([+-])?(?:\s+(.*))?$/;
+const CALLOUT_HEADER_RE = /^\[!\s*([a-zA-Z][a-zA-Z0-9_-]*)\s*\](?:([+-])\s*(.*)|(?:\s+(.*))?)$/;
 const CALLOUT_DEFAULT_TITLES: Record<string, string> = {
   note: 'Note',
   abstract: 'Abstract',
@@ -1493,7 +1493,7 @@ function parseBodyBlocksInternal(
         const foldMarker = calloutM[2];
         const fold =
           foldMarker === '+' ? 'open' : foldMarker === '-' ? 'closed' : undefined;
-        const explicitTitle = calloutM[3]?.trim();
+        const explicitTitle = (calloutM[3] ?? calloutM[4] ?? '').trim();
         const title = explicitTitle || formatCalloutDefaultTitle(calloutType);
         const innerLines = quoteLines.slice(1);
         const innerParsed = parseBodyBlocksInternal(innerLines.join('\n'), {
@@ -1844,7 +1844,7 @@ export function countStudyNoteWords(rawText: string): number {
   const fm = parseMarkdownFrontmatter(rawText);
   const body = stripObsidianComments(fm ? fm.body : rawText)
     .replace(/^\s*(?:>\s*)+/gm, '')
-    .replace(/\[![a-zA-Z0-9_-]+\][+-]?/g, '')
+    .replace(/\[!\s*[a-zA-Z0-9_-]+\s*\][+-]?/g, '')
     .replace(/^\s*[-*+]\s+(?:\[.\]\s+)?/gm, '')
     .replace(/\s+\^[A-Za-z0-9][A-Za-z0-9-]{0,48}\s*$/gm, '')
     .trim();

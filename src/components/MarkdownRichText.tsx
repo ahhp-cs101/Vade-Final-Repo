@@ -81,6 +81,11 @@ interface MarkdownInlineCallbacks {
     activeIndex: number;
     count: number;
   };
+  calloutTracker?: {
+    expandedOverrides: Record<string, boolean>;
+    ranges: Array<{ key: string; startIdx: number; endIdx: number; expanded: boolean }>;
+    onToggle: (calloutKey: string, defaultExpanded: boolean) => void;
+  };
 }
 
 interface MarkdownRichTextProps {
@@ -860,26 +865,31 @@ function getCalloutStyle(calloutType: string): CalloutStyleSpec {
   };
 }
 
-const ObsidianCalloutBlock: React.FC<{
-  block: Extract<MarkdownBlock, { type: 'callout' }>;
-  variant: MarkdownRenderVariant;
-  clozeMode: MarkdownClozeMode;
-  callbacks?: MarkdownInlineCallbacks;
-}> = ({ block, variant, clozeMode, callbacks }) => {
-  const [expanded, setExpanded] = useState(block.fold !== 'closed');
-  useEffect(() => {
-    setExpanded(block.fold !== 'closed');
-  }, [block.fold, block.title]);
-
-  const spec = getCalloutStyle(block.calloutType);
+const ObsidianCalloutShell: React.FC<{
+  calloutType: string;
+  foldable: boolean;
+  expanded: boolean;
+  hasBody: boolean;
+  isCompact: boolean;
+  titleNode: React.ReactNode;
+  bodyNode: React.ReactNode;
+  onToggle: () => void;
+}> = ({
+  calloutType,
+  foldable,
+  expanded,
+  hasBody,
+  isCompact,
+  titleNode,
+  bodyNode,
+  onToggle,
+}) => {
+  const spec = getCalloutStyle(calloutType);
   const { Icon } = spec;
-  const isCompact = variant === 'note' || variant === 'compact';
-  const foldable = block.fold === 'open' || block.fold === 'closed';
-  const hasBody = block.blocks.length > 0;
 
   return (
     <div
-      data-testid={`obsidian-callout-${block.calloutType}`}
+      data-testid={`obsidian-callout-${calloutType}`}
       className={`rounded-xl border ${spec.containerCls} ${
         isCompact ? 'px-3 py-2' : 'px-3.5 py-2.5'
       }`}
@@ -887,13 +897,13 @@ const ObsidianCalloutBlock: React.FC<{
       {foldable ? (
         <button
           type="button"
-          onClick={() => setExpanded((prev) => !prev)}
+          onClick={onToggle}
           aria-expanded={expanded}
           className={`w-full flex items-center justify-between gap-2 text-left font-semibold text-xs sm:text-[13px] ${spec.titleCls}`}
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
-            <span className="break-words">{block.title}</span>
+            <span className="break-words">{titleNode}</span>
           </span>
           {expanded ? (
             <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
@@ -906,15 +916,18 @@ const ObsidianCalloutBlock: React.FC<{
           className={`flex items-center gap-2 font-semibold text-xs sm:text-[13px] ${spec.titleCls}`}
         >
           <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
-          <span className="break-words">{block.title}</span>
+          <span className="break-words">{titleNode}</span>
         </div>
       )}
 
       {hasBody && (!foldable || expanded) && (
         <div className="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-neutral-200">
-          {block.blocks.map((inner, innerIdx) =>
-            renderBlock(inner, innerIdx, variant, clozeMode, false, callbacks)
-          )}
+          {bodyNode}
+        </div>
+      )}
+      {hasBody && foldable && !expanded && bodyNode !== null && (
+        <div className="hidden" aria-hidden="true">
+          {bodyNode}
         </div>
       )}
     </div>
@@ -1001,9 +1014,10 @@ function renderBlock(
   variant: MarkdownRenderVariant,
   clozeMode: MarkdownClozeMode,
   singleParagraphPrompt: boolean,
-  callbacks?: MarkdownInlineCallbacks
+  callbacks?: MarkdownInlineCallbacks,
+  keyPrefix = 'root'
 ): React.ReactNode {
-  const key = `blk-${idx}`;
+  const key = `${keyPrefix}-blk-${idx}`;
   const isCompact = variant === 'note' || variant === 'compact';
 
   switch (block.type) {
@@ -1166,21 +1180,58 @@ function renderBlock(
           } text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200`}
         >
           {block.blocks.map((inner, innerIdx) =>
-            renderBlock(inner, innerIdx, variant, clozeMode, false, callbacks)
+            renderBlock(inner, innerIdx, variant, clozeMode, false, callbacks, `${key}-bq`)
           )}
         </blockquote>
       );
 
-    case 'callout':
+    case 'callout': {
+      const foldable = block.fold === 'open' || block.fold === 'closed';
+      const defaultExpanded = block.fold !== 'closed';
+      const hasBody = block.blocks.length > 0;
+      const calloutKey = `${key}:${block.calloutType}:${block.title}`;
+      const calloutTracker = callbacks?.calloutTracker;
+      const expanded = foldable
+        ? (calloutTracker?.expandedOverrides[calloutKey] ?? defaultExpanded)
+        : true;
+      const titleNode = renderInlineNodes(
+        parseInlineMarkdown(block.title, { parseCloze: clozeMode !== 'none' }),
+        clozeMode,
+        `${key}-title`,
+        callbacks
+      );
+      const wordTracker = callbacks?.wordTracker;
+      const bodyStartIdx = wordTracker?.enabled ? wordTracker.words.length : 0;
+      const shouldRenderBody =
+        hasBody && (!foldable || expanded || Boolean(wordTracker?.enabled));
+      const bodyNode = shouldRenderBody
+        ? block.blocks.map((inner, innerIdx) =>
+            renderBlock(inner, innerIdx, variant, clozeMode, false, callbacks, `${key}-co`)
+          )
+        : null;
+      const bodyEndIdx = wordTracker?.enabled ? wordTracker.words.length : 0;
+      if (calloutTracker && foldable && hasBody && wordTracker?.enabled && bodyEndIdx > bodyStartIdx) {
+        calloutTracker.ranges.push({
+          key: calloutKey,
+          startIdx: bodyStartIdx,
+          endIdx: bodyEndIdx,
+          expanded,
+        });
+      }
       return (
-        <ObsidianCalloutBlock
+        <ObsidianCalloutShell
           key={key}
-          block={block}
-          variant={variant}
-          clozeMode={clozeMode}
-          callbacks={callbacks}
+          calloutType={block.calloutType}
+          foldable={foldable}
+          expanded={expanded}
+          hasBody={hasBody}
+          isCompact={isCompact}
+          titleNode={titleNode}
+          bodyNode={bodyNode}
+          onToggle={() => calloutTracker?.onToggle(calloutKey, defaultExpanded)}
         />
       );
+    }
 
     case 'code':
       return (
@@ -1391,6 +1442,23 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     const containerRef = useRef<HTMLDivElement>(null);
     const [activeLightboxMedia, setActiveLightboxMedia] =
       useState<ActiveNoteMediaLightbox | null>(null);
+    const [calloutExpandedOverrides, setCalloutExpandedOverrides] = useState<
+      Record<string, boolean>
+    >({});
+    const calloutRangesRef = useRef<
+      Array<{ key: string; startIdx: number; endIdx: number; expanded: boolean }>
+    >([]);
+    const lastAutoExpandedWordRef = useRef<number | null>(null);
+
+    const handleToggleCallout = React.useCallback(
+      (calloutKey: string, defaultExpanded: boolean) => {
+        setCalloutExpandedOverrides((prev) => ({
+          ...prev,
+          [calloutKey]: !(prev[calloutKey] ?? defaultExpanded),
+        }));
+      },
+      []
+    );
 
     const parsedDoc = useMemo(
       () =>
@@ -1437,6 +1505,21 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     );
     searchTracker.count = 0;
 
+    const calloutTracker = useMemo(
+      () => ({
+        expandedOverrides: calloutExpandedOverrides,
+        ranges: [] as Array<{
+          key: string;
+          startIdx: number;
+          endIdx: number;
+          expanded: boolean;
+        }>,
+        onToggle: handleToggleCallout,
+      }),
+      [calloutExpandedOverrides, handleToggleCallout]
+    );
+    calloutTracker.ranges = [];
+
     const callbacks = useMemo<MarkdownInlineCallbacks>(
       () => ({
         onWikilinkClick,
@@ -1458,6 +1541,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         onRelinkMissingMedia,
         onImportMediaPdfToLibrary,
         searchTracker: trimmedHighlightQuery ? searchTracker : undefined,
+        calloutTracker,
       }),
       [
         onWikilinkClick,
@@ -1479,21 +1563,85 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         onImportMediaPdfToLibrary,
         trimmedHighlightQuery,
         searchTracker,
+        calloutTracker,
       ]
     );
+
+    const showProps =
+      Boolean(frontmatter && frontmatter.properties.length > 0) &&
+      (showFrontmatterProperties ?? variant === 'default');
+
+    const singleParagraphPrompt =
+      variant === 'prompt' && blocks.length === 1 && blocks[0].type === 'paragraph';
+
+    const renderedFootnotes = [
+      ...footnotes.map((fn, i) => ({
+        key: `fn-${fn.id}-${i}`,
+        domId: `vade-fn-${fn.id}`,
+        label: String(i + 1),
+        blocks: fn.blocks,
+        inlineChildren: null as InlineNode[] | null,
+      })),
+      ...inlineFootnotes.map((children, i) => ({
+        key: `ifn-${i}`,
+        domId: `vade-fn-inline-${i + 1}`,
+        label: String(footnotes.length + i + 1),
+        blocks: [] as MarkdownBlock[],
+        inlineChildren: children,
+      })),
+    ];
+
+    // Evaluate block & footnote JSX BEFORE hashing wordTracker.words so TTS/Follow always
+    // receives the complete document token list in exact top-to-bottom reading order
+    // (including non-collapsible and collapsed callout titles & bodies).
+    const renderedBlocks = blocks.map((blk, idx) =>
+      renderBlock(blk, idx, variant, clozeMode, singleParagraphPrompt, callbacks, 'root')
+    );
+
+    const renderedFootnoteNodes =
+      renderedFootnotes.length > 0 && variant !== 'compact' && variant !== 'note'
+        ? renderedFootnotes.map((fn) => (
+            <li
+              key={fn.key}
+              id={fn.domId}
+              className="flex items-start gap-2 leading-relaxed"
+            >
+              <span className="font-mono-num font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0">
+                [{fn.label}]
+              </span>
+              <div className="min-w-0 flex-1 space-y-1">
+                {fn.inlineChildren
+                  ? renderInlineNodes(fn.inlineChildren, clozeMode, fn.key, callbacks)
+                  : fn.blocks.map((b, bi) =>
+                      renderBlock(b, bi, 'compact', clozeMode, false, callbacks, fn.key)
+                    )}
+              </div>
+            </li>
+          ))
+        : null;
+
+    calloutRangesRef.current = calloutTracker.ranges;
 
     const pacerWordsRef = useRef<PacerWordTokenLike[]>([]);
     const lastEmittedSigRef = useRef<string>('');
     const renderedWords = wordTracker.words;
     pacerWordsRef.current = renderedWords;
 
-    const wordsSignature = useMemo(() => {
+    const wordsSignature = (() => {
       if (!wordPacerEnabled) return '';
-      return `${renderedWords.length}:${renderedWords
-        .slice(0, 12)
-        .map((w) => w.text)
-        .join('|')}:${renderedWords[renderedWords.length - 1]?.text ?? ''}`;
-    }, [wordPacerEnabled, renderedWords]);
+      let h = 2166136261;
+      for (let i = 0; i < renderedWords.length; i++) {
+        const w = renderedWords[i];
+        const t = w.text;
+        for (let j = 0; j < t.length; j++) {
+          h ^= t.charCodeAt(j);
+          h = Math.imul(h, 16777619);
+        }
+        h ^= w.isBodyContent === false ? 0 : 1;
+        h = Math.imul(h, 16777619);
+      }
+      return `${renderedWords.length}:${h >>> 0}`;
+    })();
 
     useEffect(() => {
       if (!onPacerWordsChange) return;
@@ -1523,6 +1671,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
 
       if (!wordPacerEnabled || !pacerCursorStore) {
         clearAll();
+        lastAutoExpandedWordRef.current = null;
         return;
       }
 
@@ -1532,8 +1681,25 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         clearAll();
         const snap = pacerCursorStore.getSnapshot();
         if (snap.activePage !== pacerPageNumber || snap.wordIndex === null) {
+          lastAutoExpandedWordRef.current = null;
           return;
         }
+
+        // Auto-expand collapsed callouts when Follow/TTS steps into their body
+        if (lastAutoExpandedWordRef.current !== snap.wordIndex) {
+          lastAutoExpandedWordRef.current = snap.wordIndex;
+          const hitCollapsed = calloutRangesRef.current.filter(
+            (r) => !r.expanded && snap.wordIndex! >= r.startIdx && snap.wordIndex! < r.endIdx
+          );
+          if (hitCollapsed.length > 0) {
+            setCalloutExpandedOverrides((prev) => {
+              const next = { ...prev };
+              for (const r of hitCollapsed) next[r.key] = true;
+              return next;
+            });
+          }
+        }
+
         const activeIndices = resolveReadableWordRange(
           pacerWordsRef.current,
           snap.wordIndex,
@@ -1551,12 +1717,15 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
           }
         }
         const activeTargetEl: HTMLElement | null = firstEl;
+        const isHiddenAncestor =
+          activeTargetEl !== null && activeTargetEl.closest('.hidden') !== null;
         const shouldScroll =
-          snap.focusNonce !== lastFocusNonce ||
-          (activeTargetEl !== null &&
-            (activeTargetEl.getBoundingClientRect().top < 84 ||
-              activeTargetEl.getBoundingClientRect().bottom >
-                (window.innerHeight || 800) - 132));
+          !isHiddenAncestor &&
+          (snap.focusNonce !== lastFocusNonce ||
+            (activeTargetEl !== null &&
+              (activeTargetEl.getBoundingClientRect().top < 84 ||
+                activeTargetEl.getBoundingClientRect().bottom >
+                  (window.innerHeight || 800) - 132)));
         lastFocusNonce = snap.focusNonce;
         if (shouldScroll && activeTargetEl) {
           activeTargetEl.scrollIntoView({
@@ -1575,16 +1744,10 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
       pacerChunkSize,
       isEinkMode,
       wordsSignature,
+      calloutExpandedOverrides,
     ]);
 
-    const showProps =
-      Boolean(frontmatter && frontmatter.properties.length > 0) &&
-      (showFrontmatterProperties ?? variant === 'default');
-
     if (blocks.length === 0 && !showProps && footnotes.length === 0) return null;
-
-    const singleParagraphPrompt =
-      variant === 'prompt' && blocks.length === 1 && blocks[0].type === 'paragraph';
 
     const spacingClass =
       variant === 'compact'
@@ -1594,23 +1757,6 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
           : variant === 'prompt'
             ? 'space-y-2.5 text-[15px] sm:text-base'
             : 'space-y-2.5 text-[15px] leading-relaxed';
-
-    const renderedFootnotes = [
-      ...footnotes.map((fn, i) => ({
-        key: `fn-${fn.id}-${i}`,
-        domId: `vade-fn-${fn.id}`,
-        label: String(i + 1),
-        blocks: fn.blocks,
-        inlineChildren: null as InlineNode[] | null,
-      })),
-      ...inlineFootnotes.map((children, i) => ({
-        key: `ifn-${i}`,
-        domId: `vade-fn-inline-${i + 1}`,
-        label: String(footnotes.length + i + 1),
-        blocks: [] as MarkdownBlock[],
-        inlineChildren: children,
-      })),
-    ];
 
     return (
       <div
@@ -1622,36 +1768,15 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
           <ObsidianFrontmatterCard frontmatter={frontmatter} onTagClick={onTagClick} />
         )}
 
-        {blocks.map((blk, idx) =>
-          renderBlock(blk, idx, variant, clozeMode, singleParagraphPrompt, callbacks)
-        )}
+        {renderedBlocks}
 
-        {renderedFootnotes.length > 0 && variant !== 'compact' && variant !== 'note' && (
+        {renderedFootnoteNodes && (
           <section
             aria-label="Footnotes"
             data-testid="obsidian-footnotes-section"
             className="mt-4 pt-3 border-t border-slate-200/85 dark:border-[#242D37] eink:border-black eink-dark:border-white/50 space-y-1.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200"
           >
-            <ol className="space-y-1.5 list-none pl-0">
-              {renderedFootnotes.map((fn) => (
-                <li
-                  key={fn.key}
-                  id={fn.domId}
-                  className="flex items-start gap-2 leading-relaxed"
-                >
-                  <span className="font-mono-num font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0">
-                    [{fn.label}]
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    {fn.inlineChildren
-                      ? renderInlineNodes(fn.inlineChildren, clozeMode, fn.key, callbacks)
-                      : fn.blocks.map((b, bi) =>
-                          renderBlock(b, bi, 'compact', clozeMode, false, callbacks)
-                        )}
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <ol className="space-y-1.5 list-none pl-0">{renderedFootnoteNodes}</ol>
           </section>
         )}
 

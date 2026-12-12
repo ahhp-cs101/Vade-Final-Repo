@@ -546,7 +546,83 @@ test('parseInlineMarkdown & sanitizeMarkdownMediaUrl parse local vade-media, Obs
   );
 });
 
+test('Obsidian [!success], [!danger], and [! abstract] callouts (collapsible and non-collapsible) parse and emit to TTS speech', async () => {
+  const {
+    countStudyNoteWords,
+    parseMarkdownDocument,
+  } = await import('./markdownEngine');
+  const { formatStudyNoteForSearchIndex } = await import('./vaultSearchIndex');
 
+  const noteMd = [
+    '> [!success] Extubation Criteria',
+    '> Patient follows commands and maintains SpO2 above 94%.',
+    '',
+    '> [!danger]- Malignant Hyperthermia',
+    '> Administer dantrolene 2.5 mg/kg IV immediately.',
+    '',
+    '> [! abstract]',
+    '> Key perioperative summary paragraph.',
+    '',
+    '> [! abstract]- Collapsed Abstract Details',
+    '> Secondary hidden outcome metrics.',
+  ].join('\n');
 
+  const doc = parseMarkdownDocument(noteMd);
+  const callouts = doc.blocks.filter((b) => b.type === 'callout');
+  assert.equal(callouts.length, 4);
 
+  if (
+    callouts[0].type === 'callout' &&
+    callouts[1].type === 'callout' &&
+    callouts[2].type === 'callout' &&
+    callouts[3].type === 'callout'
+  ) {
+    assert.equal(callouts[0].calloutType, 'success');
+    assert.equal(callouts[0].title, 'Extubation Criteria');
+    assert.equal(callouts[0].fold, undefined);
+    assert.equal(callouts[0].blocks.length, 1);
+
+    assert.equal(callouts[1].calloutType, 'danger');
+    assert.equal(callouts[1].title, 'Malignant Hyperthermia');
+    assert.equal(callouts[1].fold, 'closed');
+    assert.equal(callouts[1].blocks.length, 1);
+
+    assert.equal(callouts[2].calloutType, 'abstract');
+    assert.equal(callouts[2].title, 'Abstract');
+    assert.equal(callouts[2].fold, undefined);
+    assert.equal(callouts[2].blocks.length, 1);
+
+    assert.equal(callouts[3].calloutType, 'abstract');
+    assert.equal(callouts[3].title, 'Collapsed Abstract Details');
+    assert.equal(callouts[3].fold, 'closed');
+    assert.equal(callouts[3].blocks.length, 1);
+  }
+
+  const spoken = stripMarkdownForSpeech(noteMd);
+  assert.match(spoken, /Success\. Extubation Criteria\./);
+  assert.match(spoken, /Patient follows commands and maintains SpO2 above 94%\./);
+  assert.match(spoken, /Danger\. Malignant Hyperthermia\./);
+  assert.match(spoken, /Administer dantrolene 2\.5 mg\/kg IV immediately\./);
+  assert.match(spoken, /Abstract\. Key perioperative summary paragraph\./);
+  assert.match(spoken, /Abstract\. Collapsed Abstract Details\./);
+  assert.match(spoken, /Secondary hidden outcome metrics\./);
+  assert.ok(!spoken.includes('[!'));
+
+  // Word counter excludes callout bracket syntax while keeping prose words
+  assert.ok(countStudyNoteWords(noteMd) >= 24);
+
+  // Vault search index unwraps `[! abstract]` cleanly
+  const indexed = formatStudyNoteForSearchIndex({
+    id: 'n-callout',
+    title: 'Callout Test',
+    content: noteMd,
+    tags: [],
+    bookCitations: [],
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  assert.ok(!indexed.includes('[!'));
+  assert.match(indexed, /abstract Collapsed Abstract Details/i);
+  assert.match(indexed, /Malignant Hyperthermia/);
+});
 

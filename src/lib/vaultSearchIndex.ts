@@ -96,7 +96,7 @@ export function stripMarkdownForIndex(rawMarkdown: string): string {
   text = text.replace(/\s+\^[a-zA-Z0-9_-]+\s*$/gm, '');
 
   // Unwrap callout headers `> [!clinical] Title` -> `Title`
-  text = text.replace(/^\s*>\s*\[!([a-zA-Z0-9_-]+)\][+-]?\s*/gm, '$1 ');
+  text = text.replace(/^\s*>\s*\[!\s*([a-zA-Z0-9_-]+)\s*\][+-]?\s*/gm, '$1 ');
 
   // Remove blockquote markers, checklist markers, code fences, heading hashes, emphasis delimiters
   text = text
