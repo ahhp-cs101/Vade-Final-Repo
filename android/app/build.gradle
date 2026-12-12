@@ -7,7 +7,8 @@ android {
         applicationId "com.vade.clinicalreader"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 19
+        def rawVersionCode = (project.findProperty('versionCode') ?: System.getenv('GITHUB_RUN_NUMBER'))?.toString()?.trim()
+        versionCode(rawVersionCode?.isInteger() ? rawVersionCode.toInteger() : 1)
         versionName "6.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

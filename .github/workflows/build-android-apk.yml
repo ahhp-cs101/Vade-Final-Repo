@@ -56,6 +56,12 @@ jobs:
           if [ -n "$SDK_ROOT" ] && [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             (yes 2>/dev/null || true) | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
+          if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
+            LATEST_BUILD_TOOLS=$(ls -1 "$SDK_ROOT/build-tools" | sort -V | tail -n 1)
+            if [ -n "$LATEST_BUILD_TOOLS" ]; then
+              echo "BUILD_TOOLS_VERSION=${LATEST_BUILD_TOOLS}" >> "$GITHUB_ENV"
+            fi
+          fi
           chmod +x gradlew
 
       - name: Run Android JUnit / Robolectric unit tests
@@ -74,33 +80,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Build Android APK
+      - name: Build Android Release APK
         id: build_apk
         working-directory: android
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          VADE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          VADE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          VADE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$VADE_KEYSTORE_PASSWORD" ] && [ -n "$VADE_KEY_ALIAS" ] && [ -n "$VADE_KEY_PASSWORD" ]; then
-            export VADE_KEYSTORE_PATH="${RUNNER_TEMP}/vade-release.keystore"
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$VADE_KEYSTORE_PATH"
-            ./gradlew assembleRelease --no-daemon
-            echo "apk_path=android/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
-            echo "signing_mode=release" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Persistent signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are not configured. Building with an ephemeral debug key (requires uninstalling previous APK before installing). See ANDROID_BUILD.md to enable seamless in-place upgrades."
-            ./gradlew assembleDebug --no-daemon
-            echo "apk_path=android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
-            echo "signing_mode=debug" >> "$GITHUB_OUTPUT"
-          fi
+        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} --no-daemon
 
-      - name: Clean up temporary signing keystore
-        if: always()
-        run: rm -f "${RUNNER_TEMP}/vade-release.keystore"
+      - name: Sign Android Release APK
+        id: sign_app
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: android/app/build/outputs/apk/release
+          signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
+          alias: ${{ secrets.KEY_ALIAS }}
+          keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Prepare versioned APK asset & release notes
+      - name: Prepare release tag & release notes
         id: meta
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -128,9 +123,6 @@ jobs:
             fi
           fi
 
-          APK_NAME="Vade-${TAG}.apk"
-          cp "${{ steps.build_apk.outputs.apk_path }}" "${APK_NAME}"
-
           # Extract only the matching release section from CHANGELOG.md when available
           if [ -f CHANGELOG.md ]; then
             node -e '
@@ -145,7 +137,6 @@ jobs:
           fi
 
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
           echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
           echo "force_upload=${FORCE_UPLOAD}" >> "$GITHUB_OUTPUT"
 
@@ -153,7 +144,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Vade-Android-APK-${{ steps.meta.outputs.tag }}
-          path: ${{ steps.meta.outputs.apk_name }}
+          path: ${{ steps.sign_app.outputs.signedReleaseFile }}
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -162,19 +153,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          APK="${{ steps.meta.outputs.apk_name }}"
+          SIGNED_APK="${{ steps.sign_app.outputs.signedReleaseFile }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "${{ steps.meta.outputs.force_upload }}" == "true" ]; then
-              gh release upload "$TAG" "$APK" --clobber
+              gh release upload "$TAG" "$SIGNED_APK" --clobber
             fi
           else
             if [ -f release-notes.md ]; then
-              gh release create "$TAG" "$APK" \
+              gh release create "$TAG" "$SIGNED_APK" \
                 --target "${GITHUB_SHA}" \
                 --title "Vade ${TAG}" \
                 --notes-file release-notes.md
             else
-              gh release create "$TAG" "$APK" \
+              gh release create "$TAG" "$SIGNED_APK" \
                 --target "${GITHUB_SHA}" \
                 --title "Vade ${TAG}" \
                 --generate-notes
