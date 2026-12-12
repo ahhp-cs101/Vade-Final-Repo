@@ -24,6 +24,9 @@ export interface NotebookViewSessionState {
   selectedColor: HighlightColor | 'all';
   selectedKind: NotebookKindFilter;
   groupBy: NotebookGroupBy;
+  bookGroupBy: NotebookGroupBy;
+  expandedTopicIdsByBook: Record<string, string[]>;
+  expandedHighlightCardIds: string[];
   searchQuery: string;
   visibleEntryLimit: number;
   scrollY: number;
@@ -59,6 +62,9 @@ const DEFAULT_NOTEBOOK_STATE: NotebookViewSessionState = {
   selectedColor: 'all',
   selectedKind: 'all',
   groupBy: 'book',
+  bookGroupBy: 'chapter',
+  expandedTopicIdsByBook: {},
+  expandedHighlightCardIds: [],
   searchQuery: '',
   visibleEntryLimit: 40,
   scrollY: 0,
@@ -76,7 +82,11 @@ const DEFAULT_EXPLORE_STATE: ExploreViewSessionState = {
 };
 
 let libraryState: LibraryViewSessionState = { ...DEFAULT_LIBRARY_STATE };
-let notebookState: NotebookViewSessionState = { ...DEFAULT_NOTEBOOK_STATE };
+let notebookState: NotebookViewSessionState = {
+  ...DEFAULT_NOTEBOOK_STATE,
+  expandedTopicIdsByBook: {},
+  expandedHighlightCardIds: [],
+};
 let exploreState: ExploreViewSessionState = {
   ...DEFAULT_EXPLORE_STATE,
   multiBookIds: [],
@@ -108,7 +118,11 @@ export function updateExploreViewSession(patch: Partial<ExploreViewSessionState>
 
 export function resetAllViewSessionsForTest(): void {
   libraryState = { ...DEFAULT_LIBRARY_STATE };
-  notebookState = { ...DEFAULT_NOTEBOOK_STATE };
+  notebookState = {
+    ...DEFAULT_NOTEBOOK_STATE,
+    expandedTopicIdsByBook: {},
+    expandedHighlightCardIds: [],
+  };
   exploreState = { ...DEFAULT_EXPLORE_STATE, multiBookIds: [] };
 }
 

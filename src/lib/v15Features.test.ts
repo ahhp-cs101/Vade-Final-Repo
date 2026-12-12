@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { PdfAnnotation, TextbookMeta } from '../types/vade';
 import {
+  buildTextbookHighlightSummaries,
   exportNotebookToMarkdown,
   filterAndGroupNotebookEntries,
+  getDefaultExpandedTopicGroupIds,
 } from './clinicalNotebook';
 import {
   buildStraightLineHighlightBox,
@@ -151,6 +153,73 @@ test('clinicalNotebook filters, groups by color/book/chapter, and exports Obsidi
     exportedAtMs: Date.UTC(2026, 10, 21),
   });
   assert.match(mdWithTable, /\*\*Clinical note:\*\*\n\n\s{4}\| Target \| Range \|\n\s{4}\| :--- \| :--- \|/);
+
+  // Page bounds on NotebookGroup + per-textbook shelf summary aggregation
+  const byChapter = filterAndGroupNotebookEntries({
+    annotations: sampleAnnots,
+    books: sampleBooks,
+    groupBy: 'chapter',
+  });
+  assert.equal(byChapter.groups.length, 2);
+  assert.equal(byChapter.groups[0].minPage, 7);
+  assert.equal(byChapter.groups[0].maxPage, 7);
+  assert.equal(byChapter.groups[1].minPage, 14);
+
+  const extraBook: TextbookMeta = {
+    ...sampleBooks[0],
+    id: 'book-2',
+    title: 'Barash Clinical Anesthesia',
+    topics: [],
+  };
+  const multiBookAnnots: PdfAnnotation[] = [
+    ...sampleAnnots,
+    {
+      id: 'a-3',
+      bookId: 'book-2',
+      pageNumber: 22,
+      kind: 'note',
+      color: 'violet',
+      rects: [],
+      selectedText: '',
+      noteText: 'Sugammadex dosing pearl',
+      createdAt: 5000,
+      syncedToPdf: false,
+      source: 'vade',
+    },
+  ];
+  const multiEntries = filterAndGroupNotebookEntries({
+    annotations: multiBookAnnots,
+    books: [...sampleBooks, extraBook],
+    groupBy: 'chapter',
+  });
+  const summaries = buildTextbookHighlightSummaries(multiEntries.entries, [...sampleBooks, extraBook]);
+  assert.equal(summaries.length, 2);
+  // Sorted by most recent activity first (book-2 has createdAt 5000 > book-1's 3000)
+  assert.equal(summaries[0].bookId, 'book-2');
+  assert.equal(summaries[0].stickyNoteCount, 1);
+  assert.equal(summaries[0].withNoteCount, 1);
+  assert.equal(summaries[0].firstPageNumber, 22);
+  assert.equal(summaries[1].bookId, 'book-1');
+  assert.equal(summaries[1].totalCount, 2);
+  assert.equal(summaries[1].highlightCount, 1);
+  assert.equal(summaries[1].underlineCount, 1);
+  assert.equal(summaries[1].topicCount, 2);
+  assert.equal(summaries[1].colorCounts.rose, 1);
+  assert.equal(summaries[1].colorCounts.amber, 1);
+
+  // Smart default topic expansion: <= 3 groups expand all; > 3 opens only first unless searching
+  assert.deepEqual(getDefaultExpandedTopicGroupIds(byChapter.groups, false), [
+    byChapter.groups[0].id,
+    byChapter.groups[1].id,
+  ]);
+  const fourGroups = [
+    { id: 'g1', title: 'T1', entries: [] },
+    { id: 'g2', title: 'T2', entries: [] },
+    { id: 'g3', title: 'T3', entries: [] },
+    { id: 'g4', title: 'T4', entries: [] },
+  ];
+  assert.deepEqual(getDefaultExpandedTopicGroupIds(fourGroups, false), ['g1']);
+  assert.deepEqual(getDefaultExpandedTopicGroupIds(fourGroups, true), ['g1', 'g2', 'g3', 'g4']);
 });
 
 test('pdfSmartViewport detects white textbook margins, snaps 2-column zoom, hit-tests ink eraser, and builds straight-line highlights', () => {

@@ -82,7 +82,23 @@ export interface NotebookGroup {
   id: string;
   title: string;
   subtitle?: string;
+  minPage?: number;
+  maxPage?: number;
   entries: NotebookEntry[];
+}
+
+export interface TextbookHighlightSummary {
+  bookId: string;
+  bookTitle: string;
+  totalCount: number;
+  highlightCount: number;
+  underlineCount: number;
+  stickyNoteCount: number;
+  withNoteCount: number;
+  topicCount: number;
+  colorCounts: Record<HighlightColor, number>;
+  latestCreatedAt: number;
+  firstPageNumber: number;
 }
 
 export interface NotebookQueryParams {
@@ -178,8 +194,17 @@ export function filterAndGroupNotebookEntries(params: NotebookQueryParams): {
     const existing = groupMap.get(key);
     if (existing) {
       existing.entries.push(entry);
+      existing.minPage = Math.min(existing.minPage ?? entry.pageNumber, entry.pageNumber);
+      existing.maxPage = Math.max(existing.maxPage ?? entry.pageNumber, entry.pageNumber);
     } else {
-      groupMap.set(key, { id: key, title, subtitle, entries: [entry] });
+      groupMap.set(key, {
+        id: key,
+        title,
+        subtitle,
+        minPage: entry.pageNumber,
+        maxPage: entry.pageNumber,
+        entries: [entry],
+      });
     }
   }
 
@@ -187,6 +212,97 @@ export function filterAndGroupNotebookEntries(params: NotebookQueryParams): {
     entries,
     groups: Array.from(groupMap.values()),
   };
+}
+
+/**
+ * Aggregates filtered clinical notebook entries into per-textbook shelf summaries
+ * for low-fatigue shelf browsing before drilling into a single volume.
+ */
+export function buildTextbookHighlightSummaries(
+  entries: NotebookEntry[],
+  books: TextbookMeta[]
+): TextbookHighlightSummary[] {
+  const bookById = new Map<string, TextbookMeta>(books.map((b) => [b.id, b]));
+  const buckets = new Map<
+    string,
+    {
+      summary: TextbookHighlightSummary;
+      topicKeys: Set<string>;
+    }
+  >();
+
+  for (const entry of entries) {
+    let bucket = buckets.get(entry.bookId);
+    if (!bucket) {
+      const book = bookById.get(entry.bookId);
+      bucket = {
+        summary: {
+          bookId: entry.bookId,
+          bookTitle: book?.title ?? entry.bookTitle,
+          totalCount: 0,
+          highlightCount: 0,
+          underlineCount: 0,
+          stickyNoteCount: 0,
+          withNoteCount: 0,
+          topicCount: 0,
+          colorCounts: {
+            amber: 0,
+            rose: 0,
+            sage: 0,
+            slate: 0,
+            violet: 0,
+            peach: 0,
+          },
+          latestCreatedAt: 0,
+          firstPageNumber: entry.pageNumber,
+        },
+        topicKeys: new Set<string>(),
+      };
+      buckets.set(entry.bookId, bucket);
+    }
+
+    const s = bucket.summary;
+    s.totalCount += 1;
+    if (entry.annotation.kind === 'underline') {
+      s.underlineCount += 1;
+    } else if (entry.annotation.kind === 'note') {
+      s.stickyNoteCount += 1;
+    } else {
+      s.highlightCount += 1;
+    }
+    if (entry.noteText.length > 0) {
+      s.withNoteCount += 1;
+    }
+    s.colorCounts[entry.colorMeta.color] = (s.colorCounts[entry.colorMeta.color] ?? 0) + 1;
+    s.latestCreatedAt = Math.max(s.latestCreatedAt, entry.annotation.createdAt || 0);
+    s.firstPageNumber = Math.min(s.firstPageNumber, entry.pageNumber);
+    bucket.topicKeys.add(entry.topicId ?? entry.chapterTitle);
+    s.topicCount = bucket.topicKeys.size;
+  }
+
+  return Array.from(buckets.values())
+    .map((b) => b.summary)
+    .sort((a, b) => {
+      if (b.latestCreatedAt !== a.latestCreatedAt) {
+        return b.latestCreatedAt - a.latestCreatedAt;
+      }
+      return a.bookTitle.localeCompare(b.bookTitle);
+    });
+}
+
+/**
+ * Smart default accordion expansion: auto-expand small topic sets (<= 3) or active searches;
+ * for larger volumes, open only the first topic so the chapter outline fits comfortably.
+ */
+export function getDefaultExpandedTopicGroupIds(
+  groups: NotebookGroup[],
+  searchActive: boolean
+): string[] {
+  if (groups.length === 0) return [];
+  if (searchActive || groups.length <= 3) {
+    return groups.map((g) => g.id);
+  }
+  return [groups[0].id];
 }
 
 /**

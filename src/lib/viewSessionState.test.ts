@@ -28,12 +28,18 @@ test('viewSessionState persists and updates Library, Notebook, and Explore filte
     selectedBookId: 'b1',
     selectedKind: 'note',
     groupBy: 'color',
+    bookGroupBy: 'color',
+    expandedTopicIdsByBook: { b1: ['chapter:b1:Airway'] },
+    expandedHighlightCardIds: ['a-1'],
     visibleEntryLimit: 80,
     scrollY: 640,
   });
   assert.equal(getNotebookViewSession().selectedBookId, 'b1');
   assert.equal(getNotebookViewSession().selectedKind, 'note');
   assert.equal(getNotebookViewSession().groupBy, 'color');
+  assert.equal(getNotebookViewSession().bookGroupBy, 'color');
+  assert.deepEqual(getNotebookViewSession().expandedTopicIdsByBook, { b1: ['chapter:b1:Airway'] });
+  assert.deepEqual(getNotebookViewSession().expandedHighlightCardIds, ['a-1']);
   assert.equal(getNotebookViewSession().visibleEntryLimit, 80);
   assert.equal(getNotebookViewSession().scrollY, 640);
 
@@ -60,6 +66,9 @@ test('viewSessionState persists and updates Library, Notebook, and Explore filte
   resetAllViewSessionsForTest();
   assert.equal(getLibraryViewSession().scrollY, 0);
   assert.equal(getNotebookViewSession().selectedBookId, 'all');
+  assert.equal(getNotebookViewSession().bookGroupBy, 'chapter');
+  assert.deepEqual(getNotebookViewSession().expandedTopicIdsByBook, {});
+  assert.deepEqual(getNotebookViewSession().expandedHighlightCardIds, []);
   assert.equal(getExploreViewSession().scopeMode, 'all');
 });
 
