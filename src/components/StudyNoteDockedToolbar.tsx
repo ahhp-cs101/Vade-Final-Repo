@@ -14,11 +14,13 @@ import {
   List,
   ListChecks,
   MessageSquareQuote,
+  Minus,
   Paperclip,
   Quote,
   Redo2,
   Sigma,
   Sparkles,
+  Strikethrough,
   Table2,
   Undo2,
 } from 'lucide-react';
@@ -62,7 +64,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
     'relative min-h-[36px] min-w-[36px] px-2 inline-flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 active:scale-[0.96] transition-colors disabled:opacity-35 disabled:pointer-events-none shrink-0 touch-manipulation before:content-[""] before:absolute before:-inset-y-1 before:inset-x-0';
 
   const labelBtnCls =
-    'vade-btn-secondary min-h-[34px] px-3 py-1.5 text-xs';
+    'vade-btn-secondary !min-h-[36px] !px-3 !py-1.5 text-xs';
 
   const divider = (
     <span
@@ -90,7 +92,14 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
           : 'border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black'
       }
     >
-      <div className="flex flex-nowrap lg:flex-wrap items-center gap-1 px-2.5 py-1.5 overflow-x-auto lg:overflow-visible overscroll-x-contain vade-no-scrollbar">
+      <div className="relative">
+        {dockedOnMobile && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none lg:hidden eink:hidden eink-dark:hidden absolute right-0 top-0 bottom-0 w-7 z-10 bg-gradient-to-l from-white/95 dark:from-[#11161C]/95 to-transparent"
+          />
+        )}
+        <div className="flex flex-nowrap lg:flex-wrap items-center gap-1 px-2.5 pr-6 lg:pr-2.5 py-1.5 overflow-x-auto lg:overflow-visible overscroll-x-contain vade-no-scrollbar">
         {/* Undo / Redo */}
         <button
           type="button"
@@ -181,6 +190,17 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
         </button>
         <button
           type="button"
+          data-testid="study-note-md-strike"
+          onMouseDown={preventBlur}
+          onClick={() => onFormat('strike')}
+          aria-label="Strikethrough"
+          title="Strikethrough (~~text~~)"
+          className={iconBtnCls}
+        >
+          <Strikethrough className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           data-testid="study-note-md-code"
           onMouseDown={preventBlur}
           onClick={() => onFormat('code')}
@@ -233,6 +253,17 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
           className={iconBtnCls}
         >
           <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-testid="study-note-md-hr"
+          onMouseDown={preventBlur}
+          onClick={() => onFormat('hr')}
+          aria-label="Insert horizontal divider"
+          title="Divider (---)"
+          className={iconBtnCls}
+        >
+          <Minus className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
 
         {divider}
@@ -343,6 +374,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
             <span>Media</span>
           </button>
         )}
+        </div>
       </div>
     </div>
   );

@@ -634,14 +634,14 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
       className={
         hideOuterHeaderOnMobile
           ? 'mx-auto w-full max-w-6xl lg:px-8 lg:pt-6 lg:pb-12'
-          : 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12'
+          : 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 pt-3.5 sm:pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12'
       }
     >
       {/* Header */}
       <div
         className={`${
           hideOuterHeaderOnMobile ? 'hidden lg:flex' : 'flex'
-        } flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`}
+        } flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white`}
       >
         <div className="min-w-0">
           <h1 className="font-display vade-fluid-heading font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">

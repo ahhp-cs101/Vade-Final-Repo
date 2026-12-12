@@ -38,6 +38,7 @@ import {
   scheduleTopicResurface,
   toggleTopicCompleted,
 } from '../lib/topicEngine';
+import { applyStudyCardEdits } from '../lib/reviewArchiveFilter';
 import { applyBookDraftToMeta, type BookMetadataDraft } from '../lib/bookMetadata';
 import {
   deleteAnnotation,
@@ -1108,6 +1109,7 @@ export function useStudyWorkspace() {
         lapses: 0,
         dueAt: now,
       };
+      setReviewClockNow(now);
       setCards((prev) => [newCard, ...prev]);
       void saveCard(newCard);
     },
@@ -1133,6 +1135,7 @@ export function useStudyWorkspace() {
         lapses: 0,
         dueAt: now + idx,
       }));
+      setReviewClockNow(now + drafts.length);
       setCards((prev) => [...newCards, ...prev]);
       void saveCardsBatch(newCards);
     },
@@ -1227,6 +1230,20 @@ export function useStudyWorkspace() {
     setGradeUndoStack((stack) => stack.filter((entry) => entry.previousCard.id !== cardId));
     void deleteCard(cardId);
   }, []);
+
+  const handleUpdateCard = useCallback(
+    (cardId: string, patch: { front: string; back: string; topicTitle?: string }) => {
+      setCards((prev) =>
+        prev.map((c) => {
+          if (c.id !== cardId) return c;
+          const updated = applyStudyCardEdits(c, patch);
+          void saveCard(updated);
+          return updated;
+        })
+      );
+    },
+    []
+  );
 
   const completeTopicCore = useCallback(
     (
@@ -1882,6 +1899,7 @@ export function useStudyWorkspace() {
     handleAddManualCard,
     handleCreateCardFromNotebookEntry,
     handleGradeCard,
+    handleUpdateCard,
     handleDeleteCard,
     completeTopicCore,
     toggleTopicCompleteCore,

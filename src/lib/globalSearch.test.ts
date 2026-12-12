@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMatchSnippet, searchWorkspace } from './globalSearch';
-import type { PdfAnnotation, StudyCard, TextbookMeta } from '../types/vade';
+import {
+  buildMatchSnippet,
+  findStudyNotesForTopic,
+  searchWorkspace,
+} from './globalSearch';
+import type { PdfAnnotation, StudyCard, StudyNote, TextbookMeta } from '../types/vade';
 
 const BOOKS: TextbookMeta[] = [
   {
@@ -78,12 +82,43 @@ const CARDS: StudyCard[] = [
   },
 ];
 
+const STUDY_NOTES: StudyNote[] = [
+  {
+    id: 'sn1',
+    title: 'MH Protocol Checklist',
+    content: 'Cool actively and push dantrolene 2.5 mg/kg. #crisis',
+    tags: ['pharma'],
+    bookCitations: [
+      {
+        id: 'cit1',
+        bookId: 'b1',
+        bookTitle: 'Miller Anesthesia Compendium',
+        pageNumber: 12,
+        topicId: 't1',
+        topicTitle: 'Malignant Hyperthermia Crisis',
+      },
+    ],
+    createdAt: 1,
+    updatedAt: 50,
+  },
+  {
+    id: 'sn2',
+    title: 'Sugammadex Notes',
+    content: 'Reversal dosing pearls',
+    tags: ['pharma'],
+    bookCitations: [],
+    createdAt: 2,
+    updatedAt: 60,
+  },
+];
+
 test('searchWorkspace searches across topics, annotations, cards, and PDF page text', () => {
   const all = searchWorkspace({
     query: 'dantrolene',
     books: BOOKS,
     annotations: ANNOTS,
     cards: CARDS,
+    studyNotes: STUDY_NOTES,
     pageTextHits: [
       {
         bookId: 'b1',
@@ -98,6 +133,7 @@ test('searchWorkspace searches across topics, annotations, cards, and PDF page t
   assert.ok(kinds.has('annotation'));
   assert.ok(kinds.has('card'));
   assert.ok(kinds.has('page_text'));
+  assert.ok(kinds.has('study_note'));
 
   // Filter strictly to annotations
   const annOnly = searchWorkspace({
@@ -120,6 +156,40 @@ test('searchWorkspace searches across topics, annotations, cards, and PDF page t
   });
   assert.equal(mhTopics.length, 1);
   assert.equal(mhTopics[0].topicId, 't1');
+});
+
+test('searchWorkspace supports #tag filters alone and combined with text terms', () => {
+  const tagOnly = searchWorkspace({
+    query: '#pharma',
+    books: BOOKS,
+    annotations: ANNOTS,
+    cards: CARDS,
+    studyNotes: STUDY_NOTES,
+  });
+  assert.equal(tagOnly.length, 2);
+  assert.ok(tagOnly.every((r) => r.kind === 'study_note'));
+
+  const tagAndText = searchWorkspace({
+    query: '#pharma dantrolene',
+    books: BOOKS,
+    annotations: ANNOTS,
+    cards: CARDS,
+    studyNotes: STUDY_NOTES,
+    filter: 'notes',
+  });
+  assert.equal(tagAndText.length, 1);
+  assert.equal(tagAndText[0].noteId, 'sn1');
+});
+
+test('findStudyNotesForTopic finds notes citing or mentioning the topic', () => {
+  const linked = findStudyNotesForTopic({
+    bookId: 'b1',
+    topic: BOOKS[0].topics[0],
+    notes: STUDY_NOTES,
+  });
+  assert.equal(linked.length, 1);
+  assert.equal(linked[0].note.id, 'sn1');
+  assert.ok(linked[0].reason.includes('12'));
 });
 
 test('buildMatchSnippet centers excerpt around matched query term', () => {

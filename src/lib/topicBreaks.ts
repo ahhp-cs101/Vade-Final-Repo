@@ -161,6 +161,8 @@ export function computeVerticalZoomScrollTargetWithBreaks(params: {
   breakPages: number[];
   topicByStartPage: Map<number, TopicSection>;
   dividerHeight?: number;
+  viewportClientHeight?: number;
+  paddingBottom?: number;
 }): { scrollLeft: number; scrollTop: number; anchoredPage: number } {
   const {
     scrollTop,
@@ -178,6 +180,8 @@ export function computeVerticalZoomScrollTargetWithBreaks(params: {
     breakPages,
     topicByStartPage,
     dividerHeight = VERTICAL_TOPIC_DIVIDER_HEIGHT_PX,
+    viewportClientHeight = 0,
+    paddingBottom = 0,
   } = params;
 
   const safeTotal = Math.max(1, Math.floor(totalPages));
@@ -224,7 +228,10 @@ export function computeVerticalZoomScrollTargetWithBreaks(params: {
   const totalTrackHeight =
     safeTotal * safeNewSlot +
     (safeDivider > 0 ? countTopicBreaksAtOrBefore(breakPages, safeTotal) * safeDivider : 0);
-  const maxScrollTop = Math.max(0, totalTrackHeight + paddingTop);
+  const maxScrollTop =
+    viewportClientHeight > 0
+      ? Math.max(0, totalTrackHeight + paddingTop + paddingBottom - viewportClientHeight)
+      : Math.max(0, totalTrackHeight + paddingTop);
   const nextScrollTop = Math.max(
     0,
     Math.min(maxScrollTop, Math.round(paddingTop + nextContentFocalY - focalY))

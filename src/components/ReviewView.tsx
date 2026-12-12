@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   Eye,
+  Pencil,
   Plus,
   Search,
   Square,
@@ -16,6 +17,11 @@ import {
   previewFsrsIntervals,
   resolveReviewQueueState,
 } from '../lib/topicEngine';
+import {
+  computeReviewArchiveCounts,
+  filterReviewArchiveCards,
+  type ReviewArchiveScope,
+} from '../lib/reviewArchiveFilter';
 import { useBackHandler } from '../lib/backNavigation';
 import {
   isEditableEventTarget,
@@ -49,6 +55,7 @@ interface ReviewViewProps {
   cards: StudyCard[];
   books?: TextbookMeta[];
   onGradeCard: (cardId: string, rating: ReviewRating) => void;
+  onUpdateCard?: (cardId: string, patch: { front: string; back: string; topicTitle?: string }) => void;
   onDeleteCard: (cardId: string) => void;
   onJumpToSource: (bookId: string, pageNumber: number, topicId?: string) => void;
   onAddManualCard: (front: string, back: string) => void;
@@ -104,6 +111,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   cards,
   books,
   onGradeCard,
+  onUpdateCard,
   onDeleteCard,
   onJumpToSource,
   onAddManualCard,
@@ -120,6 +128,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const [revealed, setRevealed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [archiveScope, setArchiveScope] = useState<ReviewArchiveScope>('all');
+  const [archiveBookId, setArchiveBookId] = useState<string>('all');
   const [archiveVisibleLimit, setArchiveVisibleLimit] = useState(ARCHIVE_PAGE_STEP);
   const [showAddForm, setShowAddForm] = useState(false);
   const [manualFront, setManualFront] = useState('');
@@ -127,11 +137,20 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const [previewManualFront, setPreviewManualFront] = useState(false);
   const [previewManualBack, setPreviewManualBack] = useState(false);
   const [formError, setFormError] = useState('');
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [editFront, setEditFront] = useState('');
+  const [editBack, setEditBack] = useState('');
+  const [editTopicTitle, setEditTopicTitle] = useState('');
+  const [previewEditFront, setPreviewEditFront] = useState(false);
+  const [previewEditBack, setPreviewEditBack] = useState(false);
+  const [editError, setEditError] = useState('');
   const [earlyReviewCardId, setEarlyReviewCardId] = useState<string | null>(null);
   const [fallbackNow, setFallbackNow] = useState<number>(() => Date.now());
   const [speakingSection, setSpeakingSection] = useState<'front' | 'back' | null>(null);
   const manualFrontRef = useRef<HTMLTextAreaElement>(null);
   const manualBackRef = useRef<HTMLTextAreaElement>(null);
+  const editFrontRef = useRef<HTMLTextAreaElement>(null);
+  const editBackRef = useRef<HTMLTextAreaElement>(null);
   const speechSessionRef = useRef<SpeechSessionHandle | null>(null);
   const speechRunNonceRef = useRef<number>(0);
   const autoReadCardIdRef = useRef<string | null>(null);
@@ -174,13 +193,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   useBackHandler(
     () => {
+      if (editingCardId) {
+        setEditingCardId(null);
+        setEditError('');
+        return true;
+      }
       if (showAddForm) {
         setShowAddForm(false);
         return true;
       }
       return false;
     },
-    showAddForm,
+    showAddForm || Boolean(editingCardId),
     { dismissOnEscape: true }
   );
 
@@ -218,14 +242,16 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   useEffect(() => {
     setRevealed(false);
+    setEditingCardId(null);
+    setEditError('');
     stopCardSpeech();
   }, [activeCard?.id, stopCardSpeech]);
 
   useEffect(() => {
-    if (subMode !== 'queue' || showAddForm || shortcutsDisabled) {
+    if (subMode !== 'queue' || showAddForm || shortcutsDisabled || Boolean(editingCardId)) {
       stopCardSpeech();
     }
-  }, [subMode, showAddForm, shortcutsDisabled, stopCardSpeech]);
+  }, [subMode, showAddForm, shortcutsDisabled, editingCardId, stopCardSpeech]);
 
   useEffect(() => {
     if (subMode !== 'queue') return;
@@ -237,7 +263,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   useEffect(() => {
     setArchiveVisibleLimit(ARCHIVE_PAGE_STEP);
-  }, [subMode, deferredSearchQuery]);
+  }, [subMode, deferredSearchQuery, archiveScope, archiveBookId]);
 
   const [ttsPrompt, setTtsPrompt] = useState<SpeechUnavailableInfo | null>(null);
 
@@ -355,22 +381,72 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     subMode,
   ]);
 
-  const filteredArchive = useMemo(() => {
-    const q = deferredSearchQuery.trim().toLowerCase();
-    if (!q) return cards;
-    return cards.filter(
-      (c) =>
-        c.front.toLowerCase().includes(q) ||
-        c.back.toLowerCase().includes(q) ||
-        c.topicTitle.toLowerCase().includes(q) ||
-        c.bookTitle.toLowerCase().includes(q)
-    );
-  }, [cards, deferredSearchQuery]);
+  const archiveCounts = useMemo(
+    () => computeReviewArchiveCounts(cards, effectiveNow),
+    [cards, effectiveNow]
+  );
+
+  const archiveBookOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const c of cards) {
+      if (c.bookId !== '__study_note__' && c.bookId !== 'manual' && !seen.has(c.bookId)) {
+        seen.set(c.bookId, c.bookTitle);
+      }
+    }
+    return Array.from(seen.entries()).map(([id, title]) => ({ id, title }));
+  }, [cards]);
+
+  const filteredArchive = useMemo(
+    () =>
+      filterReviewArchiveCards(cards, {
+        query: deferredSearchQuery,
+        scope: archiveScope,
+        bookId: archiveBookId,
+        nowMs: effectiveNow,
+      }),
+    [cards, deferredSearchQuery, archiveScope, archiveBookId, effectiveNow]
+  );
 
   const visibleArchiveCards = useMemo(
     () => filteredArchive.slice(0, archiveVisibleLimit),
     [filteredArchive, archiveVisibleLimit]
   );
+
+  const startEditingCard = (card: StudyCard) => {
+    stopCardSpeech();
+    setEditingCardId(card.id);
+    setEditFront(card.front);
+    setEditBack(card.back);
+    setEditTopicTitle(card.topicTitle);
+    setPreviewEditFront(false);
+    setPreviewEditBack(false);
+    setEditError('');
+  };
+
+  const cancelEditingCard = () => {
+    setEditingCardId(null);
+    setEditError('');
+  };
+
+  const handleSaveCardEdit = (e: React.FormEvent, cardId: string) => {
+    e.preventDefault();
+    if (!onUpdateCard) return;
+    if (editFront.trim().length < 2 || editBack.trim().length < 2) {
+      setEditError('Enter both a clinical prompt and answer (at least 2 characters each).');
+      return;
+    }
+    onUpdateCard(cardId, {
+      front: editFront.trim(),
+      back: editBack.trim(),
+      topicTitle: editTopicTitle.trim() || undefined,
+    });
+    setEditingCardId(null);
+    setEditError('');
+    onNotify?.({
+      tone: 'success',
+      message: 'Flashcard updated.',
+    });
+  };
 
   const handleGrade = (rating: ReviewRating) => {
     if (!activeCard) return;
@@ -392,7 +468,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   // Desktop & Bluetooth keyboard ergonomics: Space/Enter reveal, 1-4 FSRS grading, S open source, Z/Ctrl+Z undo
   useEffect(() => {
-    if (shortcutsDisabled || subMode !== 'queue' || showAddForm) return;
+    if (shortcutsDisabled || subMode !== 'queue' || showAddForm || Boolean(editingCardId)) return;
     const undoAvailable = Boolean(canUndoGrade && onUndoGrade);
     if (!activeCard && !undoAvailable) return;
 
@@ -434,6 +510,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     shortcutsDisabled,
     subMode,
     showAddForm,
+    editingCardId,
     activeCard,
     revealed,
     canUndoGrade,
@@ -717,6 +794,22 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     {activeCard.bookTitle} · {activeCard.topicTitle}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {onUpdateCard && (
+                      <button
+                        type="button"
+                        data-testid="review-edit-active-card-btn"
+                        onClick={() =>
+                          editingCardId === activeCard.id
+                            ? cancelEditingCard()
+                            : startEditingCard(activeCard)
+                        }
+                        aria-label="Edit current flashcard"
+                        className="vade-btn-ghost text-xs"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{editingCardId === activeCard.id ? 'Close' : 'Edit'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       data-testid="review-listen-front-btn"
@@ -791,6 +884,127 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   </div>
                 )}
 
+                {editingCardId === activeCard.id ? (
+                  <form
+                    onSubmit={(e) => handleSaveCardEdit(e, activeCard.id)}
+                    data-testid="review-inline-edit-form"
+                    className="mt-5 pt-4 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white space-y-4"
+                  >
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="review-edit-topic"
+                        className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                      >
+                        Topic / Label
+                      </label>
+                      <input
+                        id="review-edit-topic"
+                        type="text"
+                        value={editTopicTitle}
+                        onChange={(e) => setEditTopicTitle(e.target.value)}
+                        className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="review-edit-front"
+                        className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                      >
+                        Clinical Question / Cue
+                      </label>
+                      <MarkdownFormatToolbar
+                        textareaRef={editFrontRef}
+                        value={editFront}
+                        onChange={(next) => {
+                          setEditFront(next);
+                          setEditError('');
+                        }}
+                        preview={previewEditFront}
+                        onTogglePreview={() => setPreviewEditFront((p) => !p)}
+                        compact
+                        testIdPrefix="review-edit-front-md"
+                      />
+                      {previewEditFront ? (
+                        <div className="min-h-[68px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm">
+                          <MarkdownRichText text={editFront} variant="compact" clozeMode="masked" />
+                        </div>
+                      ) : (
+                        <textarea
+                          id="review-edit-front"
+                          ref={editFrontRef}
+                          rows={3}
+                          {...PROSE_IME_PROPS}
+                          value={editFront}
+                          onChange={(e) => {
+                            setEditFront(e.target.value);
+                            setEditError('');
+                          }}
+                          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                        />
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="review-edit-back"
+                        className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                      >
+                        Answer / Mechanism
+                      </label>
+                      <MarkdownFormatToolbar
+                        textareaRef={editBackRef}
+                        value={editBack}
+                        onChange={(next) => {
+                          setEditBack(next);
+                          setEditError('');
+                        }}
+                        preview={previewEditBack}
+                        onTogglePreview={() => setPreviewEditBack((p) => !p)}
+                        compact
+                        testIdPrefix="review-edit-back-md"
+                      />
+                      {previewEditBack ? (
+                        <div className="min-h-[78px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm">
+                          <MarkdownRichText text={editBack} variant="compact" clozeMode="plain" />
+                        </div>
+                      ) : (
+                        <textarea
+                          id="review-edit-back"
+                          ref={editBackRef}
+                          rows={3}
+                          {...PROSE_IME_PROPS}
+                          value={editBack}
+                          onChange={(e) => {
+                            setEditBack(e.target.value);
+                            setEditError('');
+                          }}
+                          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                        />
+                      )}
+                    </div>
+                    {editError && (
+                      <p className="text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white">
+                        {editError}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={cancelEditingCard}
+                        className="vade-btn-ghost text-xs"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        data-testid="review-save-edit-btn"
+                        className="vade-btn-primary text-xs"
+                      >
+                        Save Changes
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
                 {/* Front (supports both standard prompts and native {{c1::...}} Cloze Deletions) */}
                 <div className="mt-5 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -865,6 +1079,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       className="mt-2 text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white"
                     />
                   </div>
+                )}
+                  </>
                 )}
               </div>
 
@@ -985,31 +1201,91 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-md">
-              <Search
-                className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 top-1/2 -translate-y-1/2"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search pearls, textbooks, or topics..."
-                aria-label="Search study cards"
-                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
-              />
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1 max-w-md">
+                <Search
+                  className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search pearls, textbooks, or topics..."
+                  aria-label="Search study cards"
+                  className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {archiveBookOptions.length > 1 && (
+                  <select
+                    aria-label="Filter cards by textbook"
+                    value={archiveBookId}
+                    onChange={(e) => setArchiveBookId(e.target.value)}
+                    className="min-h-[44px] sm:min-h-[38px] max-w-[220px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate"
+                  >
+                    <option value="all">All Textbooks</option>
+                    {archiveBookOptions.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {cards.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportMarkdown}
+                    className="vade-btn-secondary text-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Export Markdown</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {cards.length > 0 && (
-              <button
-                type="button"
-                onClick={handleExportMarkdown}
-                className="vade-btn-secondary text-xs"
+              <div
+                role="tablist"
+                aria-label="Filter archive flashcards"
+                className="flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar py-0.5"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Export Markdown Backup</span>
-              </button>
+                {(
+                  [
+                    { id: 'all', label: 'All', count: archiveCounts.all },
+                    { id: 'due', label: 'Due Now', count: archiveCounts.due },
+                    { id: 'notes', label: 'Notes & Manual', count: archiveCounts.notes },
+                    { id: 'books', label: 'Textbooks', count: archiveCounts.books },
+                  ] as const
+                ).map((scope) => {
+                  const active = archiveScope === scope.id;
+                  return (
+                    <button
+                      key={scope.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-testid={`review-archive-scope-${scope.id}`}
+                      onClick={() => {
+                        setArchiveScope(scope.id);
+                        if (scope.id === 'notes') setArchiveBookId('all');
+                      }}
+                      className={`relative min-h-[34px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
+                        active
+                          ? 'border-[var(--vade-accent)] bg-[var(--vade-accent)] text-[var(--vade-on-accent)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                          : 'border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white'
+                      }`}
+                    >
+                      <span>{scope.label}</span>{' '}
+                      <span className="font-mono-num opacity-80">({scope.count})</span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
 
@@ -1018,13 +1294,17 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <p className="text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
                 {cards.length === 0 ? 'No flashcards created yet.' : 'No matching study pearls found.'}
               </p>
-              {searchQuery.trim().length > 0 && (
+              {(searchQuery.trim().length > 0 || archiveScope !== 'all' || archiveBookId !== 'all') && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setArchiveScope('all');
+                    setArchiveBookId('all');
+                  }}
                   className="vade-btn-ghost text-xs font-semibold text-[var(--vade-accent-muted)]"
                 >
-                  Clear search
+                  Clear filters
                 </button>
               )}
             </div>
@@ -1032,52 +1312,181 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <div className="space-y-4">
               <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden">
                 {visibleArchiveCards.map((card) => (
-                  <div key={card.id} className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 min-w-0">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                        <span className="break-words">{card.bookTitle}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="break-words">{card.topicTitle}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono-num">
-                          {card.bookId === '__study_note__' ? 'Study Note' : `p. ${card.pageNumber}`}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white min-w-0">
-                        <MarkdownRichText text={card.front} variant="compact" clozeMode="plain" />
-                      </div>
-                      <div className="mt-1.5 text-slate-600 dark:text-slate-300 eink:text-neutral-900 eink-dark:text-neutral-200 min-w-0">
-                        <MarkdownRichText text={card.back} variant="compact" clozeMode="plain" />
-                      </div>
-                      {(card.imageBlobId || card.imageDataUrl) && (
-                        <CardDiagramView card={card} compact />
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {card.bookId !== 'manual' && (
-                        <button
-                          type="button"
-                          onClick={() => onJumpToSource(card.bookId, card.pageNumber, card.topicId)}
-                          aria-label={
-                            card.bookId === '__study_note__'
-                              ? `Open study note ${card.topicTitle}`
-                              : `Open page ${card.pageNumber} for ${card.topicTitle}`
-                          }
-                          className="vade-btn-ghost text-xs font-medium text-[var(--vade-accent-muted)]"
-                        >
-                          {card.bookId === '__study_note__' ? 'Open Note' : `Open p. ${card.pageNumber}`}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onDeleteCard(card.id)}
-                        aria-label={`Delete card "${card.front}"`}
-                        className="vade-icon-btn text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                  <div key={card.id} className="p-5 min-w-0">
+                    {editingCardId === card.id ? (
+                      <form
+                        onSubmit={(e) => handleSaveCardEdit(e, card.id)}
+                        data-testid={`review-archive-edit-form-${card.id}`}
+                        className="space-y-3"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Clinical Question / Cue
+                            </label>
+                            <MarkdownFormatToolbar
+                              textareaRef={editFrontRef}
+                              value={editFront}
+                              onChange={(next) => {
+                                setEditFront(next);
+                                setEditError('');
+                              }}
+                              preview={previewEditFront}
+                              onTogglePreview={() => setPreviewEditFront((p) => !p)}
+                              compact
+                            />
+                            {previewEditFront ? (
+                              <div className="min-h-[64px] rounded-xl border border-[var(--vade-border)] bg-slate-50/70 dark:bg-[#0E1217] px-3 py-2 text-sm">
+                                <MarkdownRichText text={editFront} variant="compact" clozeMode="masked" />
+                              </div>
+                            ) : (
+                              <textarea
+                                ref={editFrontRef}
+                                rows={3}
+                                {...PROSE_IME_PROPS}
+                                value={editFront}
+                                onChange={(e) => {
+                                  setEditFront(e.target.value);
+                                  setEditError('');
+                                }}
+                                className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                              />
+                            )}
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Answer / Mechanism
+                            </label>
+                            <MarkdownFormatToolbar
+                              textareaRef={editBackRef}
+                              value={editBack}
+                              onChange={(next) => {
+                                setEditBack(next);
+                                setEditError('');
+                              }}
+                              preview={previewEditBack}
+                              onTogglePreview={() => setPreviewEditBack((p) => !p)}
+                              compact
+                            />
+                            {previewEditBack ? (
+                              <div className="min-h-[64px] rounded-xl border border-[var(--vade-border)] bg-slate-50/70 dark:bg-[#0E1217] px-3 py-2 text-sm">
+                                <MarkdownRichText text={editBack} variant="compact" clozeMode="plain" />
+                              </div>
+                            ) : (
+                              <textarea
+                                ref={editBackRef}
+                                rows={3}
+                                {...PROSE_IME_PROPS}
+                                value={editBack}
+                                onChange={(e) => {
+                                  setEditBack(e.target.value);
+                                  setEditError('');
+                                }}
+                                className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                              />
+                            )}
+                          </div>
+                        </div>
+                        {editError && (
+                          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {editError}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <input
+                            type="text"
+                            value={editTopicTitle}
+                            onChange={(e) => setEditTopicTitle(e.target.value)}
+                            aria-label="Card topic title"
+                            placeholder="Topic title"
+                            className="min-h-[36px] flex-1 max-w-xs px-3 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={cancelEditingCard}
+                              className="vade-btn-ghost text-xs"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              data-testid={`review-archive-save-btn-${card.id}`}
+                              className="vade-btn-primary text-xs"
+                            >
+                              Save Card
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                            <span className="break-words">{card.bookTitle}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="break-words">{card.topicTitle}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono-num">
+                              {card.bookId === '__study_note__' ? 'Study Note' : `p. ${card.pageNumber}`}
+                            </span>
+                            {card.dueAt <= effectiveNow && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
+                                  Due
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <div className="mt-1.5 font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white min-w-0">
+                            <MarkdownRichText text={card.front} variant="compact" clozeMode="plain" />
+                          </div>
+                          <div className="mt-1.5 text-slate-600 dark:text-slate-300 eink:text-neutral-900 eink-dark:text-neutral-200 min-w-0">
+                            <MarkdownRichText text={card.back} variant="compact" clozeMode="plain" />
+                          </div>
+                          {(card.imageBlobId || card.imageDataUrl) && (
+                            <CardDiagramView card={card} compact />
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {card.bookId !== 'manual' && (
+                            <button
+                              type="button"
+                              onClick={() => onJumpToSource(card.bookId, card.pageNumber, card.topicId)}
+                              aria-label={
+                                card.bookId === '__study_note__'
+                                  ? `Open study note ${card.topicTitle}`
+                                  : `Open page ${card.pageNumber} for ${card.topicTitle}`
+                              }
+                              className="vade-btn-ghost text-xs font-medium text-[var(--vade-accent-muted)]"
+                            >
+                              {card.bookId === '__study_note__' ? 'Open Note' : `Open p. ${card.pageNumber}`}
+                            </button>
+                          )}
+                          {onUpdateCard && (
+                            <button
+                              type="button"
+                              data-testid={`review-edit-card-btn-${card.id}`}
+                              onClick={() => startEditingCard(card)}
+                              aria-label={`Edit card "${card.front}"`}
+                              className="vade-icon-btn text-slate-400 hover:text-[var(--vade-accent-text)]"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCard(card.id)}
+                            aria-label={`Delete card "${card.front}"`}
+                            className="vade-icon-btn text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

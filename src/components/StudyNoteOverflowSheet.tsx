@@ -13,6 +13,7 @@ import {
   Pin,
   PinOff,
   Ruler,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -44,6 +45,7 @@ interface StudyNoteOverflowSheetProps {
   onToggleRuler: () => void;
   onToggleFollowListen: () => void;
   onOpenFocusRead: () => void;
+  onOpenFind?: () => void;
   onCreateFlashcard: () => void;
   onTogglePin: () => void;
   onCopyMarkdown: () => void;
@@ -69,6 +71,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
   onToggleRuler,
   onToggleFollowListen,
   onOpenFocusRead,
+  onOpenFind,
   onCreateFlashcard,
   onTogglePin,
   onCopyMarkdown,
@@ -235,6 +238,23 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                 <span>Focus Reading Mode</span>
               </span>
             </button>
+
+            {onOpenFind && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenFind();
+                }}
+                data-testid="study-note-overflow-find-btn"
+                className={rowCls}
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white" aria-hidden="true" />
+                  <span>Find in Note</span>
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

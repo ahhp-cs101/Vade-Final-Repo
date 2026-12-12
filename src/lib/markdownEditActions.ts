@@ -3,6 +3,7 @@ import { MARKDOWN_TABLE_TEMPLATE, OBSIDIAN_CALLOUT_TEMPLATE } from './markdownEn
 export type MarkdownEditKind =
   | 'bold'
   | 'italic'
+  | 'strike'
   | 'code'
   | 'math'
   | 'highlight'
@@ -14,6 +15,7 @@ export type MarkdownEditKind =
   | 'list'
   | 'blockquote'
   | 'callout'
+  | 'hr'
   | 'indent'
   | 'outdent'
   | 'table';
@@ -304,6 +306,9 @@ export function applyMarkdownEditAction(
     case 'italic':
       return toggleInlineDelimiter(value, start, end, '*', 'emphasis');
 
+    case 'strike':
+      return toggleInlineDelimiter(value, start, end, '~~', 'strikethrough');
+
     case 'highlight':
       return toggleInlineDelimiter(value, start, end, '==', 'key point');
 
@@ -428,6 +433,21 @@ export function applyMarkdownEditAction(
         nextValue: before + insertion + after,
         nextCursorStart: titleStart,
         nextCursorEnd: titleStart + 'Clinical Pearl'.length,
+      };
+    }
+
+    case 'hr': {
+      const before = value.slice(0, start);
+      const after = value.slice(end);
+      const leading =
+        before.length === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      const trailing = after.length === 0 ? '\n' : after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+      const insertion = `${leading}---${trailing}`;
+      const cursorPos = before.length + insertion.length;
+      return {
+        nextValue: before + insertion + after,
+        nextCursorStart: cursorPos,
+        nextCursorEnd: cursorPos,
       };
     }
 

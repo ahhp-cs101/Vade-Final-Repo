@@ -151,3 +151,97 @@ test('computeVerticalZoomScrollTargetWithBreaks anchors page and coordinates acc
   assert.equal(zoomedOut.scrollLeft, 0);
   assert.ok(Math.abs(zoomedOut.scrollTop - scrollTopAt251) <= 2);
 });
+
+test('computeVerticalZoomScrollTargetWithBreaks keeps p. 143 of 237 anchored across zoom-in and zoom-out sequences', () => {
+  const topics = [
+    makeTopic({ id: 'ch8', title: 'Upper limb blocks', startPage: 72, endPage: 134 }),
+    makeTopic({ id: 'ch9', title: 'Lower limb blocks', startPage: 135, endPage: 170 }),
+  ];
+  const totalPages = 237;
+  const index = buildTopicBreakIndex(topics, totalPages);
+  const targetWidth = 378;
+  const aspect = 1.32;
+  const slotAt = (zoom: number) => Math.max(240, Math.floor(Math.max(180, Math.floor(targetWidth * zoom)) * aspect)) + 32;
+  const widthAt = (zoom: number) => Math.max(180, Math.floor(targetWidth * zoom));
+
+  const slot100 = slotAt(1.0);
+  const slot150 = slotAt(1.5);
+  const slot240 = slotAt(2.4);
+  const slot075 = slotAt(0.75);
+
+  // Start reading middle of p. 143 at 1.0x
+  const p143Top100 = getVerticalPageTopOffset(143, slot100, index.breakPages);
+  const focalY = 300;
+  const scroll100 = 4 + p143Top100 + 180 - focalY;
+
+  // Zoom in 1.0 -> 2.4x (high zoom), then zoom directly out 2.4x -> 0.75x using pre-mutation scrollTop
+  const stepTo240 = computeVerticalZoomScrollTargetWithBreaks({
+    scrollTop: scroll100,
+    focalX: 195,
+    focalY,
+    paddingTop: 4,
+    paddingLeft: 6,
+    viewportClientWidth: 390,
+    viewportClientHeight: 844,
+    paddingBottom: 4,
+    oldSlotHeight: slot100,
+    newSlotHeight: slot240,
+    oldTileWidth: widthAt(1.0),
+    newTileWidth: widthAt(2.4),
+    tileLeftInViewport: 6,
+    totalPages,
+    breakPages: index.breakPages,
+    topicByStartPage: index.topicByStartPage,
+  });
+  assert.equal(stepTo240.anchoredPage, 143);
+
+  const step240To075 = computeVerticalZoomScrollTargetWithBreaks({
+    scrollTop: stepTo240.scrollTop,
+    focalX: 195,
+    focalY,
+    paddingTop: 4,
+    paddingLeft: 6,
+    viewportClientWidth: 390,
+    viewportClientHeight: 844,
+    paddingBottom: 4,
+    oldSlotHeight: slot240,
+    newSlotHeight: slot075,
+    oldTileWidth: widthAt(2.4),
+    newTileWidth: widthAt(0.75),
+    tileLeftInViewport: 6 - stepTo240.scrollLeft,
+    totalPages,
+    breakPages: index.breakPages,
+    topicByStartPage: index.topicByStartPage,
+  });
+  assert.equal(step240To075.anchoredPage, 143);
+  assert.equal(
+    getVerticalPageAtContentY(step240To075.scrollTop + focalY - 4, totalPages, slot075, index.breakPages),
+    143
+  );
+
+  // Also check 0.75x -> 1.5x -> 1.0x round trip
+  const step075To150 = computeVerticalZoomScrollTargetWithBreaks({
+    scrollTop: step240To075.scrollTop,
+    focalX: 195,
+    focalY,
+    paddingTop: 4,
+    paddingLeft: 6,
+    viewportClientWidth: 390,
+    viewportClientHeight: 844,
+    paddingBottom: 4,
+    oldSlotHeight: slot075,
+    newSlotHeight: slot150,
+    oldTileWidth: widthAt(0.75),
+    newTileWidth: widthAt(1.5),
+    tileLeftInViewport: (390 - widthAt(0.75)) / 2,
+    totalPages,
+    breakPages: index.breakPages,
+    topicByStartPage: index.topicByStartPage,
+  });
+  assert.equal(step075To150.anchoredPage, 143);
+  assert.equal(
+    getVerticalPageAtContentY(step075To150.scrollTop + focalY - 4, totalPages, slot150, index.breakPages),
+    143
+  );
+});
+

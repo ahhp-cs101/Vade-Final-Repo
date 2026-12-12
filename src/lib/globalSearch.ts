@@ -4,8 +4,10 @@ import type {
   StudyNote,
   StudyNotebook,
   TextbookMeta,
+  TopicSection,
 } from '../types/vade';
 import { mergeTagsWithInlineContent } from './studyNotesVault';
+import { extractTagFilterFromQuery } from './vaultSearchIndex';
 
 export type SearchResultKind = 'topic' | 'page_text' | 'annotation' | 'card' | 'study_note';
 
@@ -78,9 +80,16 @@ function scoreTextMatch(haystack: string, normalizedQuery: string, terms: string
   return 0;
 }
 
+export function noteMatchesRequiredTags(note: StudyNote, requiredTags: string[]): boolean {
+  if (requiredTags.length === 0) return true;
+  const noteTags = mergeTagsWithInlineContent(note.tags, note.content).map((t) => t.toLowerCase());
+  if (noteTags.length === 0) return false;
+  return requiredTags.every((req) => noteTags.some((t) => t === req || t.startsWith(req)));
+}
+
 /**
  * Performs unified offline search across textbook topics, PDF highlights/notes,
- * flashcards, and optionally scanned PDF page text hits.
+ * flashcards, and Study Notes (including `#tag` filtering).
  */
 export function searchWorkspace(params: {
   query: string;
@@ -93,18 +102,20 @@ export function searchWorkspace(params: {
   filter?: 'all' | 'textbooks' | 'annotations' | 'cards' | 'notes';
   limit?: number;
 }): GlobalSearchResult[] {
-  const normalized = params.query.replace(/\s+/g, ' ').trim().toLowerCase();
-  if (normalized.length < 2) return [];
+  const { tags: requiredTags, textQuery } = extractTagFilterFromQuery(params.query);
+  const normalized = textQuery.replace(/\s+/g, ' ').trim().toLowerCase();
+  const hasTagFilter = requiredTags.length > 0;
+  if (!hasTagFilter && normalized.length < 2) return [];
 
-  const terms = normalized.split(' ').filter((t) => t.length >= 2);
+  const terms = normalized ? normalized.split(' ').filter((t) => t.length >= 2) : [];
   const filter = params.filter ?? 'all';
   const limit = params.limit ?? 60;
   const bookById = new Map(params.books.map((b) => [b.id, b]));
   const notebookById = new Map((params.studyNotebooks ?? []).map((nb) => [nb.id, nb]));
   const results: GlobalSearchResult[] = [];
 
-  // 1. Textbook outlines, subjects, summaries & topic titles
-  if (filter === 'all' || filter === 'textbooks') {
+  // 1. Textbook outlines, subjects, summaries & topic titles (only when free-text query >= 2 chars)
+  if (normalized.length >= 2 && (filter === 'all' || filter === 'textbooks')) {
     for (const book of params.books) {
       const bookSubjects = book.subjects?.join(' ') ?? '';
       for (const topic of book.topics) {
@@ -166,7 +177,7 @@ export function searchWorkspace(params: {
   }
 
   // 2. Highlights & Notes
-  if (filter === 'all' || filter === 'annotations') {
+  if (normalized.length >= 2 && (filter === 'all' || filter === 'annotations')) {
     for (const ann of params.annotations) {
       const content = `${ann.selectedText ?? ''} ${ann.noteText ?? ''}`.trim();
       if (!content) continue;
@@ -189,7 +200,7 @@ export function searchWorkspace(params: {
   }
 
   // 3. Flashcards (Clinical Pearls)
-  if (filter === 'all' || filter === 'cards') {
+  if (normalized.length >= 2 && (filter === 'all' || filter === 'cards')) {
     for (const card of params.cards) {
       const combined = `${card.front} ${card.back} ${card.topicTitle} ${card.bookTitle}`;
       const score = scoreTextMatch(combined, normalized, terms);
@@ -213,23 +224,34 @@ export function searchWorkspace(params: {
   // 4. Standalone Study Notes (Personal Knowledge Vault)
   if (filter === 'all' || filter === 'notes') {
     for (const note of params.studyNotes ?? []) {
+      if (hasTagFilter && !noteMatchesRequiredTags(note, requiredTags)) {
+        continue;
+      }
+
       const notebook = note.notebookId ? notebookById.get(note.notebookId) : undefined;
       const tags = mergeTagsWithInlineContent(note.tags, note.content);
       const citationsText = note.bookCitations
         .map((c) => `${c.bookTitle} p.${c.pageNumber} ${c.topicTitle ?? ''}`)
         .join(' ');
-      const titleScore = scoreTextMatch(note.title, normalized, terms);
-      const metaAndBody = [
-        note.title,
-        notebook?.name ?? '',
-        tags.map((t) => `#${t}`).join(' '),
-        citationsText,
-        note.content,
-      ]
-        .filter(Boolean)
-        .join(' ');
-      const bodyScore = scoreTextMatch(metaAndBody, normalized, terms);
-      const score = Math.max(titleScore > 0 ? titleScore + 18 : 0, bodyScore);
+
+      let score = 0;
+      if (normalized.length >= 2) {
+        const titleScore = scoreTextMatch(note.title, normalized, terms);
+        const metaAndBody = [
+          note.title,
+          notebook?.name ?? '',
+          tags.map((t) => `#${t}`).join(' '),
+          citationsText,
+          note.content,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const bodyScore = scoreTextMatch(metaAndBody, normalized, terms);
+        score = Math.max(titleScore > 0 ? titleScore + 18 : 0, bodyScore);
+      } else if (hasTagFilter) {
+        score = 88;
+      }
+
       if (score > 0) {
         const metaLabel = notebook
           ? notebook.name
@@ -250,8 +272,8 @@ export function searchWorkspace(params: {
               : metaLabel,
           pageNumber: 1,
           title: note.title || 'Untitled Note',
-          snippet: buildMatchSnippet(snippetSource, normalized),
-          score: score + (note.pinned ? 5 : 0),
+          snippet: buildMatchSnippet(snippetSource, normalized || requiredTags[0] || ''),
+          score: score + (note.pinned ? 5 : 0) + (hasTagFilter ? 6 : 0),
           noteId: note.id,
         });
       }
@@ -260,5 +282,85 @@ export function searchWorkspace(params: {
 
   return results
     .sort((a, b) => b.score - a.score || a.pageNumber - b.pageNumber)
+    .slice(0, limit);
+}
+
+export interface LinkedTopicStudyNote {
+  note: StudyNote;
+  reason: string;
+  score: number;
+}
+
+/**
+ * Finds Study Notes connected to a textbook topic via explicit textbook/page citations
+ * or direct title/keyword overlap (used inside ExploreView's RelatedBooksPanel).
+ */
+export function findStudyNotesForTopic(params: {
+  bookId: string;
+  topic: TopicSection;
+  notes: StudyNote[];
+  limit?: number;
+}): LinkedTopicStudyNote[] {
+  const { bookId, topic, notes, limit = 5 } = params;
+  if (notes.length === 0) return [];
+
+  const titleClean = topic.title.trim().toLowerCase();
+  const titleWords = titleClean
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4);
+
+  const hits: LinkedTopicStudyNote[] = [];
+
+  for (const note of notes) {
+    let bestScore = 0;
+    let reason = '';
+
+    for (const cite of note.bookCitations) {
+      if (cite.bookId !== bookId) continue;
+      if (cite.topicId && cite.topicId === topic.id) {
+        if (100 > bestScore) {
+          bestScore = 100;
+          reason = `Cites p. ${cite.pageNumber} (${topic.title})`;
+        }
+      } else if (cite.pageNumber >= topic.startPage && cite.pageNumber <= topic.endPage) {
+        if (92 > bestScore) {
+          bestScore = 92;
+          reason = `Cites p. ${cite.pageNumber} in this section`;
+        }
+      } else if (45 > bestScore) {
+        bestScore = 45;
+        reason = `Cites this textbook (p. ${cite.pageNumber})`;
+      }
+    }
+
+    const titleLower = (note.title || '').toLowerCase();
+    const bodyLower = (note.content || '').toLowerCase();
+    if (titleClean.length >= 4) {
+      if (titleLower.includes(titleClean)) {
+        if (85 > bestScore) {
+          bestScore = 85;
+          reason = reason || 'Note title matches topic';
+        }
+      } else if (bodyLower.includes(titleClean)) {
+        if (70 > bestScore) {
+          bestScore = 70;
+          reason = reason || 'Mentions topic in note';
+        }
+      } else if (titleWords.length >= 2 && titleWords.every((w) => titleLower.includes(w) || bodyLower.includes(w))) {
+        if (55 > bestScore) {
+          bestScore = 55;
+          reason = reason || 'Covers matching clinical terms';
+        }
+      }
+    }
+
+    if (bestScore >= 55) {
+      hits.push({ note, reason, score: bestScore });
+    }
+  }
+
+  return hits
+    .sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt)
     .slice(0, limit);
 }

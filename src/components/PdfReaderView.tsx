@@ -5293,11 +5293,12 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           ref={scrollContainerRef}
           onScroll={handleScrollViewport}
           onClick={handleViewportTap}
-          style={
-            effectiveChromeVisible && measuredTopBarHeight !== null
+          style={{
+            overflowAnchor: 'none',
+            ...(effectiveChromeVisible && measuredTopBarHeight !== null
               ? { paddingTop: `${measuredTopBarHeight + 4}px` }
-              : undefined
-          }
+              : {}),
+          }}
           className={`h-full w-full overflow-auto px-1.5 sm:px-3 ${
             effectiveChromeVisible
               ? 'pb-[calc(64px+max(0.25rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'

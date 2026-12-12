@@ -185,7 +185,7 @@ export function computeVerticalWindowRange(
   return { startPage, endPage };
 }
 
-const TILE_LABEL_AND_GAP_PX = 38;
+const TILE_LABEL_AND_GAP_PX = 32;
 const SCROLL_SETTLE_DELAY_MS = 190;
 const TOUCH_LONG_PRESS_MS = 200;
 const MOUSE_DRAG_THRESHOLD_PX = 5;
@@ -329,7 +329,7 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
     // never snap back to an older zoom's CSS box while crisp async rendering runs.
     const displayViewport = useMemo<PageViewportMetrics | null>(() => {
       if (!viewport) return null;
-      const fitScale = Math.max(0.45, targetWidth / Math.max(1, viewport.pdfWidth));
+      const fitScale = Math.max(0.1, targetWidth / Math.max(1, viewport.pdfWidth));
       const effectiveScale = fitScale * zoom;
       return {
         width: viewport.pdfWidth * effectiveScale,
@@ -564,7 +564,7 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
               if (baseW > 0 && baseH > 0) {
                 sharedPdfDocumentPool.setBookAspectRatio(bookId, baseH / baseW);
               }
-              const fitScale = Math.max(0.45, targetWidth / Math.max(1, baseW));
+              const fitScale = Math.max(0.1, targetWidth / Math.max(1, baseW));
               effectiveScale = fitScale * zoom;
               vpWidth = baseW * effectiveScale;
               vpHeight = baseH * effectiveScale;
@@ -582,7 +582,7 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
                   baseViewport.height / baseViewport.width
                 );
               }
-              const fitScale = Math.max(0.45, targetWidth / baseViewport.width);
+              const fitScale = Math.max(0.1, targetWidth / Math.max(1, baseViewport.width));
               effectiveScale = fitScale * zoom;
               const vp = page.getViewport({ scale: effectiveScale });
               dpr = computeSafeCanvasDpr(
@@ -1223,6 +1223,10 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
   const scrollRafRef = useRef<number | null>(null);
   const scrollSettleTimerRef = useRef<number | null>(null);
   const lastScrollTopRef = useRef<number>(initialScrollTop ?? 0);
+  const liveScrollTopRef = useRef<number>(initialScrollTop ?? 0);
+  const liveScrollLeftRef = useRef<number>(0);
+  const isZoomCommittingRef = useRef<boolean>(false);
+  const zoomCommitTimerRef = useRef<number | null>(null);
   const scrollDeltaAccumRef = useRef<number>(0);
   const zoomRef = useRef<number>(zoom);
   zoomRef.current = zoom;
@@ -1255,8 +1259,8 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     }
   }, []);
 
-  const estWidth = Math.max(240, Math.floor(targetWidth * zoom));
-  const estHeight = Math.max(320, Math.floor(estWidth * defaultAspectRatio));
+  const estWidth = Math.max(180, Math.floor(targetWidth * zoom));
+  const estHeight = Math.max(240, Math.floor(estWidth * defaultAspectRatio));
   const slotHeight = estHeight + TILE_LABEL_AND_GAP_PX;
   const slotHeightRef = useRef<number>(slotHeight);
   slotHeightRef.current = slotHeight;
@@ -1279,6 +1283,11 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     focalX: number;
     focalY: number;
     tileLeftInViewport: number | null;
+    scrollTop: number;
+    scrollLeft: number;
+    paddingTop: number;
+    paddingLeft: number;
+    viewportClientWidth: number;
   } | null>(null);
 
   const cancelPendingSingleTap = useCallback(() => {
@@ -1367,15 +1376,27 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     };
   }, []);
 
-  // Pre-paint scroll & page conservation whenever zoom or width changes:
-  // keeps exact page and intra-page coordinates anchored without page jumps or snap-back.
+  // Pre-paint scroll & page conservation whenever zoom, width, or aspect ratio changes:
+  // uses pre-DOM-mutation scroll coordinates so browser height clamping or layout shifts
+  // never corrupt the anchored page across zoom in/out.
   useLayoutEffect(() => {
     const prev = prevLayoutMetricsRef.current;
     prevLayoutMetricsRef.current = { zoom, targetWidth, slotHeight, estWidth };
 
-    if (prev.zoom === zoom && prev.targetWidth === targetWidth) {
+    if (
+      prev.zoom === zoom &&
+      prev.targetWidth === targetWidth &&
+      prev.slotHeight === slotHeight &&
+      prev.estWidth === estWidth
+    ) {
       return;
     }
+
+    if (zoomCommitTimerRef.current !== null) {
+      window.clearTimeout(zoomCommitTimerRef.current);
+      zoomCommitTimerRef.current = null;
+    }
+    isZoomCommittingRef.current = false;
 
     const cluster = visibleClusterRef.current;
     if (cluster) {
@@ -1397,25 +1418,33 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     pendingZoomFocalRef.current = null;
 
     const cs = typeof window !== 'undefined' ? window.getComputedStyle(container) : null;
-    const paddingTop = cs ? parseFloat(cs.paddingTop) || 16 : 16;
-    const paddingLeft = cs ? parseFloat(cs.paddingLeft) || 8 : 8;
-    const focalX = pendingFocal?.focalX ?? container.clientWidth / 2;
-    const focalY = pendingFocal?.focalY ?? container.clientHeight * 0.42;
+    const parsedTop = cs ? parseFloat(cs.paddingTop) : NaN;
+    const parsedBottom = cs ? parseFloat(cs.paddingBottom) : NaN;
+    const parsedLeft = cs ? parseFloat(cs.paddingLeft) : NaN;
+    const paddingTop = pendingFocal?.paddingTop ?? (Number.isFinite(parsedTop) ? parsedTop : 4);
+    const paddingBottom = Number.isFinite(parsedBottom) ? parsedBottom : 4;
+    const paddingLeft = pendingFocal?.paddingLeft ?? (Number.isFinite(parsedLeft) ? parsedLeft : 6);
+    const viewportClientWidth = pendingFocal?.viewportClientWidth ?? container.clientWidth;
+    const focalX = pendingFocal?.focalX ?? viewportClientWidth / 2;
+    const focalY = pendingFocal?.focalY ?? container.clientHeight * 0.35;
 
-    const innerW = Math.max(1, container.clientWidth - paddingLeft * 2);
+    const preZoomScrollTop = pendingFocal?.scrollTop ?? liveScrollTopRef.current;
+    const preZoomScrollLeft = pendingFocal?.scrollLeft ?? liveScrollLeftRef.current;
+
+    const innerW = Math.max(1, viewportClientWidth - paddingLeft * 2);
     const fallbackTileLeft =
       prev.estWidth <= innerW
-        ? Math.max(paddingLeft, (container.clientWidth - prev.estWidth) / 2)
-        : paddingLeft - container.scrollLeft;
+        ? Math.max(paddingLeft, (viewportClientWidth - prev.estWidth) / 2)
+        : paddingLeft - preZoomScrollLeft;
 
     const breaks = topicBreaksRef.current;
     const target = computeVerticalZoomScrollTargetWithBreaks({
-      scrollTop: container.scrollTop,
+      scrollTop: preZoomScrollTop,
       focalX,
       focalY,
       paddingTop,
       paddingLeft,
-      viewportClientWidth: container.clientWidth,
+      viewportClientWidth,
       oldSlotHeight: prev.slotHeight,
       newSlotHeight: slotHeight,
       oldTileWidth: prev.estWidth,
@@ -1425,21 +1454,33 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       breakPages: breaks.breakPages,
       topicByStartPage: breaks.topicByStartPage,
       dividerHeight: VERTICAL_TOPIC_DIVIDER_HEIGHT_PX,
+      viewportClientHeight: container.clientHeight,
+      paddingBottom,
     });
 
+    const centerPageAfterZoom = getVerticalPageAtContentY(
+      Math.max(0, target.scrollTop + container.clientHeight * 0.35 - paddingTop),
+      totalPages,
+      slotHeight,
+      breaks.breakPages,
+      VERTICAL_TOPIC_DIVIDER_HEIGHT_PX
+    );
+
     ignoreChromeScrollUntilRef.current = Date.now() + 500;
-    ignoreFastScrollUntilRef.current = Date.now() + 240;
-    if (target.anchoredPage !== lastReportedPageRef.current) {
-      lastReportedPageRef.current = target.anchoredPage;
-      selfReportedPagesRef.current.add(target.anchoredPage);
-      onVisiblePageChange(target.anchoredPage);
+    ignoreFastScrollUntilRef.current = Date.now() + 260;
+    if (centerPageAfterZoom !== lastReportedPageRef.current) {
+      lastReportedPageRef.current = centerPageAfterZoom;
+      selfReportedPagesRef.current.add(centerPageAfterZoom);
+      onVisiblePageChange(centerPageAfterZoom);
     }
-    setWindowCenterPage(target.anchoredPage);
+    setWindowCenterPage(centerPageAfterZoom);
 
     container.scrollTop = target.scrollTop;
     container.scrollLeft = target.scrollLeft;
-    lastScrollTopRef.current = target.scrollTop;
-    onScrollTopChange?.(target.scrollTop);
+    liveScrollTopRef.current = container.scrollTop;
+    liveScrollLeftRef.current = container.scrollLeft;
+    lastScrollTopRef.current = container.scrollTop;
+    onScrollTopChange?.(container.scrollTop);
   }, [zoom, targetWidth, slotHeight, estWidth, totalPages, onScrollTopChange, onVisiblePageChange]);
 
   // Lock vertical container scroll while dragging selection handles or pinching,
@@ -1451,11 +1492,16 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     let pinchRafId: number | null = null;
     let wheelCommitTimer: number | null = null;
     let wheelAccumZoom: number | null = null;
-    let wheelOriginX = 0;
-    let wheelOriginY = 0;
     let wheelFocalX = 0;
     let wheelFocalY = 0;
-    let wheelTileLeft: number | null = null;
+    let wheelStartSnapshot: {
+      scrollTop: number;
+      scrollLeft: number;
+      tileLeftInViewport: number | null;
+      paddingTop: number;
+      paddingLeft: number;
+      viewportClientWidth: number;
+    } | null = null;
 
     let activePinch: {
       initialZoom: number;
@@ -1465,9 +1511,24 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       localOriginX: number;
       localOriginY: number;
       tileLeftInViewport: number | null;
+      startScrollTop: number;
+      startScrollLeft: number;
+      paddingTop: number;
+      paddingLeft: number;
+      viewportClientWidth: number;
       latestZoom: number;
       latestScale: number;
     } | null = null;
+
+    const readPadding = () => {
+      const cs = window.getComputedStyle(container);
+      const pt = parseFloat(cs.paddingTop);
+      const pl = parseFloat(cs.paddingLeft);
+      return {
+        paddingTop: Number.isFinite(pt) ? pt : 4,
+        paddingLeft: Number.isFinite(pl) ? pl : 6,
+      };
+    };
 
     const getTouchDist = (t1: Touch, t2: Touch) =>
       Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
@@ -1536,7 +1597,10 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
           const focalY = midClientY - containerRect.top;
           const localOriginX = clusterRect ? midClientX - clusterRect.left : focalX;
           const localOriginY = clusterRect ? midClientY - clusterRect.top : focalY;
+          const { paddingTop, paddingLeft } = readPadding();
 
+          liveScrollTopRef.current = container.scrollTop;
+          liveScrollLeftRef.current = container.scrollLeft;
           isPinchingRef.current = true;
           activePinch = {
             initialZoom: zoomRef.current,
@@ -1546,6 +1610,11 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
             localOriginX,
             localOriginY,
             tileLeftInViewport: findTileLeftNearPoint(midClientX, midClientY),
+            startScrollTop: container.scrollTop,
+            startScrollLeft: container.scrollLeft,
+            paddingTop,
+            paddingLeft,
+            viewportClientWidth: container.clientWidth,
             latestZoom: zoomRef.current,
             latestScale: 1,
           };
@@ -1593,19 +1662,34 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
 
       const clampedNext = clampPdfZoom(done.latestZoom);
       if (Math.abs(clampedNext - zoomRef.current) >= 0.02) {
+        if (scrollRafRef.current !== null) {
+          window.cancelAnimationFrame(scrollRafRef.current);
+          scrollRafRef.current = null;
+        }
+        isZoomCommittingRef.current = true;
+        if (zoomCommitTimerRef.current !== null) {
+          window.clearTimeout(zoomCommitTimerRef.current);
+        }
         pendingZoomFocalRef.current = {
           focalX: done.focalX,
           focalY: done.focalY,
           tileLeftInViewport: done.tileLeftInViewport,
+          scrollTop: done.startScrollTop,
+          scrollLeft: done.startScrollLeft,
+          paddingTop: done.paddingTop,
+          paddingLeft: done.paddingLeft,
+          viewportClientWidth: done.viewportClientWidth,
         };
         const committedFromZoom = zoomRef.current;
-        onPinchZoomCommitRef.current?.(clampedNext);
-        window.setTimeout(() => {
+        zoomCommitTimerRef.current = window.setTimeout(() => {
+          zoomCommitTimerRef.current = null;
+          isZoomCommittingRef.current = false;
           if (zoomRef.current === committedFromZoom) {
             pendingZoomFocalRef.current = null;
             clearClusterTransform();
           }
-        }, 120);
+        }, 180);
+        onPinchZoomCommitRef.current?.(clampedNext);
       } else {
         clearClusterTransform();
       }
@@ -1620,21 +1704,34 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
+      const containerRect = container.getBoundingClientRect();
+      if (wheelAccumZoom === null || wheelStartSnapshot === null) {
+        const { paddingTop, paddingLeft } = readPadding();
+        liveScrollTopRef.current = container.scrollTop;
+        liveScrollLeftRef.current = container.scrollLeft;
+        wheelStartSnapshot = {
+          scrollTop: container.scrollTop,
+          scrollLeft: container.scrollLeft,
+          tileLeftInViewport: findTileLeftNearPoint(e.clientX, e.clientY),
+          paddingTop,
+          paddingLeft,
+          viewportClientWidth: container.clientWidth,
+        };
+      }
+
       const factor = Math.exp(-e.deltaY * 0.004);
       const baseZoom = wheelAccumZoom ?? zoomRef.current;
       const nextZoom = clampPdfZoom(baseZoom * factor);
       wheelAccumZoom = nextZoom;
 
-      const containerRect = container.getBoundingClientRect();
       const clusterRect = visibleClusterRef.current?.getBoundingClientRect();
       wheelFocalX = e.clientX - containerRect.left;
       wheelFocalY = e.clientY - containerRect.top;
-      wheelOriginX = clusterRect ? e.clientX - clusterRect.left : wheelFocalX;
-      wheelOriginY = clusterRect ? e.clientY - clusterRect.top : wheelFocalY;
-      wheelTileLeft = findTileLeftNearPoint(e.clientX, e.clientY);
+      const originX = clusterRect ? e.clientX - clusterRect.left : wheelFocalX;
+      const originY = clusterRect ? e.clientY - clusterRect.top : wheelFocalY;
 
       const scale = nextZoom / Math.max(0.1, zoomRef.current);
-      applyClusterTransform(scale, wheelOriginX, wheelOriginY, nextZoom);
+      applyClusterTransform(scale, originX, originY, nextZoom);
 
       if (wheelCommitTimer !== null) {
         window.clearTimeout(wheelCommitTimer);
@@ -1642,13 +1739,38 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       wheelCommitTimer = window.setTimeout(() => {
         wheelCommitTimer = null;
         const committed = wheelAccumZoom;
+        const snapshot = wheelStartSnapshot;
         wheelAccumZoom = null;
+        wheelStartSnapshot = null;
         if (committed !== null && Math.abs(committed - zoomRef.current) >= 0.02) {
+          if (scrollRafRef.current !== null) {
+            window.cancelAnimationFrame(scrollRafRef.current);
+            scrollRafRef.current = null;
+          }
+          isZoomCommittingRef.current = true;
+          if (zoomCommitTimerRef.current !== null) {
+            window.clearTimeout(zoomCommitTimerRef.current);
+          }
+          const { paddingTop, paddingLeft } = readPadding();
           pendingZoomFocalRef.current = {
             focalX: wheelFocalX,
             focalY: wheelFocalY,
-            tileLeftInViewport: wheelTileLeft,
+            tileLeftInViewport: snapshot?.tileLeftInViewport ?? null,
+            scrollTop: snapshot?.scrollTop ?? liveScrollTopRef.current,
+            scrollLeft: snapshot?.scrollLeft ?? liveScrollLeftRef.current,
+            paddingTop: snapshot?.paddingTop ?? paddingTop,
+            paddingLeft: snapshot?.paddingLeft ?? paddingLeft,
+            viewportClientWidth: snapshot?.viewportClientWidth ?? container.clientWidth,
           };
+          const committedFromZoom = zoomRef.current;
+          zoomCommitTimerRef.current = window.setTimeout(() => {
+            zoomCommitTimerRef.current = null;
+            isZoomCommittingRef.current = false;
+            if (zoomRef.current === committedFromZoom) {
+              pendingZoomFocalRef.current = null;
+              clearClusterTransform();
+            }
+          }, 180);
           onPinchZoomCommitRef.current?.(committed);
         } else {
           clearClusterTransform();
@@ -1663,6 +1785,11 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     container.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       isPinchingRef.current = false;
+      isZoomCommittingRef.current = false;
+      if (zoomCommitTimerRef.current !== null) {
+        window.clearTimeout(zoomCommitTimerRef.current);
+        zoomCommitTimerRef.current = null;
+      }
       if (wheelCommitTimer !== null) window.clearTimeout(wheelCommitTimer);
       clearClusterTransform();
       container.removeEventListener('touchstart', onTouchStart);
@@ -1729,8 +1856,10 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
           VERTICAL_TOPIC_DIVIDER_HEIGHT_PX
         );
         container.scrollTop = targetTop;
-        lastScrollTopRef.current = targetTop;
-        onScrollTopChange?.(targetTop);
+        liveScrollTopRef.current = container.scrollTop;
+        liveScrollLeftRef.current = container.scrollLeft;
+        lastScrollTopRef.current = container.scrollTop;
+        onScrollTopChange?.(container.scrollTop);
       }
     }
   }, [currentPage, onScrollTopChange, pacerEnabled, pacerActivePage]);
@@ -1753,7 +1882,9 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
           : 0;
       if (targetTop > 0) {
         container.scrollTop = targetTop;
-        lastScrollTopRef.current = targetTop;
+        liveScrollTopRef.current = container.scrollTop;
+        liveScrollLeftRef.current = container.scrollLeft;
+        lastScrollTopRef.current = container.scrollTop;
       }
     }
     return () => {
@@ -1761,13 +1892,19 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       if (scrollSettleTimerRef.current !== null) window.clearTimeout(scrollSettleTimerRef.current);
       if (pendingTapTimerRef.current !== null) window.clearTimeout(pendingTapTimerRef.current);
       if (smartZoomBadgeTimerRef.current !== null) window.clearTimeout(smartZoomBadgeTimerRef.current);
+      if (zoomCommitTimerRef.current !== null) window.clearTimeout(zoomCommitTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // O(1) passive rAF-throttled scroll tracker (zero React state churn during steady scroll!)
   const handleScroll = useCallback(() => {
-    if (isPinchingRef.current) return;
+    if (isPinchingRef.current || isZoomCommittingRef.current) return;
+    const immediateContainer = containerRef.current;
+    if (immediateContainer) {
+      liveScrollTopRef.current = immediateContainer.scrollTop;
+      liveScrollLeftRef.current = immediateContainer.scrollLeft;
+    }
     cancelPendingSingleTap();
     lastTapRef.current = null;
     if (Date.now() >= ignoreFastScrollUntilRef.current) {
@@ -1789,9 +1926,11 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     scrollRafRef.current = window.requestAnimationFrame(() => {
       scrollRafRef.current = null;
       const container = containerRef.current;
-      if (!container || isPinchingRef.current) return;
+      if (!container || isPinchingRef.current || isZoomCommittingRef.current) return;
 
       const curTop = container.scrollTop;
+      liveScrollTopRef.current = curTop;
+      liveScrollLeftRef.current = container.scrollLeft;
       onScrollTopChange?.(curTop);
 
       // Scroll-down chrome auto-hide (never auto-reveal on scroll-up so reading/selecting stays distraction-free)
@@ -1915,14 +2054,40 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       const container = containerRef.current;
       if (container) {
         const containerRect = container.getBoundingClientRect();
+        const cs = window.getComputedStyle(container);
+        const pt = parseFloat(cs.paddingTop);
+        const pl = parseFloat(cs.paddingLeft);
         const focalX = e.clientX - containerRect.left;
         const focalY = e.clientY - containerRect.top;
         const nextZoom = computeSmartDoubleTapZoom(zoomRef.current);
-        pendingZoomFocalRef.current = {
-          focalX,
-          focalY,
-          tileLeftInViewport: findContainerTileLeftNearY(container, e.clientY),
-        };
+        if (Math.abs(nextZoom - zoomRef.current) >= 0.02) {
+          if (scrollRafRef.current !== null) {
+            window.cancelAnimationFrame(scrollRafRef.current);
+            scrollRafRef.current = null;
+          }
+          isZoomCommittingRef.current = true;
+          if (zoomCommitTimerRef.current !== null) {
+            window.clearTimeout(zoomCommitTimerRef.current);
+          }
+          const committedFromZoom = zoomRef.current;
+          zoomCommitTimerRef.current = window.setTimeout(() => {
+            zoomCommitTimerRef.current = null;
+            isZoomCommittingRef.current = false;
+            if (zoomRef.current === committedFromZoom) {
+              pendingZoomFocalRef.current = null;
+            }
+          }, 180);
+          pendingZoomFocalRef.current = {
+            focalX,
+            focalY,
+            tileLeftInViewport: findContainerTileLeftNearY(container, e.clientY),
+            scrollTop: container.scrollTop,
+            scrollLeft: container.scrollLeft,
+            paddingTop: Number.isFinite(pt) ? pt : 4,
+            paddingLeft: Number.isFinite(pl) ? pl : 6,
+            viewportClientWidth: container.clientWidth,
+          };
+        }
         smartZoomBadgeUntilRef.current = Date.now() + 700;
         const badge = pinchBadgeRef.current;
         if (badge) {
@@ -1983,6 +2148,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
       data-testid="pdf-vertical-scroll-view"
       onScroll={handleScroll}
       onClick={handleContainerClick}
+      style={{ overflowAnchor: 'none' }}
       className="relative flex-1 overflow-auto px-1.5 sm:px-4 py-1 min-h-0"
     >
       <div
@@ -2021,7 +2187,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
                 )}
                 <div
                   data-vertical-page-wrapper={p}
-                  className="flex flex-col items-center gap-1 mb-2"
+                  className="flex flex-col items-center gap-[6px] mb-[8px]"
                 >
                   <VerticalPageTile
                     pdfDoc={pdfDoc}
@@ -2063,7 +2229,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
                     onSuppressContainerTap={suppressContainerTap}
                     onPreviewPendingChange={handlePreviewPendingChange}
                   />
-                  <span className="text-[10px] font-mono-num opacity-55">
+                  <span className="block h-[18px] leading-[18px] text-[10px] font-mono-num opacity-55">
                     p. {p} / {totalPages}
                   </span>
                 </div>

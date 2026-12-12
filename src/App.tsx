@@ -915,6 +915,7 @@ export default function App() {
                         Boolean(jobAlert)
                       }
                       onGradeCard={workspace.handleGradeCard}
+                      onUpdateCard={workspace.handleUpdateCard}
                       onDeleteCard={workspace.handleDeleteCard}
                       onJumpToSource={handleReviewJumpToSource}
                       onAddManualCard={workspace.handleAddManualCard}
