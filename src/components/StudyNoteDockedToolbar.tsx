@@ -61,12 +61,18 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
 }) => {
   const [calloutMenuOpen, setCalloutMenuOpen] = useState(false);
   const calloutMenuRef = useRef<HTMLDivElement>(null);
+  const calloutDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!calloutMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
-      if (calloutMenuRef.current && target && !calloutMenuRef.current.contains(target)) {
+      if (
+        calloutMenuRef.current &&
+        target &&
+        !calloutMenuRef.current.contains(target) &&
+        !calloutDropdownRef.current?.contains(target)
+      ) {
         setCalloutMenuOpen(false);
       }
     };
@@ -271,53 +277,19 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
             <MessageSquareQuote className="w-4 h-4 shrink-0" aria-hidden="true" />
           </button>
           {onInsertCalloutPreset && (
-            <>
-              <button
-                type="button"
-                data-testid="study-note-callout-preset-trigger"
-                onMouseDown={preventBlur}
-                onClick={() => setCalloutMenuOpen((v) => !v)}
-                aria-label="Choose callout preset"
-                aria-expanded={calloutMenuOpen}
-                aria-haspopup="menu"
-                title="Callout styles"
-                className="relative min-h-[36px] w-6 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 shrink-0 -ml-1 before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
-              >
-                <ChevronDown className="w-3 h-3 shrink-0" aria-hidden="true" />
-              </button>
-              {calloutMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Callout presets"
-                  data-testid="study-note-callout-preset-menu"
-                  className={`${
-                    dockedOnMobile
-                      ? 'fixed bottom-[56px] left-3 right-3 sm:left-auto sm:right-3 sm:w-52 z-50'
-                      : 'absolute left-0 top-full mt-1.5 w-52 z-40'
-                  } rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden`}
-                >
-                  {CALLOUT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      role="menuitem"
-                      data-testid={`callout-preset-${preset.id}`}
-                      onMouseDown={preventBlur}
-                      onClick={() => {
-                        setCalloutMenuOpen(false);
-                        onInsertCalloutPreset(preset);
-                      }}
-                      className="w-full min-h-[38px] px-3 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
-                    >
-                      <span className="truncate">{preset.label}</span>
-                      <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
-                        [!{preset.id}]
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
+            <button
+              type="button"
+              data-testid="study-note-callout-preset-trigger"
+              onMouseDown={preventBlur}
+              onClick={() => setCalloutMenuOpen((v) => !v)}
+              aria-label="Choose callout preset"
+              aria-expanded={calloutMenuOpen}
+              aria-haspopup="menu"
+              title="Callout styles"
+              className="relative min-h-[36px] w-6 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 shrink-0 -ml-1 before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
+            >
+              <ChevronDown className="w-3 h-3 shrink-0" aria-hidden="true" />
+            </button>
           )}
         </div>
         <button
@@ -452,6 +424,40 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
           </button>
         )}
         </div>
+
+        {onInsertCalloutPreset && calloutMenuOpen && (
+          <div
+            ref={calloutDropdownRef}
+            role="menu"
+            aria-label="Callout presets"
+            data-testid="study-note-callout-preset-menu"
+            className={`${
+              dockedOnMobile
+                ? 'absolute right-2.5 bottom-full mb-1.5 lg:bottom-auto lg:top-full lg:mt-1.5 lg:mb-0 z-50 w-[min(14rem,calc(100vw-1.5rem))]'
+                : 'absolute right-2.5 top-full mt-1.5 z-50 w-[min(14rem,calc(100vw-2rem))]'
+            } rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden`}
+          >
+            {CALLOUT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                role="menuitem"
+                data-testid={`callout-preset-${preset.id}`}
+                onMouseDown={preventBlur}
+                onClick={() => {
+                  setCalloutMenuOpen(false);
+                  onInsertCalloutPreset(preset);
+                }}
+                className="w-full min-h-[38px] px-3 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+              >
+                <span className="truncate">{preset.label}</span>
+                <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
+                  [!{preset.id}]
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

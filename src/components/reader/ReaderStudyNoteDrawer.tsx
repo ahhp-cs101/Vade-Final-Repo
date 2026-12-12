@@ -128,7 +128,9 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
     const titleInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const templateMenuRef = useRef<HTMLDivElement>(null);
+    const templateDropdownRef = useRef<HTMLDivElement>(null);
     const calloutMenuRef = useRef<HTMLDivElement>(null);
+    const calloutDropdownRef = useRef<HTMLDivElement>(null);
 
     const sortedNotes = useMemo(() => {
       return [...notes].sort((a, b) => {
@@ -172,10 +174,22 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
       if (!showTemplates && !showCalloutPresets) return;
       const onPointerDown = (e: PointerEvent) => {
         const target = e.target as Node | null;
-        if (showTemplates && templateMenuRef.current && target && !templateMenuRef.current.contains(target)) {
+        if (
+          showTemplates &&
+          templateMenuRef.current &&
+          target &&
+          !templateMenuRef.current.contains(target) &&
+          !templateDropdownRef.current?.contains(target)
+        ) {
           setShowTemplates(false);
         }
-        if (showCalloutPresets && calloutMenuRef.current && target && !calloutMenuRef.current.contains(target)) {
+        if (
+          showCalloutPresets &&
+          calloutMenuRef.current &&
+          target &&
+          !calloutMenuRef.current.contains(target) &&
+          !calloutDropdownRef.current?.contains(target)
+        ) {
           setShowCalloutPresets(false);
         }
       };
@@ -474,7 +488,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
       >
         {/* Header */}
         <div className="pt-safe border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white shrink-0">
-          <div className="px-4 py-3 flex items-center justify-between gap-2">
+          <div className="relative px-4 py-3 flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
                 <NotebookPen
@@ -516,30 +530,6 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                 >
                   <ChevronDown className="w-4 h-4" />
                 </button>
-                {showTemplates && (
-                  <div
-                    role="menu"
-                    aria-label="Clinical note templates"
-                    className="absolute right-0 top-full mt-1 z-50 w-56 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
-                  >
-                    {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleApplyTemplate(tpl)}
-                        className="w-full px-3 py-2 text-left hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
-                      >
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                          {tpl.label}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                          {tpl.shortDesc}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
 
               <button
@@ -582,6 +572,32 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {showTemplates && (
+              <div
+                ref={templateDropdownRef}
+                role="menu"
+                aria-label="Clinical note templates"
+                className="absolute right-3 top-full mt-1 z-50 w-[min(15rem,calc(100%-1.5rem))] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
+              >
+                {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleApplyTemplate(tpl)}
+                    className="w-full px-3 py-2 text-left hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                  >
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                      {tpl.label}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-snug break-words">
+                      {tpl.shortDesc}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Note Selector + Read/Edit Toggle */}
@@ -780,88 +796,93 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
               />
 
               {/* Compact Quick Format Bar */}
-              <div className="flex flex-nowrap items-center gap-1 overflow-x-auto vade-no-scrollbar py-0.5">
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleFormat('h2')}
-                  aria-label="Heading 2"
-                  className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                >
-                  <Heading2 className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleFormat('bold')}
-                  aria-label="Bold"
-                  className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                >
-                  <Bold className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleFormat('italic')}
-                  aria-label="Italic"
-                  className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                >
-                  <Italic className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleFormat('checklist')}
-                  aria-label="Checklist"
-                  className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                >
-                  <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleFormat('math')}
-                  aria-label="Math equation"
-                  className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                >
-                  <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-
-                <div ref={calloutMenuRef} className="relative shrink-0">
+              <div className="relative">
+                <div className="flex flex-nowrap items-center gap-1 overflow-x-auto vade-no-scrollbar py-0.5">
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setShowCalloutPresets((v) => !v)}
-                    aria-label="Callout presets"
-                    aria-expanded={showCalloutPresets}
-                    className="min-h-[34px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] whitespace-nowrap"
+                    onClick={() => handleFormat('h2')}
+                    aria-label="Heading 2"
+                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
                   >
-                    <MessageSquareQuote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Callout</span>
+                    <Heading2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  {showCalloutPresets && (
-                    <div
-                      role="menu"
-                      className="absolute right-0 top-full mt-1 z-50 w-44 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleFormat('bold')}
+                    aria-label="Bold"
+                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
+                  >
+                    <Bold className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleFormat('italic')}
+                    aria-label="Italic"
+                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
+                  >
+                    <Italic className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleFormat('checklist')}
+                    aria-label="Checklist"
+                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
+                  >
+                    <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleFormat('math')}
+                    aria-label="Math equation"
+                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
+                  >
+                    <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+
+                  <div ref={calloutMenuRef} className="relative shrink-0">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setShowCalloutPresets((v) => !v)}
+                      aria-label="Callout presets"
+                      aria-expanded={showCalloutPresets}
+                      className="min-h-[34px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] whitespace-nowrap"
                     >
-                      {CALLOUT_PRESETS.map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          role="menuitem"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => handleInsertCalloutPreset(preset)}
-                          className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-2"
-                        >
-                          <span className="truncate">{preset.label}</span>
-                          <span className="font-mono-num text-[10px] opacity-70">
-                            [!{preset.id}]
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                      <MessageSquareQuote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Callout</span>
+                    </button>
+                  </div>
                 </div>
+
+                {showCalloutPresets && (
+                  <div
+                    ref={calloutDropdownRef}
+                    role="menu"
+                    aria-label="Callout presets"
+                    className="absolute right-0 top-full mt-1 z-50 w-[min(13.5rem,calc(100%-0.5rem))] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
+                  >
+                    {CALLOUT_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        role="menuitem"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleInsertCalloutPreset(preset)}
+                        className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">{preset.label}</span>
+                        <span className="font-mono-num text-[10px] opacity-70">
+                          [!{preset.id}]
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <textarea

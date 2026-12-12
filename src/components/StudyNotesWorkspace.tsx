@@ -427,6 +427,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const focusPreviewRef = useRef<HTMLElement>(null);
   const outlineMenuRef = useRef<HTMLDivElement>(null);
   const focusOutlineMenuRef = useRef<HTMLDivElement>(null);
+  const focusOutlineDropdownRef = useRef<HTMLDivElement>(null);
   const [isDraggingMedia, setIsDraggingMedia] = useState(false);
   const [autocompleteTrigger, setAutocompleteTrigger] =
     useState<EditorAutocompleteTrigger | null>(null);
@@ -717,7 +718,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         showFocusOutlineMenu &&
         focusOutlineMenuRef.current &&
         target &&
-        !focusOutlineMenuRef.current.contains(target)
+        !focusOutlineMenuRef.current.contains(target) &&
+        !focusOutlineDropdownRef.current?.contains(target)
       ) {
         setShowFocusOutlineMenu(false);
       }
@@ -2535,72 +2537,70 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         <div className="space-y-3">
           {/* Action Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-            <div className="flex flex-wrap items-center justify-between lg:justify-start gap-1.5 sm:gap-2 w-full lg:w-auto min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto min-w-0">
+              <button
+                type="button"
+                data-testid="daily-study-log-btn"
+                onClick={handleOpenDaily}
+                className="vade-btn-secondary w-full sm:w-auto !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold"
+              >
+                <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {dailyNoteExistsToday
+                    ? `Today's Log (${todayIso})`
+                    : `Daily Note (${todayIso})`}
+                </span>
+                <span className="sm:hidden truncate">Daily Note</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="new-study-note-btn"
+                onClick={() => handleCreateNote()}
+                className="vade-btn-primary w-full sm:w-auto !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px]"
+              >
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>New Note</span>
+              </button>
+
+              <div ref={templateMenuRef} className="relative w-full sm:w-auto min-w-0">
                 <button
                   type="button"
-                  data-testid="daily-study-log-btn"
-                  onClick={handleOpenDaily}
-                  className="vade-btn-secondary !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold"
+                  data-testid="study-note-template-menu-btn"
+                  aria-haspopup="menu"
+                  aria-expanded={showTemplateMenu}
+                  onClick={() => setShowTemplateMenu((v) => !v)}
+                  className="vade-btn-secondary w-full sm:w-auto !px-2.5 sm:!px-3.5 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] whitespace-nowrap"
                 >
-                  <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline">
-                    {dailyNoteExistsToday
-                      ? `Today's Log (${todayIso})`
-                      : `Daily Note (${todayIso})`}
-                  </span>
-                  <span className="sm:hidden">Daily Note</span>
+                  <span>Templates</span>
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
-
-                <button
-                  type="button"
-                  data-testid="new-study-note-btn"
-                  onClick={() => handleCreateNote()}
-                  className="vade-btn-primary !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px]"
-                >
-                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>New Note</span>
-                </button>
-
-                <div ref={templateMenuRef} className="relative shrink-0">
-                  <button
-                    type="button"
-                    data-testid="study-note-template-menu-btn"
-                    aria-haspopup="menu"
-                    aria-expanded={showTemplateMenu}
-                    onClick={() => setShowTemplateMenu((v) => !v)}
-                    className="vade-btn-secondary !px-2.5 sm:!px-3.5 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] whitespace-nowrap"
+                {showTemplateMenu && (
+                  <div
+                    role="menu"
+                    aria-label="Clinical note templates"
+                    data-testid="study-note-template-menu"
+                    className="absolute left-0 top-full mt-1.5 z-40 w-[min(300px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] sm:w-[272px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
                   >
-                    <span>Templates</span>
-                    <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  </button>
-                  {showTemplateMenu && (
-                    <div
-                      role="menu"
-                      aria-label="Clinical note templates"
-                      data-testid="study-note-template-menu"
-                      className="absolute left-0 top-full mt-1.5 z-40 w-[260px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
-                    >
-                      {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          role="menuitem"
-                          data-testid={`create-template-${tpl.id}`}
-                          onClick={() => handleCreateNoteFromTemplate(tpl)}
-                          className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
-                        >
-                          <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                            {tpl.label}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-snug">
-                            {tpl.shortDesc}
-                          </p>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                    {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        role="menuitem"
+                        data-testid={`create-template-${tpl.id}`}
+                        onClick={() => handleCreateNoteFromTemplate(tpl)}
+                        className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                      >
+                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                          {tpl.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-snug break-words">
+                          {tpl.shortDesc}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Mobile Vault Organizer Sheet Trigger */}
@@ -2608,7 +2608,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 type="button"
                 data-testid="study-vault-drawer-trigger"
                 onClick={() => setShowVaultDrawer(true)}
-                className={`lg:hidden vade-btn-secondary !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] shrink-0 ${
+                className={`lg:hidden vade-btn-secondary w-full sm:w-auto !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] ${
                   activeFilterCount > 0
                     ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                     : ''
@@ -3519,7 +3519,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           role="menu"
                           data-testid="study-note-outline-menu"
                           aria-label="Headings in this note"
-                          className="absolute right-0 top-full mt-1.5 z-50 w-64 max-w-[82vw] max-h-72 overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1.5 divide-y divide-[var(--vade-border-subtle)]/60"
+                          className="absolute right-0 top-full mt-1.5 z-50 w-[min(16rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1.5 divide-y divide-[var(--vade-border-subtle)]/60"
                         >
                           {noteOutline.map((item) => (
                             <button
@@ -4691,7 +4691,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           className="fixed inset-0 z-50 flex flex-col bg-[var(--vade-surface-canvas)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white overscroll-none"
         >
           {/* Focus Read Top Bar */}
-          <header className="px-4 sm:px-6 py-2.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md pt-safe">
+          <header className="relative px-4 sm:px-6 py-2.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md pt-safe">
             <div className="flex items-center gap-2 min-w-0">
               {focusHistoryIds.length > 0 && (
                 <button
@@ -4733,29 +4733,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       <ListTree className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Outline</span>
                     </button>
-                    {showFocusOutlineMenu && (
-                      <div
-                        role="menu"
-                        aria-label="Headings in this note"
-                        className="fixed right-4 sm:right-12 top-16 z-[70] w-64 max-w-[82vw] max-h-72 overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-2xl py-1.5 divide-y divide-[var(--vade-border-subtle)]/60"
-                      >
-                        {noteOutline.map((item) => (
-                          <button
-                            key={`focus-${item.lineIndex}-${item.domId}`}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleSelectOutlineItem(item, true)}
-                            style={{ paddingLeft: `${Math.min(item.depth - 1, 3) * 12 + 12}px` }}
-                            className="w-full min-h-[38px] pr-3 py-2 text-left text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-2"
-                          >
-                            <span className="truncate">{item.text}</span>
-                            <span className="font-mono-num text-[10px] text-slate-400 shrink-0">
-                              H{item.depth}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -4858,6 +4835,31 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {showFocusOutlineMenu && noteOutline.length > 0 && (
+              <div
+                ref={focusOutlineDropdownRef}
+                role="menu"
+                aria-label="Headings in this note"
+                className="absolute right-4 sm:right-6 top-full mt-1.5 z-[70] w-[min(17rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-2xl py-1.5 divide-y divide-[var(--vade-border-subtle)]/60"
+              >
+                {noteOutline.map((item) => (
+                  <button
+                    key={`focus-${item.lineIndex}-${item.domId}`}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleSelectOutlineItem(item, true)}
+                    style={{ paddingLeft: `${Math.min(item.depth - 1, 3) * 12 + 12}px` }}
+                    className="w-full min-h-[38px] pr-3 py-2 text-left text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate">{item.text}</span>
+                    <span className="font-mono-num text-[10px] text-slate-400 shrink-0">
+                      H{item.depth}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </header>
 
           {/* Focus Read Editorial Viewport + Optional Reading Ruler */}
