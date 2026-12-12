@@ -34,7 +34,10 @@ import {
   type PacerWordTokenLike,
 } from '../lib/bionicReading';
 import type { PacerCursorStore } from '../lib/pacerCursorStore';
+import type { DisplayTheme, StudyNoteMediaMeta } from '../types/vade';
 import { MathJaxFormula } from './MathJaxFormula';
+import { NoteMediaRenderer } from './NoteMediaRenderer';
+import { NoteMediaLightbox, type ActiveNoteMediaLightbox } from './NoteMediaLightbox';
 
 export type MarkdownRenderVariant = 'default' | 'prompt' | 'note' | 'compact';
 export type MarkdownClozeMode = 'none' | 'masked' | 'revealed' | 'plain';
@@ -66,6 +69,11 @@ interface MarkdownInlineCallbacks {
   footnoteIndexMap?: Map<string, number>;
   inlineFootnotes?: InlineNode[][];
   embedDepth?: number;
+  noteMediaList?: ReadonlyArray<StudyNoteMediaMeta>;
+  noteFolderSegments?: ReadonlyArray<string>;
+  compactMedia?: boolean;
+  onOpenMediaLightbox?: (media: ActiveNoteMediaLightbox) => void;
+  onRelinkMissingMedia?: (missingTarget: string, file: File) => Promise<void> | void;
 }
 
 interface MarkdownRichTextProps {
@@ -92,6 +100,10 @@ interface MarkdownRichTextProps {
   pacerCursorStore?: PacerCursorStore;
   pacerChunkSize?: PacerChunkSize;
   isEinkMode?: boolean;
+  displayTheme?: DisplayTheme;
+  noteMediaList?: ReadonlyArray<StudyNoteMediaMeta>;
+  noteFolderSegments?: ReadonlyArray<string>;
+  onRelinkMissingMedia?: (missingTarget: string, file: File) => Promise<void> | void;
   onPacerWordsChange?: (words: ReadonlyArray<PacerWordTokenLike>) => void;
   onPacerSelectWord?: (wordIndex: number) => void;
 }
@@ -541,6 +553,23 @@ function renderInlineNodes(
           </span>
         );
       }
+      case 'media':
+        return (
+          <NoteMediaRenderer
+            key={key}
+            src={node.src}
+            alt={node.alt}
+            width={node.width}
+            height={node.height}
+            pageNumber={node.pageNumber}
+            noteMediaList={callbacks?.noteMediaList}
+            noteFolderSegments={callbacks?.noteFolderSegments}
+            compact={callbacks?.compactMedia}
+            standalone={false}
+            onOpenLightbox={callbacks?.onOpenMediaLightbox}
+            onRelinkMissingMedia={callbacks?.onRelinkMissingMedia}
+          />
+        );
     }
   });
 }
@@ -959,10 +988,36 @@ function renderBlock(
                 wikilinkExists={callbacks.wikilinkExists}
                 resolveEmbedNote={callbacks.resolveEmbedNote}
                 bionicConfig={callbacks.bionicConfig}
+                noteMediaList={callbacks.noteMediaList}
+                onRelinkMissingMedia={callbacks.onRelinkMissingMedia}
               />
             </div>
           );
         }
+      }
+
+      if (block.children.length === 1 && block.children[0].type === 'media') {
+        const mediaNode = block.children[0];
+        return (
+          <div
+            key={key}
+            id={block.blockId ? `vade-block-${block.blockId}` : undefined}
+          >
+            <NoteMediaRenderer
+              src={mediaNode.src}
+              alt={mediaNode.alt}
+              width={mediaNode.width}
+              height={mediaNode.height}
+              pageNumber={mediaNode.pageNumber}
+              noteMediaList={callbacks?.noteMediaList}
+              noteFolderSegments={callbacks?.noteFolderSegments}
+              compact={isCompact}
+              standalone={true}
+              onOpenLightbox={callbacks?.onOpenMediaLightbox}
+              onRelinkMissingMedia={callbacks?.onRelinkMissingMedia}
+            />
+          </div>
+        );
       }
 
       if (singleParagraphPrompt) {
@@ -1206,10 +1261,16 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     pacerCursorStore,
     pacerChunkSize = 1,
     isEinkMode = false,
+    displayTheme,
+    noteMediaList,
+    noteFolderSegments,
+    onRelinkMissingMedia,
     onPacerWordsChange,
     onPacerSelectWord,
   }) => {
     const containerRef = useRef<HTMLDivElement>(null);
+    const [activeLightboxMedia, setActiveLightboxMedia] =
+      useState<ActiveNoteMediaLightbox | null>(null);
 
     const parsedDoc = useMemo(
       () =>
@@ -1257,6 +1318,11 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         wordTracker,
         footnoteIndexMap,
         inlineFootnotes,
+        noteMediaList,
+        noteFolderSegments,
+        compactMedia: variant === 'note' || variant === 'compact',
+        onOpenMediaLightbox: setActiveLightboxMedia,
+        onRelinkMissingMedia,
       }),
       [
         onWikilinkClick,
@@ -1269,6 +1335,10 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         wordTracker,
         footnoteIndexMap,
         inlineFootnotes,
+        noteMediaList,
+        noteFolderSegments,
+        variant,
+        onRelinkMissingMedia,
       ]
     );
 
@@ -1443,6 +1513,14 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
               ))}
             </ol>
           </section>
+        )}
+
+        {activeLightboxMedia && (
+          <NoteMediaLightbox
+            media={activeLightboxMedia}
+            displayTheme={displayTheme}
+            onClose={() => setActiveLightboxMedia(null)}
+          />
         )}
       </div>
     );

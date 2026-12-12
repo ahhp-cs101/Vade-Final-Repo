@@ -501,9 +501,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="vade-segmented-track inline-flex items-center gap-1 max-w-full">
+          <div
+            role="tablist"
+            aria-label="Review view mode"
+            className="vade-segmented-track inline-flex items-center gap-1 max-w-full"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={subMode === 'queue'}
               onClick={() => setSubMode('queue')}
               className={`relative min-h-[34px] px-3.5 py-1.5 vade-fluid-btn font-medium rounded-lg transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 subMode === 'queue'
@@ -515,6 +521,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={subMode === 'archive'}
               onClick={() => setSubMode('archive')}
               className={`relative min-h-[34px] px-3.5 py-1.5 vade-fluid-btn font-medium rounded-lg transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 subMode === 'archive'

@@ -10,6 +10,7 @@ import type {
   StudyCard,
   StudyNote,
   StudyNoteFolder,
+  StudyNoteMediaMeta,
   StudyNotebook,
   TextbookMeta,
 } from '../types/vade';
@@ -50,6 +51,7 @@ import {
   getAllBooks,
   getAllCards,
   getAllLogs,
+  getAllNoteMediaMeta,
   getAllStudyNoteFolders,
   getAllStudyNotebooks,
   getAllStudyNotes,
@@ -57,6 +59,7 @@ import {
   getPdfBlob,
   getStorageHealthDiagnostics,
   purgeOrphanedCardImages,
+  purgeOrphanedNoteMediaAssets,
   requestPersistentStorage,
   saveAnnotation,
   saveAnnotationsBatch,
@@ -64,6 +67,8 @@ import {
   saveCard,
   saveCardsBatch,
   saveLog,
+  saveNoteMediaAsset,
+  saveNoteMediaAssetsBatch,
   saveStudyNote,
   saveStudyNoteFolder,
   saveStudyNoteFoldersBatch,
@@ -79,6 +84,13 @@ import {
   getDescendantFolderIds,
   mergeTagsWithInlineContent,
 } from '../lib/studyNotesVault';
+import {
+  classifyNoteMediaFile,
+  collectReferencedNoteMediaIds,
+  createNoteMediaId,
+  sanitizeNoteMediaFileName,
+} from '../lib/noteMedia';
+import { evictNoteMediaUrl } from '../lib/noteMediaCache';
 import type { ObsidianImportPlan } from '../lib/obsidianImporter';
 import type { SendToStudyNoteCommitParams } from '../components/SendToStudyNoteModal';
 import type { StorageHealthSummary } from '../lib/storageHygiene';
@@ -174,6 +186,7 @@ export function useStudyWorkspace() {
   const [studyNotebooks, setStudyNotebooks] = useState<StudyNotebook[]>([]);
   const [studyNoteFolders, setStudyNoteFolders] = useState<StudyNoteFolder[]>([]);
   const [studyNotes, setStudyNotes] = useState<StudyNote[]>([]);
+  const [noteMediaMeta, setNoteMediaMeta] = useState<StudyNoteMediaMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [needsFirstRunSetup, setNeedsFirstRunSetup] = useState(false);
 
@@ -241,6 +254,8 @@ export function useStudyWorkspace() {
   studyNoteFoldersRef.current = studyNoteFolders;
   const studyNotesRef = useRef<StudyNote[]>(studyNotes);
   studyNotesRef.current = studyNotes;
+  const noteMediaMetaRef = useRef<StudyNoteMediaMeta[]>(noteMediaMeta);
+  noteMediaMetaRef.current = noteMediaMeta;
   const storageInfoRef = useRef<StorageQuotaInfo>(storageInfo);
   storageInfoRef.current = storageInfo;
   const autoBackupSettingsRef = useRef<AutoBackupSettings>(autoBackupSettings);
@@ -387,6 +402,7 @@ export function useStudyWorkspace() {
           existingNotebooks,
           existingFolders,
           existingNotes,
+          existingNoteMedia,
           storage,
         ] = await Promise.all([
           getAllBooks(),
@@ -396,6 +412,7 @@ export function useStudyWorkspace() {
           getAllStudyNotebooks(),
           getAllStudyNoteFolders(),
           getAllStudyNotes(),
+          getAllNoteMediaMeta(),
           requestPersistentStorage(),
         ]);
 
@@ -427,6 +444,7 @@ export function useStudyWorkspace() {
         setStudyNotebooks(existingNotebooks);
         setStudyNoteFolders(existingFolders);
         setStudyNotes(existingNotes);
+        setNoteMediaMeta(existingNoteMedia);
         setNeedsFirstRunSetup(showSetup);
       } catch (err) {
         console.error('Vade initialization error:', err);
@@ -1391,6 +1409,21 @@ export function useStudyWorkspace() {
 
   const handlePurgeOrphanedImages = useCallback(async () => {
     const res = await purgeOrphanedCardImages();
+    const keptMediaIds = collectReferencedNoteMediaIds(
+      studyNotesRef.current,
+      noteMediaMetaRef.current
+    );
+    const { purgedCount: purgedMediaCount } = await purgeOrphanedNoteMediaAssets(keptMediaIds);
+    if (purgedMediaCount > 0) {
+      for (const old of noteMediaMetaRef.current) {
+        if (!keptMediaIds.has(old.id)) evictNoteMediaUrl(old.id);
+      }
+      setNoteMediaMeta((prev) => {
+        const next = prev.filter((m) => keptMediaIds.has(m.id));
+        noteMediaMetaRef.current = next;
+        return next;
+      });
+    }
     await refreshStorageDiagnostics({ deep: true });
     return res;
   }, [refreshStorageDiagnostics]);
@@ -1522,13 +1555,69 @@ export function useStudyWorkspace() {
     scheduleCoalescedStudyNoteSave(note, 450);
   }, []);
 
+  const handleSaveNoteMediaAsset = useCallback(
+    async (
+      blob: Blob,
+      options?: {
+        id?: string;
+        fileName?: string;
+        vaultPath?: string;
+        mimeType?: string;
+      }
+    ): Promise<StudyNoteMediaMeta> => {
+      const rawName =
+        options?.fileName || (blob instanceof File ? blob.name : undefined) || 'attachment';
+      const classified = classifyNoteMediaFile(rawName, options?.mimeType || blob.type);
+      const kind = classified?.kind ?? 'image';
+      const mimeType =
+        classified?.mimeType || options?.mimeType || blob.type || 'application/octet-stream';
+      const fileName = sanitizeNoteMediaFileName(rawName, kind, mimeType);
+      const meta: StudyNoteMediaMeta = {
+        id: options?.id || createNoteMediaId(),
+        kind,
+        fileName,
+        ...(options?.vaultPath ? { vaultPath: options.vaultPath } : {}),
+        mimeType,
+        sizeBytes: blob.size,
+        createdAt: Date.now(),
+      };
+      await saveNoteMediaAsset(meta, blob);
+      evictNoteMediaUrl(meta.id);
+      setNoteMediaMeta((prev) => {
+        const filtered = prev.filter((m) => m.id !== meta.id);
+        const next = [meta, ...filtered];
+        noteMediaMetaRef.current = next;
+        return next;
+      });
+      return meta;
+    },
+    []
+  );
+
   const handleDeleteStudyNote = useCallback((noteId: string) => {
+    let remainingNotes: StudyNote[] = [];
     setStudyNotes((prev) => {
-      const next = prev.filter((n) => n.id !== noteId);
-      studyNotesRef.current = next;
-      return next;
+      remainingNotes = prev.filter((n) => n.id !== noteId);
+      studyNotesRef.current = remainingNotes;
+      return remainingNotes;
     });
-    void deleteStudyNote(noteId);
+    void deleteStudyNote(noteId).then(async () => {
+      const keptIds = collectReferencedNoteMediaIds(
+        remainingNotes,
+        noteMediaMetaRef.current
+      );
+      const { purgedCount } = await purgeOrphanedNoteMediaAssets(keptIds);
+      if (purgedCount > 0) {
+        for (const old of noteMediaMetaRef.current) {
+          if (!keptIds.has(old.id)) evictNoteMediaUrl(old.id);
+        }
+        setNoteMediaMeta((prev) => {
+          const next = prev.filter((m) => keptIds.has(m.id));
+          noteMediaMetaRef.current = next;
+          return next;
+        });
+      }
+    });
   }, []);
 
   const handleOpenOrCreateDailyStudyNote = useCallback((): StudyNote => {
@@ -1558,6 +1647,20 @@ export function useStudyWorkspace() {
   }, []);
 
   const handleImportStudyVaultBatch = useCallback(async (plan: ObsidianImportPlan) => {
+    if (plan.mediaToSave && plan.mediaToSave.length > 0) {
+      await saveNoteMediaAssetsBatch(plan.mediaToSave);
+      for (const item of plan.mediaToSave) {
+        evictNoteMediaUrl(item.meta.id);
+      }
+      const incomingById = new Map(plan.mediaToSave.map((item) => [item.meta.id, item.meta]));
+      setNoteMediaMeta((prev) => {
+        const filtered = prev.filter((m) => !incomingById.has(m.id));
+        const next = [...plan.mediaToSave!.map((item) => item.meta), ...filtered];
+        noteMediaMetaRef.current = next;
+        return next;
+      });
+    }
+
     if (plan.notebooksToCreate.length > 0) {
       setStudyNotebooks((prev) => {
         const next = [...prev, ...plan.notebooksToCreate];
@@ -1698,6 +1801,9 @@ export function useStudyWorkspace() {
     studyNotes,
     setStudyNotes,
     studyNotesRef,
+    noteMediaMeta,
+    setNoteMediaMeta,
+    noteMediaMetaRef,
     loading,
     needsFirstRunSetup,
     completeFirstRunSetup,
@@ -1793,6 +1899,7 @@ export function useStudyWorkspace() {
     handleSaveStudyNoteImmediate,
     handleScheduleStudyNoteAutosave,
     handleDeleteStudyNote,
+    handleSaveNoteMediaAsset,
     handleOpenOrCreateDailyStudyNote,
     handleImportStudyVaultBatch,
     handleSendSnippetToStudyNote,

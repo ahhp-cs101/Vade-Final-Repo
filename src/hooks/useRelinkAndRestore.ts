@@ -10,6 +10,7 @@ import type {
   StudyNote,
   StudyNoteFolder,
   StudyNotebook,
+  StudyNoteMediaMeta,
   TextbookMeta,
 } from '../types/vade';
 import {
@@ -29,6 +30,7 @@ import {
   deletePageTextIndexForBook,
   deletePdfBlob,
   getAllCardImageBlobs,
+  getAllNoteMediaBlobs,
   getIndexedPageNumbersByBook,
   getPdfBlob,
   getStorageHealthDiagnostics,
@@ -48,6 +50,7 @@ import {
   type VadeIndexBackupPayload,
 } from '../lib/searchIndexBackup';
 import { blobToDataUrl, dataUrlToBlob } from '../lib/cardImageCodec';
+import { clearNoteMediaUrlCache } from '../lib/noteMediaCache';
 import {
   mergeVadeBackup,
   streamSerializeVadeBackupToSink,
@@ -176,6 +179,8 @@ export interface UseRelinkAndRestoreOptions {
   setStudyNoteFolders?: React.Dispatch<React.SetStateAction<StudyNoteFolder[]>>;
   studyNotesRef?: React.MutableRefObject<StudyNote[]>;
   setStudyNotes?: React.Dispatch<React.SetStateAction<StudyNote[]>>;
+  noteMediaMetaRef?: React.MutableRefObject<StudyNoteMediaMeta[]>;
+  setNoteMediaMeta?: React.Dispatch<React.SetStateAction<StudyNoteMediaMeta[]>>;
   readerState: ReaderSessionState | null;
   setReaderState: React.Dispatch<React.SetStateAction<ReaderSessionState | null>>;
   setReaderAnnotations: React.Dispatch<React.SetStateAction<PdfAnnotation[]>>;
@@ -219,6 +224,8 @@ export function useRelinkAndRestore({
   setStudyNoteFolders,
   studyNotesRef,
   setStudyNotes,
+  noteMediaMetaRef,
+  setNoteMediaMeta,
   readerState,
   setReaderState,
   setReaderAnnotations,
@@ -1287,6 +1294,8 @@ export function useRelinkAndRestore({
     try {
       const imageBlobMap = await getAllCardImageBlobs();
       const hasCardImages = Object.keys(imageBlobMap).length > 0;
+      const noteMediaBlobMap = await getAllNoteMediaBlobs();
+      const hasNoteMedia = Object.keys(noteMediaBlobMap).length > 0;
       const fileName = buildAutoBackupFileName(now);
 
       const speechPrefs = loadSpeechPreferences();
@@ -1298,6 +1307,7 @@ export function useRelinkAndRestore({
         studyNotebooks: studyNotebooksRef?.current ?? [],
         studyNoteFolders: studyNoteFoldersRef?.current ?? [],
         studyNotes: studyNotesRef?.current ?? [],
+        noteMediaMeta: noteMediaMetaRef?.current ?? [],
         speechCustomRules: speechPrefs.customPronunciations,
       };
       const streamOptions = {
@@ -1306,6 +1316,14 @@ export function useRelinkAndRestore({
           ? {
               streamCardImages: {
                 blobs: imageBlobMap,
+                encodeBlob: blobToDataUrl,
+              },
+            }
+          : {}),
+        ...(hasNoteMedia
+          ? {
+              streamNoteMedia: {
+                blobs: noteMediaBlobMap,
                 encodeBlob: blobToDataUrl,
               },
             }
@@ -1462,6 +1480,7 @@ export function useRelinkAndRestore({
     studyNoteFoldersRef,
     studyNotebooksRef,
     studyNotesRef,
+    noteMediaMetaRef,
   ]);
 
   const maybeRunSessionCompleteAutoBackup = useCallback(
@@ -1577,6 +1596,7 @@ export function useRelinkAndRestore({
           studyNotebooks: studyNotebooksRef?.current ?? [],
           studyNoteFolders: studyNoteFoldersRef?.current ?? [],
           studyNotes: studyNotesRef?.current ?? [],
+          noteMediaMeta: noteMediaMetaRef?.current ?? [],
           speechCustomRules: curSpeechPrefs.customPronunciations,
         },
         payload,
@@ -1605,12 +1625,27 @@ export function useRelinkAndRestore({
           }
         }
       }
+      const noteMediaBlobs: Record<string, Blob> = {};
+      if (merged.noteMedia) {
+        for (const [id, dataUrl] of Object.entries(merged.noteMedia)) {
+          try {
+            noteMediaBlobs[id] = dataUrlToBlob(dataUrl);
+          } catch {
+            // Skip malformed attachment entry safely
+          }
+        }
+      }
+      const nextNoteMediaMeta = merged.noteMediaMeta ?? [];
       await restoreWorkspaceSnapshot({
         ...merged,
         books: resolvedBooks,
         cardImageBlobs: Object.keys(cardImageBlobs).length > 0 ? cardImageBlobs : undefined,
         replaceCardImages: mode === 'replace',
+        noteMediaMeta: nextNoteMediaMeta,
+        noteMediaBlobs: Object.keys(noteMediaBlobs).length > 0 ? noteMediaBlobs : undefined,
+        replaceNoteMedia: mode === 'replace',
       });
+      clearNoteMediaUrlCache();
 
       const nextStudyNotebooks = merged.studyNotebooks ?? [];
       const nextStudyNoteFolders = merged.studyNoteFolders ?? [];
@@ -1623,6 +1658,7 @@ export function useRelinkAndRestore({
       if (studyNotebooksRef) studyNotebooksRef.current = nextStudyNotebooks;
       if (studyNoteFoldersRef) studyNoteFoldersRef.current = nextStudyNoteFolders;
       if (studyNotesRef) studyNotesRef.current = nextStudyNotes;
+      if (noteMediaMetaRef) noteMediaMetaRef.current = nextNoteMediaMeta;
       setBooks(resolvedBooks);
       setAllAnnotations(merged.annotations);
       setCards(merged.cards);
@@ -1630,6 +1666,7 @@ export function useRelinkAndRestore({
       setStudyNotebooks?.(nextStudyNotebooks);
       setStudyNoteFolders?.(nextStudyNoteFolders);
       setStudyNotes?.(nextStudyNotes);
+      setNoteMediaMeta?.(nextNoteMediaMeta);
 
       if (readerState) {
         const activeBookExists = resolvedBooks.some((b) => b.id === readerState.bookId);
@@ -1762,9 +1799,11 @@ export function useRelinkAndRestore({
       setStudyNoteFolders,
       setStudyNotebooks,
       setStudyNotes,
+      setNoteMediaMeta,
       studyNoteFoldersRef,
       studyNotebooksRef,
       studyNotesRef,
+      noteMediaMetaRef,
     ]
   );
 

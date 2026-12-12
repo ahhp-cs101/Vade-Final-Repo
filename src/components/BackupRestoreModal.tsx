@@ -23,6 +23,7 @@ import type {
   StudyNote,
   StudyNoteFolder,
   StudyNotebook,
+  StudyNoteMediaMeta,
   TextbookMeta,
 } from '../types/vade';
 import {
@@ -45,7 +46,11 @@ import {
 } from '../lib/searchIndexBackup';
 import type { StorageHealthSummary } from '../lib/storageHygiene';
 import { formatFileSize } from '../lib/topicEngine';
-import { getAllCardImageBlobs, getIndexedPagesForBook } from '../lib/vadeStorage';
+import {
+  getAllCardImageBlobs,
+  getAllNoteMediaBlobs,
+  getIndexedPagesForBook,
+} from '../lib/vadeStorage';
 import { blobToDataUrl } from '../lib/cardImageCodec';
 import { loadSpeechPreferences } from '../lib/speechPreferences';
 import { useBackHandler } from '../lib/backNavigation';
@@ -81,6 +86,7 @@ interface BackupRestoreModalProps {
   studyNotebooks?: StudyNotebook[];
   studyNoteFolders?: StudyNoteFolder[];
   studyNotes?: StudyNote[];
+  noteMediaMeta?: StudyNoteMediaMeta[];
   onClose: () => void;
   onRestoreBackup: (payload: VadeBackupPayload, mode: RestoreMode) => Promise<RestoreBackupResult>;
   onRestoreIndexBackup?: (
@@ -149,6 +155,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   studyNotebooks = [],
   studyNoteFolders = [],
   studyNotes = [],
+  noteMediaMeta = [],
   onClose,
   onRestoreBackup,
   onRestoreIndexBackup,
@@ -254,6 +261,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       const timestampSlug = formatBackupTimestampSlug(now);
       const imageBlobMap = await getAllCardImageBlobs();
       const hasCardImages = Object.keys(imageBlobMap).length > 0;
+      const noteMediaBlobMap = await getAllNoteMediaBlobs();
+      const hasNoteMedia = Object.keys(noteMediaBlobMap).length > 0;
 
       const streamOptions: Parameters<typeof streamSerializeVadeBackupToSink>[2] = {
         nowMs: now,
@@ -264,6 +273,16 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 encodeBlob: blobToDataUrl,
                 onImageProgress: (done: number, total: number) =>
                   setExportProgressLabel(`Encoding diagrams (${done}/${total})…`),
+              },
+            }
+          : {}),
+        ...(hasNoteMedia
+          ? {
+              streamNoteMedia: {
+                blobs: noteMediaBlobMap,
+                encodeBlob: blobToDataUrl,
+                onMediaProgress: (done: number, total: number) =>
+                  setExportProgressLabel(`Encoding note media (${done}/${total})…`),
               },
             }
           : {}),
@@ -285,6 +304,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         studyNotebooks,
         studyNoteFolders,
         studyNotes,
+        noteMediaMeta,
         speechCustomRules,
       };
       let savedLabel = `vade-backup-${timestampSlug}.json`;

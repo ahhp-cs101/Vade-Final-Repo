@@ -17,6 +17,12 @@
  */
 
 import { latexToSpokenText } from './mathSpeech';
+import {
+  extractTargetPathAndPage,
+  isSupportedNoteMediaFile,
+  parseObsidianEmbedDimensions,
+  parseVadeMediaUrl,
+} from './noteMedia';
 
 export type TableAlign = 'left' | 'center' | 'right';
 
@@ -62,7 +68,16 @@ export type InlineNode =
   | { type: 'hashtag'; tag: string }
   | { type: 'footnoteRef'; id: string }
   | { type: 'inlineFootnote'; children: InlineNode[] }
-  | { type: 'cloze'; index: number; answer: string; hint?: string };
+  | { type: 'cloze'; index: number; answer: string; hint?: string }
+  | {
+      type: 'media';
+      src: string;
+      alt: string;
+      width?: number;
+      height?: number;
+      pageNumber?: number;
+      isObsidianEmbed?: boolean;
+    };
 
 export interface MarkdownListItem {
   children: InlineNode[];
@@ -120,6 +135,28 @@ export function sanitizeMarkdownUrl(rawUrl: string): string | null {
   if (!trimmed) return null;
   if (/[\u0000-\u001F\s]/.test(trimmed)) return null;
   if (!SAFE_LINK_PROTOCOL_RE.test(trimmed)) return null;
+  return trimmed;
+}
+
+const UNSAFE_MEDIA_PROTOCOL_RE = /^(?:javascript|data|vbscript|file|blob):/i;
+const GENERIC_PROTOCOL_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+export function sanitizeMarkdownMediaUrl(rawUrl: string): string | null {
+  let trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (/[\u0000-\u001F\r\n]/.test(trimmed)) return null;
+  if (trimmed.startsWith('<') && trimmed.endsWith('>') && trimmed.length > 2) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  if (!trimmed) return null;
+  if (UNSAFE_MEDIA_PROTOCOL_RE.test(trimmed)) return null;
+  if (/^vade-media:\/\//i.test(trimmed)) {
+    return parseVadeMediaUrl(trimmed) ? trimmed : null;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return /\s/.test(trimmed) ? null : trimmed;
+  }
+  if (GENERIC_PROTOCOL_RE.test(trimmed)) return null;
   return trimmed;
 }
 
@@ -884,7 +921,7 @@ export function parseInlineMarkdown(
       }
     }
 
-    // Obsidian Embed ![[Target]] / ![[Target#Heading|Alias]]
+    // Obsidian Embed ![[Target]] / ![[Target|400]] / ![[Target#Heading|Alias]]
     if (ch === '!' && input[i + 1] === '[' && input[i + 2] === '[') {
       const closeDouble = input.indexOf(']]', i + 3);
       const nextNewline = input.indexOf('\n', i + 3);
@@ -895,6 +932,22 @@ export function parseInlineMarkdown(
           const target = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
           const label = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() || undefined : undefined;
           if (target) {
+            const { cleanTarget, pageNumber } = extractTargetPathAndPage(target);
+            if (cleanTarget && isSupportedNoteMediaFile(cleanTarget)) {
+              const dims = parseObsidianEmbedDimensions(label);
+              flushText();
+              nodes.push({
+                type: 'media',
+                src: target,
+                alt: dims.caption ?? '',
+                ...(dims.width ? { width: dims.width } : {}),
+                ...(dims.height ? { height: dims.height } : {}),
+                ...(pageNumber ? { pageNumber } : {}),
+                isObsidianEmbed: true,
+              });
+              i = closeDouble + 2;
+              continue;
+            }
             const parts = resolveWikilinkParts(target);
             flushText();
             nodes.push({
@@ -907,6 +960,59 @@ export function parseInlineMarkdown(
               embed: true,
             });
             i = closeDouble + 2;
+            continue;
+          }
+        }
+      }
+    }
+
+    // Standard Markdown Media/Image Embed ![alt](src) / ![alt|400](vade-media://...)
+    if (ch === '!' && input[i + 1] === '[' && input[i + 2] !== '[') {
+      const closeBracket = input.indexOf(']', i + 2);
+      const nextNewlineAfterOpen = input.indexOf('\n', i + 2);
+      if (
+        closeBracket >= i + 2 &&
+        (nextNewlineAfterOpen === -1 || closeBracket < nextNewlineAfterOpen) &&
+        input[closeBracket + 1] === '('
+      ) {
+        let depthParen = 1;
+        let scan = closeBracket + 2;
+        let closeParen = -1;
+        while (scan < input.length && input[scan] !== '\n') {
+          if (input[scan] === '(') depthParen++;
+          else if (input[scan] === ')') {
+            depthParen--;
+            if (depthParen === 0) {
+              closeParen = scan;
+              break;
+            }
+          }
+          scan++;
+        }
+        if (closeParen > closeBracket + 2) {
+          const altRaw = input.slice(i + 2, closeBracket);
+          let hrefBody = input.slice(closeBracket + 2, closeParen).trim();
+          // Strip optional trailing Markdown image title ("title" or 'title')
+          const titleMatch = hrefBody.match(/^(.+?)\s+(?:"[^"]*"|'[^']*')\s*$/);
+          if (titleMatch) {
+            hrefBody = titleMatch[1].trim();
+          }
+          const safeSrc = sanitizeMarkdownMediaUrl(hrefBody);
+          if (safeSrc) {
+            const parsedAlt = parseObsidianEmbedDimensions(altRaw);
+            const vadeMedia = parseVadeMediaUrl(safeSrc);
+            const pathAndPage = extractTargetPathAndPage(safeSrc);
+            const pageNumber = vadeMedia?.pageNumber ?? pathAndPage.pageNumber;
+            flushText();
+            nodes.push({
+              type: 'media',
+              src: safeSrc,
+              alt: parsedAlt.caption ?? '',
+              ...(parsedAlt.width ? { width: parsedAlt.width } : {}),
+              ...(parsedAlt.height ? { height: parsedAlt.height } : {}),
+              ...(pageNumber ? { pageNumber } : {}),
+            });
+            i = closeParen + 1;
             continue;
           }
         }
@@ -1516,7 +1622,7 @@ export function hasMarkdownSyntax(text: string): boolean {
     /^---\n[\s\S]*?\n---(?:\n|$)/.test(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')) ||
     /(^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\[\^[^\]]+\]:)/m.test(text) ||
     /(^|\n)\s*\|?.+\|.+\n\s*\|?\s*:?-{2,}:?\s*\|/m.test(text) ||
-    /\*\*[^*]+\*\*|~~[^~]+~~|==[^=]+==|`[^`]+`|\[[^\]]+\]\([^)]+\)|!?\[\[[^[\]\n]+\]\]|%%[\s\S]+?%%|\[\^[A-Za-z0-9_-]+\]|\^\[[^\]\n]+\]/.test(
+    /\*\*[^*]+\*\*|~~[^~]+~~|==[^=]+==|`[^`]+`|!?\[[^\]\n]*\]\([^)\n]+\)|!?\[\[[^[\]\n]+\]\]|%%[\s\S]+?%%|\[\^[A-Za-z0-9_-]+\]|\^\[[^\]\n]+\]/.test(
       text
     ) ||
     /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([^\n]+?\\\)|\$[^\s$][^\n$]*?(?<!\\|\s)\$(?![0-9])/.test(
@@ -1568,6 +1674,16 @@ export function stripMarkdownForSpeech(rawText: string): string {
             return flattenInline(node.children);
           case 'cloze':
             return `{{c${node.index}::${node.answer}${node.hint ? `::${node.hint}` : ''}}}`;
+          case 'media': {
+            const label = node.alt.trim();
+            if (label) return label;
+            if (node.isObsidianEmbed) {
+              const { cleanTarget } = extractTargetPathAndPage(node.src);
+              const base = cleanTarget.split(/[\\/]/).filter(Boolean).pop();
+              if (base) return base;
+            }
+            return 'Attachment';
+          }
         }
       })
       .join('');

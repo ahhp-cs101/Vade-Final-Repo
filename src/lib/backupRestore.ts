@@ -6,6 +6,7 @@ import type {
   StudyNote,
   StudyNoteFolder,
   StudyNotebook,
+  StudyNoteMediaMeta,
   TextbookMeta,
   TopicSection,
 } from '../types/vade';
@@ -35,6 +36,10 @@ export interface VadeWorkspaceSnapshot {
   studyNoteFolders?: StudyNoteFolder[];
   /** Optional Obsidian-style standalone personal study notes & daily logs. */
   studyNotes?: StudyNote[];
+  /** Optional metadata records for embedded Study Note media assets. */
+  noteMediaMeta?: StudyNoteMediaMeta[];
+  /** Optional map of `noteMediaId` -> base64 data URL for offline backup/restore of note attachments. */
+  noteMedia?: Record<string, string>;
   /** Optional map of `imageBlobId` -> base64 data URL (image/webp or image/png) for lossless backup of diagram cards. */
   cardImages?: Record<string, string>;
   /** Optional portable offline search index books (opt-in on full backups; omitted from lightweight sync packages). */
@@ -87,6 +92,12 @@ export function buildVadeBackupPayload(
     ...(snapshot.studyNotes && snapshot.studyNotes.length > 0
       ? { studyNotes: snapshot.studyNotes }
       : {}),
+    ...(snapshot.noteMediaMeta && snapshot.noteMediaMeta.length > 0
+      ? { noteMediaMeta: snapshot.noteMediaMeta }
+      : {}),
+    ...(snapshot.noteMedia && Object.keys(snapshot.noteMedia).length > 0
+      ? { noteMedia: snapshot.noteMedia }
+      : {}),
     ...(snapshot.cardImages && Object.keys(snapshot.cardImages).length > 0
       ? { cardImages: snapshot.cardImages }
       : {}),
@@ -126,6 +137,11 @@ export async function streamSerializeVadeBackupToSink(
       blobs: Record<string, Blob>;
       encodeBlob: (blob: Blob) => Promise<string>;
       onImageProgress?: (done: number, total: number) => void;
+    };
+    streamNoteMedia?: {
+      blobs: Record<string, Blob>;
+      encodeBlob: (blob: Blob) => Promise<string>;
+      onMediaProgress?: (done: number, total: number) => void;
     };
     loadBookPages?: (bookId: string) => Promise<IndexedPageTextEntry[]>;
     pagesPerChunk?: number;
@@ -170,6 +186,10 @@ export async function streamSerializeVadeBackupToSink(
     await emit(',"studyNotes":');
     await emit(JSON.stringify(snapshot.studyNotes));
   }
+  if (snapshot.noteMediaMeta && snapshot.noteMediaMeta.length > 0) {
+    await emit(',"noteMediaMeta":');
+    await emit(JSON.stringify(snapshot.noteMediaMeta));
+  }
   if (snapshot.speechCustomRules && snapshot.speechCustomRules.length > 0) {
     await emit(',"speechCustomRules":');
     await emit(JSON.stringify(sanitizeCustomPronunciationRules(snapshot.speechCustomRules)));
@@ -197,6 +217,35 @@ export async function streamSerializeVadeBackupToSink(
   } else if (snapshot.cardImages && Object.keys(snapshot.cardImages).length > 0) {
     const entries = Object.entries(snapshot.cardImages);
     await emit(',"cardImages":{');
+    for (let i = 0; i < entries.length; i++) {
+      const [id, dataUrl] = entries[i];
+      await emit(`${i > 0 ? ',' : ''}${JSON.stringify(id)}:${JSON.stringify(dataUrl)}`);
+    }
+    await emit('}');
+  }
+
+  // Stream noteMedia blobs incrementally so large study attachments do not create a single giant string
+  if (options?.streamNoteMedia) {
+    const entries = Object.entries(options.streamNoteMedia.blobs);
+    let openedMedia = false;
+    for (let i = 0; i < entries.length; i++) {
+      const [id, blob] = entries[i];
+      const dataUrl = await options.streamNoteMedia.encodeBlob(blob);
+      if (!openedMedia) {
+        await emit(',"noteMedia":{');
+        openedMedia = true;
+      } else {
+        await emit(',');
+      }
+      await emit(`${JSON.stringify(id)}:${JSON.stringify(dataUrl)}`);
+      options.streamNoteMedia.onMediaProgress?.(i + 1, entries.length);
+    }
+    if (openedMedia) {
+      await emit('}');
+    }
+  } else if (snapshot.noteMedia && Object.keys(snapshot.noteMedia).length > 0) {
+    const entries = Object.entries(snapshot.noteMedia);
+    await emit(',"noteMedia":{');
     for (let i = 0; i < entries.length; i++) {
       const [id, dataUrl] = entries[i];
       await emit(`${i > 0 ? ',' : ''}${JSON.stringify(id)}:${JSON.stringify(dataUrl)}`);
@@ -402,6 +451,8 @@ export async function streamSerializeVadeBackupToGzipSink(
 }
 
 const SAFE_RASTER_IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
+const SAFE_NOTE_MEDIA_DATA_URL_RE =
+  /^data:(?:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml|bmp|avif)|audio\/(?:mpeg|mp3|wav|x-wav|mp4|ogg|aac|flac|webm)|video\/(?:mp4|webm|quicktime|ogg)|application\/pdf);base64,[A-Za-z0-9+/=\s]+$/i;
 const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function sanitizeHttpSources(
@@ -582,6 +633,39 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
         }))
     : undefined;
 
+  let noteMedia: Record<string, string> | undefined;
+  if (obj.noteMedia && typeof obj.noteMedia === 'object' && !Array.isArray(obj.noteMedia)) {
+    const cleanMedia: Record<string, string> = Object.create(null) as Record<string, string>;
+    for (const [key, val] of Object.entries(obj.noteMedia as Record<string, unknown>)) {
+      if (
+        typeof key === 'string' &&
+        key.length > 0 &&
+        !FORBIDDEN_OBJECT_KEYS.has(key) &&
+        typeof val === 'string' &&
+        SAFE_NOTE_MEDIA_DATA_URL_RE.test(val)
+      ) {
+        cleanMedia[key] = val;
+      }
+    }
+    if (Object.keys(cleanMedia).length > 0) {
+      noteMedia = cleanMedia;
+    }
+  }
+
+  const noteMediaMeta: StudyNoteMediaMeta[] | undefined = Array.isArray(obj.noteMediaMeta)
+    ? obj.noteMediaMeta.filter(
+        (m): m is StudyNoteMediaMeta =>
+          Boolean(m) &&
+          typeof m === 'object' &&
+          typeof (m as StudyNoteMediaMeta).id === 'string' &&
+          typeof (m as StudyNoteMediaMeta).fileName === 'string' &&
+          ((m as StudyNoteMediaMeta).kind === 'image' ||
+            (m as StudyNoteMediaMeta).kind === 'audio' ||
+            (m as StudyNoteMediaMeta).kind === 'video' ||
+            (m as StudyNoteMediaMeta).kind === 'pdf')
+      )
+    : undefined;
+
   return {
     app: 'vade',
     schemaVersion: 1,
@@ -593,6 +677,8 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
     ...(studyNotebooks && studyNotebooks.length > 0 ? { studyNotebooks } : {}),
     ...(studyNoteFolders && studyNoteFolders.length > 0 ? { studyNoteFolders } : {}),
     ...(studyNotes && studyNotes.length > 0 ? { studyNotes } : {}),
+    ...(noteMediaMeta && noteMediaMeta.length > 0 ? { noteMediaMeta } : {}),
+    ...(noteMedia ? { noteMedia } : {}),
     ...(cardImages ? { cardImages } : {}),
     ...(searchIndex ? { searchIndex } : {}),
     ...(speechCustomRules.length > 0 ? { speechCustomRules } : {}),
@@ -915,6 +1001,7 @@ export function mergeVadeBackup(
     const replacedNotebooks = [...(incoming.studyNotebooks ?? [])];
     const replacedFolders = [...(incoming.studyNoteFolders ?? [])];
     const replacedNotes = [...(incoming.studyNotes ?? [])];
+    const replacedNoteMediaMeta = [...(incoming.noteMediaMeta ?? [])];
     return {
       books: reconcileBookUnsavedCounts(preservedBooks, replacedAnnots),
       annotations: replacedAnnots,
@@ -923,6 +1010,8 @@ export function mergeVadeBackup(
       ...(replacedNotebooks.length > 0 ? { studyNotebooks: replacedNotebooks } : {}),
       ...(replacedFolders.length > 0 ? { studyNoteFolders: replacedFolders } : {}),
       ...(replacedNotes.length > 0 ? { studyNotes: replacedNotes } : {}),
+      ...(replacedNoteMediaMeta.length > 0 ? { noteMediaMeta: replacedNoteMediaMeta } : {}),
+      noteMedia: incoming.noteMedia ? { ...incoming.noteMedia } : undefined,
       cardImages: incoming.cardImages ? { ...incoming.cardImages } : undefined,
       ...(replacedSpeechRules.length > 0 ? { speechCustomRules: replacedSpeechRules } : {}),
     };
@@ -989,6 +1078,23 @@ export function mergeVadeBackup(
     ...(incoming.cardImages ?? {}),
   };
 
+  const noteMediaMetaMap = new Map<string, StudyNoteMediaMeta>(
+    (current.noteMediaMeta ?? []).map((m) => [m.id, m])
+  );
+  for (const inc of incoming.noteMediaMeta ?? []) {
+    const existing = noteMediaMetaMap.get(inc.id);
+    if (!existing || (inc.createdAt ?? 0) >= (existing.createdAt ?? 0)) {
+      noteMediaMetaMap.set(inc.id, inc);
+    }
+  }
+  const mergedNoteMediaMeta = Array.from(noteMediaMetaMap.values()).sort(
+    (a, b) => b.createdAt - a.createdAt
+  );
+  const mergedNoteMedia: Record<string, string> = {
+    ...(current.noteMedia ?? {}),
+    ...(incoming.noteMedia ?? {}),
+  };
+
   const mergedAnnotations = Array.from(annMap.values());
   const mergedBooks = reconcileBookUnsavedCounts(
     Array.from(booksMap.values()).sort((a, b) => b.addedAt - a.addedAt),
@@ -1008,6 +1114,8 @@ export function mergeVadeBackup(
     ...(mergedNotebooks.length > 0 ? { studyNotebooks: mergedNotebooks } : {}),
     ...(mergedFolders.length > 0 ? { studyNoteFolders: mergedFolders } : {}),
     ...(mergedNotes.length > 0 ? { studyNotes: mergedNotes } : {}),
+    ...(mergedNoteMediaMeta.length > 0 ? { noteMediaMeta: mergedNoteMediaMeta } : {}),
+    ...(Object.keys(mergedNoteMedia).length > 0 ? { noteMedia: mergedNoteMedia } : {}),
     ...(Object.keys(mergedImages).length > 0 ? { cardImages: mergedImages } : {}),
     ...(mergedSpeechRules.length > 0 ? { speechCustomRules: mergedSpeechRules } : {}),
   };
@@ -1036,6 +1144,8 @@ export function serializeLightweightSyncPackage(
       studyNotebooks: snapshot.studyNotebooks,
       studyNoteFolders: snapshot.studyNoteFolders,
       studyNotes: snapshot.studyNotes,
+      noteMediaMeta: snapshot.noteMediaMeta,
+      noteMedia: snapshot.noteMedia,
       cardImages: snapshot.cardImages,
       speechCustomRules: snapshot.speechCustomRules,
     },

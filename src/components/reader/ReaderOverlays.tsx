@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, ListTree, X } from 'lucide-react';
+import { ArrowLeftRight, ListTree, NotebookPen, X } from 'lucide-react';
 import type {
   ConfidenceLevel,
   ImageOcclusionMask,
@@ -198,6 +198,7 @@ export interface ReaderCardComposerModalProps {
   cardError: string;
   onClearCardError: () => void;
   cardSaving: boolean;
+  onSaveSnipToNote?: () => void;
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -219,6 +220,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
   cardError,
   onClearCardError,
   cardSaving,
+  onSaveSnipToNote,
   onClose,
   onSubmit,
 }) => {
@@ -340,7 +342,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
   );
 
   const actionButtons = (
-    <div className="flex items-center justify-between gap-2 pt-1">
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
       <button
         type="button"
         onClick={() => {
@@ -348,23 +350,35 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
           onChangeCardFront(cardBack);
           onChangeCardBack(prevFront);
         }}
-        className="vade-btn-ghost text-xs"
+        className="vade-btn-ghost text-xs shrink-0"
       >
         <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
         <span>Swap</span>
       </button>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {snipDraft && onSaveSnipToNote && (
+          <button
+            type="button"
+            disabled={cardSaving}
+            onClick={onSaveSnipToNote}
+            data-testid="reader-snip-send-to-note-btn"
+            className="vade-btn-secondary text-xs shrink-0"
+          >
+            <NotebookPen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Save to Note</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}
-          className="vade-btn-secondary text-xs"
+          className="vade-btn-secondary text-xs shrink-0"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={cardSaving}
-          className="vade-btn-primary text-xs eink:disabled:opacity-100 eink:disabled:bg-white eink:disabled:text-neutral-700 eink:disabled:border-[1.5px] eink:disabled:border-dashed eink:disabled:border-black eink-dark:disabled:opacity-100 eink-dark:disabled:bg-black eink-dark:disabled:text-neutral-300 eink-dark:disabled:border-[1.5px] eink-dark:disabled:border-dashed eink-dark:disabled:border-white"
+          className="vade-btn-primary text-xs shrink-0 eink:disabled:opacity-100 eink:disabled:bg-white eink:disabled:text-neutral-700 eink:disabled:border-[1.5px] eink:disabled:border-dashed eink:disabled:border-black eink-dark:disabled:opacity-100 eink-dark:disabled:bg-black eink-dark:disabled:text-neutral-300 eink-dark:disabled:border-[1.5px] eink-dark:disabled:border-dashed eink-dark:disabled:border-white"
         >
           {cardSaving
             ? 'Saving...'

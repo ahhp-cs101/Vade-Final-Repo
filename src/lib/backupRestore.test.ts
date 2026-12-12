@@ -669,3 +669,153 @@ test('formatBackupTimestampSlug includes filesystem-safe date and time down to s
   const sampleMs = new Date(2026, 11, 8, 3, 15, 28).getTime();
   assert.equal(formatBackupTimestampSlug(sampleMs), '2026-12-08_03-15-28');
 });
+
+test('backup streaming serialization, validation, and merge/replace preserve noteMediaMeta and safe noteMedia data URLs', async () => {
+  const chunks: Uint8Array[] = [];
+  const mediaProgress: Array<[number, number]> = [];
+  const snapshot: VadeWorkspaceSnapshot = {
+    ...BASE_SNAPSHOT,
+    studyNotes: [
+      {
+        id: 'note_1',
+        title: 'Airway Snip',
+        content: '![Snip](vade-media://nmed_1)\n![Clip](vade-media://nmed_2)',
+        tags: [],
+        bookCitations: [],
+        createdAt: 100,
+        updatedAt: 200,
+      },
+    ],
+    noteMediaMeta: [
+      {
+        id: 'nmed_1',
+        kind: 'image',
+        fileName: 'snip.svg',
+        mimeType: 'image/svg+xml',
+        sizeBytes: 128,
+        createdAt: 100,
+      },
+      {
+        id: 'nmed_2',
+        kind: 'pdf',
+        fileName: 'protocol.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 256,
+        createdAt: 150,
+      },
+    ],
+  };
+
+  await streamSerializeVadeBackupToSink(
+    snapshot,
+    (chunk) => {
+      chunks.push(chunk.slice());
+    },
+    {
+      nowMs: 1_700_000_000_000,
+      streamNoteMedia: {
+        blobs: {
+          nmed_1: new Blob(['<svg/>'], { type: 'image/svg+xml' }),
+          nmed_2: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+        },
+        encodeBlob: async (blob) =>
+          blob.type === 'application/pdf'
+            ? 'data:application/pdf;base64,JVBERi0xLjQ='
+            : 'data:image/svg+xml;base64,PHN2Zy8+',
+        onMediaProgress: (done, total) => mediaProgress.push([done, total]),
+      },
+    }
+  );
+
+  assert.deepEqual(mediaProgress, [
+    [1, 2],
+    [2, 2],
+  ]);
+
+  const totalLen = chunks.reduce((sum, c) => sum + c.byteLength, 0);
+  const bytes = new Uint8Array(totalLen);
+  let pos = 0;
+  for (const c of chunks) {
+    bytes.set(c, pos);
+    pos += c.byteLength;
+  }
+
+  const parsed = parseAndValidateVadeBackup(new TextDecoder('utf-8').decode(bytes));
+  assert.equal(parsed.noteMediaMeta?.length, 2);
+  assert.equal(parsed.noteMedia?.nmed_1, 'data:image/svg+xml;base64,PHN2Zy8+');
+  assert.equal(parsed.noteMedia?.nmed_2, 'data:application/pdf;base64,JVBERi0xLjQ=');
+
+  // Reject unsafe HTML payload and forbidden object keys in noteMedia
+  const withUnsafeMedia = JSON.stringify({
+    app: 'vade',
+    schemaVersion: 1,
+    books: [],
+    annotations: [],
+    cards: [],
+    logs: [],
+    noteMedia: {
+      __proto__: 'data:image/png;base64,AAAA',
+      xss_html: 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
+      good_audio: 'data:audio/wav;base64,UklGRg==',
+    },
+  });
+  const validatedUnsafe = parseAndValidateVadeBackup(withUnsafeMedia);
+  assert.equal(validatedUnsafe.noteMedia?.xss_html, undefined);
+  assert.equal(validatedUnsafe.noteMedia?.good_audio, 'data:audio/wav;base64,UklGRg==');
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(validatedUnsafe.noteMedia ?? {}, '__proto__'),
+    false
+  );
+
+  // Merge and Replace modes handle noteMediaMeta and noteMedia properly
+  const merged = mergeVadeBackup(
+    snapshot,
+    {
+      books: [],
+      annotations: [],
+      cards: [],
+      logs: [],
+      noteMediaMeta: [
+        {
+          id: 'nmed_3',
+          kind: 'audio',
+          fileName: 'murmur.mp3',
+          mimeType: 'audio/mpeg',
+          sizeBytes: 64,
+          createdAt: 300,
+        },
+      ],
+      noteMedia: { nmed_3: 'data:audio/mpeg;base64,SUQz' },
+    },
+    'merge'
+  );
+  assert.equal(merged.noteMediaMeta?.length, 3);
+  assert.equal(merged.noteMedia?.nmed_3, 'data:audio/mpeg;base64,SUQz');
+
+  const replaced = mergeVadeBackup(
+    snapshot,
+    {
+      books: [],
+      annotations: [],
+      cards: [],
+      logs: [],
+      noteMediaMeta: [
+        {
+          id: 'nmed_3',
+          kind: 'audio',
+          fileName: 'murmur.mp3',
+          mimeType: 'audio/mpeg',
+          sizeBytes: 64,
+          createdAt: 300,
+        },
+      ],
+      noteMedia: { nmed_3: 'data:audio/mpeg;base64,SUQz' },
+    },
+    'replace'
+  );
+  assert.equal(replaced.noteMediaMeta?.length, 1);
+  assert.equal(replaced.noteMediaMeta?.[0].id, 'nmed_3');
+  assert.equal(replaced.noteMedia?.nmed_1, undefined);
+  assert.equal(replaced.noteMedia?.nmed_3, 'data:audio/mpeg;base64,SUQz');
+});
+

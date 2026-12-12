@@ -453,13 +453,14 @@ test('Obsidian YAML frontmatter tags, comments, embeds, and heading/block wikili
   const obsidianNote: StudyNote = {
     id: 'note_obs',
     title: 'Obsidian Test Note',
-    content: mdWithYaml,
+    content: mdWithYaml + '\n![[ecg_strip.png|300]]\n![[slides.pdf#page=2|Slides]]',
     tags: mergedTags,
     bookCitations: [],
     pinned: false,
     createdAt: 2000,
     updatedAt: 2000,
   };
+  assert.equal(extractWikilinks(obsidianNote.content).length, 2);
   const graph = resolveNoteLinkGraph([...SAMPLE_NOTES, obsidianNote]);
   const obsLinks = graph.byNoteId.get('note_obs');
   assert.ok(obsLinks);

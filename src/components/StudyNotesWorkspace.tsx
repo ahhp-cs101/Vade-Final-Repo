@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Archive,
   ArrowLeft,
   BookOpen,
   CalendarDays,
@@ -45,6 +46,7 @@ import type {
   ReaderPaperMode,
   StudyNote,
   StudyNoteFolder,
+  StudyNoteMediaMeta,
   StudyNotebook,
   TextbookMeta,
 } from '../types/vade';
@@ -70,7 +72,10 @@ import {
   getNotebookViewSession,
   updateNotebookViewSession,
 } from '../lib/viewSessionState';
-import { saveTextFileWithAndroidSafFallback } from '../lib/nativeSafBridge';
+import {
+  saveBinaryFileWithAndroidSafFallback,
+  saveTextFileWithAndroidSafFallback,
+} from '../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../lib/clipboard';
 import type { EnqueueToastOptions } from '../lib/toastQueue';
 import {
@@ -115,7 +120,20 @@ import {
   type WordGlowDockMode,
 } from '../lib/speechPreferences';
 import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
-import type { ObsidianImportPlan } from '../lib/obsidianImporter';
+import {
+  buildObsidianVaultZipBytes,
+  type ObsidianImportPlan,
+} from '../lib/obsidianImporter';
+import {
+  classifyNoteMediaFile,
+  collectReferencedNoteMediaIds,
+  extractTargetPathAndPage,
+  formatNoteMediaMarkdown,
+  MAX_NOTE_MEDIA_FILE_BYTES,
+  NOTE_MEDIA_FILE_ACCEPT,
+  parseVadeMediaUrl,
+} from '../lib/noteMedia';
+import { getNoteMediaBlobsByIds } from '../lib/vadeStorage';
 import { useBackHandler } from '../lib/backNavigation';
 import { useScrollLock } from '../lib/scrollLock';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
@@ -194,6 +212,7 @@ interface StudyNotesWorkspaceProps {
   notebooks: StudyNotebook[];
   folders: StudyNoteFolder[];
   notes: StudyNote[];
+  noteMediaMeta?: StudyNoteMediaMeta[];
   displayTheme?: DisplayTheme;
   readerHandedness?: ReaderHandedness;
   speechPreferences?: SpeechPreferences;
@@ -209,6 +228,15 @@ interface StudyNotesWorkspaceProps {
   onSaveNoteImmediate: (note: StudyNote) => void;
   onScheduleNoteAutosave: (note: StudyNote) => void;
   onDeleteNote: (noteId: string) => void;
+  onSaveNoteMediaAsset?: (
+    blob: Blob,
+    options?: {
+      id?: string;
+      fileName?: string;
+      vaultPath?: string;
+      mimeType?: string;
+    }
+  ) => Promise<StudyNoteMediaMeta>;
   onOpenOrCreateDailyNote: () => StudyNote;
   onImportVault?: (plan: ObsidianImportPlan) => Promise<void> | void;
   onCreateFlashcardFromNote?: (seed: SmartCardSeed) => void;
@@ -241,6 +269,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   notebooks,
   folders,
   notes,
+  noteMediaMeta = [],
   displayTheme = 'light',
   readerHandedness = 'right',
   speechPreferences = DEFAULT_SPEECH_PREFERENCES,
@@ -256,6 +285,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   onSaveNoteImmediate,
   onScheduleNoteAutosave,
   onDeleteNote,
+  onSaveNoteMediaAsset,
   onOpenOrCreateDailyNote,
   onImportVault,
   onCreateFlashcardFromNote,
@@ -341,9 +371,11 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const [showNewFolderForm, setShowNewFolderForm] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
 
-  // Editor refs & Wikilink autocomplete
+  // Editor refs, media picker & Wikilink autocomplete
   const titleInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const [isDraggingMedia, setIsDraggingMedia] = useState(false);
   const [wikilinkTrigger, setWikilinkTrigger] = useState<WikilinkTriggerState | null>(null);
 
   // Autosave indicator status
@@ -546,6 +578,15 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     const path = getFolderBreadcrumbPath(activeNote.folderId, folders);
     return path.length > 0 ? path.join(' / ') : null;
   }, [activeNote?.folderId, folders]);
+
+  const activeFolderSegments = useMemo(() => {
+    const segs: string[] = [];
+    if (activeNotebookMeta) segs.push(activeNotebookMeta.name);
+    if (activeNote?.folderId) {
+      segs.push(...getFolderBreadcrumbPath(activeNote.folderId, folders));
+    }
+    return segs;
+  }, [activeNotebookMeta, activeNote?.folderId, folders]);
 
   const activeFilterFolderName = useMemo(() => {
     if (activeFolderId === 'all') return null;
@@ -1000,6 +1041,129 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       });
     },
     [activeNote, handleUpdateActiveNote, onNotify]
+  );
+
+  const handleAttachMediaFiles = useCallback(
+    async (rawFiles: FileList | File[]) => {
+      if (!activeNote || !onSaveNoteMediaAsset) return;
+      const list = Array.from(rawFiles);
+      if (list.length === 0) return;
+
+      const snippets: string[] = [];
+      let skippedCount = 0;
+      let oversizedCount = 0;
+
+      for (const file of list) {
+        const classified = classifyNoteMediaFile(file.name, file.type);
+        if (!classified) {
+          skippedCount += 1;
+          continue;
+        }
+        if (file.size > MAX_NOTE_MEDIA_FILE_BYTES) {
+          oversizedCount += 1;
+          continue;
+        }
+        try {
+          const saved = await onSaveNoteMediaAsset(file, {
+            fileName: file.name,
+            mimeType: classified.mimeType,
+          });
+          const captionBase = saved.fileName.replace(/\.[^.]+$/, '').trim();
+          snippets.push(
+            formatNoteMediaMarkdown({
+              mediaId: saved.id,
+              fileName: saved.fileName,
+              caption: captionBase || saved.fileName,
+              kind: saved.kind,
+            })
+          );
+        } catch {
+          skippedCount += 1;
+        }
+      }
+
+      if (snippets.length > 0) {
+        const el = textareaRef.current;
+        const content = activeNote.content;
+        const start =
+          noteMode === 'edit' && el ? (el.selectionStart ?? content.length) : content.length;
+        const end = noteMode === 'edit' && el ? (el.selectionEnd ?? start) : start;
+        const blockText = snippets.join('\n\n');
+        const before = content.slice(0, start);
+        const after = content.slice(end);
+        const prefix = before.length === 0 ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+        const suffix = after.length === 0 ? '' : after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+        const nextContent = `${before}${prefix}${blockText}${suffix}${after}`;
+        const nextCursor = before.length + prefix.length + blockText.length;
+
+        setHistoryStack((prev) =>
+          pushEditHistory(prev, {
+            text: nextContent,
+            selStart: nextCursor,
+            selEnd: nextCursor,
+            source: 'toolbar',
+          })
+        );
+        handleUpdateActiveNote({ content: nextContent }, true);
+        if (noteMode === 'edit') {
+          restoreCursorSelection(nextCursor, nextCursor);
+        }
+        onNotify?.({
+          tone: 'success',
+          message: `Embedded ${snippets.length} attachment${snippets.length === 1 ? '' : 's'} into note.`,
+        });
+      }
+
+      if (oversizedCount > 0) {
+        onNotify?.({
+          tone: 'warning',
+          message: `${oversizedCount} file${oversizedCount === 1 ? '' : 's'} exceeded the 25 MB offline attachment limit.`,
+        });
+      } else if (skippedCount > 0 && snippets.length === 0) {
+        onNotify?.({
+          tone: 'warning',
+          message: 'Unsupported file type. Attach PNG, JPG, WebP, GIF, SVG, audio, video, or PDF files.',
+        });
+      }
+    },
+    [activeNote, onSaveNoteMediaAsset, noteMode, handleUpdateActiveNote, onNotify]
+  );
+
+  const handleRelinkMissingMedia = useCallback(
+    async (missingTarget: string, file: File) => {
+      if (!onSaveNoteMediaAsset) return;
+      const classified = classifyNoteMediaFile(file.name, file.type);
+      if (!classified) {
+        onNotify?.({
+          tone: 'warning',
+          message: 'Unsupported attachment format. Choose an image, audio, video, or PDF.',
+        });
+        return;
+      }
+      if (file.size > MAX_NOTE_MEDIA_FILE_BYTES) {
+        onNotify?.({
+          tone: 'warning',
+          message: `"${file.name}" exceeds the 25 MB offline attachment limit.`,
+        });
+        return;
+      }
+      const parsedId = parseVadeMediaUrl(missingTarget);
+      const { cleanTarget } = extractTargetPathAndPage(missingTarget);
+      const saved = await onSaveNoteMediaAsset(file, {
+        ...(parsedId ? { id: parsedId.mediaId } : {}),
+        fileName:
+          !parsedId && cleanTarget
+            ? cleanTarget.split(/[\\/]/).filter(Boolean).pop() || file.name
+            : file.name,
+        ...(!parsedId && cleanTarget ? { vaultPath: cleanTarget } : {}),
+        mimeType: classified.mimeType,
+      });
+      onNotify?.({
+        tone: 'success',
+        message: `Attached "${saved.fileName}" locally.`,
+      });
+    },
+    [onSaveNoteMediaAsset, onNotify]
   );
 
   const handleToggleBionicNotes = useCallback(() => {
@@ -1633,6 +1797,40 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     });
   };
 
+  const handleExportVaultZip = async () => {
+    const targetNotes = filteredNotes.length > 0 ? filteredNotes : notes;
+    if (targetNotes.length === 0) return;
+    try {
+      const referencedIds = collectReferencedNoteMediaIds(targetNotes, noteMediaMeta);
+      const mediaBlobsById =
+        referencedIds.size > 0
+          ? await getNoteMediaBlobsByIds(Array.from(referencedIds))
+          : {};
+      const { zipBytes, fileCount, folderCount, attachmentCount, fileName } =
+        await buildObsidianVaultZipBytes({
+          notes: targetNotes,
+          notebooks,
+          folders,
+          noteMediaMeta,
+          mediaBlobsById,
+        });
+      const res = await saveBinaryFileWithAndroidSafFallback(fileName, zipBytes, 'application/zip');
+      if (res.cancelled) return;
+      onNotify?.({
+        tone: 'success',
+        message:
+          attachmentCount > 0
+            ? `Exported ${fileCount} note${fileCount === 1 ? '' : 's'} and ${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'} across ${folderCount} folder${folderCount === 1 ? '' : 's'} to .zip.`
+            : `Exported ${fileCount} note${fileCount === 1 ? '' : 's'} across ${folderCount} folder${folderCount === 1 ? '' : 's'} to .zip.`,
+      });
+    } catch (err) {
+      onNotify?.({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Unable to export .zip vault archive.',
+      });
+    }
+  };
+
   const renderFolderTreeNodes = (
     nodes: FolderTreeNode[],
     closeDrawerOnSelect = false
@@ -1746,7 +1944,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         <div className="space-y-3">
           {/* Action Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
               <button
                 type="button"
                 data-testid="daily-study-log-btn"
@@ -1771,22 +1969,22 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>New Note</span>
               </button>
-            </div>
 
-            {/* Mobile Vault Organizer Sheet Trigger */}
-            <button
-              type="button"
-              data-testid="study-vault-drawer-trigger"
-              onClick={() => setShowVaultDrawer(true)}
-              className={`lg:hidden vade-btn-secondary !px-3 sm:!px-4 ml-auto sm:ml-0 ${
-                activeFilterCount > 0
-                  ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
-                  : ''
-              }`}
-            >
-              <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Vault{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-            </button>
+              {/* Mobile Vault Organizer Sheet Trigger (sibling in same wrap row so it never overlaps New Note) */}
+              <button
+                type="button"
+                data-testid="study-vault-drawer-trigger"
+                onClick={() => setShowVaultDrawer(true)}
+                className={`lg:hidden vade-btn-secondary !px-3 sm:!px-4 ml-auto ${
+                  activeFilterCount > 0
+                    ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+                    : ''
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Vault{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+              </button>
+            </div>
 
             {/* Desktop Vault Import / Export */}
             <div className="hidden lg:flex items-center gap-2 shrink-0">
@@ -1804,12 +2002,22 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               <button
                 type="button"
                 disabled={notes.length === 0}
+                onClick={() => void handleExportVaultZip()}
+                data-testid="export-study-vault-zip-btn"
+                className="vade-btn-secondary whitespace-nowrap"
+              >
+                <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Export .zip</span>
+              </button>
+              <button
+                type="button"
+                disabled={notes.length === 0}
                 onClick={() => void handleExportVaultCollection()}
                 data-testid="export-study-vault-md-btn"
-                className="vade-btn-secondary"
+                className="vade-btn-secondary whitespace-nowrap"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Export Notes .md</span>
+                <span>Export .md</span>
               </button>
             </div>
           </div>
@@ -2361,7 +2569,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             mobilePane === 'browse'
               ? 'hidden lg:block rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-6 min-w-0'
               : isMobileNoteOpen
-                ? 'fixed inset-0 z-30 flex flex-col bg-white dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black lg:static lg:z-auto lg:rounded-2xl lg:bg-white lg:dark:bg-[#14191F] lg:border lg:border-slate-200/90 lg:dark:border-[#232B35] lg:eink:border-[1.5px] lg:eink:border-black lg:eink-dark:border-[1.5px] lg:eink-dark:border-white lg:p-6 min-w-0'
+                ? 'fixed inset-0 z-30 flex flex-col bg-[var(--vade-surface-canvas)] eink:bg-white eink-dark:bg-black lg:static lg:z-auto lg:rounded-2xl lg:bg-[var(--vade-surface-card)] lg:border lg:border-[var(--vade-border)] lg:eink:border-[1.5px] lg:eink:border-black lg:eink-dark:border-[1.5px] lg:eink-dark:border-white lg:p-6 min-w-0'
                 : 'block rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 sm:p-6 min-w-0'
           }
         >
@@ -2569,7 +2777,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* SCROLLABLE NOTE CONTENT BODY */}
+              {/* SCROLLABLE NOTE CONTENT BODY + VIEWPORT-ANCHORED READING RULER (MOBILE) */}
+              <div
+                className={
+                  isMobileNoteOpen
+                    ? 'relative flex-1 min-h-0 flex flex-col overflow-hidden'
+                    : 'min-w-0'
+                }
+              >
               <div
                 style={
                   isMobileNoteOpen && bottomInset > 0
@@ -2610,7 +2825,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         placeholder="Note title..."
                         aria-label="Study note title"
                         data-testid="study-note-title-input"
- className="w-full bg-transparent font-display text-2xl sm:text-[1.65rem] font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-slate-400 border-b border-transparent focus:border-[var(--vade-accent-border)] pb-1 transition-colors focus:outline-hidden focus-visible:outline-none"
+                        className="vade-borderless-input w-full bg-transparent font-display text-2xl sm:text-[1.65rem] font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-slate-400 border-b border-transparent focus:border-[var(--vade-accent-border)] pb-1 transition-colors focus:outline-hidden focus-visible:outline-none"
                       />
                     ) : (
                       <h1
@@ -2670,6 +2885,12 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         <MarkdownRichText
                           text={activeNote.content}
                           variant="default"
+                          displayTheme={displayTheme}
+                          noteMediaList={noteMediaMeta}
+                          noteFolderSegments={activeFolderSegments}
+                          onRelinkMissingMedia={
+                            onSaveNoteMediaAsset ? handleRelinkMissingMedia : undefined
+                          }
                           bionicConfig={bionicConfig}
                           resolveEmbedNote={resolveEmbedNoteForReader}
                           wordPacerEnabled={isNoteDockActive && !focusReadOpen}
@@ -2710,7 +2931,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         </div>
                       )}
 
-                      {rulerConfig.enabled && (
+                      {rulerConfig.enabled && !isMobileNoteOpen && (
                         <ReaderFocusRuler
                           config={rulerConfig}
                           paperMode={toPaperMode(displayTheme)}
@@ -2737,11 +2958,41 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           onInsertWikilink={handleInsertWikilinkFromToolbar}
                           onInsertBookCitation={() => setShowCitePicker(true)}
                           onInsertHighlight={() => setShowHighlightPicker(true)}
+                          onInsertMedia={
+                            onSaveNoteMediaAsset ? () => mediaInputRef.current?.click() : undefined
+                          }
                           dockedOnMobile={false}
                         />
                       </div>
 
-                      <div className="relative">
+                      <div
+                        className={`relative rounded-xl transition-colors ${
+                          isDraggingMedia
+                            ? 'ring-2 ring-[var(--vade-accent)] bg-[var(--vade-accent-soft)]/35'
+                            : ''
+                        }`}
+                        onDragOver={(e) => {
+                          if (!onSaveNoteMediaAsset) return;
+                          if (e.dataTransfer?.types?.includes('Files')) {
+                            e.preventDefault();
+                            setIsDraggingMedia(true);
+                          }
+                        }}
+                        onDragLeave={(e) => {
+                          if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) {
+                            setIsDraggingMedia(false);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          setIsDraggingMedia(false);
+                          if (!onSaveNoteMediaAsset) return;
+                          const files = e.dataTransfer?.files;
+                          if (files && files.length > 0) {
+                            e.preventDefault();
+                            void handleAttachMediaFiles(files);
+                          }
+                        }}
+                      >
                         <textarea
                           ref={textareaRef}
                           {...PROSE_IME_PROPS}
@@ -2753,6 +3004,34 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                               e.target.selectionEnd
                             )
                           }
+                          onPaste={(e) => {
+                            if (!onSaveNoteMediaAsset) return;
+                            const dt = e.clipboardData;
+                            if (!dt) return;
+                            const pastedFiles: File[] = [];
+                            if (dt.files && dt.files.length > 0) {
+                              for (let i = 0; i < dt.files.length; i++) {
+                                const f = dt.files[i];
+                                if (f && classifyNoteMediaFile(f.name, f.type)) {
+                                  pastedFiles.push(f);
+                                }
+                              }
+                            } else if (dt.items && dt.items.length > 0) {
+                              for (let i = 0; i < dt.items.length; i++) {
+                                const item = dt.items[i];
+                                if (item.kind === 'file') {
+                                  const f = item.getAsFile();
+                                  if (f && classifyNoteMediaFile(f.name, f.type)) {
+                                    pastedFiles.push(f);
+                                  }
+                                }
+                              }
+                            }
+                            if (pastedFiles.length > 0) {
+                              e.preventDefault();
+                              void handleAttachMediaFiles(pastedFiles);
+                            }
+                          }}
                           onKeyDown={(e) => {
                             if ((e.metaKey || e.ctrlKey) && !e.altKey) {
                               const k = e.key.toLowerCase();
@@ -2785,7 +3064,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                             markSavedFeedback(true);
                             window.setTimeout(() => setWikilinkTrigger(null), 160);
                           }}
-                          placeholder="Write study pearls, checklists (- [ ]), or tables in Markdown. Type [[ to link another note or #tag to organize..."
+                          placeholder="Write study pearls, checklists (- [ ]), or tables in Markdown. Paste or drop images, audio, video, or PDFs — or type [[ to link another note..."
                           aria-label="Study note Markdown content"
                           data-testid="study-note-body-textarea"
                           rows={isMobileNoteOpen ? 14 : 13}
@@ -2871,6 +3150,20 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   />
                 </div>
               </div>
+              {rulerConfig.enabled && isMobileNoteOpen && noteMode === 'read' && (
+                <ReaderFocusRuler
+                  config={rulerConfig}
+                  paperMode={toPaperMode(displayTheme)}
+                  readerHandedness={readerHandedness}
+                  reflowMode={true}
+                  zoom={1}
+                  reflowMetrics={{ fontSize: 15, lineHeight: 1.65 }}
+                  topInset={8}
+                  bottomInset={isNoteDockActive ? 92 : 16}
+                  onChangeConfig={handleUpdateRulerConfig}
+                />
+              )}
+              </div>
 
               {/* MOBILE DOCKED SINGLE-ROW FORMATTING TOOLBAR (Edit Mode Only) */}
               {noteMode === 'edit' && (
@@ -2884,11 +3177,33 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     onInsertWikilink={handleInsertWikilinkFromToolbar}
                     onInsertBookCitation={() => setShowCitePicker(true)}
                     onInsertHighlight={() => setShowHighlightPicker(true)}
+                    onInsertMedia={
+                      onSaveNoteMediaAsset ? () => mediaInputRef.current?.click() : undefined
+                    }
                     isKeyboardOpen={isKeyboardOpen}
                     bottomInset={bottomInset}
                     dockedOnMobile={true}
                   />
                 </div>
+              )}
+
+              {/* Hidden Media Attachment Picker Input */}
+              {onSaveNoteMediaAsset && (
+                <input
+                  ref={mediaInputRef}
+                  type="file"
+                  multiple
+                  accept={NOTE_MEDIA_FILE_ACCEPT}
+                  data-testid="study-note-media-input"
+                  className="hidden"
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    if (files && files.length > 0) {
+                      void handleAttachMediaFiles(files);
+                    }
+                    e.target.value = '';
+                  }}
+                />
               )}
             </div>
           )}
@@ -2975,6 +3290,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           onTogglePin={() => handleUpdateActiveNote({ pinned: !activeNote.pinned }, true)}
           onCopyMarkdown={() => void handleCopyActiveNoteMarkdown()}
           onExportMarkdown={() => void handleExportActiveNoteMarkdown()}
+          onAttachMedia={
+            onSaveNoteMediaAsset ? () => mediaInputRef.current?.click() : undefined
+          }
           onDeleteNote={() => {
             const toDelete = activeNote.id;
             onDeleteNote(toDelete);
@@ -3033,6 +3351,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         renderFolderTree={renderFolderTreeNodes(folderTree, true)}
         onOpenObsidianImport={onImportVault ? () => setShowObsidianImport(true) : undefined}
         onExportVaultCollection={() => void handleExportVaultCollection()}
+        onExportVaultZip={() => void handleExportVaultZip()}
         canExportNotes={notes.length > 0}
       />
 
@@ -3060,16 +3379,22 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           existingNotebooks={notebooks}
           existingFolders={folders}
           existingNotes={notes}
+          existingMedia={noteMediaMeta}
           onClose={() => setShowObsidianImport(false)}
           onConfirmImport={async (plan) => {
             await onImportVault(plan);
             const count = plan.notesToCreate.length + plan.notesToUpdate.length;
+            const mediaCount = plan.mediaToSave?.length ?? 0;
             onNotify?.({
               tone: 'success',
-              message: `Imported ${count} note${count === 1 ? '' : 's'} from Obsidian vault.`,
+              message:
+                mediaCount > 0
+                  ? `Imported ${count} note${count === 1 ? '' : 's'} and ${mediaCount} attachment${mediaCount === 1 ? '' : 's'} from Obsidian vault.`
+                  : `Imported ${count} note${count === 1 ? '' : 's'} from Obsidian vault.`,
             });
-            if (plan.notesToCreate[0]) {
-              openExistingNoteInReadMode(plan.notesToCreate[0].id);
+            const openedNote = plan.notesToCreate[0] ?? plan.notesToUpdate[0];
+            if (openedNote) {
+              openExistingNoteInReadMode(openedNote.id);
             }
           }}
         />
@@ -3084,10 +3409,10 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           data-testid="study-note-focus-read-modal"
           data-paper-mode={toPaperMode(displayTheme)}
           data-bionic-dim={bionicConfig.dimSuffix ? 'true' : 'false'}
-          className="fixed inset-0 z-50 flex flex-col bg-[#FAF9F6] dark:bg-[#0B0E11] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white overscroll-none"
+          className="fixed inset-0 z-50 flex flex-col bg-[var(--vade-surface-canvas)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white overscroll-none"
         >
           {/* Focus Read Top Bar */}
-          <header className="px-4 sm:px-6 py-2.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-white/90 dark:bg-[#11161C]/95 eink:bg-white eink-dark:bg-black pt-safe">
+          <header className="px-4 sm:px-6 py-2.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex flex-wrap items-center justify-between gap-2 bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md pt-safe">
             <div className="flex items-center gap-2 min-w-0">
               {focusHistoryIds.length > 0 && (
                 <button
@@ -3212,7 +3537,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           </header>
 
           {/* Focus Read Editorial Viewport + Optional Reading Ruler */}
-          <div className="relative flex-1 overflow-y-auto overscroll-contain">
+          <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto overscroll-contain">
             <article
               style={{ fontSize: `${noteFontSize}px`, lineHeight: 1.7 }}
               className={`mx-auto max-w-[68ch] px-5 sm:px-8 py-8 space-y-5 ${
@@ -3234,6 +3560,12 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 <MarkdownRichText
                   text={activeNote.content}
                   variant="default"
+                  displayTheme={displayTheme}
+                  noteMediaList={noteMediaMeta}
+                  noteFolderSegments={activeFolderSegments}
+                  onRelinkMissingMedia={
+                    onSaveNoteMediaAsset ? handleRelinkMissingMedia : undefined
+                  }
                   bionicConfig={bionicConfig}
                   resolveEmbedNote={resolveEmbedNoteForReader}
                   wordPacerEnabled={isNoteDockActive && focusReadOpen}
@@ -3289,6 +3621,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 </footer>
               )}
             </article>
+            </div>
 
             {rulerConfig.enabled && (
               <ReaderFocusRuler
@@ -3299,7 +3632,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 zoom={1}
                 reflowMetrics={{ fontSize: noteFontSize, lineHeight: 1.7 }}
                 topInset={16}
-                bottomInset={16}
+                bottomInset={isNoteDockActive ? 92 : 16}
                 onChangeConfig={handleUpdateRulerConfig}
               />
             )}

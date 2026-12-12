@@ -1,10 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { strToU8, zipSync } from 'fflate';
 import type { StudyNote, StudyNoteFolder, StudyNotebook } from '../types/vade';
 import {
+  buildObsidianVaultZipBytes,
+  getObsidianFolderPickerCapability,
+  isZipFileCandidate,
   parseObsidianFrontmatter,
   planObsidianVaultImport,
   readObsidianFilesFromFileList,
+  readObsidianZipBytes,
+  readObsidianZipFile,
   type ObsidianVaultFileEntry,
 } from './obsidianImporter';
 
@@ -48,6 +54,7 @@ test('readObsidianFilesFromFileList strips outer vault name and counts hidden/bi
 
   const result = await readObsidianFilesFromFileList([
     makeMockFile('app.json', 'MedicalVault/.obsidian/app.json', '{}'),
+    makeMockFile('raw.bin', 'MedicalVault/Raw/raw.bin', 'binbytes'),
     makeMockFile('diagram.png', 'MedicalVault/Attachments/diagram.png', 'pngbytes'),
     makeMockFile('Shock.md', 'MedicalVault/ICU/Sepsis/Shock.md', '# Shock\nLactate > 2 mmol/L #icu'),
   ]);
@@ -55,6 +62,9 @@ test('readObsidianFilesFromFileList strips outer vault name and counts hidden/bi
   assert.equal(result.vaultName, 'MedicalVault');
   assert.equal(result.skippedHiddenCount, 1);
   assert.equal(result.skippedBinaryCount, 1);
+  assert.equal(result.mediaFiles?.length, 1);
+  assert.equal(result.mediaFiles?.[0].relativePath, 'Attachments/diagram.png');
+  assert.equal(result.mediaFiles?.[0].kind, 'image');
   assert.equal(result.markdownFiles.length, 1);
   assert.equal(result.markdownFiles[0].relativePath, 'ICU/Sepsis/Shock.md');
 });
@@ -225,4 +235,280 @@ test('readObsidianFilesFromFileList tolerates stalled streams, oversized notes, 
   assert.ok(progressUpdates.length >= 1);
   assert.deepEqual(progressUpdates[progressUpdates.length - 1], [3, 3]);
 });
+
+test('getObsidianFolderPickerCapability accurately detects native, iframe, desktop, and mobile web limits', () => {
+  assert.equal(getObsidianFolderPickerCapability({ isNativeAndroid: true }), 'native_saf');
+  assert.equal(
+    getObsidianFolderPickerCapability({
+      isNativeAndroid: false,
+      hasShowDirectoryPicker: true,
+      isCrossOriginIframe: false,
+      isMobileBrowser: false,
+    }),
+    'directory_picker'
+  );
+  assert.equal(
+    getObsidianFolderPickerCapability({
+      isNativeAndroid: false,
+      hasShowDirectoryPicker: true,
+      isCrossOriginIframe: true,
+      isMobileBrowser: false,
+    }),
+    'iframe_blocked'
+  );
+  assert.equal(
+    getObsidianFolderPickerCapability({
+      isNativeAndroid: false,
+      hasShowDirectoryPicker: false,
+      isCrossOriginIframe: false,
+      isMobileBrowser: true,
+      supportsWebkitDirectory: true,
+    }),
+    'unsupported_mobile_web'
+  );
+  assert.equal(
+    getObsidianFolderPickerCapability({
+      isNativeAndroid: false,
+      hasShowDirectoryPicker: false,
+      isCrossOriginIframe: false,
+      isMobileBrowser: false,
+      supportsWebkitDirectory: true,
+    }),
+    'webkitdirectory'
+  );
+});
+
+test('readObsidianFilesFromFileList accepts text/markdown MIME files and respects AbortSignal', async () => {
+  const mimeOnlyMd = new File(['# Pearl\nCheck potassium first'], 'AndroidDoc123', {
+    type: 'text/markdown',
+    lastModified: 5555,
+  });
+  const res = await readObsidianFilesFromFileList([mimeOnlyMd]);
+  assert.equal(res.markdownFiles.length, 1);
+  assert.equal(res.markdownFiles[0].name, 'AndroidDoc123.md');
+
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    () => readObsidianFilesFromFileList([mimeOnlyMd], { signal: controller.signal }),
+    /cancelled/i
+  );
+});
+
+test('readObsidianZipBytes unpacks nested vaults, strips common root & __MACOSX/.obsidian, and rejects zip-slip', async () => {
+  const archive = zipSync({
+    'MedVault/.obsidian/app.json': strToU8('{"theme":"dark"}'),
+    '__MACOSX/MedVault/._Shock.md': strToU8('appledouble'),
+    'MedVault/Raw/unsupported.wasm': new Uint8Array([0, 97, 115, 109]),
+    'MedVault/Attachments/ecg.png': new Uint8Array([137, 80, 78, 71]),
+    '../evil.md': strToU8('should never extract'),
+    'MedVault/Cardiology/Arrhythmias/AFib.md': strToU8('\uFEFF# AFib\nRate vs rhythm control. #cardiology [[Anticoagulation]]'),
+    'MedVault/Daily/2026-12-12.md': strToU8('Reviewed sepsis bundle.'),
+  });
+
+  const collected = await readObsidianZipBytes(archive, 'MedVault.zip');
+  assert.equal(collected.vaultName, 'MedVault');
+  assert.equal(collected.skippedHiddenCount, 2);
+  assert.equal(collected.skippedBinaryCount, 1);
+  assert.equal(collected.mediaFiles?.length, 1);
+  assert.equal(collected.mediaFiles?.[0].relativePath, 'Attachments/ecg.png');
+  assert.equal(collected.markdownFiles.length, 2);
+
+  const afib = collected.markdownFiles.find((f) => f.name === 'AFib.md');
+  assert.ok(afib);
+  assert.equal(afib.relativePath, 'Cardiology/Arrhythmias/AFib.md');
+  assert.ok(afib.content.startsWith('# AFib'));
+
+  const zipFile = new File([archive], 'MedVault.zip', { type: 'application/zip' });
+  const viaFile = await readObsidianZipFile(zipFile);
+  assert.equal(viaFile.markdownFiles.length, 2);
+  assert.equal(isZipFileCandidate('MedVault.zip'), true);
+  assert.equal(isZipFileCandidate('Note.md', 'application/zip'), false);
+
+  await assert.rejects(
+    () => readObsidianZipBytes(new Uint8Array([1, 2, 3, 4]), 'broken.zip'),
+    /valid, unencrypted \.zip/i
+  );
+});
+
+test('buildObsidianVaultZipBytes round-trips notebooks, subfolders, duplicate names, and tags back through planObsidianVaultImport', async () => {
+  const notebooks: StudyNotebook[] = [
+    { id: 'nb_cardio', name: 'Cardiology', color: 'rose', createdAt: 100, updatedAt: 100 },
+  ];
+  const folders: StudyNoteFolder[] = [
+    { id: 'fld_ep', name: 'Electrophysiology', notebookId: 'nb_cardio', createdAt: 100, updatedAt: 100 },
+    { id: 'fld_afib', name: 'Atrial', notebookId: 'nb_cardio', parentId: 'fld_ep', createdAt: 100, updatedAt: 100 },
+  ];
+  const notes: StudyNote[] = [
+    {
+      id: 'n1',
+      title: 'AFib Management',
+      content: 'Use [[CHA2DS2-VASc]] score before anticoagulation. #cardio/ep',
+      notebookId: 'nb_cardio',
+      folderId: 'fld_afib',
+      tags: ['cardio/ep'],
+      bookCitations: [],
+      createdAt: 1000,
+      updatedAt: 2000,
+    },
+    {
+      id: 'n2',
+      title: 'AFib Management',
+      content: 'Second pearl in same folder.',
+      notebookId: 'nb_cardio',
+      folderId: 'fld_afib',
+      tags: [],
+      bookCitations: [],
+      createdAt: 1000,
+      updatedAt: 2000,
+    },
+  ];
+
+  const built = await buildObsidianVaultZipBytes({
+    notes,
+    notebooks,
+    folders,
+    dateStamp: '2026-12-12',
+  });
+  assert.equal(built.fileName, 'vade-study-vault-2026-12-12.zip');
+  assert.equal(built.fileCount, 2);
+  assert.equal(built.folderCount, 1);
+
+  const reRead = await readObsidianZipBytes(built.zipBytes, built.fileName);
+  assert.equal(reRead.vaultName, 'Vade Study Vault');
+  assert.equal(reRead.markdownFiles.length, 2);
+
+  const paths = reRead.markdownFiles.map((f) => f.relativePath).sort();
+  assert.deepEqual(paths, [
+    'Cardiology/Electrophysiology/Atrial/AFib Management (2).md',
+    'Cardiology/Electrophysiology/Atrial/AFib Management.md',
+  ]);
+
+  const replan = planObsidianVaultImport({
+    entries: reRead.markdownFiles,
+    existingNotebooks: [],
+    existingFolders: [],
+    existingNotes: [],
+    fallbackNotebookName: reRead.vaultName,
+    duplicateResolution: 'copy',
+  });
+
+  assert.equal(replan.notebooksToCreate.length, 1);
+  assert.equal(replan.notebooksToCreate[0].name, 'Cardiology');
+  assert.equal(replan.foldersToCreate.length, 2);
+  assert.equal(replan.notesToCreate.length, 2);
+  assert.ok(replan.notesToCreate[0].tags.includes('cardio/ep'));
+});
+
+test('Obsidian zip import and buildObsidianVaultZipBytes round-trip note media attachments with relative paths and #page=N fragments', async () => {
+  const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const wavBytes = new Uint8Array([82, 73, 70, 70, 36, 0, 0, 0]);
+  const pdfBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52]);
+
+  const archive = zipSync({
+    'ClinVault/Attachments/ecg.png': pngBytes,
+    'ClinVault/Attachments/murmur.wav': wavBytes,
+    'ClinVault/Guidelines/sepsis.pdf': pdfBytes,
+    'ClinVault/ICU/Shock.md': strToU8(
+      [
+        '# Septic Shock',
+        '![[ecg.png|420]]',
+        '![Heart sound](../Attachments/murmur.wav)',
+        '![[sepsis.pdf#page=7]]',
+        '![[missing-xr.png]]',
+      ].join('\n')
+    ),
+  });
+
+  const collected = await readObsidianZipBytes(archive, 'ClinVault.zip');
+  assert.equal(collected.mediaFiles?.length, 3);
+  assert.equal(collected.markdownFiles.length, 1);
+
+  const importPlan = planObsidianVaultImport({
+    entries: collected.markdownFiles,
+    mediaFiles: collected.mediaFiles,
+    existingNotebooks: [],
+    existingFolders: [],
+    existingNotes: [],
+    existingMedia: [],
+    fallbackNotebookName: collected.vaultName,
+    duplicateResolution: 'skip',
+    nowMs: 10_000,
+  });
+
+  assert.equal(importPlan.mediaToSave?.length, 3);
+  assert.equal(importPlan.previewSummary.attachmentCount, 3);
+  assert.equal(importPlan.notesToCreate.length, 1);
+
+  const importedNote = importPlan.notesToCreate[0];
+  const ecgMeta = importPlan.mediaToSave!.find((m) => m.meta.fileName === 'ecg.png')?.meta;
+  const murmurMeta = importPlan.mediaToSave!.find((m) => m.meta.fileName === 'murmur.wav')?.meta;
+  const pdfMeta = importPlan.mediaToSave!.find((m) => m.meta.fileName === 'sepsis.pdf')?.meta;
+  assert.ok(ecgMeta && murmurMeta && pdfMeta);
+
+  assert.match(importedNote.content, new RegExp(`!\\[ecg\\.png\\|420\\]\\(vade-media://${ecgMeta.id}\\)`));
+  assert.match(importedNote.content, new RegExp(`!\\[Heart sound\\]\\(vade-media://${murmurMeta.id}\\)`));
+  assert.match(importedNote.content, new RegExp(`!\\[sepsis\\.pdf\\]\\(vade-media://${pdfMeta.id}#page=7\\)`));
+  // Unresolved embeds stay intact for inline missing-media relink UX
+  assert.match(importedNote.content, /!\[\[missing-xr\.png\]\]/);
+
+  // Re-importing in 'update_newer' or 'skip' mode reuses existingMedia with matching vaultPath + sizeBytes
+  const reusePlan = planObsidianVaultImport({
+    entries: collected.markdownFiles,
+    mediaFiles: collected.mediaFiles,
+    existingNotebooks: importPlan.notebooksToCreate,
+    existingFolders: [],
+    existingNotes: [],
+    existingMedia: importPlan.mediaToSave!.map((item) => item.meta),
+    fallbackNotebookName: collected.vaultName,
+    duplicateResolution: 'skip',
+    nowMs: 11_000,
+  });
+  assert.equal(reusePlan.mediaToSave?.length, 0);
+  assert.match(reusePlan.notesToCreate[0].content, new RegExp(`vade-media://${ecgMeta.id}`));
+
+  // Export back out to .zip and confirm attachments/* + relative links round-trip cleanly
+  const mediaBlobsById: Record<string, Blob> = {};
+  for (const item of importPlan.mediaToSave!) {
+    mediaBlobsById[item.meta.id] = item.blob;
+  }
+
+  const exportedZip = await buildObsidianVaultZipBytes({
+    notes: [importedNote],
+    notebooks: importPlan.notebooksToCreate,
+    folders: [],
+    noteMediaMeta: importPlan.mediaToSave!.map((item) => item.meta),
+    mediaBlobsById,
+    dateStamp: '2026-12-12',
+  });
+
+  assert.equal(exportedZip.fileCount, 1);
+  assert.equal(exportedZip.attachmentCount, 3);
+
+  const reReadExport = await readObsidianZipBytes(exportedZip.zipBytes, exportedZip.fileName);
+  assert.equal(reReadExport.markdownFiles.length, 1);
+  assert.equal(reReadExport.mediaFiles?.length, 3);
+  const exportedMd = reReadExport.markdownFiles[0].content;
+  assert.match(exportedMd, /!\[ecg\.png\|420\]\(\.\.\/attachments\/ecg\.png\)/);
+  assert.match(exportedMd, /!\[Heart sound\]\(\.\.\/attachments\/murmur\.wav\)/);
+  assert.match(exportedMd, /!\[sepsis\.pdf\]\(\.\.\/attachments\/sepsis\.pdf#page=7\)/);
+
+  const roundTripPlan = planObsidianVaultImport({
+    entries: reReadExport.markdownFiles,
+    mediaFiles: reReadExport.mediaFiles,
+    existingNotebooks: [],
+    existingFolders: [],
+    existingNotes: [],
+    fallbackNotebookName: reReadExport.vaultName,
+    duplicateResolution: 'copy',
+  });
+  assert.equal(roundTripPlan.mediaToSave?.length, 3);
+  const rtNote = roundTripPlan.notesToCreate[0];
+  const rtPdfMeta = roundTripPlan.mediaToSave!.find((m) => m.meta.fileName === 'sepsis.pdf')?.meta;
+  assert.ok(rtPdfMeta);
+  assert.match(rtNote.content, new RegExp(`vade-media://${rtPdfMeta.id}#page=7`));
+});
+
+
+
 

@@ -150,6 +150,8 @@ import { ReaderPdfWordGlowOverlay } from './reader/ReaderPdfWordGlowOverlay';
 import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
 import { ReaderSpeechRuleModal } from './reader/ReaderSpeechRuleModal';
 import type { SendToStudyNotePayload } from './SendToStudyNoteModal';
+import type { StudyNoteMediaMeta } from '../types/vade';
+import { getCachedNoteMediaUrl } from '../lib/noteMediaCache';
 import {
   ReaderCardComposerModal,
   ReaderCompleteSectionModal,
@@ -287,6 +289,10 @@ interface PdfReaderViewProps {
   onPassivePageIndexed?: (bookId: string, pageNumber: number) => void;
   onJobError?: (alert: JobAlertItem) => void;
   onSendToStudyNote?: (payload: SendToStudyNotePayload) => void;
+  onSaveNoteMediaAsset?: (
+    blob: Blob,
+    options: { fileName: string; mimeType?: string; vaultPath?: string }
+  ) => Promise<StudyNoteMediaMeta>;
 }
 
 type SnipDraft = ReaderSnipDraft;
@@ -340,6 +346,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   onPassivePageIndexed,
   onJobError,
   onSendToStudyNote,
+  onSaveNoteMediaAsset,
 }) => {
   const [pageNumber, setPageNumber] = useState<number>(initialPage);
   const [zoom, setZoom] = useState<number>(() =>
@@ -4320,6 +4327,53 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     }
   };
 
+  const handleSaveSnipToNote = async () => {
+    const draft = snipDraft;
+    if (!draft || !onSendToStudyNote || !onSaveNoteMediaAsset) return;
+    setCardSaving(true);
+    try {
+      const targetTopic = currentTopic ?? findTopicForPage(book.topics, pageNumber, activeTopicId);
+      const rawStem = (targetTopic?.title || book.title || 'pdf-snip')
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 36);
+      const ext = draft.mimeType === 'image/png' ? 'png' : draft.mimeType === 'image/jpeg' ? 'jpg' : 'webp';
+      const fileName = `${rawStem || 'pdf-snip'}-p${pageNumber}.${ext}`;
+      const savedMeta = await onSaveNoteMediaAsset(draft.blob, {
+        fileName,
+        mimeType: draft.mimeType || 'image/webp',
+      });
+      const previewUrl = getCachedNoteMediaUrl(savedMeta.id, draft.blob);
+      const caption = `${book.title} (p. ${pageNumber})`;
+      const noteText = cardBack.trim() || undefined;
+
+      setShowCardModal(false);
+      setCardFront('');
+      setCardBack('');
+      clearSnipDraft();
+
+      onSendToStudyNote({
+        bookId: book.id,
+        bookTitle: book.title,
+        pageNumber,
+        topicId: targetTopic?.id,
+        topicTitle: targetTopic?.title,
+        existingNoteText: noteText,
+        mediaEmbed: {
+          mediaId: savedMeta.id,
+          fileName: savedMeta.fileName,
+          kind: savedMeta.kind,
+          caption,
+          previewUrl,
+        },
+      });
+    } catch {
+      setCardError('Could not save snipped image to Study Notes. Please try again.');
+    } finally {
+      setCardSaving(false);
+    }
+  };
+
   // Real ISO 32000 PDF annotation embedding + Native Android SAF In-Place Overwrite (or Web Share / Download)
   const handleEmbedAndExportPdf = async () => {
     setSaveBusy(true);
@@ -6280,6 +6334,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         cardError={cardError}
         onClearCardError={() => setCardError('')}
         cardSaving={cardSaving}
+        onSaveSnipToNote={
+          onSendToStudyNote && onSaveNoteMediaAsset
+            ? () => {
+                void handleSaveSnipToNote();
+              }
+            : undefined
+        }
         onClose={() => {
           setShowCardModal(false);
           clearSnipDraft();

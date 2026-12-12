@@ -18,6 +18,9 @@ export interface SafScannedTextbookFolder {
   files: SafPickedPdf[];
 }
 
+import type { ObsidianMediaFileEntry } from './obsidianImporter';
+import { MAX_NOTE_MEDIA_FILE_BYTES, classifyNoteMediaFile } from './noteMedia';
+
 export interface SafObsidianFileEntry {
   uri?: string;
   name: string;
@@ -27,9 +30,19 @@ export interface SafObsidianFileEntry {
   content?: string | null;
 }
 
+export interface SafObsidianMediaEntry {
+  uri: string;
+  name: string;
+  relativePath: string;
+  mimeType?: string;
+  fileSizeBytes: number;
+  lastModified: number;
+}
+
 export interface SafObsidianCollection {
   vaultName: string;
   markdownFiles: SafObsidianFileEntry[];
+  mediaFiles?: SafObsidianMediaEntry[];
   skippedBinaryCount: number;
   skippedHiddenCount: number;
   skippedErrorCount?: number;
@@ -712,11 +725,56 @@ export async function saveTextFileWithAndroidSafFallback(
   return { method: 'download', fileName };
 }
 
+/**
+ * Exports a binary archive (such as a `.zip` Obsidian vault) reliably across both
+ * Android WebView (via chunked SAF write session) and mobile/desktop browsers (`<a download>`).
+ */
+export async function saveBinaryFileWithAndroidSafFallback(
+  fileName: string,
+  bytes: Uint8Array,
+  mimeType = 'application/zip'
+): Promise<{ method: 'saf' | 'download'; fileName: string; cancelled?: boolean }> {
+  if (isNativeAndroid()) {
+    const session = await openNativeChunkedWriteSession();
+    try {
+      const chunkBytes = 128 * 1024;
+      for (let i = 0; i < bytes.byteLength; i += chunkBytes) {
+        await session.write(bytes.subarray(i, Math.min(bytes.byteLength, i + chunkBytes)));
+      }
+      const saved = await session.commitAsDocument(fileName, mimeType);
+      return { method: 'saf', fileName: saved.fileName || fileName };
+    } catch (err) {
+      await session.abort();
+      if (isUserCancelledSafError(err)) {
+        return { method: 'saf', fileName, cancelled: true };
+      }
+      throw err;
+    }
+  }
+
+  const blob = new Blob([new Uint8Array(bytes)], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return { method: 'download', fileName };
+}
+
 const OBSIDIAN_MAX_HYDRATE_BYTES = 2 * 1024 * 1024;
 
-async function readUtf8UriViaNativeRange(uri: string, expectedSize: number): Promise<string> {
-  const maxTotal =
-    expectedSize > 0 ? Math.min(expectedSize, OBSIDIAN_MAX_HYDRATE_BYTES) : OBSIDIAN_MAX_HYDRATE_BYTES;
+async function readBinaryUriViaNativeRange(
+  uri: string,
+  expectedSize: number,
+  maxBytes = MAX_NOTE_MEDIA_FILE_BYTES
+): Promise<Uint8Array> {
+  const maxTotal = expectedSize > 0 ? Math.min(expectedSize, maxBytes) : maxBytes;
   const chunks: Uint8Array[] = [];
   let offset = 0;
 
@@ -737,6 +795,15 @@ async function readUtf8UriViaNativeRange(uri: string, expectedSize: number): Pro
     totalBytes.set(c, pos);
     pos += c.byteLength;
   }
+  return totalBytes;
+}
+
+async function readUtf8UriViaNativeRange(uri: string, expectedSize: number): Promise<string> {
+  const totalBytes = await readBinaryUriViaNativeRange(
+    uri,
+    expectedSize,
+    OBSIDIAN_MAX_HYDRATE_BYTES
+  );
   let text = new TextDecoder('utf-8', { fatal: false }).decode(totalBytes);
   if (text.startsWith('\uFEFF')) {
     text = text.slice(1);
@@ -750,13 +817,16 @@ export async function hydrateNativeObsidianCollection(
 ): Promise<{
   vaultName: string;
   files: { relativePath: string; name: string; content: string; lastModified: number }[];
+  mediaFiles: ObsidianMediaFileEntry[];
   skippedBinaryCount: number;
   skippedHiddenCount: number;
   skippedErrorCount: number;
 }> {
   const entries = Array.isArray(raw.markdownFiles) ? raw.markdownFiles : [];
-  const total = entries.length;
+  const rawMediaEntries = Array.isArray(raw.mediaFiles) ? raw.mediaFiles : [];
+  const total = entries.length + rawMediaEntries.length;
   const files: { relativePath: string; name: string; content: string; lastModified: number }[] = [];
+  const mediaFiles: ObsidianMediaFileEntry[] = [];
   let skippedErrorCount = raw.skippedErrorCount ?? 0;
 
   for (let i = 0; i < entries.length; i++) {
@@ -785,9 +855,43 @@ export async function hydrateNativeObsidianCollection(
     }
   }
 
+  for (let j = 0; j < rawMediaEntries.length; j++) {
+    const m = rawMediaEntries[j];
+    const doneIdx = entries.length + j + 1;
+    try {
+      const classified = classifyNoteMediaFile(m.name, m.mimeType);
+      if (!classified || !m.uri || (m.fileSizeBytes || 0) > MAX_NOTE_MEDIA_FILE_BYTES) {
+        skippedErrorCount += 1;
+      } else {
+        const bytes = await readBinaryUriViaNativeRange(
+          m.uri,
+          m.fileSizeBytes || 0,
+          MAX_NOTE_MEDIA_FILE_BYTES
+        );
+        const blob = new Blob([new Uint8Array(bytes)], { type: classified.mimeType });
+        mediaFiles.push({
+          relativePath: m.relativePath || m.name,
+          name: m.name,
+          kind: classified.kind,
+          mimeType: classified.mimeType,
+          sizeBytes: blob.size,
+          lastModified: Number.isFinite(m.lastModified) ? m.lastModified : Date.now(),
+          blob,
+        });
+      }
+    } catch {
+      skippedErrorCount += 1;
+    }
+    if (doneIdx % 6 === 0 || doneIdx === total) {
+      onProgress?.(doneIdx, total);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
   return {
     vaultName: raw.vaultName || 'Obsidian Vault',
     files,
+    mediaFiles,
     skippedBinaryCount: raw.skippedBinaryCount ?? 0,
     skippedHiddenCount: raw.skippedHiddenCount ?? 0,
     skippedErrorCount,

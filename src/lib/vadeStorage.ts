@@ -5,6 +5,7 @@ import type {
   StudyNote,
   StudyNoteFolder,
   StudyNotebook,
+  StudyNoteMediaMeta,
   TextbookMeta,
 } from '../types/vade';
 import {
@@ -17,9 +18,10 @@ import {
   type BookIndexStorageStats,
   type StorageHealthSummary,
 } from './storageHygiene';
+import { collectReferencedNoteMediaIds } from './noteMedia';
 
 export const VADE_DB_NAME = 'vade_offline_library_v1';
-export const VADE_DB_VERSION = 5;
+export const VADE_DB_VERSION = 6;
 
 const DB_NAME = VADE_DB_NAME;
 const DB_VERSION = VADE_DB_VERSION;
@@ -37,6 +39,8 @@ export const STORE_CONCEPT_FACTS = 'concept_facts';
 const STORE_STUDY_NOTEBOOKS = 'study_notebooks';
 const STORE_STUDY_NOTE_FOLDERS = 'study_note_folders';
 const STORE_STUDY_NOTES = 'study_notes';
+const STORE_NOTE_MEDIA = 'note_media';
+const STORE_NOTE_MEDIA_META = 'note_media_meta';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -92,6 +96,13 @@ function openDb(): Promise<IDBDatabase> {
         noteStore.createIndex('by_notebook', 'notebookId', { unique: false });
         noteStore.createIndex('by_folder', 'folderId', { unique: false });
         noteStore.createIndex('by_daily_date', 'dailyDateIso', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORE_NOTE_MEDIA)) {
+        db.createObjectStore(STORE_NOTE_MEDIA);
+      }
+      if (!db.objectStoreNames.contains(STORE_NOTE_MEDIA_META)) {
+        const mediaMetaStore = db.createObjectStore(STORE_NOTE_MEDIA_META, { keyPath: 'id' });
+        mediaMetaStore.createIndex('by_fileName', 'fileName', { unique: false });
       }
     };
     req.onsuccess = () => {
@@ -576,6 +587,9 @@ export async function restoreWorkspaceSnapshot(snapshot: {
   studyNotes?: StudyNote[];
   cardImageBlobs?: Record<string, Blob>;
   replaceCardImages?: boolean;
+  noteMediaMeta?: StudyNoteMediaMeta[];
+  noteMediaBlobs?: Record<string, Blob>;
+  replaceNoteMedia?: boolean;
 }): Promise<void> {
   pendingStudyNoteWrites.clear();
   for (const timer of pendingStudyNoteTimers.values()) {
@@ -594,6 +608,8 @@ export async function restoreWorkspaceSnapshot(snapshot: {
       STORE_STUDY_NOTEBOOKS,
       STORE_STUDY_NOTE_FOLDERS,
       STORE_STUDY_NOTES,
+      STORE_NOTE_MEDIA_META,
+      STORE_NOTE_MEDIA,
     ];
     const tx = db.transaction(storeNames, 'readwrite');
 
@@ -646,6 +662,23 @@ export async function restoreWorkspaceSnapshot(snapshot: {
     if (snapshot.cardImageBlobs) {
       for (const [id, blob] of Object.entries(snapshot.cardImageBlobs)) {
         imgStore.put(blob, id);
+      }
+    }
+
+    const mediaMetaStore = tx.objectStore(STORE_NOTE_MEDIA_META);
+    const mediaBlobStore = tx.objectStore(STORE_NOTE_MEDIA);
+    if (snapshot.replaceNoteMedia) {
+      mediaMetaStore.clear();
+      mediaBlobStore.clear();
+    }
+    if (snapshot.noteMediaMeta) {
+      for (const meta of snapshot.noteMediaMeta) {
+        mediaMetaStore.put(meta);
+      }
+    }
+    if (snapshot.noteMediaBlobs) {
+      for (const [id, blob] of Object.entries(snapshot.noteMediaBlobs)) {
+        mediaBlobStore.put(blob, id);
       }
     }
 
@@ -848,6 +881,158 @@ export async function flushCoalescedStudyNoteSaves(noteId?: string): Promise<voi
 export async function deleteStudyNote(id: string): Promise<void> {
   cancelCoalescedStudyNoteSave(id);
   await txPromise(STORE_STUDY_NOTES, 'readwrite', (store) => store.delete(id));
+}
+
+export async function saveNoteMediaAsset(meta: StudyNoteMediaMeta, blob: Blob): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_NOTE_MEDIA_META, STORE_NOTE_MEDIA], 'readwrite');
+    tx.objectStore(STORE_NOTE_MEDIA_META).put(meta);
+    tx.objectStore(STORE_NOTE_MEDIA).put(blob, meta.id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Note media asset save aborted'));
+  });
+}
+
+export async function saveNoteMediaAssetsBatch(
+  items: Array<{ meta: StudyNoteMediaMeta; blob: Blob }>
+): Promise<void> {
+  if (items.length === 0) return;
+  const db = await openDb();
+  const CHUNK_SIZE = 20;
+  for (let start = 0; start < items.length; start += CHUNK_SIZE) {
+    const chunk = items.slice(start, start + CHUNK_SIZE);
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_NOTE_MEDIA_META, STORE_NOTE_MEDIA], 'readwrite');
+      const metaStore = tx.objectStore(STORE_NOTE_MEDIA_META);
+      const blobStore = tx.objectStore(STORE_NOTE_MEDIA);
+      for (const item of chunk) {
+        metaStore.put(item.meta);
+        blobStore.put(item.blob, item.meta.id);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Note media batch save aborted'));
+    });
+    if (start + CHUNK_SIZE < items.length) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+}
+
+export async function getAllNoteMediaMeta(): Promise<StudyNoteMediaMeta[]> {
+  const list = await txPromise<StudyNoteMediaMeta[]>(STORE_NOTE_MEDIA_META, 'readonly', (store) =>
+    store.getAll()
+  );
+  return list.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function getNoteMediaBlob(mediaId: string): Promise<Blob | undefined> {
+  return txPromise<Blob | undefined>(STORE_NOTE_MEDIA, 'readonly', (store) =>
+    store.get(mediaId)
+  );
+}
+
+export async function getNoteMediaBlobsByIds(
+  mediaIds: ReadonlyArray<string>
+): Promise<Record<string, Blob>> {
+  if (mediaIds.length === 0) return {};
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const out: Record<string, Blob> = {};
+    const tx = db.transaction(STORE_NOTE_MEDIA, 'readonly');
+    const store = tx.objectStore(STORE_NOTE_MEDIA);
+    for (const id of mediaIds) {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        if (req.result instanceof Blob) {
+          out[id] = req.result;
+        }
+      };
+    }
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Note media targeted read aborted'));
+  });
+}
+
+export async function getAllNoteMediaBlobs(): Promise<Record<string, Blob>> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const out: Record<string, Blob> = {};
+    const tx = db.transaction(STORE_NOTE_MEDIA, 'readonly');
+    const req = tx.objectStore(STORE_NOTE_MEDIA).openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        if (typeof cursor.key === 'string' && cursor.value instanceof Blob) {
+          out[cursor.key] = cursor.value;
+        }
+        cursor.continue();
+      }
+    };
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Note media cursor read aborted'));
+  });
+}
+
+export async function deleteNoteMediaAsset(mediaId: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_NOTE_MEDIA_META, STORE_NOTE_MEDIA], 'readwrite');
+    tx.objectStore(STORE_NOTE_MEDIA_META).delete(mediaId);
+    tx.objectStore(STORE_NOTE_MEDIA).delete(mediaId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Note media delete aborted'));
+  });
+}
+
+export async function clearAllNoteMediaAssets(): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_NOTE_MEDIA_META, STORE_NOTE_MEDIA], 'readwrite');
+    tx.objectStore(STORE_NOTE_MEDIA_META).clear();
+    tx.objectStore(STORE_NOTE_MEDIA).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Note media clear aborted'));
+  });
+}
+
+export async function purgeOrphanedNoteMediaAssets(
+  keptIdsOverride?: Set<string>
+): Promise<{
+  purgedCount: number;
+  freedBytes: number;
+}> {
+  const mediaMeta = await getAllNoteMediaMeta();
+  let referenced = keptIdsOverride;
+  if (!referenced) {
+    const notes = await getAllStudyNotes();
+    referenced = collectReferencedNoteMediaIds(notes, mediaMeta);
+  }
+  const orphans = mediaMeta.filter((m) => !referenced.has(m.id));
+  if (orphans.length === 0) {
+    return { purgedCount: 0, freedBytes: 0 };
+  }
+  const freedBytes = orphans.reduce((sum, m) => sum + (m.sizeBytes || 0), 0);
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_NOTE_MEDIA_META, STORE_NOTE_MEDIA], 'readwrite');
+    const metaStore = tx.objectStore(STORE_NOTE_MEDIA_META);
+    const blobStore = tx.objectStore(STORE_NOTE_MEDIA);
+    for (const o of orphans) {
+      metaStore.delete(o.id);
+      blobStore.delete(o.id);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Orphaned note media purge aborted'));
+  });
+  return { purgedCount: orphans.length, freedBytes };
 }
 
 export async function savePageTextEntries(entries: IndexedPageTextEntry[]): Promise<void> {

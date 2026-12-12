@@ -10,11 +10,13 @@ import {
 } from 'lucide-react';
 import type {
   HighlightColor,
+  NoteMediaKind,
   NoteTextbookCitation,
   StudyNote,
   StudyNotebook,
 } from '../types/vade';
 import { HIGHLIGHT_COLOR_LIST, HIGHLIGHT_SEMANTIC_META } from '../lib/clinicalNotebook';
+import { formatNoteMediaMarkdown } from '../lib/noteMedia';
 import { formatHighlightSnippetForNote, formatLocalDateIso } from '../lib/studyNotesVault';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
@@ -29,6 +31,14 @@ export interface SendToStudyNotePayload {
   topicTitle?: string;
   excerpt?: string;
   existingNoteText?: string;
+  /** Optional locally saved media asset (e.g. a WebP PDF snip) to embed into the Study Note. */
+  mediaEmbed?: {
+    mediaId: string;
+    fileName: string;
+    kind: NoteMediaKind;
+    caption?: string;
+    previewUrl?: string;
+  };
   /** Optional handler supplied when invoked from raw PDF text selection so user can also save a PDF highlight. */
   canSavePdfHighlight?: boolean;
   onAlsoSavePdfHighlight?: (color: HighlightColor, noteText?: string) => Promise<void> | void;
@@ -137,7 +147,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
         await payload.onAlsoSavePdfHighlight(highlightColor, personalComment.trim() || undefined);
       }
 
-      const markdownSnippet = formatHighlightSnippetForNote({
+      const citationSnippet = formatHighlightSnippetForNote({
         bookId: payload.bookId,
         bookTitle: payload.bookTitle,
         pageNumber: payload.pageNumber,
@@ -146,6 +156,14 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
         excerpt: payload.excerpt,
         noteText: combinedNoteText || undefined,
       });
+
+      const markdownSnippet = payload.mediaEmbed
+        ? `${formatNoteMediaMarkdown({
+            mediaId: payload.mediaEmbed.mediaId,
+            fileName: payload.mediaEmbed.fileName,
+            caption: payload.mediaEmbed.caption,
+          })}\n\n${citationSnippet}`
+        : citationSnippet;
 
       const destination: SendToStudyNoteCommitParams['destination'] =
         destinationMode === 'daily'
@@ -217,12 +235,31 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
 
         <div className="p-5 space-y-4 overflow-y-auto overscroll-contain">
           {/* Source Summary */}
-          <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-1.5">
+          <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-2">
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
               <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{payload.bookTitle}</span>
               <span className="font-mono-num shrink-0">· p. {payload.pageNumber}</span>
             </div>
+            {payload.mediaEmbed && (
+              <div className="flex items-center gap-2.5 pt-0.5">
+                {payload.mediaEmbed.previewUrl && payload.mediaEmbed.kind === 'image' && (
+                  <img
+                    src={payload.mediaEmbed.previewUrl}
+                    alt={payload.mediaEmbed.caption || payload.mediaEmbed.fileName}
+                    className="w-16 h-12 rounded-lg object-cover border border-[var(--vade-border)] eink:border-black eink-dark:border-white eink-monochrome-media shrink-0 bg-white dark:bg-[#14191F]"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                    {payload.mediaEmbed.caption || payload.mediaEmbed.fileName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                    PDF snip diagram · {payload.mediaEmbed.fileName}
+                  </p>
+                </div>
+              </div>
+            )}
             {payload.excerpt && (
               <p className="text-xs text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-3 leading-relaxed italic">
                 “{payload.excerpt}”

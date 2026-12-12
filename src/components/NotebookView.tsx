@@ -18,6 +18,7 @@ import type {
   PdfAnnotation,
   StudyNote,
   StudyNoteFolder,
+  StudyNoteMediaMeta,
   StudyNotebook,
   TextbookMeta,
 } from '../types/vade';
@@ -56,6 +57,7 @@ interface NotebookViewProps {
   studyNotebooks?: StudyNotebook[];
   studyNoteFolders?: StudyNoteFolder[];
   studyNotes?: StudyNote[];
+  noteMediaMeta?: StudyNoteMediaMeta[];
   displayTheme?: DisplayTheme;
   readerHandedness?: ReaderHandedness;
   speechPreferences?: SpeechPreferences;
@@ -71,6 +73,15 @@ interface NotebookViewProps {
   onSaveStudyNoteImmediate?: (note: StudyNote) => void;
   onScheduleStudyNoteAutosave?: (note: StudyNote) => void;
   onDeleteStudyNote?: (noteId: string) => void;
+  onSaveNoteMediaAsset?: (
+    blob: Blob,
+    options?: {
+      id?: string;
+      fileName?: string;
+      vaultPath?: string;
+      mimeType?: string;
+    }
+  ) => Promise<StudyNoteMediaMeta>;
   onOpenOrCreateDailyStudyNote?: () => StudyNote;
   onImportStudyVault?: (plan: ObsidianImportPlan) => Promise<void> | void;
   onCreateFlashcardFromNote?: (seed: SmartCardSeed) => void;
@@ -92,6 +103,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   studyNotebooks = [],
   studyNoteFolders = [],
   studyNotes = [],
+  noteMediaMeta = [],
   displayTheme,
   readerHandedness,
   speechPreferences,
@@ -107,6 +119,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   onSaveStudyNoteImmediate = noop,
   onScheduleStudyNoteAutosave = noop,
   onDeleteStudyNote = noop,
+  onSaveNoteMediaAsset,
   onOpenOrCreateDailyStudyNote,
   onImportStudyVault,
   onCreateFlashcardFromNote,
@@ -421,6 +434,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           notebooks={studyNotebooks}
           folders={studyNoteFolders}
           notes={studyNotes}
+          noteMediaMeta={noteMediaMeta}
           displayTheme={displayTheme}
           readerHandedness={readerHandedness}
           speechPreferences={speechPreferences}
@@ -436,6 +450,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           onSaveNoteImmediate={onSaveStudyNoteImmediate}
           onScheduleNoteAutosave={onScheduleStudyNoteAutosave}
           onDeleteNote={onDeleteStudyNote}
+          onSaveNoteMediaAsset={onSaveNoteMediaAsset}
           onOpenOrCreateDailyNote={
             onOpenOrCreateDailyStudyNote ??
             (() =>

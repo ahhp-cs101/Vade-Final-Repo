@@ -11,6 +11,7 @@ import {
   resolveWikilinkParts,
   stripObsidianComments,
 } from './markdownEngine';
+import { extractTargetPathAndPage, isSupportedNoteMediaFile } from './noteMedia';
 
 export const NOTEBOOK_COLOR_ORDER: HighlightColor[] = [
   'amber',
@@ -133,6 +134,11 @@ export function extractWikilinks(markdown: string): WikilinkOccurrence[] {
     const parts = resolveWikilinkParts(rawTarget);
     // Skip same-note `#Heading` / `#^block` anchors when building inter-note links
     if (!parts.noteTarget) continue;
+    // Skip Obsidian media file embeds (`![[ecg.png]]`, `![[slides.pdf#page=2]]`)
+    if (isEmbed) {
+      const { cleanTarget } = extractTargetPathAndPage(rawTarget);
+      if (cleanTarget && isSupportedNoteMediaFile(cleanTarget)) continue;
+    }
     results.push({
       raw: match[0],
       target: parts.noteTarget,

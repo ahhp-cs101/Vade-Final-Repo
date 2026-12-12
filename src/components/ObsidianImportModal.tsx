@@ -1,12 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, FileText, FolderOpen, Upload, X } from 'lucide-react';
-import type { StudyNote, StudyNoteFolder, StudyNotebook } from '../types/vade';
+import { createPortal } from 'react-dom';
+import { AlertCircle, Archive, CheckCircle2, FileText, FolderOpen, Upload, X } from 'lucide-react';
+import type {
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
+  StudyNoteMediaMeta,
+} from '../types/vade';
 import {
+  getObsidianFolderPickerCapability,
+  isZipFileCandidate,
   planObsidianVaultImport,
   readObsidianDirectoryHandle,
   readObsidianFilesFromFileList,
+  readObsidianZipFile,
   type DirectoryImportCollection,
   type ObsidianDuplicateResolution,
+  type ObsidianFolderPickerCapability,
   type ObsidianImportPlan,
 } from '../lib/obsidianImporter';
 import {
@@ -25,6 +35,7 @@ interface ObsidianImportModalProps {
   existingNotebooks: StudyNotebook[];
   existingFolders: StudyNoteFolder[];
   existingNotes: StudyNote[];
+  existingMedia?: StudyNoteMediaMeta[];
   onClose: () => void;
   onConfirmImport: (plan: ObsidianImportPlan) => Promise<void> | void;
 }
@@ -34,22 +45,28 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
   existingNotebooks,
   existingFolders,
   existingNotes,
+  existingMedia = [],
   onClose,
   onConfirmImport,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const zipInputRef = useRef<HTMLInputElement>(null);
   const filesInputRef = useRef<HTMLInputElement>(null);
   const sessionTokenRef = useRef(0);
+  const readAbortRef = useRef<AbortController | null>(null);
 
   const [collection, setCollection] = useState<DirectoryImportCollection | null>(null);
   const [fallbackNotebookName, setFallbackNotebookName] = useState<string>('Imported Obsidian Vault');
   const [duplicateResolution, setDuplicateResolution] =
     useState<ObsidianDuplicateResolution>('skip');
-  const [readingSource, setReadingSource] = useState<'folder' | 'files' | null>(null);
+  const [readingSource, setReadingSource] = useState<'folder' | 'zip' | 'files' | null>(null);
   const [readProgressLabel, setReadProgressLabel] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [folderNoticeMsg, setFolderNoticeMsg] = useState<string | null>(null);
+  const [folderCapability, setFolderCapability] =
+    useState<ObsidianFolderPickerCapability>('directory_picker');
 
   useScrollLock(open);
   useDialogFocus(open, { containerRef: dialogRef });
@@ -69,8 +86,14 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
   useEffect(() => {
     sessionTokenRef.current += 1;
+    readAbortRef.current?.abort();
+    readAbortRef.current = null;
     if (open) {
-      folderInputRef.current?.setAttribute('webkitdirectory', '');
+      const cap = getObsidianFolderPickerCapability({ isNativeAndroid: isNativeAndroid() });
+      setFolderCapability(cap);
+      if (cap === 'webkitdirectory') {
+        folderInputRef.current?.setAttribute('webkitdirectory', '');
+      }
       setCollection(null);
       setFallbackNotebookName('Imported Obsidian Vault');
       setDuplicateResolution('skip');
@@ -78,16 +101,23 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       setReadProgressLabel(null);
       setImporting(false);
       setErrorMsg(null);
+      setFolderNoticeMsg(null);
     }
+    return () => {
+      readAbortRef.current?.abort();
+      readAbortRef.current = null;
+    };
   }, [open]);
 
   const plan = useMemo<ObsidianImportPlan | null>(() => {
     if (!collection || collection.markdownFiles.length === 0) return null;
     return planObsidianVaultImport({
       entries: collection.markdownFiles,
+      mediaFiles: collection.mediaFiles,
       existingNotebooks,
       existingFolders,
       existingNotes,
+      existingMedia,
       fallbackNotebookName,
       duplicateResolution,
     });
@@ -96,6 +126,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
     existingNotebooks,
     existingFolders,
     existingNotes,
+    existingMedia,
     fallbackNotebookName,
     duplicateResolution,
   ]);
@@ -103,26 +134,36 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
   if (!open) return null;
 
   const readingFiles = readingSource !== null;
+  const isFolderPickerBlocked =
+    folderCapability === 'unsupported_mobile_web' || folderCapability === 'iframe_blocked';
 
   const applyScannedCollection = (
     result: DirectoryImportCollection,
-    sourceLabel: 'folder' | 'files'
+    sourceLabel: 'folder' | 'zip' | 'files'
   ) => {
     setCollection(result);
-    if (result.vaultName && sourceLabel === 'folder') {
+    if (result.vaultName && (sourceLabel === 'folder' || sourceLabel === 'zip')) {
       setFallbackNotebookName(result.vaultName);
     }
     if (result.markdownFiles.length === 0) {
       setErrorMsg(
-        sourceLabel === 'folder'
-          ? 'No Markdown (.md) notes were found inside the selected folder.'
-          : 'No Markdown (.md) notes were found in that selection.'
+        sourceLabel === 'zip'
+          ? 'No Markdown (.md) notes were found inside the selected .zip archive.'
+          : sourceLabel === 'folder'
+            ? 'No Markdown (.md) notes were found inside the selected folder.'
+            : 'No Markdown (.md) notes were found in that selection.'
       );
     }
   };
 
+  const getFolderUnsupportedMessage = (cap: ObsidianFolderPickerCapability): string =>
+    cap === 'iframe_blocked'
+      ? 'Folder browsing is blocked inside embedded preview windows. Use "Import Vault (.zip)" for a whole folder, or "Pick .md Files" for individual notes.'
+      : 'Mobile browsers cannot browse whole folders directly. Compress your vault folder to a .zip archive and tap "Import Vault (.zip)", or use "Pick .md Files".';
+
   const handlePickDirectory = async () => {
     setErrorMsg(null);
+    setFolderNoticeMsg(null);
     const activeToken = sessionTokenRef.current;
 
     if (isNativeAndroid()) {
@@ -139,6 +180,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
           {
             vaultName: res.vaultName,
             markdownFiles: res.files,
+            mediaFiles: res.mediaFiles,
             skippedBinaryCount: res.skippedBinaryCount,
             skippedHiddenCount: res.skippedHiddenCount,
             skippedErrorCount: res.skippedErrorCount,
@@ -160,13 +202,21 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       return;
     }
 
+    const cap = getObsidianFolderPickerCapability({ isNativeAndroid: false });
+    setFolderCapability(cap);
+
+    if (cap === 'iframe_blocked' || cap === 'unsupported_mobile_web') {
+      setFolderNoticeMsg(getFolderUnsupportedMessage(cap));
+      return;
+    }
+
     const dirPicker = (
       window as unknown as {
         showDirectoryPicker?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
       }
     ).showDirectoryPicker;
 
-    if (typeof dirPicker === 'function') {
+    if (cap === 'directory_picker' && typeof dirPicker === 'function') {
       try {
         setReadingSource('folder');
         setReadProgressLabel('Scanning Vault…');
@@ -181,10 +231,16 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
         if (sessionTokenRef.current !== activeToken) return;
         applyScannedCollection(result, 'folder');
       } catch (err) {
-        if (sessionTokenRef.current === activeToken && (err as Error)?.name !== 'AbortError') {
-          setErrorMsg(
-            err instanceof Error ? err.message : 'Unable to read the selected vault folder.'
-          );
+        if (sessionTokenRef.current === activeToken) {
+          const errName = (err as Error)?.name;
+          if (errName === 'SecurityError') {
+            setFolderCapability('iframe_blocked');
+            setFolderNoticeMsg(getFolderUnsupportedMessage('iframe_blocked'));
+          } else if (errName !== 'AbortError') {
+            setErrorMsg(
+              err instanceof Error ? err.message : 'Unable to read the selected vault folder.'
+            );
+          }
         }
       } finally {
         if (sessionTokenRef.current === activeToken) {
@@ -195,13 +251,26 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       return;
     }
 
-    // Fallback to webkitdirectory file input when File System Access API is unavailable
-    folderInputRef.current?.setAttribute('webkitdirectory', '');
-    folderInputRef.current?.click();
+    // Desktop Safari / Firefox fallback using webkitdirectory
+    if (folderInputRef.current) {
+      folderInputRef.current.value = '';
+      folderInputRef.current.setAttribute('webkitdirectory', '');
+      folderInputRef.current.click();
+    }
+  };
+
+  const handlePickZipArchive = () => {
+    setErrorMsg(null);
+    setFolderNoticeMsg(null);
+    if (zipInputRef.current) {
+      zipInputRef.current.value = '';
+      zipInputRef.current.click();
+    }
   };
 
   const handlePickMarkdownFiles = async () => {
     setErrorMsg(null);
+    setFolderNoticeMsg(null);
     const activeToken = sessionTokenRef.current;
 
     if (isNativeAndroid()) {
@@ -218,6 +287,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
           {
             vaultName: res.vaultName,
             markdownFiles: res.files,
+            mediaFiles: res.mediaFiles,
             skippedBinaryCount: res.skippedBinaryCount,
             skippedHiddenCount: res.skippedHiddenCount,
             skippedErrorCount: res.skippedErrorCount,
@@ -239,35 +309,120 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       return;
     }
 
-    filesInputRef.current?.click();
+    if (filesInputRef.current) {
+      filesInputRef.current.value = '';
+      filesInputRef.current.click();
+    }
   };
 
   const handleFilesSnapshotSelected = async (
     files: File[],
-    sourceLabel: 'folder' | 'files'
+    sourceLabel: 'folder' | 'zip' | 'files',
+    inputEl: HTMLInputElement | null
   ) => {
     if (files.length === 0) return;
     const activeToken = sessionTokenRef.current;
+    readAbortRef.current?.abort();
+    const controller = new AbortController();
+    readAbortRef.current = controller;
+
+    const zipFiles = files.filter((f) => isZipFileCandidate(f.name, f.type));
+    const looseFiles = files.filter((f) => !isZipFileCandidate(f.name, f.type));
+    const effectiveSource: 'folder' | 'zip' | 'files' =
+      zipFiles.length > 0 ? 'zip' : sourceLabel;
+
     setErrorMsg(null);
-    setReadingSource(sourceLabel);
-    setReadProgressLabel(`Reading ${files.length} file${files.length === 1 ? '' : 's'}…`);
+    setFolderNoticeMsg(null);
+    setReadingSource(effectiveSource);
+    setReadProgressLabel(
+      effectiveSource === 'zip'
+        ? 'Unpacking .zip vault…'
+        : `Reading ${files.length} file${files.length === 1 ? '' : 's'}…`
+    );
     try {
-      const result = await readObsidianFilesFromFileList(files, {
-        onProgress: (processed, total) => {
-          if (sessionTokenRef.current === activeToken) {
-            setReadProgressLabel(`Reading ${processed}/${total}…`);
+      let finalResult: DirectoryImportCollection;
+
+      if (zipFiles.length > 0) {
+        const mergedMarkdown: DirectoryImportCollection['markdownFiles'] = [];
+        const mergedMedia: NonNullable<DirectoryImportCollection['mediaFiles']> = [];
+        let skippedBinaryCount = 0;
+        let skippedHiddenCount = 0;
+        let skippedErrorCount = 0;
+        let resolvedVaultName = '';
+
+        for (const zipFile of zipFiles) {
+          const zipRes = await readObsidianZipFile(zipFile, {
+            signal: controller.signal,
+            onProgress: (processed, total) => {
+              if (sessionTokenRef.current === activeToken) {
+                setReadProgressLabel(`Unpacking ${processed}/${total}…`);
+              }
+            },
+          });
+          if (!resolvedVaultName && zipRes.vaultName) {
+            resolvedVaultName = zipRes.vaultName;
           }
-        },
-      });
+          mergedMarkdown.push(...zipRes.markdownFiles);
+          if (zipRes.mediaFiles) mergedMedia.push(...zipRes.mediaFiles);
+          skippedBinaryCount += zipRes.skippedBinaryCount;
+          skippedHiddenCount += zipRes.skippedHiddenCount;
+          skippedErrorCount += zipRes.skippedErrorCount ?? 0;
+        }
+
+        if (looseFiles.length > 0) {
+          const looseRes = await readObsidianFilesFromFileList(looseFiles, {
+            signal: controller.signal,
+            onProgress: (processed, total) => {
+              if (sessionTokenRef.current === activeToken) {
+                setReadProgressLabel(`Reading ${processed}/${total}…`);
+              }
+            },
+          });
+          mergedMarkdown.push(...looseRes.markdownFiles);
+          if (looseRes.mediaFiles) mergedMedia.push(...looseRes.mediaFiles);
+          skippedBinaryCount += looseRes.skippedBinaryCount;
+          skippedHiddenCount += looseRes.skippedHiddenCount;
+          skippedErrorCount += looseRes.skippedErrorCount ?? 0;
+        }
+
+        finalResult = {
+          vaultName: resolvedVaultName || 'Imported Obsidian Vault',
+          markdownFiles: mergedMarkdown,
+          mediaFiles: mergedMedia,
+          skippedBinaryCount,
+          skippedHiddenCount,
+          skippedErrorCount,
+        };
+      } else {
+        finalResult = await readObsidianFilesFromFileList(files, {
+          signal: controller.signal,
+          onProgress: (processed, total) => {
+            if (sessionTokenRef.current === activeToken) {
+              setReadProgressLabel(`Reading ${processed}/${total}…`);
+            }
+          },
+        });
+      }
+
       if (sessionTokenRef.current !== activeToken) return;
-      applyScannedCollection(result, sourceLabel);
+      applyScannedCollection(finalResult, effectiveSource);
     } catch (err) {
-      if (sessionTokenRef.current === activeToken) {
+      if (sessionTokenRef.current === activeToken && !controller.signal.aborted) {
         setErrorMsg(
-          err instanceof Error ? err.message : 'Failed to parse selected Markdown files.'
+          err instanceof Error
+            ? err.message
+            : effectiveSource === 'zip'
+              ? 'Failed to unpack selected .zip archive.'
+              : 'Failed to parse selected Markdown files.'
         );
       }
     } finally {
+      if (inputEl) {
+        inputEl.value = '';
+      }
+      if (readAbortRef.current === controller) {
+        readAbortRef.current = null;
+      }
       if (sessionTokenRef.current === activeToken) {
         setReadingSource(null);
         setReadProgressLabel(null);
@@ -277,22 +432,30 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
   const handleConfirm = async () => {
     if (!plan) return;
+    const activeToken = sessionTokenRef.current;
     setImporting(true);
     setErrorMsg(null);
     try {
+      await new Promise((resolve) => setTimeout(resolve, 0));
       await onConfirmImport(plan);
-      onClose();
+      if (sessionTokenRef.current === activeToken) {
+        onClose();
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Vault import failed.');
+      if (sessionTokenRef.current === activeToken) {
+        setErrorMsg(err instanceof Error ? err.message : 'Vault import failed.');
+      }
     } finally {
-      setImporting(false);
+      if (sessionTokenRef.current === activeToken) {
+        setImporting(false);
+      }
     }
   };
 
   const totalPendingChanges =
     (plan?.notesToCreate.length ?? 0) + (plan?.notesToUpdate.length ?? 0);
 
-  return (
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
@@ -333,68 +496,124 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
 
         <div className="p-5 space-y-4 overflow-y-auto overscroll-contain">
           <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white leading-relaxed">
-            Pick your Obsidian vault folder to preserve subfolders, YAML frontmatter tags, inline{' '}
-            <code className="font-mono-num">#tags</code>, and{' '}
-            <code className="font-mono-num">[[wikilinks]]</code>. Hidden folders like{' '}
-            <code className="font-mono-num">.obsidian</code> are skipped automatically.
+            {isFolderPickerBlocked ? (
+              <>
+                Compress your Obsidian vault folder to a{' '}
+                <code className="font-mono-num">.zip</code> file in your device Files app and tap{' '}
+                <strong className="font-semibold">Import Vault (.zip)</strong> to preserve
+                subfolders, YAML tags, and <code className="font-mono-num">[[wikilinks]]</code>.
+              </>
+            ) : (
+              <>
+                Pick your Obsidian vault folder (or a <code className="font-mono-num">.zip</code>{' '}
+                archive) to preserve subfolders, YAML frontmatter tags, inline{' '}
+                <code className="font-mono-num">#tags</code>, and{' '}
+                <code className="font-mono-num">[[wikilinks]]</code>. Hidden folders like{' '}
+                <code className="font-mono-num">.obsidian</code> are skipped automatically.
+              </>
+            )}
           </p>
 
-          {/* Hidden browser inputs for non-native web folder / multi-file fallback */}
+          {/* Hidden browser inputs for folder, .zip vault archive, and multi-file fallback */}
           <input
             ref={folderInputRef}
             type="file"
             multiple
             className="hidden"
             onChange={(e) => {
-              const snapshot = e.target.files ? Array.from(e.target.files) : [];
-              e.target.value = '';
-              void handleFilesSnapshotSelected(snapshot, 'folder');
+              const inputEl = e.currentTarget;
+              const snapshot = inputEl.files ? Array.from(inputEl.files) : [];
+              void handleFilesSnapshotSelected(snapshot, 'folder', inputEl);
+            }}
+          />
+          <input
+            ref={zipInputRef}
+            type="file"
+            accept=".zip,application/zip,application/x-zip-compressed"
+            className="hidden"
+            data-testid="obsidian-zip-file-input"
+            onChange={(e) => {
+              const inputEl = e.currentTarget;
+              const snapshot = inputEl.files ? Array.from(inputEl.files) : [];
+              void handleFilesSnapshotSelected(snapshot, 'zip', inputEl);
             }}
           />
           <input
             ref={filesInputRef}
             type="file"
             multiple
-            accept=".md,.markdown,text/markdown,text/plain"
+            accept=".md,.markdown,.zip,text/markdown,text/x-markdown,text/plain,application/zip,application/x-zip-compressed,image/*,audio/*,video/*,application/pdf,.png,.jpg,.jpeg,.webp,.gif,.svg,.avif,.mp3,.wav,.m4a,.ogg,.aac,.flac,.mp4,.webm,.mov,.pdf"
             className="hidden"
             onChange={(e) => {
-              const snapshot = e.target.files ? Array.from(e.target.files) : [];
-              e.target.value = '';
-              void handleFilesSnapshotSelected(snapshot, 'files');
+              const inputEl = e.currentTarget;
+              const snapshot = inputEl.files ? Array.from(inputEl.files) : [];
+              void handleFilesSnapshotSelected(snapshot, 'files', inputEl);
             }}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={readingFiles || importing}
-              onClick={() => void handlePickDirectory()}
-              data-testid="pick-obsidian-folder-btn"
-              className="vade-btn-secondary w-full !min-h-[40px] !border-[var(--vade-accent-border)] !bg-[var(--vade-accent-soft)] !text-[var(--vade-accent-text)] text-xs font-semibold"
-            >
-              <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {readingSource === 'folder'
-                  ? readProgressLabel || 'Scanning Vault…'
-                  : 'Choose Vault Folder'}
-              </span>
-            </button>
+            {isFolderPickerBlocked ? (
+              <button
+                type="button"
+                disabled={readingFiles || importing}
+                onClick={handlePickZipArchive}
+                data-testid="import-obsidian-zip-btn"
+                className="vade-btn-secondary w-full !min-h-[44px] text-xs !border-[var(--vade-accent-border)] !bg-[var(--vade-accent-soft)] !text-[var(--vade-accent-text)] font-semibold whitespace-nowrap"
+              >
+                <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {readingSource === 'zip'
+                    ? readProgressLabel || 'Unpacking .zip…'
+                    : 'Import Vault (.zip)'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={readingFiles || importing}
+                onClick={() => void handlePickDirectory()}
+                data-testid="pick-obsidian-folder-btn"
+                className="vade-btn-secondary w-full !min-h-[44px] text-xs !border-[var(--vade-accent-border)] !bg-[var(--vade-accent-soft)] !text-[var(--vade-accent-text)] font-semibold whitespace-nowrap"
+              >
+                <FolderOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {readingSource === 'folder'
+                    ? readProgressLabel || 'Scanning Vault…'
+                    : 'Choose Vault Folder'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
               disabled={readingFiles || importing}
               onClick={() => void handlePickMarkdownFiles()}
               data-testid="pick-obsidian-files-btn"
-              className="vade-btn-secondary w-full !min-h-[40px] text-xs"
+              className="vade-btn-secondary w-full !min-h-[44px] text-xs whitespace-nowrap"
             >
               <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {readingSource === 'files'
                   ? readProgressLabel || 'Reading Notes…'
-                  : 'Pick .md Files'}
+                  : isFolderPickerBlocked
+                    ? 'Pick .md Files'
+                    : 'Pick .md or .zip'}
               </span>
             </button>
           </div>
+
+          {folderNoticeMsg && (
+            <div
+              data-testid="obsidian-folder-capability-notice"
+              className="rounded-xl border border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] px-3.5 py-2.5 text-xs text-[var(--vade-ink)] eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white flex items-start gap-2 leading-relaxed"
+            >
+              <AlertCircle
+                className="w-4 h-4 shrink-0 mt-0.5 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">{folderNoticeMsg}</span>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50/90 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200 flex items-start gap-2">
@@ -415,7 +634,10 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                     <span className="truncate">{collection.vaultName}</span>
                   </span>
                   <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                    {collection.markdownFiles.length} .md files
+                    {collection.markdownFiles.length} .md
+                    {(collection.mediaFiles?.length ?? 0) > 0
+                      ? ` · ${collection.mediaFiles!.length} media`
+                      : ''}
                   </span>
                 </div>
 
@@ -434,15 +656,15 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                   </div>
                   <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                      {plan.previewSummary.notebookNames.length}
+                      {plan.previewSummary.attachmentCount}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Notebooks</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Media Files</div>
                   </div>
                   <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                      {plan.previewSummary.folderCount}
+                      {plan.previewSummary.notebookNames.length}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Folders</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Notebooks</div>
                   </div>
                 </div>
 
@@ -452,7 +674,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                   (collection.skippedErrorCount ?? 0) > 0) && (
                   <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 pt-1 break-words">
                     Skipped: {plan.skippedDuplicateCount} duplicates · {collection.skippedBinaryCount}{' '}
-                    attachments · {collection.skippedHiddenCount} hidden entries
+                    unsupported files · {collection.skippedHiddenCount} hidden entries
                     {(collection.skippedErrorCount ?? 0) > 0
                       ? ` · ${collection.skippedErrorCount} unreadable`
                       : ''}
@@ -540,4 +762,6 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

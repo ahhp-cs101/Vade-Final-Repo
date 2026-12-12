@@ -1,6 +1,7 @@
 package com.vade.clinicalreader;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -530,7 +531,11 @@ public class SafPdfPlugin extends Plugin {
     }
 
     private static String queryDisplayName(ContentResolver resolver, Uri uri) {
-        String displayName = "Clinical_Guideline.pdf";
+        return queryDisplayName(resolver, uri, "Clinical_Guideline.pdf");
+    }
+
+    private static String queryDisplayName(ContentResolver resolver, Uri uri, String defaultFallback) {
+        String displayName = defaultFallback;
         try (Cursor cursor = resolver.query(uri, null, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 int nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
@@ -1288,12 +1293,45 @@ public class SafPdfPlugin extends Plugin {
     static final int MAX_OBSIDIAN_TREE_DEPTH = 12;
     static final int MAX_OBSIDIAN_MARKDOWN_FILES = 1500;
     static final int MAX_OBSIDIAN_FILE_BYTES = 2 * 1024 * 1024;
-    static final int MAX_OBSIDIAN_INLINE_TOTAL_BYTES = 3 * 1024 * 1024;
+    static final int MAX_OBSIDIAN_MEDIA_FILE_BYTES = 25 * 1024 * 1024;
+    static final int MAX_OBSIDIAN_INLINE_TOTAL_BYTES = 256 * 1024;
 
     static boolean isMarkdownFileName(String name) {
         if (name == null) return false;
         String lower = name.trim().toLowerCase(java.util.Locale.ROOT);
         return lower.endsWith(".md") || lower.endsWith(".markdown");
+    }
+
+    static String resolveSupportedNoteMediaMime(String name, String mime) {
+        if (name != null) {
+            String lower = name.trim().toLowerCase(java.util.Locale.ROOT);
+            if (lower.endsWith(".png")) return "image/png";
+            if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+            if (lower.endsWith(".webp")) return "image/webp";
+            if (lower.endsWith(".gif")) return "image/gif";
+            if (lower.endsWith(".svg")) return "image/svg+xml";
+            if (lower.endsWith(".bmp")) return "image/bmp";
+            if (lower.endsWith(".avif")) return "image/avif";
+            if (lower.endsWith(".mp3")) return "audio/mpeg";
+            if (lower.endsWith(".wav")) return "audio/wav";
+            if (lower.endsWith(".m4a")) return "audio/mp4";
+            if (lower.endsWith(".ogg") || lower.endsWith(".oga") || lower.endsWith(".opus")) return "audio/ogg";
+            if (lower.endsWith(".aac")) return "audio/aac";
+            if (lower.endsWith(".flac")) return "audio/flac";
+            if (lower.endsWith(".weba")) return "audio/webm";
+            if (lower.endsWith(".mp4") || lower.endsWith(".m4v")) return "video/mp4";
+            if (lower.endsWith(".webm")) return "video/webm";
+            if (lower.endsWith(".mov")) return "video/quicktime";
+            if (lower.endsWith(".ogv")) return "video/ogg";
+            if (lower.endsWith(".pdf")) return "application/pdf";
+        }
+        return null;
+    }
+
+    static boolean isKnownNonMarkdownBinaryName(String name) {
+        if (name == null) return false;
+        String lower = name.trim().toLowerCase(java.util.Locale.ROOT);
+        return resolveSupportedNoteMediaMime(lower, null) != null || lower.endsWith(".zip");
     }
 
     static boolean isHiddenEntryName(String name) {
@@ -1371,7 +1409,11 @@ public class SafPdfPlugin extends Plugin {
             Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
         );
-        startActivityForResult(call, intent, "onObsidianVaultFolderPicked");
+        try {
+            startActivityForResult(call, intent, "onObsidianVaultFolderPicked");
+        } catch (ActivityNotFoundException | SecurityException e) {
+            call.reject("No folder picker available on this Android device: " + e.getMessage());
+        }
     }
 
     @ActivityCallback
@@ -1404,10 +1446,11 @@ public class SafPdfPlugin extends Plugin {
             }
             String vaultName = extractFolderDisplayName(treeUri, "Obsidian Vault");
             JSArray markdownFiles = new JSArray();
+            JSArray mediaFiles = new JSArray();
             ObsidianScanState state = new ObsidianScanState();
 
             try {
-                scanObsidianTreeRecursive(resolver, treeUri, rootDocId, "", 0, state, markdownFiles);
+                scanObsidianTreeRecursive(resolver, treeUri, rootDocId, "", 0, state, markdownFiles, mediaFiles);
             } catch (Exception e) {
                 call.reject("Could not read Obsidian vault folder: " + e.getMessage(), e);
                 return;
@@ -1416,6 +1459,7 @@ public class SafPdfPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("vaultName", vaultName);
             ret.put("markdownFiles", markdownFiles);
+            ret.put("mediaFiles", mediaFiles);
             ret.put("skippedBinaryCount", state.skippedBinaryCount);
             ret.put("skippedHiddenCount", state.skippedHiddenCount);
             ret.put("skippedErrorCount", state.skippedErrorCount);
@@ -1430,9 +1474,10 @@ public class SafPdfPlugin extends Plugin {
         String relPrefix,
         int depth,
         ObsidianScanState state,
-        JSArray outFiles
+        JSArray outFiles,
+        JSArray outMediaFiles
     ) {
-        if (depth > MAX_OBSIDIAN_TREE_DEPTH || outFiles.length() >= MAX_OBSIDIAN_MARKDOWN_FILES) {
+        if (depth > MAX_OBSIDIAN_TREE_DEPTH || (outFiles.length() + outMediaFiles.length()) >= MAX_OBSIDIAN_MARKDOWN_FILES) {
             return;
         }
         Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId);
@@ -1446,7 +1491,7 @@ public class SafPdfPlugin extends Plugin {
 
         try (Cursor cursor = resolver.query(childrenUri, projection, null, null, null)) {
             if (cursor == null) return;
-            while (cursor.moveToNext() && outFiles.length() < MAX_OBSIDIAN_MARKDOWN_FILES) {
+            while (cursor.moveToNext() && (outFiles.length() + outMediaFiles.length()) < MAX_OBSIDIAN_MARKDOWN_FILES) {
                 String docId = cursor.getString(0);
                 String name = cursor.getString(1);
                 String mime = cursor.getString(2);
@@ -1462,14 +1507,31 @@ public class SafPdfPlugin extends Plugin {
 
                 String relPath = relPrefix.isEmpty() ? cleanName : (relPrefix + "/" + cleanName);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    scanObsidianTreeRecursive(resolver, treeUri, docId, relPath, depth + 1, state, outFiles);
+                    scanObsidianTreeRecursive(resolver, treeUri, docId, relPath, depth + 1, state, outFiles, outMediaFiles);
                     continue;
                 }
 
                 boolean isMd = isMarkdownFileName(cleanName)
                     || (mime != null && mime.toLowerCase(java.util.Locale.ROOT).contains("markdown"));
                 if (!isMd) {
-                    state.skippedBinaryCount++;
+                    String mediaMime = resolveSupportedNoteMediaMime(cleanName, mime);
+                    if (mediaMime == null) {
+                        state.skippedBinaryCount++;
+                        continue;
+                    }
+                    if (size > MAX_OBSIDIAN_MEDIA_FILE_BYTES) {
+                        state.skippedErrorCount++;
+                        continue;
+                    }
+                    Uri mediaUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                    JSObject mediaItem = new JSObject();
+                    mediaItem.put("uri", mediaUri.toString());
+                    mediaItem.put("name", cleanName);
+                    mediaItem.put("relativePath", relPath);
+                    mediaItem.put("mimeType", mediaMime);
+                    mediaItem.put("fileSizeBytes", size);
+                    mediaItem.put("lastModified", lastModified);
+                    outMediaFiles.put(mediaItem);
                     continue;
                 }
 
@@ -1511,8 +1573,15 @@ public class SafPdfPlugin extends Plugin {
         // Use */* so Android & OEM file pickers never grey out .md files registered as octet-stream or text/plain
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivityForResult(call, intent, "onObsidianMarkdownFilesPicked");
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        );
+        try {
+            startActivityForResult(call, intent, "onObsidianMarkdownFilesPicked");
+        } catch (ActivityNotFoundException | SecurityException e) {
+            call.reject("No file picker available on this Android device: " + e.getMessage());
+        }
     }
 
     @ActivityCallback
@@ -1545,15 +1614,21 @@ public class SafPdfPlugin extends Plugin {
         ContentResolver resolver = getContext().getContentResolver();
         ioExecutor.execute(() -> {
             JSArray markdownFiles = new JSArray();
+            JSArray mediaFiles = new JSArray();
             ObsidianScanState state = new ObsidianScanState();
 
             for (Uri uri : uris) {
-                if (markdownFiles.length() >= MAX_OBSIDIAN_MARKDOWN_FILES) break;
+                if ((markdownFiles.length() + mediaFiles.length()) >= MAX_OBSIDIAN_MARKDOWN_FILES) break;
                 try {
-                    String displayName = queryDisplayName(resolver, uri);
+                    try {
+                        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (SecurityException ignored) {
+                        // Temporary picker permission still allows immediate read
+                    }
+
+                    String displayName = queryDisplayName(resolver, uri, "Imported Note.md");
                     if (displayName == null || displayName.trim().isEmpty()) {
-                        state.skippedErrorCount++;
-                        continue;
+                        displayName = "Imported Note.md";
                     }
                     String cleanName = displayName.trim();
                     if (isHiddenEntryName(cleanName)) {
@@ -1566,11 +1641,35 @@ public class SafPdfPlugin extends Plugin {
                     } catch (Exception ignored) {
                         // Fallback to extension check
                     }
+                    String lowerMime = mime == null ? "" : mime.toLowerCase(java.util.Locale.ROOT);
                     boolean isMd = isMarkdownFileName(cleanName)
-                        || (mime != null && mime.toLowerCase(java.util.Locale.ROOT).contains("markdown"));
+                        || lowerMime.contains("markdown")
+                        || (lowerMime.startsWith("text/plain") && !isKnownNonMarkdownBinaryName(cleanName));
                     if (!isMd) {
-                        state.skippedBinaryCount++;
+                        String mediaMime = resolveSupportedNoteMediaMime(cleanName, mime);
+                        if (mediaMime == null) {
+                            state.skippedBinaryCount++;
+                            continue;
+                        }
+                        long mediaSize = queryFileSize(resolver, uri);
+                        if (mediaSize > MAX_OBSIDIAN_MEDIA_FILE_BYTES) {
+                            state.skippedErrorCount++;
+                            continue;
+                        }
+                        long mediaLastModified = queryLastModified(resolver, uri);
+                        JSObject mediaItem = new JSObject();
+                        mediaItem.put("uri", uri.toString());
+                        mediaItem.put("name", cleanName);
+                        mediaItem.put("relativePath", cleanName);
+                        mediaItem.put("mimeType", mediaMime);
+                        mediaItem.put("fileSizeBytes", Math.max(0L, mediaSize));
+                        mediaItem.put("lastModified", mediaLastModified);
+                        mediaFiles.put(mediaItem);
                         continue;
+                    }
+
+                    if (!isMarkdownFileName(cleanName)) {
+                        cleanName = cleanName + ".md";
                     }
 
                     long size = queryFileSize(resolver, uri);
@@ -1607,6 +1706,7 @@ public class SafPdfPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("vaultName", "Selected Markdown Notes");
             ret.put("markdownFiles", markdownFiles);
+            ret.put("mediaFiles", mediaFiles);
             ret.put("skippedBinaryCount", state.skippedBinaryCount);
             ret.put("skippedHiddenCount", state.skippedHiddenCount);
             ret.put("skippedErrorCount", state.skippedErrorCount);

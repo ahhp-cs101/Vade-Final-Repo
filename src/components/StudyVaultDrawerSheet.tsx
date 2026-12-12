@@ -1,5 +1,7 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import {
+  Archive,
   Download,
   FolderPlus,
   Hash,
@@ -57,6 +59,7 @@ interface StudyVaultDrawerSheetProps {
   renderFolderTree: React.ReactNode;
   onOpenObsidianImport?: () => void;
   onExportVaultCollection: () => void;
+  onExportVaultZip?: () => void;
   canExportNotes: boolean;
 }
 
@@ -95,6 +98,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
   renderFolderTree,
   onOpenObsidianImport,
   onExportVaultCollection,
+  onExportVaultZip,
   canExportNotes,
 }) => {
   useScrollLock(open);
@@ -112,7 +116,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
 
   if (!open) return null;
 
-  return (
+  const sheetNode = (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-xs eink:backdrop-blur-none eink-dark:backdrop-blur-none lg:hidden vade-backdrop-in"
       onClick={onClose}
@@ -420,7 +424,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
           )}
 
           {/* Obsidian Vault Import & Export */}
-          <section className="pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <section className="pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-2.5">
             {onOpenObsidianImport && (
               <button
                 type="button"
@@ -428,27 +432,50 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                   onClose();
                   onOpenObsidianImport();
                 }}
-                className="vade-btn-secondary w-full"
+                data-testid="drawer-open-obsidian-import-btn"
+                className="vade-btn-secondary w-full !min-h-[44px] whitespace-nowrap"
               >
                 <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Import Vault</span>
               </button>
             )}
-            <button
-              type="button"
-              disabled={!canExportNotes}
-              onClick={() => {
-                onClose();
-                onExportVaultCollection();
-              }}
-              className="vade-btn-secondary w-full"
-            >
-              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Export Notes .md</span>
-            </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              {onExportVaultZip && (
+                <button
+                  type="button"
+                  disabled={!canExportNotes}
+                  onClick={() => {
+                    onClose();
+                    onExportVaultZip();
+                  }}
+                  data-testid="drawer-export-vault-zip-btn"
+                  className="vade-btn-secondary w-full !min-h-[44px] whitespace-nowrap"
+                >
+                  <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Export .zip</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!canExportNotes}
+                onClick={() => {
+                  onClose();
+                  onExportVaultCollection();
+                }}
+                data-testid="drawer-export-vault-md-btn"
+                className={`vade-btn-secondary w-full !min-h-[44px] whitespace-nowrap ${
+                  onExportVaultZip ? '' : 'col-span-2'
+                }`}
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Export .md</span>
+              </button>
+            </div>
           </section>
         </div>
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(sheetNode, document.body) : sheetNode;
 };

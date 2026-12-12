@@ -6,6 +6,7 @@ import {
   parseInlineMarkdown,
   parseMarkdownBlocks,
   parseVadeCiteUrl,
+  sanitizeMarkdownMediaUrl,
   sanitizeMarkdownUrl,
   stripMarkdownForSpeech,
   toggleMarkdownChecklistLine,
@@ -476,6 +477,60 @@ test('Obsidian YAML frontmatter, comments, callouts, footnotes, embeds, extended
   assert.match(spoken, /Warning\. Red Flag Dose/);
   assert.match(spoken, /Airway Embed/);
 });
+
+test('parseInlineMarkdown & sanitizeMarkdownMediaUrl parse local vade-media, Obsidian media embeds, PDF pages, and block unsafe URLs', () => {
+  assert.equal(sanitizeMarkdownMediaUrl('vade-media://nmed_123_abc#page=4'), 'vade-media://nmed_123_abc#page=4');
+  assert.equal(sanitizeMarkdownMediaUrl('<attachments/chest xray.png>'), 'attachments/chest xray.png');
+  assert.equal(sanitizeMarkdownMediaUrl('https://cdn.example.org/ecg.png'), 'https://cdn.example.org/ecg.png');
+  assert.equal(sanitizeMarkdownMediaUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeMarkdownMediaUrl('data:image/svg+xml,<svg/>'), null);
+  assert.equal(sanitizeMarkdownMediaUrl('blob:https://app/123'), null);
+
+  const mdNodes = parseInlineMarkdown(
+    'Review ![AFib ECG|340](vade-media://nmed_ecg) and ![Protocol](vade-media://nmed_pdf#page=7).'
+  );
+  const mediaNodes = mdNodes.filter((n) => n.type === 'media');
+  assert.equal(mediaNodes.length, 2);
+  if (mediaNodes[0].type === 'media' && mediaNodes[1].type === 'media') {
+    assert.equal(mediaNodes[0].src, 'vade-media://nmed_ecg');
+    assert.equal(mediaNodes[0].alt, 'AFib ECG');
+    assert.equal(mediaNodes[0].width, 340);
+    assert.equal(mediaNodes[0].isObsidianEmbed, undefined);
+
+    assert.equal(mediaNodes[1].src, 'vade-media://nmed_pdf#page=7');
+    assert.equal(mediaNodes[1].alt, 'Protocol');
+    assert.equal(mediaNodes[1].pageNumber, 7);
+  }
+
+  const obsNodes = parseInlineMarkdown(
+    '![[chest_xray.png|480x320]]\n![[guidelines.pdf#page=14]]\n![[Other Study Note]]'
+  );
+  const obsMedia = obsNodes.filter((n) => n.type === 'media');
+  const obsWikilink = obsNodes.filter((n) => n.type === 'wikilink');
+  assert.equal(obsMedia.length, 2);
+  assert.equal(obsWikilink.length, 1);
+  if (obsMedia[0].type === 'media' && obsMedia[1].type === 'media') {
+    assert.equal(obsMedia[0].src, 'chest_xray.png');
+    assert.equal(obsMedia[0].width, 480);
+    assert.equal(obsMedia[0].height, 320);
+    assert.equal(obsMedia[0].isObsidianEmbed, true);
+
+    assert.equal(obsMedia[1].src, 'guidelines.pdf#page=14');
+    assert.equal(obsMedia[1].pageNumber, 14);
+    assert.equal(obsMedia[1].isObsidianEmbed, true);
+  }
+
+  // Unsafe media URL falls back to plain text instead of rendering media node
+  const unsafeMedia = parseInlineMarkdown('![bad](javascript:alert(1))');
+  assert.equal(unsafeMedia.some((n) => n.type === 'media'), false);
+
+  assert.equal(hasMarkdownSyntax('![](vade-media://nmed_1)'), true);
+  assert.equal(
+    stripMarkdownForSpeech('See ![AFib ECG](vade-media://nmed_ecg) and ![[s3.mp3]]'),
+    'See AFib ECG and s3.mp3'
+  );
+});
+
 
 
 

@@ -9,6 +9,7 @@ import {
   Layers,
   Maximize2,
   NotebookPen,
+  Paperclip,
   Pin,
   PinOff,
   Ruler,
@@ -47,6 +48,7 @@ interface StudyNoteOverflowSheetProps {
   onTogglePin: () => void;
   onCopyMarkdown: () => void;
   onExportMarkdown: () => void;
+  onAttachMedia?: () => void;
   onDeleteNote: () => void;
 }
 
@@ -71,6 +73,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
   onTogglePin,
   onCopyMarkdown,
   onExportMarkdown,
+  onAttachMedia,
   onDeleteNote,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -300,6 +303,23 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 px-1 pb-1">
               Note Actions
             </p>
+
+            {onAttachMedia && (
+              <button
+                type="button"
+                data-testid="study-note-overflow-attach-media"
+                onClick={() => {
+                  onClose();
+                  onAttachMedia();
+                }}
+                className={rowCls}
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Paperclip className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white" aria-hidden="true" />
+                  <span>Attach Image / Audio / Video / PDF</span>
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

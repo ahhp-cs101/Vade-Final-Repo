@@ -252,6 +252,8 @@ export default function App() {
     setStudyNoteFolders: workspace.setStudyNoteFolders,
     studyNotesRef: workspace.studyNotesRef,
     setStudyNotes: workspace.setStudyNotes,
+    noteMediaMetaRef: workspace.noteMediaMetaRef,
+    setNoteMediaMeta: workspace.setNoteMediaMeta,
     readerState: workspace.readerState,
     setReaderState: workspace.setReaderState,
     setReaderAnnotations: workspace.setReaderAnnotations,
@@ -834,6 +836,7 @@ export default function App() {
                       studyNotebooks={workspace.studyNotebooks}
                       studyNoteFolders={workspace.studyNoteFolders}
                       studyNotes={workspace.studyNotes}
+                      noteMediaMeta={workspace.noteMediaMeta}
                       displayTheme={workspace.displayTheme}
                       readerHandedness={workspace.readerHandedness}
                       speechPreferences={workspace.speechPreferences}
@@ -849,6 +852,7 @@ export default function App() {
                       onSaveStudyNoteImmediate={workspace.handleSaveStudyNoteImmediate}
                       onScheduleStudyNoteAutosave={workspace.handleScheduleStudyNoteAutosave}
                       onDeleteStudyNote={workspace.handleDeleteStudyNote}
+                      onSaveNoteMediaAsset={workspace.handleSaveNoteMediaAsset}
                       onOpenOrCreateDailyStudyNote={workspace.handleOpenOrCreateDailyStudyNote}
                       onImportStudyVault={workspace.handleImportStudyVaultBatch}
                       onCreateFlashcardFromNote={setSmartClozeSeed}
@@ -1038,6 +1042,7 @@ export default function App() {
               onPassivePageIndexed={workspace.handlePassivePageIndexed}
               onJobError={handleReaderJobError}
               onSendToStudyNote={setSendToNotePayload}
+              onSaveNoteMediaAsset={workspace.handleSaveNoteMediaAsset}
             />
           </Suspense>
         </ScopedErrorBoundary>
@@ -1090,6 +1095,7 @@ export default function App() {
               studyNotebooks={workspace.studyNotebooks}
               studyNoteFolders={workspace.studyNoteFolders}
               studyNotes={workspace.studyNotes}
+              noteMediaMeta={workspace.noteMediaMeta}
               onClose={handleCloseBackupModal}
               onRestoreBackup={handleRestoreBackupWithPrefs}
               onRestoreIndexBackup={relink.handleRestoreIndexBackup}

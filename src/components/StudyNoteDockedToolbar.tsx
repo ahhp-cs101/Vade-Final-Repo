@@ -14,6 +14,7 @@ import {
   List,
   ListChecks,
   MessageSquareQuote,
+  Paperclip,
   Quote,
   Redo2,
   Sigma,
@@ -32,6 +33,7 @@ interface StudyNoteDockedToolbarProps {
   onInsertWikilink: () => void;
   onInsertBookCitation: () => void;
   onInsertHighlight: () => void;
+  onInsertMedia?: () => void;
   isKeyboardOpen?: boolean;
   bottomInset?: number;
   dockedOnMobile?: boolean;
@@ -46,6 +48,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
   onInsertWikilink,
   onInsertBookCitation,
   onInsertHighlight,
+  onInsertMedia,
   isKeyboardOpen = false,
   bottomInset = 0,
   dockedOnMobile = true,
@@ -87,7 +90,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
           : 'border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black'
       }
     >
-      <div className="flex flex-nowrap items-center gap-1 px-2.5 py-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar">
+      <div className="flex flex-nowrap lg:flex-wrap items-center gap-1 px-2.5 py-1.5 overflow-x-auto lg:overflow-visible overscroll-x-contain vade-no-scrollbar">
         {/* Undo / Redo */}
         <button
           type="button"
@@ -327,6 +330,19 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
           <Highlighter className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Highlight</span>
         </button>
+        {onInsertMedia && (
+          <button
+            type="button"
+            data-testid="study-note-md-media"
+            onMouseDown={preventBlur}
+            onClick={onInsertMedia}
+            aria-label="Attach image, audio, video, or PDF"
+            className={labelBtnCls}
+          >
+            <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Media</span>
+          </button>
+        )}
       </div>
     </div>
   );
