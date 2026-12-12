@@ -1294,7 +1294,7 @@ public class SafPdfPlugin extends Plugin {
     static final int MAX_OBSIDIAN_MARKDOWN_FILES = 1500;
     static final int MAX_OBSIDIAN_FILE_BYTES = 2 * 1024 * 1024;
     static final int MAX_OBSIDIAN_MEDIA_FILE_BYTES = 25 * 1024 * 1024;
-    static final int MAX_OBSIDIAN_INLINE_TOTAL_BYTES = 256 * 1024;
+    static final int MAX_OBSIDIAN_INLINE_TOTAL_BYTES = 2 * 1024 * 1024;
 
     static boolean isMarkdownFileName(String name) {
         if (name == null) return false;
@@ -1336,7 +1336,8 @@ public class SafPdfPlugin extends Plugin {
 
     static boolean isHiddenEntryName(String name) {
         if (name == null) return false;
-        return name.trim().startsWith(".");
+        String trimmed = name.trim();
+        return trimmed.startsWith(".") || "node_modules".equals(trimmed) || "__MACOSX".equals(trimmed);
     }
 
     static String extractFolderDisplayName(Uri treeUri, String fallback) {

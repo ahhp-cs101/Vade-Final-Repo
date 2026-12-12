@@ -151,7 +151,7 @@ import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
 import { ReaderSpeechRuleModal } from './reader/ReaderSpeechRuleModal';
 import type { SendToStudyNotePayload } from './SendToStudyNoteModal';
 import type { StudyNoteMediaMeta } from '../types/vade';
-import { getCachedNoteMediaUrl } from '../lib/noteMediaCache';
+import { loadOrGetNoteMediaUrl } from '../lib/noteMediaCache';
 import {
   ReaderCardComposerModal,
   ReaderCompleteSectionModal,
@@ -4343,7 +4343,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         fileName,
         mimeType: draft.mimeType || 'image/webp',
       });
-      const previewUrl = getCachedNoteMediaUrl(savedMeta.id, draft.blob);
+      const previewUrl = await loadOrGetNoteMediaUrl(savedMeta.id);
       const caption = `${book.title} (p. ${pageNumber})`;
       const noteText = cardBack.trim() || undefined;
 

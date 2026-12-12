@@ -125,6 +125,7 @@ test('planObsidianVaultImport maps folders to Notebooks + nested folders, preser
     existingNotes,
     fallbackNotebookName: 'My Vault',
     duplicateResolution: 'skip',
+    structureMode: 'top_dir_as_notebook',
     nowMs: 9000,
   });
 
@@ -157,6 +158,7 @@ test('planObsidianVaultImport maps folders to Notebooks + nested folders, preser
     existingNotes,
     fallbackNotebookName: 'My Vault',
     duplicateResolution: 'update_newer',
+    structureMode: 'top_dir_as_notebook',
     nowMs: 9000,
   });
 
@@ -175,11 +177,108 @@ test('planObsidianVaultImport maps folders to Notebooks + nested folders, preser
     existingNotes,
     fallbackNotebookName: 'My Vault',
     duplicateResolution: 'copy',
+    structureMode: 'top_dir_as_notebook',
     nowMs: 9000,
   });
 
   assert.equal(copyPlan.notesToCreate.length, 3);
   assert.ok(copyPlan.notesToCreate.some((n) => n.title === 'Septic Shock (Imported)'));
+});
+
+test('planObsidianVaultImport preserves full vault folder hierarchy inside one vault notebook by default without colliding identically named notes across folders', () => {
+  const entries: ObsidianVaultFileEntry[] = [
+    {
+      relativePath: 'Index.md',
+      name: 'Index.md',
+      content: 'Vault table of contents.',
+      lastModified: 1000,
+    },
+    {
+      relativePath: 'Cardiology/Overview.md',
+      name: 'Overview.md',
+      content: 'Cardiology approach and workup.',
+      lastModified: 1100,
+    },
+    {
+      relativePath: 'Cardiology/Arrhythmias/AFib.md',
+      name: 'AFib.md',
+      content: 'Rate vs rhythm control.',
+      lastModified: 1200,
+    },
+    {
+      relativePath: 'Neurology/Overview.md',
+      name: 'Overview.md',
+      content: 'Neurological exam checklist.',
+      lastModified: 1300,
+    },
+    {
+      relativePath: 'ICU/Sepsis/Shock/Hour-1.md',
+      name: 'Hour-1.md',
+      content: 'Lactate, cultures, antibiotics, fluids.',
+      lastModified: 1400,
+    },
+  ];
+
+  const plan = planObsidianVaultImport({
+    entries,
+    existingNotebooks: [],
+    existingFolders: [],
+    existingNotes: [],
+    fallbackNotebookName: 'Clinical Vault',
+    duplicateResolution: 'skip',
+    nowMs: 5000,
+  });
+
+  assert.equal(plan.notebooksToCreate.length, 1);
+  assert.equal(plan.notebooksToCreate[0].name, 'Clinical Vault');
+  assert.equal(plan.skippedDuplicateCount, 0);
+  assert.equal(plan.notesToCreate.length, 5);
+  assert.equal(plan.previewSummary.folderCount, 6);
+
+  const byName = new Map(plan.foldersToCreate.map((f) => [f.name, f]));
+  const cardio = byName.get('Cardiology');
+  const arrhythmias = byName.get('Arrhythmias');
+  const neuro = byName.get('Neurology');
+  const icu = byName.get('ICU');
+  const sepsis = byName.get('Sepsis');
+  const shock = byName.get('Shock');
+  assert.ok(cardio && arrhythmias && neuro && icu && sepsis && shock);
+  assert.equal(cardio.parentId, undefined);
+  assert.equal(arrhythmias.parentId, cardio.id);
+  assert.equal(neuro.parentId, undefined);
+  assert.equal(icu.parentId, undefined);
+  assert.equal(sepsis.parentId, icu.id);
+  assert.equal(shock.parentId, sepsis.id);
+
+  const indexNote = plan.notesToCreate.find((n) => n.title === 'Index');
+  const cardioOverview = plan.notesToCreate.find(
+    (n) => n.title === 'Overview' && n.folderId === cardio.id
+  );
+  const neuroOverview = plan.notesToCreate.find(
+    (n) => n.title === 'Overview' && n.folderId === neuro.id
+  );
+  const afibNote = plan.notesToCreate.find((n) => n.title === 'AFib');
+  const hour1Note = plan.notesToCreate.find((n) => n.title === 'Hour-1');
+
+  assert.ok(indexNote && !indexNote.folderId);
+  assert.ok(cardioOverview);
+  assert.ok(neuroOverview);
+  assert.equal(afibNote?.folderId, arrhythmias.id);
+  assert.equal(hour1Note?.folderId, shock.id);
+
+  // Re-importing the exact same tree in 'skip' mode detects all 5 existing notes at their folder paths
+  const reimportPlan = planObsidianVaultImport({
+    entries,
+    existingNotebooks: plan.notebooksToCreate,
+    existingFolders: plan.foldersToCreate,
+    existingNotes: plan.notesToCreate,
+    fallbackNotebookName: 'Clinical Vault',
+    duplicateResolution: 'skip',
+    nowMs: 6000,
+  });
+  assert.equal(reimportPlan.skippedDuplicateCount, 5);
+  assert.equal(reimportPlan.notesToCreate.length, 0);
+  assert.equal(reimportPlan.foldersToCreate.length, 0);
 });
 
 test('readObsidianFilesFromFileList tolerates stalled streams, oversized notes, and reports progress without hanging', async () => {
@@ -509,6 +608,61 @@ test('Obsidian zip import and buildObsidianVaultZipBytes round-trip note media a
   assert.match(rtNote.content, new RegExp(`vade-media://${rtPdfMeta.id}#page=7`));
 });
 
+test('readObsidianZipFile streams >100 MB archives via Blob.slice without reading skipped oversized entries', async () => {
+  // Build a valid archive containing stored + deflated notes, UTF-8 names, and a huge binary entry
+  const smallArchive = zipSync({
+    'ClinVault/.obsidian/workspace.json': strToU8('{"main":{}}'),
+    'ClinVault/node_modules/pkg/index.js': strToU8('ignored'),
+    'ClinVault/Videos/large_lecture.mp4': [new Uint8Array([0, 1, 2, 3]), { level: 0 }],
+    'ClinVault/Cardiology/München ECG.md': [strToU8('# ECG Note\nNormal sinus rhythm.'), { level: 0 }],
+    'ClinVault/ICU/Shock Protocol.md': strToU8('# Shock\nGive balanced crystalloid.'),
+  });
 
+  // Build a >100 MB archive containing a 120 MB stored video alongside notes to verify
+  // readObsidianZipFile streams via Blob.slice() without calling arrayBuffer() on the whole file.
+  const hugeMp4 = new Uint8Array(120 * 1024 * 1024);
+  const bigArchive = zipSync(
+    {
+      'ClinVault/.obsidian/cache.json': strToU8('{}'),
+      'ClinVault/Videos/lecture_full.mp4': [hugeMp4, { level: 0 }],
+      'ClinVault/Cardiology/München ECG.md': [strToU8('# ECG Note\nStored entry.'), { level: 0 }],
+      'ClinVault/ICU/Shock Protocol.md': strToU8('# Shock\nDeflated entry.'),
+    },
+    { level: 6 }
+  );
+  assert.ok(bigArchive.byteLength > 100 * 1024 * 1024);
 
+  const bigFile = new File([bigArchive], 'LargeVault.zip', { type: 'application/zip' });
+  // Spy on arrayBuffer() to guarantee readObsidianZipFile NEVER loads the whole >100 MB file at once
+  let fullFileReadCalled = false;
+  (bigFile as File & { arrayBuffer: () => Promise<ArrayBuffer> }).arrayBuffer = async () => {
+    fullFileReadCalled = true;
+    throw new Error('Full-file arrayBuffer() must not be called for sliceable .zip files');
+  };
 
+  let progressCalls = 0;
+  const streamed = await readObsidianZipFile(bigFile, {
+    onProgress: (done, total) => {
+      progressCalls += 1;
+      assert.ok(done <= total);
+    },
+  });
+
+  assert.equal(fullFileReadCalled, false);
+  assert.ok(progressCalls >= 1);
+  assert.equal(streamed.vaultName, 'ClinVault');
+  assert.equal(streamed.skippedHiddenCount, 1);
+  assert.equal(streamed.skippedErrorCount, 1); // 120 MB mp4 skipped (>25 MB media cap) without crashing
+  assert.equal(streamed.markdownFiles.length, 2);
+  assert.ok(streamed.markdownFiles.some((f) => f.name === 'München ECG.md'));
+  assert.ok(streamed.markdownFiles.some((f) => f.name === 'Shock Protocol.md'));
+
+  // Verify smallArchive stored/hidden parity & invalid zip rejection
+  const smallFile = new File([smallArchive], 'SmallVault.zip', { type: 'application/zip' });
+  const smallRes = await readObsidianZipFile(smallFile);
+  assert.equal(smallRes.skippedHiddenCount, 2);
+  assert.equal(smallRes.mediaFiles?.length, 1);
+
+  const brokenFile = new File([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])], 'broken.zip');
+  await assert.rejects(() => readObsidianZipFile(brokenFile), /valid, unencrypted \.zip/i);
+});

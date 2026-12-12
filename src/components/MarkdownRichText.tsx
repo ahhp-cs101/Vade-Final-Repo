@@ -69,11 +69,13 @@ interface MarkdownInlineCallbacks {
   footnoteIndexMap?: Map<string, number>;
   inlineFootnotes?: InlineNode[][];
   embedDepth?: number;
+  embedVisited?: ReadonlySet<string>;
   noteMediaList?: ReadonlyArray<StudyNoteMediaMeta>;
   noteFolderSegments?: ReadonlyArray<string>;
   compactMedia?: boolean;
   onOpenMediaLightbox?: (media: ActiveNoteMediaLightbox) => void;
   onRelinkMissingMedia?: (missingTarget: string, file: File) => Promise<void> | void;
+  onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
 }
 
 interface MarkdownRichTextProps {
@@ -103,7 +105,10 @@ interface MarkdownRichTextProps {
   displayTheme?: DisplayTheme;
   noteMediaList?: ReadonlyArray<StudyNoteMediaMeta>;
   noteFolderSegments?: ReadonlyArray<string>;
+  embedDepth?: number;
+  embedVisited?: ReadonlySet<string>;
   onRelinkMissingMedia?: (missingTarget: string, file: File) => Promise<void> | void;
+  onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
   onPacerWordsChange?: (words: ReadonlyArray<PacerWordTokenLike>) => void;
   onPacerSelectWord?: (wordIndex: number) => void;
 }
@@ -568,6 +573,7 @@ function renderInlineNodes(
             standalone={false}
             onOpenLightbox={callbacks?.onOpenMediaLightbox}
             onRelinkMissingMedia={callbacks?.onRelinkMissingMedia}
+            onImportToLibrary={callbacks?.onImportMediaPdfToLibrary}
           />
         );
     }
@@ -952,8 +958,17 @@ function renderBlock(
       ) {
         const embedNode = block.children[0];
         const targetNoteTitle = embedNode.noteTarget ?? embedNode.target;
-        const embedded = targetNoteTitle ? callbacks.resolveEmbedNote(targetNoteTitle) : null;
+        const normalizedTargetKey = targetNoteTitle.trim().replace(/\s+/g, ' ').toLowerCase();
+        const isCyclicEmbed = Boolean(
+          normalizedTargetKey && callbacks.embedVisited?.has(normalizedTargetKey)
+        );
+        const embedded =
+          !isCyclicEmbed && targetNoteTitle ? callbacks.resolveEmbedNote(targetNoteTitle) : null;
         if (embedded) {
+          const nextVisited = new Set(callbacks.embedVisited);
+          if (normalizedTargetKey) nextVisited.add(normalizedTargetKey);
+          const embeddedTitleKey = embedded.title.trim().replace(/\s+/g, ' ').toLowerCase();
+          if (embeddedTitleKey) nextVisited.add(embeddedTitleKey);
           return (
             <div
               key={key}
@@ -989,7 +1004,10 @@ function renderBlock(
                 resolveEmbedNote={callbacks.resolveEmbedNote}
                 bionicConfig={callbacks.bionicConfig}
                 noteMediaList={callbacks.noteMediaList}
+                embedDepth={(callbacks.embedDepth ?? 0) + 1}
+                embedVisited={nextVisited}
                 onRelinkMissingMedia={callbacks.onRelinkMissingMedia}
+                onImportMediaPdfToLibrary={callbacks.onImportMediaPdfToLibrary}
               />
             </div>
           );
@@ -1015,6 +1033,7 @@ function renderBlock(
               standalone={true}
               onOpenLightbox={callbacks?.onOpenMediaLightbox}
               onRelinkMissingMedia={callbacks?.onRelinkMissingMedia}
+              onImportToLibrary={callbacks?.onImportMediaPdfToLibrary}
             />
           </div>
         );
@@ -1264,7 +1283,10 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     displayTheme,
     noteMediaList,
     noteFolderSegments,
+    embedDepth = 0,
+    embedVisited,
     onRelinkMissingMedia,
+    onImportMediaPdfToLibrary,
     onPacerWordsChange,
     onPacerSelectWord,
   }) => {
@@ -1318,11 +1340,14 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         wordTracker,
         footnoteIndexMap,
         inlineFootnotes,
+        embedDepth,
+        embedVisited,
         noteMediaList,
         noteFolderSegments,
         compactMedia: variant === 'note' || variant === 'compact',
         onOpenMediaLightbox: setActiveLightboxMedia,
         onRelinkMissingMedia,
+        onImportMediaPdfToLibrary,
       }),
       [
         onWikilinkClick,
@@ -1335,10 +1360,13 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         wordTracker,
         footnoteIndexMap,
         inlineFootnotes,
+        embedDepth,
+        embedVisited,
         noteMediaList,
         noteFolderSegments,
         variant,
         onRelinkMissingMedia,
+        onImportMediaPdfToLibrary,
       ]
     );
 
@@ -1519,6 +1547,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
           <NoteMediaLightbox
             media={activeLightboxMedia}
             displayTheme={displayTheme}
+            onImportToLibrary={onImportMediaPdfToLibrary}
             onClose={() => setActiveLightboxMedia(null)}
           />
         )}

@@ -361,6 +361,7 @@ test('MathJax inline ($...$, \\(...\\)) and display ($$...$$, \\[...\\], \\begin
   // Speech normalization strips raw TeX syntax cleanly
   const spokenFormula = latexToSpokenText('\\Delta P = \\frac{\\alpha \\times x^2}{\\sqrt{R}}');
   assert.match(spokenFormula, /Delta P equals alpha times x squared over square root of R/);
+  assert.equal(latexToSpokenText('\\rightarrow'), 'leads to');
   assert.equal(latexToSpokenText('\\uparrow'), 'increased');
   assert.equal(latexToSpokenText('\\downarrow'), 'decreased');
   assert.equal(latexToSpokenText('20\\text{-}30\\%'), '20 to 30 percent');
@@ -368,6 +369,20 @@ test('MathJax inline ($...$, \\(...\\)) and display ($$...$$, \\[...\\], \\begin
   const spokenDoc = stripMarkdownForSpeech('## Formula\n\n$$\\text{MAP} = \\frac{\\text{SBP} + 2\\text{DBP}}{3}$$');
   assert.ok(!spokenDoc.includes('\\frac'));
   assert.match(spokenDoc, /MAP equals SBP \+ 2 DBP over 3/);
+
+  // Backticked & bare clinical TeX macros render as math (not code chips) & speak naturally
+  const backtickTex = parseInlineMarkdown(
+    'CYP3A4 `\\rightarrow` `\\uparrow` clearance by `20\\text{-}30\\%` (BIS `30\\text{-}50`) and \\rightarrow \\downarrow concentration.'
+  );
+  assert.equal(backtickTex.filter((n) => n.type === 'code').length, 0);
+  assert.equal(backtickTex.filter((n) => n.type === 'math').length, 6);
+  const spokenClinical = stripMarkdownForSpeech(
+    'CYP3A4 `\\rightarrow` `\\uparrow` metabolic clearance by up to `20\\text{-}30\\%` for BIS `30\\text{-}50`.'
+  );
+  assert.equal(
+    spokenClinical,
+    'CYP3A4 leads to increased metabolic clearance by up to 20 to 30 percent for BIS 30 to 50.'
+  );
 
   // Math toolbar edit action (inline & multi-line)
   const inlineMathEdit = applyMarkdownEditAction('Value: x^2 + 1', 'math', 7, 14);

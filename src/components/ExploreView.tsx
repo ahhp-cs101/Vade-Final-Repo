@@ -877,7 +877,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                             data-testid={`explore-unread-btn-${topic.id}`}
                             aria-label={`Mark ${topic.title} unread`}
                             onClick={() => onMarkTopicUnread(book.id, topic.id)}
-                            className="vade-btn-secondary w-9 sm:w-auto px-0 sm:px-3 text-xs"
+                            className="vade-btn-secondary min-w-[44px] w-11 sm:w-auto px-0 sm:px-3 text-xs"
                           >
                             <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span className="hidden sm:inline">Unread</span>
@@ -889,7 +889,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                             data-testid={`explore-complete-btn-${topic.id}`}
                             aria-label={`Mark ${topic.title} done`}
                             onClick={() => onToggleTopicComplete(book.id, topic.id)}
-                            className="vade-btn-secondary w-9 sm:w-auto px-0 sm:px-3 text-xs"
+                            className="vade-btn-secondary min-w-[44px] w-11 sm:w-auto px-0 sm:px-3 text-xs"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span className="hidden sm:inline">Done</span>

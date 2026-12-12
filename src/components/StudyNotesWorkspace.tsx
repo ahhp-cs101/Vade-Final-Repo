@@ -237,12 +237,15 @@ interface StudyNotesWorkspaceProps {
       mimeType?: string;
     }
   ) => Promise<StudyNoteMediaMeta>;
+  onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
   onOpenOrCreateDailyNote: () => StudyNote;
   onImportVault?: (plan: ObsidianImportPlan) => Promise<void> | void;
   onCreateFlashcardFromNote?: (seed: SmartCardSeed) => void;
   onOpenLocation: (bookId: string, pageNumber: number, topicId?: string) => void;
   onNotify?: (toast: EnqueueToastOptions) => void;
 }
+
+const VISIBLE_NOTES_PAGE_SIZE = 60;
 
 interface WikilinkTriggerState {
   startIdx: number;
@@ -286,6 +289,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   onScheduleNoteAutosave,
   onDeleteNote,
   onSaveNoteMediaAsset,
+  onImportMediaPdfToLibrary,
   onOpenOrCreateDailyNote,
   onImportVault,
   onCreateFlashcardFromNote,
@@ -315,6 +319,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     externalActiveNoteId ? 'read' : initialSession.noteMode ?? 'read'
   );
   const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set());
+  const [includeSubfolderNotes, setIncludeSubfolderNotes] = useState<boolean>(false);
   const [copiedNoteId, setCopiedNoteId] = useState<string | null>(null);
   const [showCitePicker, setShowCitePicker] = useState(false);
   const [showObsidianImport, setShowObsidianImport] = useState(false);
@@ -323,6 +328,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const [showVaultDrawer, setShowVaultDrawer] = useState(false);
   const [focusReadOpen, setFocusReadOpen] = useState(false);
   const [focusHistoryIds, setFocusHistoryIds] = useState<string[]>([]);
+  const [visibleNotesLimit, setVisibleNotesLimit] = useState(VISIBLE_NOTES_PAGE_SIZE);
 
   // Reader-grade Preview & Focus Read enhancements + Follow & Listen Dock state
   const [bionicConfig, setBionicConfig] = useState<BionicReadingConfig>(() => loadBionicConfig());
@@ -449,6 +455,49 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     [folders, notes, activeNotebookId]
   );
 
+  const hasScopeFolders =
+    activeNotebookId !== 'daily' &&
+    activeNotebookId !== 'unfiled' &&
+    folderTree.length > 0;
+  const isFolderNavActive =
+    hasScopeFolders && !deferredSearch.trim() && !activeTag;
+
+  const { currentFolderNode, activeFolderTrail } = useMemo(() => {
+    if (activeFolderId === 'all') {
+      return {
+        currentFolderNode: null as FolderTreeNode | null,
+        activeFolderTrail: [] as StudyNoteFolder[],
+      };
+    }
+    const findInTree = (
+      nodes: FolderTreeNode[],
+      ancestors: StudyNoteFolder[]
+    ): { node: FolderTreeNode; trail: StudyNoteFolder[] } | null => {
+      for (const node of nodes) {
+        const nextTrail = [...ancestors, node.folder];
+        if (node.folder.id === activeFolderId) {
+          return { node, trail: nextTrail };
+        }
+        const childHit = findInTree(node.children, nextTrail);
+        if (childHit) return childHit;
+      }
+      return null;
+    };
+    const hit = findInTree(folderTree, []);
+    return {
+      currentFolderNode: hit?.node ?? null,
+      activeFolderTrail: hit?.trail ?? [],
+    };
+  }, [folderTree, activeFolderId]);
+
+  const childFolderNodes = useMemo(() => {
+    if (!isFolderNavActive) return [] as FolderTreeNode[];
+    if (activeFolderId === 'all') return folderTree;
+    return currentFolderNode?.children ?? [];
+  }, [isFolderNavActive, activeFolderId, folderTree, currentFolderNode]);
+
+  const shouldRestrictToDirectNotes = isFolderNavActive && !includeSubfolderNotes;
+
   const filteredNotes = useMemo(
     () =>
       filterStudyNotes({
@@ -457,10 +506,29 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         notebooks,
         notebookScope: activeNotebookId,
         folderId: activeFolderId,
+        includeSubfolders: !shouldRestrictToDirectNotes,
         tag: activeTag,
         query: deferredSearch,
       }),
-    [notes, folders, notebooks, activeNotebookId, activeFolderId, activeTag, deferredSearch]
+    [
+      notes,
+      folders,
+      notebooks,
+      activeNotebookId,
+      activeFolderId,
+      shouldRestrictToDirectNotes,
+      activeTag,
+      deferredSearch,
+    ]
+  );
+
+  useEffect(() => {
+    setVisibleNotesLimit(VISIBLE_NOTES_PAGE_SIZE);
+  }, [activeNotebookId, activeFolderId, activeTag, deferredSearch, includeSubfolderNotes]);
+
+  const visibleNotes = useMemo(
+    () => filteredNotes.slice(0, visibleNotesLimit),
+    [filteredNotes, visibleNotesLimit]
   );
 
   const activeNote = useMemo(() => {
@@ -1906,7 +1974,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 setNewFolderParentId(node.folder.id);
                 setShowNewFolderForm(true);
               }}
-              className="vade-icon-btn !w-8 !h-8 opacity-75 lg:opacity-0 lg:group-hover:opacity-100 shrink-0"
+              className="vade-icon-btn min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:!w-8 lg:!h-8 opacity-75 lg:opacity-0 lg:group-hover:opacity-100 shrink-0"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -1919,7 +1987,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 onDeleteFolder(node.folder.id);
                 if (activeFolderId === node.folder.id) setActiveFolderId('all');
               }}
-              className="vade-icon-btn !w-8 !h-8 opacity-75 lg:opacity-0 lg:group-hover:opacity-100 hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
+              className="vade-icon-btn min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:!w-8 lg:!h-8 opacity-75 lg:opacity-0 lg:group-hover:opacity-100 hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -1944,38 +2012,40 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         <div className="space-y-3">
           {/* Action Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-              <button
-                type="button"
-                data-testid="daily-study-log-btn"
-                onClick={handleOpenDaily}
-                className="vade-btn-secondary !px-3 sm:!px-4 border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold"
-              >
-                <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {dailyNoteExistsToday
-                    ? `Today's Log (${todayIso})`
-                    : `Daily Note (${todayIso})`}
-                </span>
-                <span className="sm:hidden">Daily Note</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between lg:justify-start gap-1.5 sm:gap-2 w-full lg:w-auto min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                <button
+                  type="button"
+                  data-testid="daily-study-log-btn"
+                  onClick={handleOpenDaily}
+                  className="vade-btn-secondary !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold"
+                >
+                  <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {dailyNoteExistsToday
+                      ? `Today's Log (${todayIso})`
+                      : `Daily Note (${todayIso})`}
+                  </span>
+                  <span className="sm:hidden">Daily Note</span>
+                </button>
 
-              <button
-                type="button"
-                data-testid="new-study-note-btn"
-                onClick={() => handleCreateNote()}
-                className="vade-btn-primary !px-3 sm:!px-4"
-              >
-                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>New Note</span>
-              </button>
+                <button
+                  type="button"
+                  data-testid="new-study-note-btn"
+                  onClick={() => handleCreateNote()}
+                  className="vade-btn-primary !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px]"
+                >
+                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>New Note</span>
+                </button>
+              </div>
 
-              {/* Mobile Vault Organizer Sheet Trigger (sibling in same wrap row so it never overlaps New Note) */}
+              {/* Mobile Vault Organizer Sheet Trigger */}
               <button
                 type="button"
                 data-testid="study-vault-drawer-trigger"
                 onClick={() => setShowVaultDrawer(true)}
-                className={`lg:hidden vade-btn-secondary !px-3 sm:!px-4 ml-auto ${
+                className={`lg:hidden vade-btn-secondary !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] shrink-0 ${
                   activeFilterCount > 0
                     ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                     : ''
@@ -2036,14 +2106,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 placeholder="Search notes, #tags, citations..."
                 aria-label="Filter study notes"
                 data-testid="study-notes-mobile-search-input"
-                className="w-full min-h-[38px] pl-10 pr-10 rounded-lg bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400"
+                className="w-full min-h-[44px] pl-10 pr-11 rounded-lg bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="Clear note filter"
                   onClick={() => setSearchQuery('')}
-                  className="vade-icon-btn !w-8 !h-8 !absolute right-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  className="vade-icon-btn min-w-[44px] min-h-[44px] !absolute right-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2471,93 +2541,243 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             </div>
           )}
 
+          {/* Inline Hierarchical Folder Navigator (Breadcrumb + Direct Subfolders on Mobile) */}
+          {isFolderNavActive && (activeFolderId !== 'all' || childFolderNodes.length > 0) && (
+            <div
+              data-testid="study-notes-folder-browser"
+              className="border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white"
+            >
+              <div className="px-3 py-2 flex items-center justify-between gap-2 bg-slate-50/75 dark:bg-[#111720]/75 eink:bg-neutral-50 eink-dark:bg-neutral-950 border-b border-[var(--vade-border-subtle)]/70">
+                <div className="flex items-center gap-1 min-w-0 overflow-x-auto vade-no-scrollbar">
+                  {activeFolderId !== 'all' ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Go up one folder"
+                        onClick={() =>
+                          setActiveFolderId(
+                            activeFolderTrail.length >= 2
+                              ? activeFolderTrail[activeFolderTrail.length - 2].id
+                              : 'all'
+                          )
+                        }
+                        className="vade-icon-btn !w-8 !h-8 shrink-0 text-slate-600 dark:text-slate-300"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveFolderId('all')}
+                        className="px-1.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[var(--vade-accent-text)] whitespace-nowrap shrink-0"
+                      >
+                        Root
+                      </button>
+                      {activeFolderTrail.map((crumb, idx) => {
+                        const isLast = idx === activeFolderTrail.length - 1;
+                        return (
+                          <React.Fragment key={crumb.id}>
+                            <ChevronRight
+                              className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setActiveFolderId(crumb.id)}
+                              className={`px-1.5 py-1 rounded-md text-xs whitespace-nowrap shrink-0 ${
+                                isLast
+                                  ? 'font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
+                                  : 'font-medium text-slate-600 dark:text-slate-300 hover:text-[var(--vade-accent-text)]'
+                              }`}
+                            >
+                              {crumb.name}
+                            </button>
+                          </React.Fragment>
+                        );
+                      })}
+                    </>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                      <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Folders ({childFolderNodes.length})</span>
+                    </span>
+                  )}
+                </div>
+
+                {childFolderNodes.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="toggle-subfolder-notes-btn"
+                    onClick={() => setIncludeSubfolderNotes((v) => !v)}
+                    className={`shrink-0 min-h-[30px] px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      includeSubfolderNotes
+                        ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                        : 'border-[var(--vade-border)] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {includeSubfolderNotes ? 'By Folder' : 'All Notes'}
+                  </button>
+                )}
+              </div>
+
+              {childFolderNodes.length > 0 && !includeSubfolderNotes && (
+                <div className="lg:hidden divide-y divide-[var(--vade-border-subtle)]/70 eink:divide-black/25 eink-dark:divide-white/25">
+                  {childFolderNodes.map((node) => (
+                    <button
+                      key={node.folder.id}
+                      type="button"
+                      data-testid={`folder-row-${node.folder.id}`}
+                      onClick={() => {
+                        setActiveFolderId(node.folder.id);
+                        setExpandedFolderIds((prev) => new Set(prev).add(node.folder.id));
+                      }}
+                      className="w-full min-h-[48px] px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-[var(--vade-surface-hover)] transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2.5 min-w-0 flex-1">
+                        <Folder
+                          className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="text-sm font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                          {node.folder.name}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-2 font-mono-num text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
+                        {node.children.length > 0 && (
+                          <span>{node.children.length} dir ·</span>
+                        )}
+                        <span>{node.recursiveNoteCount}</span>
+                        <ChevronRight className="w-4 h-4 opacity-70" aria-hidden="true" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Notes List — Natural scroll on Mobile, bounded rail scroll on Desktop */}
           <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 lg:max-h-[480px] lg:overflow-y-auto lg:overscroll-contain">
             {filteredNotes.length === 0 ? (
-              <div className="p-6 text-center space-y-2.5">
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
-                  {notes.length === 0 ? 'Start your personal study vault' : 'No matching notes'}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
-                  {notes.length === 0
-                    ? 'Capture clinical findings, link thoughts with [[Wikilinks]], or open today’s Daily Study Log.'
-                    : 'Try clearing a folder, notebook, or #tag filter.'}
-                </p>
-              </div>
-            ) : (
-              filteredNotes.map((note) => {
-                const isSelected = activeNote?.id === note.id;
-                const nb = note.notebookId ? notebooksById.get(note.notebookId) : undefined;
-                const meta = nb ? STUDY_NOTEBOOK_COLOR_META[nb.color] : null;
-                const cleanPreview = stripObsidianMarkdownForPreview(note.content, 115);
-                return (
+              isFolderNavActive && childFolderNodes.length > 0 && !includeSubfolderNotes ? (
+                <div className="px-4 py-3 text-center">
                   <button
-                    key={note.id}
                     type="button"
-                    data-testid={`study-note-list-item-${note.id}`}
-                    onClick={() => openExistingNoteInReadMode(note.id)}
-                    className={`w-full min-h-[68px] px-4 py-3.5 text-left flex items-center justify-between gap-3 transition-colors ${
-                      isSelected
-                        ? 'lg:bg-[var(--vade-accent-soft)] lg:eink:bg-neutral-100 lg:eink-dark:bg-neutral-900 hover:bg-[var(--vade-surface-hover)]'
-                        : 'hover:bg-[var(--vade-surface-hover)]'
-                    }`}
+                    onClick={() => setIncludeSubfolderNotes(true)}
+                    className="text-xs font-medium text-[var(--vade-accent-text)] hover:underline"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2 min-w-0">
-                        <span className="inline-flex items-center gap-2 min-w-0">
-                          {meta && (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0 border border-black/20"
-                              style={{ backgroundColor: meta.swatchHex }}
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span className="text-sm lg:text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                            {note.title || 'Untitled Note'}
-                          </span>
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-mono-num text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
-                          {note.pinned && <Pin className="w-3 h-3" aria-label="Pinned" />}
-                          {new Date(note.updatedAt).toLocaleDateString(undefined, {
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </span>
-                      </div>
-                      {cleanPreview && (
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-clamp-1">
-                          {cleanPreview}
-                        </p>
-                      )}
-                      {(nb || note.tags.length > 0 || note.bookCitations.length > 0) && (
-                        <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono-num text-slate-400 dark:text-slate-500 truncate">
-                          {nb && <span>{nb.name}</span>}
-                          {note.tags.length > 0 && (
-                            <span>
-                              {nb ? '· ' : ''}
-                              {note.tags
-                                .slice(0, 3)
-                                .map((t) => `#${t}`)
-                                .join(' ')}
-                            </span>
-                          )}
-                          {note.bookCitations.length > 0 && (
-                            <span>
-                              {nb || note.tags.length > 0 ? '· ' : ''}
-                              {note.bookCitations.length}{' '}
-                              {note.bookCitations.length === 1 ? 'citation' : 'citations'}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <ChevronRight
-                      className="w-4 h-4 text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white shrink-0 lg:hidden"
-                      aria-hidden="true"
-                    />
+                    Show all notes across {childFolderNodes.length}{' '}
+                    {childFolderNodes.length === 1 ? 'subfolder' : 'subfolders'}
                   </button>
-                );
-              })
+                </div>
+              ) : (
+                <div className="p-6 text-center space-y-2.5">
+                  <p className="text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
+                    {notes.length === 0 ? 'Start your personal study vault' : 'No matching notes'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+                    {notes.length === 0
+                      ? 'Capture clinical findings, link thoughts with [[Wikilinks]], or open today’s Daily Study Log.'
+                      : 'Try clearing a folder, notebook, or #tag filter.'}
+                  </p>
+                </div>
+              )
+            ) : (
+              <>
+                {visibleNotes.map((note) => {
+                  const isSelected = activeNote?.id === note.id;
+                  const nb = note.notebookId ? notebooksById.get(note.notebookId) : undefined;
+                  const meta = nb ? STUDY_NOTEBOOK_COLOR_META[nb.color] : null;
+                  const folderPathLabel = note.folderId
+                    ? getFolderBreadcrumbPath(note.folderId, folders).join(' / ')
+                    : '';
+                  const cleanPreview = stripObsidianMarkdownForPreview(note.content, 115);
+                  return (
+                    <button
+                      key={note.id}
+                      type="button"
+                      data-testid={`study-note-list-item-${note.id}`}
+                      onClick={() => openExistingNoteInReadMode(note.id)}
+                      className={`w-full min-h-[68px] px-4 py-3.5 text-left flex items-center justify-between gap-3 transition-colors ${
+                        isSelected
+                          ? 'lg:bg-[var(--vade-accent-soft)] lg:eink:bg-neutral-100 lg:eink-dark:bg-neutral-900 hover:bg-[var(--vade-surface-hover)]'
+                          : 'hover:bg-[var(--vade-surface-hover)]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            {meta && (
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0 border border-black/20"
+                                style={{ backgroundColor: meta.swatchHex }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="text-sm lg:text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                              {note.title || 'Untitled Note'}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono-num text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
+                            {note.pinned && <Pin className="w-3 h-3" aria-label="Pinned" />}
+                            {new Date(note.updatedAt).toLocaleDateString(undefined, {
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </span>
+                        </div>
+                        {cleanPreview && (
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-clamp-1">
+                            {cleanPreview}
+                          </p>
+                        )}
+                        {(nb || folderPathLabel || note.tags.length > 0 || note.bookCitations.length > 0) && (
+                          <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono-num text-slate-400 dark:text-slate-500 truncate">
+                            {nb && <span className="shrink-0">{nb.name}</span>}
+                            {folderPathLabel && (
+                              <span className="inline-flex items-center gap-1 truncate">
+                                {nb ? '· ' : ''}
+                                {folderPathLabel}
+                              </span>
+                            )}
+                            {note.tags.length > 0 && (
+                              <span className="truncate">
+                                {nb || folderPathLabel ? '· ' : ''}
+                                {note.tags
+                                  .slice(0, 3)
+                                  .map((t) => `#${t}`)
+                                  .join(' ')}
+                              </span>
+                            )}
+                            {note.bookCitations.length > 0 && (
+                              <span className="shrink-0">
+                                {nb || folderPathLabel || note.tags.length > 0 ? '· ' : ''}
+                                {note.bookCitations.length}{' '}
+                                {note.bookCitations.length === 1 ? 'citation' : 'citations'}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <ChevronRight
+                        className="w-4 h-4 text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white shrink-0 lg:hidden"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+                {filteredNotes.length > visibleNotesLimit && (
+                  <div className="p-3 text-center">
+                    <button
+                      type="button"
+                      data-testid="study-notes-show-more-btn"
+                      onClick={() => setVisibleNotesLimit((prev) => prev + VISIBLE_NOTES_PAGE_SIZE)}
+                      className="vade-btn-secondary w-full justify-center min-h-[44px] text-xs"
+                    >
+                      Show more notes ({filteredNotes.length - visibleNotesLimit} remaining)
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </aside>
@@ -2891,6 +3111,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           onRelinkMissingMedia={
                             onSaveNoteMediaAsset ? handleRelinkMissingMedia : undefined
                           }
+                          onImportMediaPdfToLibrary={onImportMediaPdfToLibrary}
                           bionicConfig={bionicConfig}
                           resolveEmbedNote={resolveEmbedNoteForReader}
                           wordPacerEnabled={isNoteDockActive && !focusReadOpen}
@@ -3383,18 +3604,48 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           onClose={() => setShowObsidianImport(false)}
           onConfirmImport={async (plan) => {
             await onImportVault(plan);
-            const count = plan.notesToCreate.length + plan.notesToUpdate.length;
+            const importedNotes = [...plan.notesToCreate, ...plan.notesToUpdate];
+            const count = importedNotes.length;
             const mediaCount = plan.mediaToSave?.length ?? 0;
+            const folderCount = plan.foldersToCreate.length;
             onNotify?.({
               tone: 'success',
               message:
                 mediaCount > 0
-                  ? `Imported ${count} note${count === 1 ? '' : 's'} and ${mediaCount} attachment${mediaCount === 1 ? '' : 's'} from Obsidian vault.`
-                  : `Imported ${count} note${count === 1 ? '' : 's'} from Obsidian vault.`,
+                  ? `Imported ${count} note${count === 1 ? '' : 's'} across ${folderCount} folder${folderCount === 1 ? '' : 's'} and ${mediaCount} attachment${mediaCount === 1 ? '' : 's'}.`
+                  : folderCount > 0
+                    ? `Imported ${count} note${count === 1 ? '' : 's'} across ${folderCount} folder${folderCount === 1 ? '' : 's'}.`
+                    : `Imported ${count} note${count === 1 ? '' : 's'} from Obsidian vault.`,
             });
+
+            if (plan.foldersToCreate.length > 0) {
+              setExpandedFolderIds((prev) => {
+                const next = new Set(prev);
+                for (const f of plan.foldersToCreate) next.add(f.id);
+                return next;
+              });
+            }
+
+            const targetNotebookIds = new Set(
+              importedNotes.map((n) => n.notebookId).filter((id): id is string => Boolean(id))
+            );
+            if (targetNotebookIds.size === 1) {
+              setActiveNotebookId(Array.from(targetNotebookIds)[0]);
+            } else if (targetNotebookIds.size > 1) {
+              setActiveNotebookId('all');
+            }
+            setActiveFolderId('all');
+            setIncludeSubfolderNotes(false);
+
             const openedNote = plan.notesToCreate[0] ?? plan.notesToUpdate[0];
-            if (openedNote) {
+            if (openedNote && count === 1 && folderCount === 0) {
               openExistingNoteInReadMode(openedNote.id);
+            } else {
+              if (openedNote) {
+                setActiveNoteId(openedNote.id);
+                setNoteMode('read');
+              }
+              setMobilePane('browse');
             }
           }}
         />
@@ -3435,101 +3686,103 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar max-w-full py-1">
-              {/* Font size steppers */}
-              <div className="inline-flex items-center rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+              <div className="flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar min-w-0 py-1">
+                {/* Font size steppers */}
+                <div className="inline-flex items-center rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustNoteFontSize(-1)}
+                    aria-label="Decrease note font size"
+                    disabled={noteFontSize <= 14}
+                    className="min-h-[38px] sm:min-h-[34px] px-3 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
+                  >
+                    A-
+                  </button>
+                  <span className="px-2 font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                    {noteFontSize}px
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustNoteFontSize(1)}
+                    aria-label="Increase note font size"
+                    disabled={noteFontSize >= 22}
+                    className="min-h-[38px] sm:min-h-[34px] px-3 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
+                  >
+                    A+
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => handleAdjustNoteFontSize(-1)}
-                  aria-label="Decrease note font size"
-                  disabled={noteFontSize <= 14}
-                  className="min-h-[34px] px-3 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
+                  onClick={handleToggleBionicNotes}
+                  aria-pressed={bionicConfig.enabled}
+                  className={
+                    bionicConfig.enabled
+                      ? 'vade-btn-primary min-h-[38px] sm:min-h-[34px] px-3.5 text-xs'
+                      : 'vade-btn-secondary min-h-[38px] sm:min-h-[34px] px-3.5 text-xs'
+                  }
                 >
-                  A-
+                  <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Bionic</span>
                 </button>
-                <span className="px-2 font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
-                  {noteFontSize}px
-                </span>
+
                 <button
                   type="button"
-                  onClick={() => handleAdjustNoteFontSize(1)}
-                  aria-label="Increase note font size"
-                  disabled={noteFontSize >= 22}
-                  className="min-h-[34px] px-3 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#1A2129] disabled:opacity-40"
+                  onClick={() =>
+                    handleUpdateRulerConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
+                  }
+                  aria-pressed={rulerConfig.enabled}
+                  className={
+                    rulerConfig.enabled
+                      ? 'vade-btn-primary min-h-[38px] sm:min-h-[34px] px-3.5 text-xs'
+                      : 'vade-btn-secondary min-h-[38px] sm:min-h-[34px] px-3.5 text-xs'
+                  }
                 >
-                  A+
+                  <Ruler className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Ruler</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={handleTopListenButtonClick}
+                  aria-pressed={noteDockOpen}
+                  className={
+                    noteDockOpen || isSpeakingThisNote
+                      ? 'vade-btn-primary min-h-[38px] sm:min-h-[34px] px-3.5 text-xs'
+                      : 'vade-btn-secondary min-h-[38px] sm:min-h-[34px] px-3.5 text-xs'
+                  }
+                >
+                  <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isSpeechActive
+                      ? 'Pause'
+                      : pacerIsPlaying
+                        ? 'Following'
+                        : isSpeakingThisNote
+                          ? 'Resume'
+                          : 'Listen'}
+                  </span>
+                </button>
+
+                {onCreateFlashcardFromNote && (
+                  <button
+                    type="button"
+                    onClick={handleCreateFlashcardFromActiveNote}
+                    className="vade-btn-secondary min-h-[38px] sm:min-h-[34px] px-3.5 text-xs text-[var(--vade-accent-text)]"
+                  >
+                    <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>+ Card</span>
+                  </button>
+                )}
               </div>
-
-              <button
-                type="button"
-                onClick={handleToggleBionicNotes}
-                aria-pressed={bionicConfig.enabled}
-                className={
-                  bionicConfig.enabled
-                    ? 'vade-btn-primary min-h-[34px] px-3.5 text-xs'
-                    : 'vade-btn-secondary min-h-[34px] px-3.5 text-xs'
-                }
-              >
-                <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Bionic</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  handleUpdateRulerConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
-                }
-                aria-pressed={rulerConfig.enabled}
-                className={
-                  rulerConfig.enabled
-                    ? 'vade-btn-primary min-h-[34px] px-3.5 text-xs'
-                    : 'vade-btn-secondary min-h-[34px] px-3.5 text-xs'
-                }
-              >
-                <Ruler className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Ruler</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleTopListenButtonClick}
-                aria-pressed={noteDockOpen}
-                className={
-                  noteDockOpen || isSpeakingThisNote
-                    ? 'vade-btn-primary min-h-[34px] px-3.5 text-xs'
-                    : 'vade-btn-secondary min-h-[34px] px-3.5 text-xs'
-                }
-              >
-                <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {isSpeechActive
-                    ? 'Pause'
-                    : pacerIsPlaying
-                      ? 'Following'
-                      : isSpeakingThisNote
-                        ? 'Resume'
-                        : 'Listen'}
-                </span>
-              </button>
-
-              {onCreateFlashcardFromNote && (
-                <button
-                  type="button"
-                  onClick={handleCreateFlashcardFromActiveNote}
-                  className="vade-btn-secondary min-h-[34px] px-3.5 text-xs text-[var(--vade-accent-text)]"
-                >
-                  <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>+ Card</span>
-                </button>
-              )}
 
               <button
                 type="button"
                 onClick={() => setFocusReadOpen(false)}
                 aria-label="Exit focus reading"
                 data-testid="close-focus-read-btn"
-                className="vade-icon-btn"
+                className="vade-icon-btn shrink-0 min-w-[44px] min-h-[44px]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3566,6 +3819,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   onRelinkMissingMedia={
                     onSaveNoteMediaAsset ? handleRelinkMissingMedia : undefined
                   }
+                  onImportMediaPdfToLibrary={onImportMediaPdfToLibrary}
                   bionicConfig={bionicConfig}
                   resolveEmbedNote={resolveEmbedNoteForReader}
                   wordPacerEnabled={isNoteDockActive && focusReadOpen}

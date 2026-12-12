@@ -212,6 +212,29 @@ test('nested folder tree, descendant lookup, tag stats, and filtering respect ar
     ['note_peep', 'note_prone']
   );
 
+  const directArdsFiltered = filterStudyNotes({
+    notes: SAMPLE_NOTES,
+    folders: SAMPLE_FOLDERS,
+    notebooks: SAMPLE_NOTEBOOKS,
+    notebookScope: 'nb_icu',
+    folderId: 'f_ards',
+    includeSubfolders: false,
+  });
+  assert.deepEqual(
+    directArdsFiltered.map((n) => n.id),
+    ['note_prone']
+  );
+
+  const directRootFiltered = filterStudyNotes({
+    notes: SAMPLE_NOTES,
+    folders: SAMPLE_FOLDERS,
+    notebooks: SAMPLE_NOTEBOOKS,
+    notebookScope: 'nb_icu',
+    folderId: 'all',
+    includeSubfolders: false,
+  });
+  assert.deepEqual(directRootFiltered, []);
+
   const queryFiltered = filterStudyNotes({
     notes: SAMPLE_NOTES,
     folders: SAMPLE_FOLDERS,

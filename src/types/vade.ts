@@ -430,3 +430,17 @@ export interface StudyNote {
   updatedAt: number;
 }
 
+export type NoteMediaKind = 'image' | 'audio' | 'video' | 'pdf';
+
+export interface StudyNoteMediaMeta {
+  id: string;
+  kind: NoteMediaKind;
+  fileName: string;
+  vaultPath?: string;
+  mimeType: string;
+  sizeBytes: number;
+  width?: number;
+  height?: number;
+  pageCount?: number;
+  createdAt: number;
+}

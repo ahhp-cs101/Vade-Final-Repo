@@ -82,6 +82,7 @@ interface NotebookViewProps {
       mimeType?: string;
     }
   ) => Promise<StudyNoteMediaMeta>;
+  onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
   onOpenOrCreateDailyStudyNote?: () => StudyNote;
   onImportStudyVault?: (plan: ObsidianImportPlan) => Promise<void> | void;
   onCreateFlashcardFromNote?: (seed: SmartCardSeed) => void;
@@ -120,6 +121,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   onScheduleStudyNoteAutosave = noop,
   onDeleteStudyNote = noop,
   onSaveNoteMediaAsset,
+  onImportMediaPdfToLibrary,
   onOpenOrCreateDailyStudyNote,
   onImportStudyVault,
   onCreateFlashcardFromNote,
@@ -451,6 +453,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           onScheduleNoteAutosave={onScheduleStudyNoteAutosave}
           onDeleteNote={onDeleteStudyNote}
           onSaveNoteMediaAsset={onSaveNoteMediaAsset}
+          onImportMediaPdfToLibrary={onImportMediaPdfToLibrary}
           onOpenOrCreateDailyNote={
             onOpenOrCreateDailyStudyNote ??
             (() =>

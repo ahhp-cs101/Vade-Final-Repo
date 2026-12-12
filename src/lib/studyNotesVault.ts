@@ -420,15 +420,19 @@ export function filterStudyNotes(params: {
   notebooks: StudyNotebook[];
   notebookScope?: NotebookScopeFilter;
   folderId?: string | 'all';
+  includeSubfolders?: boolean;
   tag?: string | null;
   query?: string;
 }): StudyNote[] {
   const notebookScope = params.notebookScope ?? 'all';
   const folderId = params.folderId ?? 'all';
+  const includeSubfolders = params.includeSubfolders ?? true;
   const targetTag = params.tag ? params.tag.replace(/^#+/, '').toLowerCase() : null;
   const normalizedQuery = (params.query ?? '').trim().toLowerCase();
   const folderIdsFilter =
-    folderId !== 'all' ? getDescendantFolderIds(folderId, params.folders) : null;
+    includeSubfolders && folderId !== 'all'
+      ? getDescendantFolderIds(folderId, params.folders)
+      : null;
   const notebookById = new Map(params.notebooks.map((nb) => [nb.id, nb]));
 
   return params.notes
@@ -441,7 +445,13 @@ export function filterStudyNotes(params: {
         if (note.notebookId !== notebookScope) return false;
       }
 
-      if (folderIdsFilter) {
+      if (!includeSubfolders) {
+        if (folderId === 'all') {
+          if (note.folderId) return false;
+        } else {
+          if (note.folderId !== folderId) return false;
+        }
+      } else if (folderIdsFilter) {
         if (!note.folderId || !folderIdsFilter.has(note.folderId)) return false;
       }
 

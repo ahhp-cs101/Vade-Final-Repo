@@ -1,4 +1,4 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { inflateSync, strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type {
   NoteMediaKind,
   StudyNote,
@@ -56,6 +56,8 @@ export interface ParsedObsidianFrontmatter {
 }
 
 export type ObsidianDuplicateResolution = 'skip' | 'update_newer' | 'copy';
+
+export type ObsidianVaultStructureMode = 'preserve_folders' | 'top_dir_as_notebook';
 
 export interface ObsidianImportPlan {
   notebooksToCreate: StudyNotebook[];
@@ -265,7 +267,10 @@ export function getObsidianFolderPickerCapability(
     }
     if (isMobile === undefined && typeof navigator !== 'undefined') {
       const ua = navigator.userAgent || '';
-      isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+      const isIpadDesktopUa = navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua);
+      const isWebView = /\bwv\b|; wv\)/i.test(ua);
+      isMobile =
+        /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua) || isIpadDesktopUa || isWebView;
     }
   }
 
@@ -274,17 +279,14 @@ export function getObsidianFolderPickerCapability(
     supportsWebkitDir = 'webkitdirectory' in probe;
   }
 
-  if (inEmbeddedFrame && hasDirPicker) {
+  if (inEmbeddedFrame) {
     return 'iframe_blocked';
-  }
-  if (hasDirPicker) {
-    return 'directory_picker';
   }
   if (isMobile) {
     return 'unsupported_mobile_web';
   }
-  if (inEmbeddedFrame) {
-    return 'iframe_blocked';
+  if (hasDirPicker) {
+    return 'directory_picker';
   }
   if (supportsWebkitDir) {
     return 'webkitdirectory';
@@ -294,7 +296,9 @@ export function getObsidianFolderPickerCapability(
 
 function isHiddenPath(relativePath: string): boolean {
   const parts = relativePath.replace(/\\/g, '/').split('/').filter(Boolean);
-  return parts.some((part) => part.startsWith('.'));
+  return parts.some(
+    (part) => part.startsWith('.') || part === 'node_modules' || part === '__MACOSX'
+  );
 }
 
 function isMarkdownFileCandidate(name: string, mimeType?: string): boolean {
@@ -329,10 +333,11 @@ export function isZipFileCandidate(name: string, mimeType?: string): boolean {
 
 export const MAX_OBSIDIAN_MARKDOWN_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_OBSIDIAN_ZIP_FILE_BYTES = MAX_OBSIDIAN_ZIP_WITH_MEDIA_BYTES;
+export const MAX_OBSIDIAN_ZIP_IN_MEMORY_BYTES = 512 * 1024 * 1024;
 export const MAX_OBSIDIAN_TREE_DEPTH = 12;
-export const MAX_OBSIDIAN_FILES = 1500;
+export const MAX_OBSIDIAN_FILES = 3000;
 export const OBSIDIAN_FILE_READ_TIMEOUT_MS = 4_000;
-export const OBSIDIAN_ZIP_READ_TIMEOUT_MS = 12_000;
+export const OBSIDIAN_ZIP_READ_TIMEOUT_MS = 15_000;
 
 async function readFileBlobSafely(
   file: File,
@@ -513,7 +518,8 @@ export async function readObsidianFilesFromFileList(
     concurrency?: number;
   }
 ): Promise<DirectoryImportCollection> {
-  const files = Array.from(fileList);
+  const rawFiles = Array.from(fileList);
+  const candidateFiles: File[] = [];
   const markdownFiles: ObsidianVaultFileEntry[] = [];
   const mediaFiles: ObsidianMediaFileEntry[] = [];
   let skippedBinaryCount = 0;
@@ -521,7 +527,25 @@ export async function readObsidianFilesFromFileList(
   let skippedErrorCount = 0;
   let detectedVaultName = '';
 
-  const total = Math.min(files.length, MAX_OBSIDIAN_FILES);
+  for (const file of rawFiles) {
+    const rawRel =
+      ((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name)
+        .replace(/\\/g, '/');
+    const segments = rawRel.split('/').filter(Boolean);
+    const vaultCandidate = segments.length > 1 ? segments[0] : '';
+    if (!detectedVaultName && vaultCandidate) {
+      detectedVaultName = vaultCandidate;
+    }
+    const innerPath = segments.length > 1 ? segments.slice(1).join('/') : file.name;
+    if (isHiddenPath(innerPath)) {
+      skippedHiddenCount += 1;
+      continue;
+    }
+    candidateFiles.push(file);
+    if (candidateFiles.length >= MAX_OBSIDIAN_FILES) break;
+  }
+
+  const total = candidateFiles.length;
   const batchSize = Math.max(1, Math.min(8, options?.concurrency ?? 4));
   let processed = 0;
 
@@ -529,7 +553,7 @@ export async function readObsidianFilesFromFileList(
     if (options?.signal?.aborted) {
       throw new Error('Import cancelled');
     }
-    const batch = files.slice(start, Math.min(total, start + batchSize));
+    const batch = candidateFiles.slice(start, Math.min(total, start + batchSize));
     const batchResults = await Promise.all(
       batch.map(async (file) => {
         const rawRel =
@@ -539,9 +563,6 @@ export async function readObsidianFilesFromFileList(
         const vaultCandidate = segments.length > 1 ? segments[0] : '';
         const innerPath = segments.length > 1 ? segments.slice(1).join('/') : file.name;
 
-        if (isHiddenPath(innerPath)) {
-          return { kind: 'hidden' as const, vaultCandidate };
-        }
         if (!isMarkdownFileCandidate(file.name, file.type)) {
           const mediaClass = classifyNoteMediaFile(file.name, file.type);
           if (!mediaClass) {
@@ -602,9 +623,7 @@ export async function readObsidianFilesFromFileList(
       if (!detectedVaultName && item.vaultCandidate) {
         detectedVaultName = item.vaultCandidate;
       }
-      if (item.kind === 'hidden') {
-        skippedHiddenCount += 1;
-      } else if (item.kind === 'binary') {
+      if (item.kind === 'binary') {
         skippedBinaryCount += 1;
       } else if (item.kind === 'error') {
         skippedErrorCount += 1;
@@ -808,10 +827,13 @@ export function planObsidianVaultImport(params: {
   existingMedia?: StudyNoteMediaMeta[];
   fallbackNotebookName?: string;
   duplicateResolution?: ObsidianDuplicateResolution;
+  structureMode?: ObsidianVaultStructureMode;
   nowMs?: number;
 }): ObsidianImportPlan {
   const nowMs = params.nowMs ?? Date.now();
   const duplicateMode = params.duplicateResolution ?? 'skip';
+  const structureMode: ObsidianVaultStructureMode =
+    params.structureMode ?? 'preserve_folders';
   const fallbackName = (params.fallbackNotebookName || 'Imported Obsidian Vault').trim();
 
   const notebooksByName = new Map<string, StudyNotebook>();
@@ -876,12 +898,17 @@ export function planObsidianVaultImport(params: {
     return parentId;
   };
 
-  // Existing notes keyed by normalized `(notebookId, title)` and fallback `(title)`
+  // Existing notes keyed by normalized `(notebookId, folderId, title)` plus unscoped fallbacks for root notes
+  const existingNoteByLocationAndTitle = new Map<string, StudyNote>();
   const existingNoteByScopedTitle = new Map<string, StudyNote>();
   const existingNoteByTitle = new Map<string, StudyNote>();
   for (const note of params.existingNotes) {
     const normTitle = normalizeNoteTitleKey(note.title);
     if (!normTitle) continue;
+    existingNoteByLocationAndTitle.set(
+      `${note.notebookId ?? ''}::${note.folderId ?? ''}::${normTitle}`,
+      note
+    );
     existingNoteByScopedTitle.set(`${note.notebookId ?? ''}::${normTitle}`, note);
     if (!existingNoteByTitle.has(normTitle)) {
       existingNoteByTitle.set(normTitle, note);
@@ -966,18 +993,34 @@ export function planObsidianVaultImport(params: {
     const dirParts = relParts.length > 1 ? relParts.slice(0, -1) : [];
 
     // Resolve Notebook + nested Folder segments:
-    // Priority: YAML `notebook` + YAML `folder`, else first directory segment -> Notebook and remaining -> nested folders
-    let targetNotebookName = parsed.notebookName || dirParts[0] || fallbackName;
+    // - 'preserve_folders' (default): keep the vault unified inside one Vault Notebook (`fallbackName`,
+    //   or explicit YAML `notebook:` if set) and preserve every directory level as nested folders.
+    // - 'top_dir_as_notebook': split first-level directories into separate Notebooks and map remaining
+    //   subdirectories to nested folders.
+    let targetNotebookName: string;
     let folderSegments: string[] = [];
-    if (parsed.folderPath) {
-      folderSegments = parsed.folderPath
-        .split('/')
-        .map((s) => s.trim())
-        .filter(Boolean);
-    } else if (!parsed.notebookName && dirParts.length > 1) {
-      folderSegments = dirParts.slice(1);
-    } else if (parsed.notebookName && dirParts.length > 0) {
-      folderSegments = dirParts;
+    if (structureMode === 'top_dir_as_notebook') {
+      targetNotebookName = parsed.notebookName || dirParts[0] || fallbackName;
+      if (parsed.folderPath) {
+        folderSegments = parsed.folderPath
+          .split('/')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else if (!parsed.notebookName && dirParts.length > 1) {
+        folderSegments = dirParts.slice(1);
+      } else if (parsed.notebookName && dirParts.length > 0) {
+        folderSegments = dirParts;
+      }
+    } else {
+      targetNotebookName = parsed.notebookName || fallbackName;
+      if (parsed.folderPath) {
+        folderSegments = parsed.folderPath
+          .split('/')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else if (dirParts.length > 0) {
+        folderSegments = dirParts;
+      }
     }
 
     const notebook = ensureNotebook(targetNotebookName);
@@ -1011,9 +1054,15 @@ export function planObsidianVaultImport(params: {
 
     const mergedTags = mergeTagsWithInlineContent(parsed.tags, finalContent);
     const normTitle = normalizeNoteTitleKey(title);
+    const exactLocationMatch = existingNoteByLocationAndTitle.get(
+      `${notebook.id}::${folderId ?? ''}::${normTitle}`
+    );
     const existingMatch =
-      existingNoteByScopedTitle.get(`${notebook.id}::${normTitle}`) ??
-      existingNoteByTitle.get(normTitle);
+      exactLocationMatch ??
+      (!folderId
+        ? existingNoteByScopedTitle.get(`${notebook.id}::${normTitle}`) ??
+          existingNoteByTitle.get(normTitle)
+        : undefined);
 
     if (existingMatch && duplicateMode === 'skip') {
       skippedDuplicateCount += 1;
@@ -1061,9 +1110,16 @@ export function planObsidianVaultImport(params: {
     };
 
     notesToCreate.push(createdNote);
-    existingNoteByScopedTitle.set(`${notebook.id}::${normalizeNoteTitleKey(uniqueTitle)}`, createdNote);
-    if (!existingNoteByTitle.has(normalizeNoteTitleKey(uniqueTitle))) {
-      existingNoteByTitle.set(normalizeNoteTitleKey(uniqueTitle), createdNote);
+    const createdNormTitle = normalizeNoteTitleKey(uniqueTitle);
+    existingNoteByLocationAndTitle.set(
+      `${notebook.id}::${folderId ?? ''}::${createdNormTitle}`,
+      createdNote
+    );
+    if (!folderId) {
+      existingNoteByScopedTitle.set(`${notebook.id}::${createdNormTitle}`, createdNote);
+      if (!existingNoteByTitle.has(createdNormTitle)) {
+        existingNoteByTitle.set(createdNormTitle, createdNote);
+      }
     }
   }
 
@@ -1098,24 +1154,27 @@ function normalizeArchiveEntryPath(rawPath: string): string | null {
 function isArchiveSystemHiddenPath(normPath: string): boolean {
   const parts = normPath.split('/');
   if (parts[0] === '__MACOSX') return true;
-  return parts.some((part) => part.startsWith('.'));
+  return parts.some(
+    (part) => part.startsWith('.') || part === 'node_modules' || part === '__MACOSX'
+  );
 }
 
 function stripZipExt(fileName: string): string {
   return fileName.replace(/\.zip$/i, '').trim() || 'Imported Obsidian Vault';
 }
 
-async function readFileArrayBufferSafely(
-  file: File,
+async function readBlobBytesSafely(
+  blob: Blob,
+  label: string,
   options?: { timeoutMs?: number; maxBytes?: number; signal?: AbortSignal }
 ): Promise<Uint8Array> {
-  const maxBytes = options?.maxBytes ?? MAX_OBSIDIAN_ZIP_FILE_BYTES;
+  const maxBytes = options?.maxBytes ?? MAX_OBSIDIAN_ZIP_IN_MEMORY_BYTES;
   const timeoutMs = options?.timeoutMs ?? OBSIDIAN_ZIP_READ_TIMEOUT_MS;
 
   if (options?.signal?.aborted) {
     throw new Error('Import cancelled');
   }
-  if (typeof file.size === 'number' && file.size > maxBytes) {
+  if (typeof blob.size === 'number' && blob.size > maxBytes) {
     throw new Error(
       `Vault archive exceeds ${(maxBytes / (1024 * 1024)).toFixed(0)} MB limit.`
     );
@@ -1139,15 +1198,15 @@ async function readFileArrayBufferSafely(
           }
         };
         reader.onerror = () =>
-          reject(reader.error ?? new Error(`Failed to read ${file.name || 'archive'}`));
+          reject(reader.error ?? new Error(`Failed to read ${label}`));
         reader.onabort = () => reject(new Error('Import cancelled'));
-        reader.readAsArrayBuffer(file);
+        reader.readAsArrayBuffer(blob);
       });
 
     const readPromise = (async () => {
-      if (typeof file.arrayBuffer === 'function') {
+      if (typeof blob.arrayBuffer === 'function') {
         try {
-          return await file.arrayBuffer();
+          return await blob.arrayBuffer();
         } catch {
           return await readViaBufferReader();
         }
@@ -1155,12 +1214,12 @@ async function readFileArrayBufferSafely(
       if (typeof FileReader !== 'undefined') {
         return await readViaBufferReader();
       }
-      return await new Response(file).arrayBuffer();
+      return await new Response(blob).arrayBuffer();
     })();
 
     const timeoutPromise = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        reject(new Error(`Timed out reading ${file.name || 'archive'}`));
+        reject(new Error(`Timed out reading ${label}`));
       }, timeoutMs);
     });
 
@@ -1210,9 +1269,9 @@ export async function readObsidianZipBytes(
   if (zipBytes.byteLength === 0) {
     throw new Error('Selected .zip archive is empty.');
   }
-  if (zipBytes.byteLength > MAX_OBSIDIAN_ZIP_FILE_BYTES) {
+  if (zipBytes.byteLength > MAX_OBSIDIAN_ZIP_IN_MEMORY_BYTES) {
     throw new Error(
-      `Vault archive exceeds ${(MAX_OBSIDIAN_ZIP_FILE_BYTES / (1024 * 1024)).toFixed(0)} MB limit.`
+      `Vault archive exceeds ${(MAX_OBSIDIAN_ZIP_IN_MEMORY_BYTES / (1024 * 1024)).toFixed(0)} MB in-memory limit.`
     );
   }
 
@@ -1387,21 +1446,478 @@ export async function readObsidianZipBytes(
   };
 }
 
+function readZipU16LE(bytes: Uint8Array, offset: number): number {
+  return bytes[offset] | (bytes[offset + 1] << 8);
+}
+
+function readZipU32LE(bytes: Uint8Array, offset: number): number {
+  return (
+    (bytes[offset] |
+      (bytes[offset + 1] << 8) |
+      (bytes[offset + 2] << 16) |
+      (bytes[offset + 3] << 24)) >>>
+    0
+  );
+}
+
+function readZipU64LE(bytes: Uint8Array, offset: number): number {
+  return readZipU32LE(bytes, offset) + readZipU32LE(bytes, offset + 4) * 4294967296;
+}
+
+function decodeZipDosDateTime(dosTime: number, dosDate: number): number {
+  const year = ((dosDate >> 9) & 127) + 1980;
+  const month = ((dosDate >> 5) & 15) - 1;
+  const day = dosDate & 31;
+  const hour = (dosTime >> 11) & 31;
+  const minute = (dosTime >> 5) & 63;
+  const second = (dosTime & 31) * 2;
+  const ms = new Date(year, month, day, hour, minute, second).getTime();
+  return Number.isFinite(ms) ? ms : Date.now();
+}
+
+const zipUtf8FatalDecoder =
+  typeof TextDecoder !== 'undefined'
+    ? new TextDecoder('utf-8', { fatal: true })
+    : null;
+
+function decodeZipEntryFilename(nameBytes: Uint8Array, isUtf8Flag: boolean): string {
+  if (isUtf8Flag) {
+    return strFromU8(nameBytes);
+  }
+  if (zipUtf8FatalDecoder) {
+    try {
+      return zipUtf8FatalDecoder.decode(nameBytes);
+    } catch {
+      // Non-UTF-8 OEM/Latin-1 legacy ZIP filename
+    }
+  }
+  return strFromU8(nameBytes, true);
+}
+
+interface StreamedZipEntry {
+  normPath: string;
+  compression: number;
+  mtimeMs: number;
+  compSize: number;
+  uncompSize: number;
+  localHeaderOffset: number;
+  entryType: 'markdown' | 'media';
+  mediaClass?: { kind: NoteMediaKind; mimeType: string };
+}
+
+const INVALID_ZIP_ERROR_MSG =
+  'Could not open this .zip archive. Make sure it is a valid, unencrypted .zip file.';
+const MAX_ZIP_CENTRAL_DIR_BYTES = 128 * 1024 * 1024;
+const STREAM_ZIP_BATCH_MAX_ENTRIES = 12;
+const STREAM_ZIP_BATCH_MAX_BYTES = 8 * 1024 * 1024;
+const LOCAL_HEADER_PREFETCH_EXTRA = 256;
+
+/**
+ * Streams an offline `.zip` vault directly from a `File` via `Blob.slice()` Central-Directory
+ * random access, never loading the entire compressed archive or skipped binaries/videos into RAM.
+ * Supports Zip64 archives up to `MAX_OBSIDIAN_ZIP_FILE_BYTES` (2 GB).
+ */
 export async function readObsidianZipFile(
   file: File,
   options?: {
     onProgress?: (processed: number, total: number) => void;
     timeoutMs?: number;
     maxFileBytes?: number;
+    maxFiles?: number;
     signal?: AbortSignal;
   }
 ): Promise<DirectoryImportCollection> {
-  const bytes = await readFileArrayBufferSafely(file, {
-    timeoutMs: options?.timeoutMs,
-    maxBytes: MAX_OBSIDIAN_ZIP_FILE_BYTES,
-    signal: options?.signal,
-  });
-  return readObsidianZipBytes(bytes, file.name, options);
+  if (options?.signal?.aborted) {
+    throw new Error('Import cancelled');
+  }
+  if (file.size === 0) {
+    throw new Error('Selected .zip archive is empty.');
+  }
+  if (file.size > MAX_OBSIDIAN_ZIP_FILE_BYTES) {
+    throw new Error(
+      `Vault archive exceeds ${(MAX_OBSIDIAN_ZIP_FILE_BYTES / (1024 * 1024 * 1024)).toFixed(0)} GB limit.`
+    );
+  }
+
+  // Fallback for non-sliceable File polyfills
+  if (typeof file.slice !== 'function') {
+    const bytes = await readBlobBytesSafely(file, file.name || 'archive', {
+      timeoutMs: options?.timeoutMs,
+      maxBytes: MAX_OBSIDIAN_ZIP_IN_MEMORY_BYTES,
+      signal: options?.signal,
+    });
+    return readObsidianZipBytes(bytes, file.name, options);
+  }
+
+  const label = file.name || 'Obsidian Vault.zip';
+  const readSlice = (start: number, end: number) =>
+    readBlobBytesSafely(file.slice(start, end), label, {
+      timeoutMs: options?.timeoutMs,
+      maxBytes: MAX_ZIP_CENTRAL_DIR_BYTES,
+      signal: options?.signal,
+    });
+
+  if (file.size < 22) {
+    throw new Error(INVALID_ZIP_ERROR_MSG);
+  }
+
+  const tailSize = Math.min(file.size, 65_558 + 22);
+  const tailStart = file.size - tailSize;
+  const tailBytes = await readSlice(tailStart, file.size);
+
+  let eocdPos = -1;
+  for (let pos = tailBytes.length - 22; pos >= 0; pos--) {
+    if (readZipU32LE(tailBytes, pos) === 0x06054b50) {
+      const commentLen = readZipU16LE(tailBytes, pos + 20);
+      if (pos + 22 + commentLen <= tailBytes.length) {
+        eocdPos = pos;
+        break;
+      }
+    }
+  }
+
+  if (eocdPos < 0) {
+    throw new Error(INVALID_ZIP_ERROR_MSG);
+  }
+
+  let totalEntries = readZipU16LE(tailBytes, eocdPos + 10);
+  let cdSize = readZipU32LE(tailBytes, eocdPos + 12);
+  let cdOffset = readZipU32LE(tailBytes, eocdPos + 16);
+
+  // Check for Zip64 End of Central Directory Locator (`PK\x06\x07`) right before EOCD
+  if (eocdPos >= 20 && readZipU32LE(tailBytes, eocdPos - 20) === 0x07064b50) {
+    const zip64EocdOffset = readZipU64LE(tailBytes, eocdPos - 12);
+    if (zip64EocdOffset >= 0 && zip64EocdOffset + 56 <= file.size) {
+      const z64 =
+        zip64EocdOffset >= tailStart &&
+        zip64EocdOffset + 56 <= tailStart + tailBytes.length
+          ? tailBytes.subarray(
+              zip64EocdOffset - tailStart,
+              zip64EocdOffset - tailStart + 56
+            )
+          : await readSlice(zip64EocdOffset, zip64EocdOffset + 56);
+      if (z64.length >= 56 && readZipU32LE(z64, 0) === 0x06064b50) {
+        totalEntries = readZipU64LE(z64, 32);
+        cdSize = readZipU64LE(z64, 40);
+        cdOffset = readZipU64LE(z64, 48);
+      }
+    }
+  }
+
+  if (totalEntries === 0) {
+    return {
+      vaultName: stripZipExt(file.name),
+      markdownFiles: [],
+      mediaFiles: [],
+      skippedBinaryCount: 0,
+      skippedHiddenCount: 0,
+      skippedErrorCount: 0,
+    };
+  }
+
+  if (
+    !Number.isFinite(cdOffset) ||
+    !Number.isFinite(cdSize) ||
+    cdOffset < 0 ||
+    cdSize <= 0 ||
+    cdSize > MAX_ZIP_CENTRAL_DIR_BYTES ||
+    cdOffset + cdSize > file.size
+  ) {
+    throw new Error(INVALID_ZIP_ERROR_MSG);
+  }
+
+  const cdBytes = await readSlice(cdOffset, cdOffset + cdSize);
+
+  const maxFileBytes = options?.maxFileBytes ?? MAX_OBSIDIAN_MARKDOWN_FILE_BYTES;
+  const maxFiles = options?.maxFiles ?? MAX_OBSIDIAN_FILES;
+
+  let skippedBinaryCount = 0;
+  let skippedHiddenCount = 0;
+  let skippedErrorCount = 0;
+  let encryptedEntryCount = 0;
+
+  const acceptedEntries: StreamedZipEntry[] = [];
+  let cdCursor = 0;
+
+  for (let i = 0; i < totalEntries; i++) {
+    if (cdCursor + 46 > cdBytes.length || readZipU32LE(cdBytes, cdCursor) !== 0x02014b50) {
+      throw new Error(INVALID_ZIP_ERROR_MSG);
+    }
+
+    const flags = readZipU16LE(cdBytes, cdCursor + 8);
+    const compression = readZipU16LE(cdBytes, cdCursor + 10);
+    const dosTime = readZipU16LE(cdBytes, cdCursor + 12);
+    const dosDate = readZipU16LE(cdBytes, cdCursor + 14);
+    let compSize = readZipU32LE(cdBytes, cdCursor + 20);
+    let uncompSize = readZipU32LE(cdBytes, cdCursor + 24);
+    const fnLen = readZipU16LE(cdBytes, cdCursor + 28);
+    const extraLen = readZipU16LE(cdBytes, cdCursor + 30);
+    const commentLen = readZipU16LE(cdBytes, cdCursor + 32);
+    let localHeaderOffset = readZipU32LE(cdBytes, cdCursor + 42);
+
+    const nextCursor = cdCursor + 46 + fnLen + extraLen + commentLen;
+    if (nextCursor > cdBytes.length) {
+      throw new Error(INVALID_ZIP_ERROR_MSG);
+    }
+
+    const rawName = decodeZipEntryFilename(
+      cdBytes.subarray(cdCursor + 46, cdCursor + 46 + fnLen),
+      (flags & 0x0800) !== 0
+    );
+
+    if (
+      extraLen > 0 &&
+      (uncompSize === 0xffffffff || compSize === 0xffffffff || localHeaderOffset === 0xffffffff)
+    ) {
+      const extraStart = cdCursor + 46 + fnLen;
+      const extraEnd = extraStart + extraLen;
+      let exPos = extraStart;
+      while (exPos + 4 <= extraEnd) {
+        const headerId = readZipU16LE(cdBytes, exPos);
+        const dataSize = readZipU16LE(cdBytes, exPos + 2);
+        const fieldEnd = Math.min(extraEnd, exPos + 4 + dataSize);
+        if (headerId === 0x0001) {
+          let zPos = exPos + 4;
+          if (uncompSize === 0xffffffff && zPos + 8 <= fieldEnd) {
+            uncompSize = readZipU64LE(cdBytes, zPos);
+            zPos += 8;
+          }
+          if (compSize === 0xffffffff && zPos + 8 <= fieldEnd) {
+            compSize = readZipU64LE(cdBytes, zPos);
+            zPos += 8;
+          }
+          if (localHeaderOffset === 0xffffffff && zPos + 8 <= fieldEnd) {
+            localHeaderOffset = readZipU64LE(cdBytes, zPos);
+          }
+          break;
+        }
+        exPos += 4 + dataSize;
+      }
+    }
+
+    cdCursor = nextCursor;
+
+    const norm = normalizeArchiveEntryPath(rawName);
+    if (!norm) continue;
+
+    if (isArchiveSystemHiddenPath(norm)) {
+      skippedHiddenCount += 1;
+      continue;
+    }
+
+    const parts = norm.split('/');
+    const baseName = parts[parts.length - 1] || '';
+    const isMd = isMarkdownFileName(baseName);
+    const mediaClass = isMd ? null : classifyNoteMediaFile(baseName);
+    if (!isMd && !mediaClass) {
+      skippedBinaryCount += 1;
+      continue;
+    }
+
+    if ((flags & 1) !== 0) {
+      encryptedEntryCount += 1;
+      skippedErrorCount += 1;
+      continue;
+    }
+
+    if (compression !== 0 && compression !== 8) {
+      skippedErrorCount += 1;
+      continue;
+    }
+
+    const entryLimit = isMd ? maxFileBytes : MAX_NOTE_MEDIA_FILE_BYTES;
+    if (
+      uncompSize > entryLimit ||
+      (compression === 8 && compSize > 0 && uncompSize > compSize * 1032) ||
+      localHeaderOffset + 30 + compSize > file.size
+    ) {
+      skippedErrorCount += 1;
+      continue;
+    }
+
+    if (acceptedEntries.length >= maxFiles) {
+      continue;
+    }
+
+    acceptedEntries.push({
+      normPath: norm,
+      compression,
+      mtimeMs: decodeZipDosDateTime(dosTime, dosDate),
+      compSize,
+      uncompSize,
+      localHeaderOffset,
+      entryType: isMd ? 'markdown' : 'media',
+      ...(mediaClass ? { mediaClass } : {}),
+    });
+  }
+
+  if (acceptedEntries.length === 0 && encryptedEntryCount > 0) {
+    throw new Error(INVALID_ZIP_ERROR_MSG);
+  }
+
+  // Unwrap a single shared outer directory (e.g., `VaultName/...`)
+  let commonRoot = '';
+  if (acceptedEntries.length > 0) {
+    const firstParts = acceptedEntries[0].normPath.split('/');
+    if (firstParts.length >= 2) {
+      const candidateRoot = firstParts[0];
+      const allShareRoot = acceptedEntries.every((item) => {
+        const segs = item.normPath.split('/');
+        return segs.length >= 2 && segs[0] === candidateRoot;
+      });
+      if (allShareRoot) {
+        commonRoot = candidateRoot;
+      }
+    }
+  }
+
+  // Read sequentially by offset in bounded batches so peak RAM stays tiny even for GB archives
+  const sortedEntries = [...acceptedEntries].sort(
+    (a, b) => a.localHeaderOffset - b.localHeaderOffset
+  );
+
+  const markdownFiles: ObsidianVaultFileEntry[] = [];
+  const mediaFiles: ObsidianMediaFileEntry[] = [];
+  const total = sortedEntries.length;
+  let processed = 0;
+
+  let cursor = 0;
+  while (cursor < total) {
+    if (options?.signal?.aborted) {
+      throw new Error('Import cancelled');
+    }
+
+    const batch: StreamedZipEntry[] = [];
+    let batchEstimatedBytes = 0;
+    while (cursor < total && batch.length < STREAM_ZIP_BATCH_MAX_ENTRIES) {
+      const next = sortedEntries[cursor];
+      const est = next.compSize + next.uncompSize;
+      if (batch.length > 0 && batchEstimatedBytes + est > STREAM_ZIP_BATCH_MAX_BYTES) {
+        break;
+      }
+      batch.push(next);
+      batchEstimatedBytes += est;
+      cursor += 1;
+    }
+
+    const batchResults = await Promise.all(
+      batch.map(async (entry) => {
+        try {
+          const singleReadEnd = Math.min(
+            file.size,
+            entry.localHeaderOffset + 30 + LOCAL_HEADER_PREFETCH_EXTRA + entry.compSize
+          );
+          const prefetched = await readSlice(entry.localHeaderOffset, singleReadEnd);
+          if (prefetched.length < 30 || readZipU32LE(prefetched, 0) !== 0x04034b50) {
+            return { ok: false as const };
+          }
+          const lfnLen = readZipU16LE(prefetched, 26);
+          const lexLen = readZipU16LE(prefetched, 28);
+          const dataOffset = 30 + lfnLen + lexLen;
+
+          let compressed: Uint8Array;
+          if (entry.compSize === 0) {
+            compressed = new Uint8Array(0);
+          } else if (dataOffset + entry.compSize <= prefetched.length) {
+            compressed = prefetched.subarray(dataOffset, dataOffset + entry.compSize);
+          } else {
+            const absDataStart = entry.localHeaderOffset + dataOffset;
+            if (absDataStart + entry.compSize > file.size) {
+              return { ok: false as const };
+            }
+            compressed = await readSlice(absDataStart, absDataStart + entry.compSize);
+          }
+
+          let uncompressed: Uint8Array;
+          if (entry.compression === 0) {
+            uncompressed = compressed;
+          } else if (entry.compSize === 0 && entry.uncompSize === 0) {
+            uncompressed = new Uint8Array(0);
+          } else {
+            try {
+              uncompressed =
+                entry.uncompSize > 0
+                  ? inflateSync(compressed, { out: new Uint8Array(entry.uncompSize) })
+                  : inflateSync(compressed);
+            } catch {
+              uncompressed = inflateSync(compressed);
+            }
+          }
+
+          const entryLimit =
+            entry.entryType === 'markdown' ? maxFileBytes : MAX_NOTE_MEDIA_FILE_BYTES;
+          if (uncompressed.byteLength > entryLimit) {
+            return { ok: false as const };
+          }
+
+          const segs = entry.normPath.split('/');
+          const innerPath = commonRoot ? segs.slice(1).join('/') : entry.normPath;
+          const baseName = segs[segs.length - 1] || 'Untitled';
+
+          if (entry.entryType === 'media' && entry.mediaClass) {
+            const blob = new Blob([new Uint8Array(uncompressed)], {
+              type: entry.mediaClass.mimeType,
+            });
+            return {
+              ok: true as const,
+              type: 'media' as const,
+              entry: {
+                relativePath: innerPath,
+                name: baseName,
+                kind: entry.mediaClass.kind,
+                mimeType: entry.mediaClass.mimeType,
+                sizeBytes: blob.size,
+                lastModified: entry.mtimeMs,
+                blob,
+              },
+            };
+          }
+
+          let content = strFromU8(uncompressed);
+          if (content.startsWith('\uFEFF')) {
+            content = content.slice(1);
+          }
+          return {
+            ok: true as const,
+            type: 'markdown' as const,
+            entry: {
+              relativePath: innerPath,
+              name: baseName || 'Untitled.md',
+              content,
+              lastModified: entry.mtimeMs,
+            },
+          };
+        } catch {
+          return { ok: false as const };
+        }
+      })
+    );
+
+    for (const res of batchResults) {
+      if (!res.ok) {
+        skippedErrorCount += 1;
+      } else if (res.type === 'media') {
+        mediaFiles.push(res.entry);
+      } else {
+        markdownFiles.push(res.entry);
+      }
+    }
+
+    processed += batch.length;
+    options?.onProgress?.(processed, total);
+    if (cursor < total) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  return {
+    vaultName: commonRoot || stripZipExt(file.name),
+    markdownFiles,
+    mediaFiles,
+    skippedBinaryCount,
+    skippedHiddenCount,
+    skippedErrorCount,
+  };
 }
 
 export function sanitizeArchiveSegment(raw: string, fallback = 'Untitled'): string {

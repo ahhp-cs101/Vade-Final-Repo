@@ -18,6 +18,7 @@ import {
   type ObsidianDuplicateResolution,
   type ObsidianFolderPickerCapability,
   type ObsidianImportPlan,
+  type ObsidianVaultStructureMode,
 } from '../lib/obsidianImporter';
 import {
   isNativeAndroid,
@@ -60,6 +61,8 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
   const [fallbackNotebookName, setFallbackNotebookName] = useState<string>('Imported Obsidian Vault');
   const [duplicateResolution, setDuplicateResolution] =
     useState<ObsidianDuplicateResolution>('skip');
+  const [structureMode, setStructureMode] =
+    useState<ObsidianVaultStructureMode>('preserve_folders');
   const [readingSource, setReadingSource] = useState<'folder' | 'zip' | 'files' | null>(null);
   const [readProgressLabel, setReadProgressLabel] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -97,6 +100,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       setCollection(null);
       setFallbackNotebookName('Imported Obsidian Vault');
       setDuplicateResolution('skip');
+      setStructureMode('preserve_folders');
       setReadingSource(null);
       setReadProgressLabel(null);
       setImporting(false);
@@ -120,6 +124,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       existingMedia,
       fallbackNotebookName,
       duplicateResolution,
+      structureMode,
     });
   }, [
     collection,
@@ -129,6 +134,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
     existingMedia,
     fallbackNotebookName,
     duplicateResolution,
+    structureMode,
   ]);
 
   if (!open) return null;
@@ -233,7 +239,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
       } catch (err) {
         if (sessionTokenRef.current === activeToken) {
           const errName = (err as Error)?.name;
-          if (errName === 'SecurityError') {
+          if (errName === 'SecurityError' || errName === 'NotAllowedError') {
             setFolderCapability('iframe_blocked');
             setFolderNoticeMsg(getFolderUnsupportedMessage('iframe_blocked'));
           } else if (errName !== 'AbortError') {
@@ -252,11 +258,34 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
     }
 
     // Desktop Safari / Firefox fallback using webkitdirectory
-    if (folderInputRef.current) {
-      folderInputRef.current.value = '';
-      folderInputRef.current.setAttribute('webkitdirectory', '');
-      folderInputRef.current.click();
+    const input = folderInputRef.current;
+    if (!input) {
+      setFolderNoticeMsg(getFolderUnsupportedMessage('unsupported_mobile_web'));
+      return;
     }
+
+    input.value = '';
+    input.setAttribute('webkitdirectory', '');
+    input.setAttribute('directory', '');
+
+    let sawBlur = false;
+    const onWindowBlur = () => {
+      sawBlur = true;
+    };
+    window.addEventListener('blur', onWindowBlur, { once: true });
+    input.click();
+    window.setTimeout(() => {
+      window.removeEventListener('blur', onWindowBlur);
+      if (
+        sessionTokenRef.current === activeToken &&
+        !sawBlur &&
+        document.hasFocus() &&
+        (!input.files || input.files.length === 0)
+      ) {
+        setFolderCapability('unsupported_mobile_web');
+        setFolderNoticeMsg(getFolderUnsupportedMessage('unsupported_mobile_web'));
+      }
+    }, 450);
   };
 
   const handlePickZipArchive = () => {
@@ -336,7 +365,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
     setReadingSource(effectiveSource);
     setReadProgressLabel(
       effectiveSource === 'zip'
-        ? 'Unpacking .zip vault…'
+        ? 'Scanning .zip index…'
         : `Reading ${files.length} file${files.length === 1 ? '' : 's'}…`
     );
     try {
@@ -519,7 +548,9 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             ref={folderInputRef}
             type="file"
             multiple
-            className="hidden"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={(e) => {
               const inputEl = e.currentTarget;
               const snapshot = inputEl.files ? Array.from(inputEl.files) : [];
@@ -530,7 +561,9 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             ref={zipInputRef}
             type="file"
             accept=".zip,application/zip,application/x-zip-compressed"
-            className="hidden"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
             data-testid="obsidian-zip-file-input"
             onChange={(e) => {
               const inputEl = e.currentTarget;
@@ -543,7 +576,9 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             type="file"
             multiple
             accept=".md,.markdown,.zip,text/markdown,text/x-markdown,text/plain,application/zip,application/x-zip-compressed,image/*,audio/*,video/*,application/pdf,.png,.jpg,.jpeg,.webp,.gif,.svg,.avif,.mp3,.wav,.m4a,.ogg,.aac,.flac,.mp4,.webm,.mov,.pdf"
-            className="hidden"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={(e) => {
               const inputEl = e.currentTarget;
               const snapshot = inputEl.files ? Array.from(inputEl.files) : [];
@@ -551,23 +586,12 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             }}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {isFolderPickerBlocked ? (
-              <button
-                type="button"
-                disabled={readingFiles || importing}
-                onClick={handlePickZipArchive}
-                data-testid="import-obsidian-zip-btn"
-                className="vade-btn-secondary w-full !min-h-[44px] text-xs !border-[var(--vade-accent-border)] !bg-[var(--vade-accent-soft)] !text-[var(--vade-accent-text)] font-semibold whitespace-nowrap"
-              >
-                <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {readingSource === 'zip'
-                    ? readProgressLabel || 'Unpacking .zip…'
-                    : 'Import Vault (.zip)'}
-                </span>
-              </button>
-            ) : (
+          <div
+            className={`grid grid-cols-1 gap-2.5 ${
+              isFolderPickerBlocked ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
+            }`}
+          >
+            {!isFolderPickerBlocked && (
               <button
                 type="button"
                 disabled={readingFiles || importing}
@@ -587,6 +611,25 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
             <button
               type="button"
               disabled={readingFiles || importing}
+              onClick={handlePickZipArchive}
+              data-testid="import-obsidian-zip-btn"
+              className={`vade-btn-secondary w-full !min-h-[44px] text-xs whitespace-nowrap ${
+                isFolderPickerBlocked
+                  ? '!border-[var(--vade-accent-border)] !bg-[var(--vade-accent-soft)] !text-[var(--vade-accent-text)] font-semibold'
+                  : ''
+              }`}
+            >
+              <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {readingSource === 'zip'
+                  ? readProgressLabel || 'Unpacking .zip…'
+                  : 'Import Vault (.zip)'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={readingFiles || importing}
               onClick={() => void handlePickMarkdownFiles()}
               data-testid="pick-obsidian-files-btn"
               className="vade-btn-secondary w-full !min-h-[44px] text-xs whitespace-nowrap"
@@ -595,9 +638,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               <span className="truncate">
                 {readingSource === 'files'
                   ? readProgressLabel || 'Reading Notes…'
-                  : isFolderPickerBlocked
-                    ? 'Pick .md Files'
-                    : 'Pick .md or .zip'}
+                  : 'Pick .md Files'}
               </span>
             </button>
           </div>
@@ -641,7 +682,7 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center pt-1">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center pt-1">
                   <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
                       {plan.previewSummary.newNoteCount}
@@ -656,15 +697,21 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
                   </div>
                   <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                      {plan.previewSummary.attachmentCount}
+                      {plan.previewSummary.folderCount}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Media Files</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Folders</div>
                   </div>
                   <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2">
                     <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
                       {plan.previewSummary.notebookNames.length}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">Notebooks</div>
+                  </div>
+                  <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-2 py-2 col-span-2 sm:col-span-1">
+                    <div className="font-mono-num text-base font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                      {plan.previewSummary.attachmentCount}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Media</div>
                   </div>
                 </div>
 
@@ -683,11 +730,44 @@ export const ObsidianImportModal: React.FC<ObsidianImportModalProps> = ({
               </div>
 
               <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
+                  Folder Structure
+                </span>
+                <div className="vade-segmented-track grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      { id: 'preserve_folders', label: 'Preserve Folder Tree' },
+                      { id: 'top_dir_as_notebook', label: 'Top Folders → Notebooks' },
+                    ] as const
+                  ).map((mode) => {
+                    const active = structureMode === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setStructureMode(mode.id)}
+                        aria-pressed={active}
+                        className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-0 px-2 py-1 rounded-lg text-[11px] font-semibold leading-tight text-center transition-colors ${
+                          active
+                            ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
                 <label
                   htmlFor="obsidian-fallback-notebook"
                   className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
                 >
-                  Fallback Notebook for Root Notes
+                  {structureMode === 'preserve_folders'
+                    ? 'Vault Notebook Name'
+                    : 'Fallback Notebook for Root Notes'}
                 </label>
                 <input
                   id="obsidian-fallback-notebook"

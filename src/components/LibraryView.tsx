@@ -1247,7 +1247,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                 aria-label={row.isExpanded ? `Collapse ${topic.title}` : `Expand ${topic.title}`}
                                 aria-expanded={row.isExpanded}
                                 onClick={() => toggleInspectorBranch(topic.id)}
-                                className="vade-icon-btn w-8 h-8"
+                                className="vade-icon-btn min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8"
                               >
                                 {row.isExpanded ? (
                                   <ChevronDown className="w-4 h-4" aria-hidden="true" />

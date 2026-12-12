@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BookPlus,
   Download,
   ExternalLink,
   FileText,
@@ -37,6 +38,7 @@ interface NoteMediaRendererProps {
   compact?: boolean;
   onOpenLightbox?: (media: ActiveNoteMediaLightbox) => void;
   onRelinkMissingMedia?: (missingTarget: string, file: File) => Promise<void> | void;
+  onImportToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
 }
 
 export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
@@ -51,6 +53,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
   compact = false,
   onOpenLightbox,
   onRelinkMissingMedia,
+  onImportToLibrary,
 }) => {
   const resolved = resolveAttachmentTarget(src, noteMediaList, noteFolderSegments);
   const resolvedMeta = resolved?.meta ?? null;
@@ -84,6 +87,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
 
   const relinkInputRef = useRef<HTMLInputElement>(null);
   const [relinking, setRelinking] = useState<boolean>(false);
+  const [importingPdf, setImportingPdf] = useState<boolean>(false);
 
   // Load ObjectURL for stored images, audio, and video attachments
   useEffect(() => {
@@ -185,11 +189,21 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
     const blob = await getNoteMediaBlob(resolvedMeta.id);
     if (!blob) return;
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    await saveBinaryFileWithAndroidSafFallback({
-      fileName: resolvedMeta.fileName,
+    await saveBinaryFileWithAndroidSafFallback(
+      resolvedMeta.fileName,
       bytes,
-      mimeType: resolvedMeta.mimeType || blob.type || 'application/octet-stream',
-    });
+      resolvedMeta.mimeType || blob.type || 'application/octet-stream'
+    );
+  };
+
+  const handleImportPdf = async () => {
+    if (!resolvedMeta || !onImportToLibrary || importingPdf) return;
+    setImportingPdf(true);
+    try {
+      await onImportToLibrary(resolvedMeta);
+    } finally {
+      setImportingPdf(false);
+    }
   };
 
   const handleRelinkFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -245,7 +259,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
               type="button"
               disabled={relinking}
               onClick={() => relinkInputRef.current?.click()}
-              className="vade-btn-secondary min-h-[36px] px-2.5 text-xs shrink-0"
+              className="vade-btn-secondary min-h-[40px] px-3 text-xs shrink-0"
             >
               {relinking ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -290,6 +304,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
             kind: 'image',
             srcUrl: objectUrl,
             mediaId: resolvedMeta?.id,
+            mediaMeta: resolvedMeta ?? undefined,
             title: displayCaption || fallbackName,
             fileName: resolvedMeta?.fileName ?? fallbackName,
             mimeType: resolvedMeta?.mimeType,
@@ -365,7 +380,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
               type="button"
               onClick={() => void handleSaveCopy()}
               aria-label={`Save copy of ${resolvedMeta.fileName}`}
-              className="vade-icon-btn min-w-[36px] min-h-[36px]"
+              className="vade-icon-btn min-w-[44px] min-h-[44px]"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -429,7 +444,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
               type="button"
               onClick={() => void handleSaveCopy()}
               aria-label={`Save copy of ${resolvedMeta.fileName}`}
-              className="vade-icon-btn min-w-[36px] min-h-[36px]"
+              className="vade-icon-btn min-w-[44px] min-h-[44px]"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -455,6 +470,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
           onOpenLightbox?.({
             kind: 'pdf',
             mediaId: resolvedMeta.id,
+            mediaMeta: resolvedMeta,
             title: alt.trim() || resolvedMeta.fileName,
             fileName: resolvedMeta.fileName,
             mimeType: resolvedMeta.mimeType,
@@ -508,6 +524,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
                   onOpenLightbox?.({
                     kind: 'pdf',
                     mediaId: resolvedMeta.id,
+                    mediaMeta: resolvedMeta,
                     title: alt.trim() || resolvedMeta.fileName,
                     fileName: resolvedMeta.fileName,
                     mimeType: resolvedMeta.mimeType,
@@ -515,15 +532,31 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
                     initialPage: effectivePage,
                   })
                 }
-                className="vade-btn-secondary min-h-[38px] px-3 text-xs"
+                className="vade-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Inspect Pages</span>
               </button>
+              {onImportToLibrary && (
+                <button
+                  type="button"
+                  data-testid="note-media-pdf-import-library-btn"
+                  disabled={importingPdf}
+                  onClick={() => void handleImportPdf()}
+                  className="vade-btn-secondary min-h-[40px] px-3 text-xs"
+                >
+                  {importingPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <BookPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Import to Library</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void handleSaveCopy()}
-                className="vade-btn-secondary min-h-[38px] px-3 text-xs"
+                className="vade-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Save Copy</span>
@@ -535,7 +568,7 @@ export const NoteMediaRenderer: React.FC<NoteMediaRendererProps> = ({
                 href={src.trim()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="vade-btn-secondary min-h-[38px] px-3 text-xs"
+                className="vade-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Open PDF</span>

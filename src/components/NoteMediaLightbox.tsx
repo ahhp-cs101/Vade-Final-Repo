@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  BookPlus,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -12,7 +13,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import type { DisplayTheme } from '../types/vade';
+import type { DisplayTheme, StudyNoteMediaMeta } from '../types/vade';
 import { getNoteMediaBlob } from '../lib/vadeStorage';
 import { formatCompactByteSize } from '../lib/noteMedia';
 import { openPdfDocumentFromBlob, type OpenedPdfHandle } from '../lib/pdfReaderEngine';
@@ -25,6 +26,7 @@ export interface ActiveNoteMediaLightbox {
   kind: 'image' | 'pdf';
   srcUrl?: string;
   mediaId?: string;
+  mediaMeta?: StudyNoteMediaMeta;
   title: string;
   fileName: string;
   mimeType?: string;
@@ -35,6 +37,7 @@ export interface ActiveNoteMediaLightbox {
 interface NoteMediaLightboxProps {
   media: ActiveNoteMediaLightbox;
   displayTheme?: DisplayTheme;
+  onImportToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -45,14 +48,24 @@ const ZOOM_STEPS = [1, 1.5, 2, 2.5, 3];
 export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
   media,
   displayTheme,
+  onImportToLibrary,
   onClose,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pdfHandleRef = useRef<OpenedPdfHandle | null>(null);
   const lastTapAtRef = useRef<number>(0);
+  const panDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
 
   const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [showOriginalColors, setShowOriginalColors] = useState<boolean>(false);
   const [imgError, setImgError] = useState<boolean>(false);
 
@@ -62,6 +75,7 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
   const [pdfLoading, setPdfLoading] = useState<boolean>(media.kind === 'pdf');
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<boolean>(false);
+  const [importingToLibrary, setImportingToLibrary] = useState<boolean>(false);
 
   const isEink = displayTheme === 'eink' || displayTheme === 'eink-dark';
   const isDark = displayTheme === 'dark' || displayTheme === 'eink-dark';
@@ -76,6 +90,29 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
     true,
     { dismissOnEscape: true }
   );
+
+  const clampPan = useCallback(
+    (nextX: number, nextY: number, currentZoom: number) => {
+      if (currentZoom <= 1.02) return { x: 0, y: 0 };
+      const vw = typeof window !== 'undefined' ? window.innerWidth || 800 : 800;
+      const vh = typeof window !== 'undefined' ? window.innerHeight || 600 : 600;
+      const maxX = Math.max(80, Math.round((vw * (currentZoom - 1)) * 0.6));
+      const maxY = Math.max(80, Math.round((vh * (currentZoom - 1)) * 0.6));
+      return {
+        x: Math.max(-maxX, Math.min(maxX, nextX)),
+        y: Math.max(-maxY, Math.min(maxY, nextY)),
+      };
+    },
+    []
+  );
+
+  useEffect(() => {
+    setPan((prev) => clampPan(prev.x, prev.y, zoom));
+  }, [zoom, clampPan]);
+
+  useEffect(() => {
+    setPan({ x: 0, y: 0 });
+  }, [media.mediaId, media.srcUrl, pdfPage]);
 
   const stepZoom = useCallback((direction: -1 | 1) => {
     setZoom((prev) => {
@@ -220,11 +257,11 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
         const blob = await getNoteMediaBlob(media.mediaId);
         if (blob) {
           const bytes = new Uint8Array(await blob.arrayBuffer());
-          await saveBinaryFileWithAndroidSafFallback({
-            fileName: media.fileName,
+          await saveBinaryFileWithAndroidSafFallback(
+            media.fileName,
             bytes,
-            mimeType: media.mimeType || blob.type || 'application/octet-stream',
-          });
+            media.mimeType || blob.type || 'application/octet-stream'
+          );
           return;
         }
       }
@@ -243,13 +280,63 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
     }
   };
 
+  const handleImportToLibraryClick = async () => {
+    if (!media.mediaMeta || !onImportToLibrary || importingToLibrary) return;
+    setImportingToLibrary(true);
+    try {
+      await onImportToLibrary(media.mediaMeta);
+    } finally {
+      setImportingToLibrary(false);
+    }
+  };
+
   const handleImageDoubleTap = () => {
     const now = Date.now();
     if (now - lastTapAtRef.current < 280) {
-      setZoom((prev) => (prev > 1.1 ? 1 : 2));
+      setZoom((prev) => {
+        const next = prev > 1.1 ? 1 : 2;
+        if (next <= 1.05) setPan({ x: 0, y: 0 });
+        return next;
+      });
       lastTapAtRef.current = 0;
     } else {
       lastTapAtRef.current = now;
+    }
+  };
+
+  const handlePanPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1.02) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    panDragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: pan.x,
+      origY: pan.y,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePanPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = panDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (Math.hypot(dx, dy) > 4) {
+      drag.moved = true;
+    }
+    setPan(clampPan(drag.origX + dx, drag.origY + dy, zoom));
+  };
+
+  const handlePanPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = panDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    panDragRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if capture released
     }
   };
 
@@ -291,6 +378,24 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
             </button>
           )}
 
+          {media.kind === 'pdf' && media.mediaMeta && onImportToLibrary && (
+            <button
+              type="button"
+              onClick={() => void handleImportToLibraryClick()}
+              disabled={importingToLibrary}
+              aria-label="Import PDF to Library"
+              data-testid="note-media-lightbox-import-library"
+              className="min-h-[40px] px-2.5 rounded-lg border border-white/25 eink:border-black eink-dark:border-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-white/10 transition-colors"
+            >
+              {importingToLibrary ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <BookPlus className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">Add to Library</span>
+            </button>
+          )}
+
           {(media.mediaId || media.srcUrl) && (
             <button
               type="button"
@@ -298,7 +403,7 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
               disabled={downloading}
               aria-label="Download attachment"
               data-testid="note-media-lightbox-download"
-              className="min-h-[38px] px-2.5 rounded-lg border border-white/25 eink:border-black eink-dark:border-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-white/10 transition-colors"
+              className="min-h-[40px] px-2.5 rounded-lg border border-white/25 eink:border-black eink-dark:border-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-white/10 transition-colors"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Save Copy</span>
@@ -310,14 +415,14 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
             onClick={onClose}
             aria-label="Close attachment viewer"
             data-testid="note-media-lightbox-close"
-            className="min-w-[40px] min-h-[40px] rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center justify-center hover:bg-white/10 transition-colors"
+            className="min-w-[44px] min-h-[44px] rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center justify-center hover:bg-white/10 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      {/* Scrollable / Zoomable Viewport */}
+      {/* Scrollable / Zoomable / Pannable Viewport */}
       <div
         className="flex-1 min-h-0 overflow-auto overscroll-contain flex items-center justify-center p-3 sm:p-6"
         onClick={(e) => {
@@ -332,13 +437,21 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
           ) : (
             <div
               onClick={handleImageDoubleTap}
-              className="inline-flex items-center justify-center"
+              onPointerDown={handlePanPointerDown}
+              onPointerMove={handlePanPointerMove}
+              onPointerUp={handlePanPointerUp}
+              onPointerCancel={handlePanPointerUp}
+              style={{ touchAction: zoom > 1.02 ? 'none' : 'auto' }}
+              className={`inline-flex items-center justify-center select-none ${
+                zoom > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
+              }`}
             >
               <img
                 src={media.srcUrl}
                 alt={media.title || media.fileName}
+                draggable={false}
                 style={{
-                  transform: `scale(${zoom})`,
+                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
                   transformOrigin: 'center center',
                 }}
                 onError={() => setImgError(true)}
@@ -349,7 +462,19 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
             </div>
           )
         ) : (
-          <div className="flex flex-col items-center justify-center gap-3 max-w-full">
+          <div
+            onPointerDown={handlePanPointerDown}
+            onPointerMove={handlePanPointerMove}
+            onPointerUp={handlePanPointerUp}
+            onPointerCancel={handlePanPointerUp}
+            style={{
+              touchAction: zoom > 1.02 ? 'none' : 'auto',
+              transform: zoom > 1.02 ? `translate3d(${pan.x}px, ${pan.y}px, 0)` : undefined,
+            }}
+            className={`flex flex-col items-center justify-center gap-3 max-w-full ${
+              zoom > 1.02 ? 'cursor-grab active:cursor-grabbing' : ''
+            }`}
+          >
             {pdfLoading && (
               <div className="flex items-center gap-2 text-xs font-mono-num opacity-85 py-4">
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -406,7 +531,7 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
             onClick={() => stepZoom(-1)}
             disabled={zoom <= MIN_ZOOM}
             aria-label="Zoom out"
-            className="min-w-[38px] min-h-[38px] rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center justify-center disabled:opacity-35"
+            className="min-w-[44px] min-h-[44px] rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center justify-center disabled:opacity-35"
           >
             <Minus className="w-4 h-4" />
           </button>
@@ -416,16 +541,19 @@ export const NoteMediaLightbox: React.FC<NoteMediaLightboxProps> = ({
             onClick={() => stepZoom(1)}
             disabled={zoom >= MAX_ZOOM}
             aria-label="Zoom in"
-            className="min-w-[38px] min-h-[38px] rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center justify-center disabled:opacity-35"
+            className="min-w-[44px] min-h-[44px] rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center justify-center disabled:opacity-35"
           >
             <Plus className="w-4 h-4" />
           </button>
           {zoom !== 1 && (
             <button
               type="button"
-              onClick={() => setZoom(1)}
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
               aria-label="Reset zoom"
-              className="min-h-[38px] px-2.5 rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center gap-1 text-xs"
+              className="min-h-[44px] px-2.5 rounded-lg border border-white/25 eink:border-black eink-dark:border-white inline-flex items-center gap-1 text-xs"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Reset</span>

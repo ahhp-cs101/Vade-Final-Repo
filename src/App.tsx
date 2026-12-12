@@ -12,7 +12,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { ActiveTab, JobAlertItem } from './types/vade';
+import type { ActiveTab, JobAlertItem, StudyNoteMediaMeta } from './types/vade';
 import type { NotebookEntry } from './lib/clinicalNotebook';
 import type { RestoreMode, VadeBackupPayload } from './lib/backupRestore';
 import type { SmartCardSeed } from './components/SmartClozeComposerModal';
@@ -37,6 +37,7 @@ import { getAppIconSrc } from './lib/displayTheme';
 import { isNativeAndroid } from './lib/nativeSafBridge';
 import { sharedPdfDocumentPool } from './lib/pdfDocumentPool';
 import { loadSpeechPreferences } from './lib/speechPreferences';
+import { getNoteMediaBlob } from './lib/vadeStorage';
 import {
   dismissToastItem,
   enqueueToastItem,
@@ -384,6 +385,23 @@ export default function App() {
   const handleImportFiles = useCallback(
     (files: FileList | File[]) => void relink.handleImportFiles(files),
     [relink.handleImportFiles]
+  );
+  const handleImportMediaPdfToLibrary = useCallback(
+    async (media: StudyNoteMediaMeta) => {
+      const blob = await getNoteMediaBlob(media.id);
+      if (!blob) {
+        handleNotify({
+          tone: 'error',
+          message: 'PDF attachment file was not found in local storage.',
+        });
+        return;
+      }
+      const pdfFile = new File([blob], media.fileName || 'clinical-document.pdf', {
+        type: 'application/pdf',
+      });
+      await relink.handleImportFiles([pdfFile]);
+    },
+    [handleNotify, relink.handleImportFiles]
   );
   const handleSetupImportFiles = useCallback(
     (files: FileList | File[]) => relink.handleImportFiles(files, { suppressMetadataReview: true }),
@@ -853,6 +871,7 @@ export default function App() {
                       onScheduleStudyNoteAutosave={workspace.handleScheduleStudyNoteAutosave}
                       onDeleteStudyNote={workspace.handleDeleteStudyNote}
                       onSaveNoteMediaAsset={workspace.handleSaveNoteMediaAsset}
+                      onImportMediaPdfToLibrary={handleImportMediaPdfToLibrary}
                       onOpenOrCreateDailyStudyNote={workspace.handleOpenOrCreateDailyStudyNote}
                       onImportStudyVault={workspace.handleImportStudyVaultBatch}
                       onCreateFlashcardFromNote={setSmartClozeSeed}

@@ -704,6 +704,29 @@ function looksLikeTableRow(line: string): boolean {
   return true;
 }
 
+const INLINE_TEX_NAMED_MACRO_RE =
+  /\\(?:rightarrow|leftarrow|leftrightarrow|longrightarrow|longleftarrow|rightleftharpoons|Rightarrow|Leftarrow|Leftrightarrow|implies|iff|uparrow|downarrow|updownarrow|Uparrow|Downarrow|times|cdot|div|pm|mp|approx|simeq|cong|equiv|neq|ne|leq|le|geq|ge|ll|gg|propto|infty|partial|nabla|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega)(?![a-zA-Z])/;
+
+const INLINE_TEX_BRACED_MACRO_RE =
+  /\\(?:text|mathrm|mathbf|mathit|mathsf|textbf|textit|ce|pu|operatorname|frac|dfrac|tfrac|sqrt|left|right)\s*[{\[]/;
+
+const BARE_NUMERIC_TEX_PREFIX_RE =
+  /^\d+(?:\.\d+)?(?:\s*\\text\{[^}\n]{1,16}\}\s*\d+(?:\.\d+)?(?:\s*\\%|%)?|\s*\\%)/;
+
+const BARE_BRACED_TEX_PREFIX_RE =
+  /^\\(?:text|mathrm|mathbf|mathit|mathsf|textbf|textit|ce|pu|operatorname)\{[^}\n]{1,40}\}|^\\(?:frac|dfrac|tfrac)\{[^}\n]{1,32}\}\{[^}\n]{1,32}\}|^\\sqrt(?:\[[^\]\n]{1,12}\])?\{[^}\n]{1,32}\}/;
+
+const BARE_SYMBOL_TEX_PREFIX_RE =
+  /^\\(?:rightarrow|leftarrow|leftrightarrow|longrightarrow|longleftarrow|rightleftharpoons|Rightarrow|Leftarrow|Leftrightarrow|implies|iff|uparrow|downarrow|updownarrow|Uparrow|Downarrow|times|cdot|div|pm|mp|approx|simeq|cong|equiv|neq|ne|leq|le|geq|ge|ll|gg|propto|infty|partial|nabla|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega)(?![a-zA-Z])/;
+
+function looksLikeInlineLatexSpan(rawInner: string): boolean {
+  const trimmed = rawInner.trim();
+  if (!trimmed || trimmed.length > 220 || /[\r\n$`]/.test(trimmed) || trimmed.includes('%%')) {
+    return false;
+  }
+  return INLINE_TEX_NAMED_MACRO_RE.test(trimmed) || INLINE_TEX_BRACED_MACRO_RE.test(trimmed);
+}
+
 export function parseInlineMarkdown(
   input: string,
   options?: { parseCloze?: boolean; depth?: number }
@@ -735,12 +758,18 @@ export function parseInlineMarkdown(
       continue;
     }
 
-    // Inline code span `...` (takes precedence over math/markdown tokens inside backticks)
+    // Inline code span `...` (takes precedence over markdown tokens, while rendering
+    // clinical/mathematical TeX expressions like `\rightarrow` or `20\text{-}30\%` as math)
     if (ch === '`') {
       const closeIdx = input.indexOf('`', i + 1);
       if (closeIdx > i + 1) {
+        const rawInner = input.slice(i + 1, closeIdx);
         flushText();
-        nodes.push({ type: 'code', text: input.slice(i + 1, closeIdx) });
+        if (looksLikeInlineLatexSpan(rawInner)) {
+          nodes.push({ type: 'math', tex: rawInner.trim(), display: false });
+        } else {
+          nodes.push({ type: 'code', text: rawInner });
+        }
         i = closeIdx + 1;
         continue;
       }
@@ -818,6 +847,36 @@ export function parseInlineMarkdown(
           i = matchedEnd + 1;
           continue;
         }
+      }
+    }
+
+    // Unbackticked numeric TeX range/percent such as 20\text{-}30\% or 30\text{-}50
+    if (ch >= '0' && ch <= '9' && !/[A-Za-z]/.test(textBuf.slice(-1) || '')) {
+      const numTexMatch = input.slice(i).match(BARE_NUMERIC_TEX_PREFIX_RE);
+      if (numTexMatch) {
+        flushText();
+        nodes.push({ type: 'math', tex: numTexMatch[0].trim(), display: false });
+        i += numTexMatch[0].length;
+        continue;
+      }
+    }
+
+    // Unbackticked inline TeX commands such as \rightarrow, \uparrow, \downarrow, \frac{1}{2}
+    if (ch === '\\') {
+      const rest = input.slice(i);
+      const bareBraced = rest.match(BARE_BRACED_TEX_PREFIX_RE);
+      if (bareBraced) {
+        flushText();
+        nodes.push({ type: 'math', tex: bareBraced[0], display: false });
+        i += bareBraced[0].length;
+        continue;
+      }
+      const bareSym = rest.match(BARE_SYMBOL_TEX_PREFIX_RE);
+      if (bareSym) {
+        flushText();
+        nodes.push({ type: 'math', tex: bareSym[0], display: false });
+        i += bareSym[0].length;
+        continue;
       }
     }
 
@@ -1627,7 +1686,9 @@ export function hasMarkdownSyntax(text: string): boolean {
     ) ||
     /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([^\n]+?\\\)|\$[^\s$][^\n$]*?(?<!\\|\s)\$(?![0-9])/.test(
       text
-    )
+    ) ||
+    INLINE_TEX_NAMED_MACRO_RE.test(text) ||
+    INLINE_TEX_BRACED_MACRO_RE.test(text)
   );
 }
 
@@ -1756,10 +1817,14 @@ export function stripMarkdownForSpeech(rawText: string): string {
  */
 export function stripObsidianMarkdownForPreview(rawText: string, maxLength = 140): string {
   if (!rawText) return '';
-  const spoken = stripMarkdownForSpeech(rawText);
+  const normalized = rawText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const fm = parseMarkdownFrontmatter(normalized);
+  const body = fm ? fm.body : normalized;
+  const boundedPrefix =
+    body.length > 1400 ? body.slice(0, 1400) : body;
+  const spoken = stripMarkdownForSpeech(boundedPrefix);
   if (!spoken) {
     // Fallback if note only had frontmatter or headings: summarize aliases/tags cleanly
-    const fm = parseMarkdownFrontmatter(rawText);
     if (fm && fm.tags.length > 0) {
       return fm.tags.map((t) => `#${t}`).join(' ').slice(0, maxLength);
     }
