@@ -19,6 +19,15 @@ import {
   type StorageHealthSummary,
 } from './storageHygiene';
 import { collectReferencedNoteMediaIds } from './noteMedia';
+import {
+  buildPageTextEntryId,
+} from './searchIndexEngine';
+import {
+  STUDY_VAULT_BOOK_ID,
+  STUDY_VAULT_SLOTS_META_ID,
+  type StudyVaultIndexPlan,
+  type StudyVaultSlotMap,
+} from './vaultSearchIndex';
 
 export const VADE_DB_NAME = 'vade_offline_library_v1';
 export const VADE_DB_VERSION = 6;
@@ -1257,8 +1266,52 @@ export async function deletePageTextIndexForBook(bookId: string): Promise<void> 
   });
 }
 
+export async function getStudyVaultSlotMap(): Promise<StudyVaultSlotMap | null> {
+  const res = await txPromise<StudyVaultSlotMap | undefined>(STORE_INDEX_META, 'readonly', (store) =>
+    store.get(STUDY_VAULT_SLOTS_META_ID)
+  );
+  return res ?? null;
+}
+
+export async function saveStudyVaultSlotMap(slotMap: StudyVaultSlotMap): Promise<void> {
+  await txPromise(STORE_INDEX_META, 'readwrite', (store) => store.put(slotMap));
+}
+
+export async function deleteStudyVaultSlotMap(): Promise<void> {
+  await txPromise(STORE_INDEX_META, 'readwrite', (store) => store.delete(STUDY_VAULT_SLOTS_META_ID));
+}
+
+export async function applyStudyVaultIndexEntries(plan: StudyVaultIndexPlan): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_PAGE_TEXT, STORE_INDEX_META], 'readwrite');
+    const pageStore = tx.objectStore(STORE_PAGE_TEXT);
+    const metaStore = tx.objectStore(STORE_INDEX_META);
+
+    for (const entry of plan.changedEntries) {
+      pageStore.put(entry);
+    }
+    for (const slotPage of plan.deletedSlotPages) {
+      pageStore.delete(buildPageTextEntryId(STUDY_VAULT_BOOK_ID, slotPage));
+    }
+    metaStore.put(plan.nextMap);
+
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Study vault index transaction aborted'));
+  });
+}
+
 export async function clearAllPageTextIndexes(): Promise<void> {
-  await txPromise(STORE_PAGE_TEXT, 'readwrite', (store) => store.clear());
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([STORE_PAGE_TEXT, STORE_INDEX_META], 'readwrite');
+    tx.objectStore(STORE_PAGE_TEXT).clear();
+    tx.objectStore(STORE_INDEX_META).delete(STUDY_VAULT_SLOTS_META_ID);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Clear search index aborted'));
+  });
 }
 
 /**

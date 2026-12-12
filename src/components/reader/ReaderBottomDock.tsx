@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Highlighter,
   Library,
+  NotebookPen,
   PenTool,
   ScanLine,
   SlidersHorizontal,
@@ -32,6 +33,8 @@ interface ReaderBottomDockProps {
   onToggleReadingRuler: () => void;
   onToggleCompleteCurrentTopic: () => void;
   onOpenCrossLookup?: () => void;
+  studyNotesDrawerOpen?: boolean;
+  onToggleStudyNotesDrawer?: () => void;
   onToggleBookmarks: () => void;
   onToggleToolsSheet: () => void;
 }
@@ -62,6 +65,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
     onToggleReadingRuler,
     onToggleCompleteCurrentTopic,
     onOpenCrossLookup,
+    studyNotesDrawerOpen = false,
+    onToggleStudyNotesDrawer,
     onToggleBookmarks,
     onToggleToolsSheet,
   }) => {
@@ -203,6 +208,24 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 </span>
                 <span className="leading-none">Bookmarks</span>
               </button>
+
+              {onToggleStudyNotesDrawer && (
+                <button
+                  type="button"
+                  data-testid="dock-study-notes-btn"
+                  aria-pressed={studyNotesDrawerOpen}
+                  aria-label={studyNotesDrawerOpen ? 'Close Quick Study Notes' : 'Open Quick Study Notes'}
+                  onClick={onToggleStudyNotesDrawer}
+                  className={`shrink-0 sm:flex-1 min-h-[40px] sm:min-h-[36px] min-w-[56px] px-2.5 sm:px-3.5 py-1.5 rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors ${
+                    studyNotesDrawerOpen
+                      ? 'bg-[var(--vade-accent-tint)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black font-semibold'
+                      : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15'
+                  }`}
+                >
+                  <NotebookPen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="leading-none">Notes</span>
+                </button>
+              )}
 
               {onOpenCrossLookup && (
                 <button

@@ -50,6 +50,12 @@ import {
   getLibraryViewSession,
   updateLibraryViewSession,
 } from '../lib/viewSessionState';
+import {
+  ALL_LIBRARY_FILTER,
+  collectLibraryFilterFacets,
+  filterLibraryBooks,
+  type LibraryFacetFilter,
+} from '../lib/libraryFilter';
 
 interface LibraryViewProps {
   books: TextbookMeta[];
@@ -70,6 +76,7 @@ interface LibraryViewProps {
     bookId: string,
     options?: { forceReindex?: boolean }
   ) => void;
+  onIndexRemainingBooks?: () => void;
   onCancelIndexing: () => void;
   onImportFiles: (files: FileList | File[]) => void;
   onNativeImport?: () => void;
@@ -98,6 +105,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onRelinkPdf,
   onAutoRelinkMissingPdfs,
   onIndexBookOffline,
+  onIndexRemainingBooks,
   onCancelIndexing,
   onImportFiles,
   onNativeImport,
@@ -113,6 +121,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [dragOver, setDragOver] = useState(false);
   const [searchQuery, setSearchQuery] = useState(() => getLibraryViewSession().searchQuery);
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [facetFilter, setFacetFilter] = useState<LibraryFacetFilter>(ALL_LIBRARY_FILTER);
   const [visibleBookLimit, setVisibleBookLimit] = useState(
     () => getLibraryViewSession().visibleBookLimit
   );
@@ -124,13 +133,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     () => new Set()
   );
 
-  const prevSearchRef = useRef(deferredSearchQuery);
+  const prevFilterSigRef = useRef(`${deferredSearchQuery}:${facetFilter.kind}:${facetFilter.value}`);
   useEffect(() => {
-    if (prevSearchRef.current !== deferredSearchQuery) {
-      prevSearchRef.current = deferredSearchQuery;
+    const nextSig = `${deferredSearchQuery}:${facetFilter.kind}:${facetFilter.value}`;
+    if (prevFilterSigRef.current !== nextSig) {
+      prevFilterSigRef.current = nextSig;
       setVisibleBookLimit(LIBRARY_PAGE_STEP);
     }
-  }, [deferredSearchQuery]);
+  }, [deferredSearchQuery, facetFilter]);
 
   useEffect(() => {
     updateLibraryViewSession({ searchQuery, visibleBookLimit });
@@ -145,20 +155,27 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     []
   );
 
-  const filteredBooks = useMemo(() => {
-    const q = deferredSearchQuery.trim().toLowerCase();
-    if (!q) return books;
-    return books.filter((book) => {
-      return (
-        book.title.toLowerCase().includes(q) ||
-        book.fileName.toLowerCase().includes(q) ||
-        (book.bookInfo?.authors?.some((author) => author.toLowerCase().includes(q)) ?? false) ||
-        (book.bookInfo?.edition?.toLowerCase().includes(q) ?? false) ||
-        (book.subjects?.some((subject) => subject.toLowerCase().includes(q)) ?? false) ||
-        (book.rotationTags?.some((tag) => tag.toLowerCase().includes(q)) ?? false)
-      );
-    });
-  }, [books, deferredSearchQuery]);
+  const facets = useMemo(
+    () => collectLibraryFilterFacets(books, indexedCountsByBook),
+    [books, indexedCountsByBook]
+  );
+
+  const indexableUnindexedCount = useMemo(() => {
+    let count = 0;
+    for (const book of books) {
+      if (missingPdfBookIds.has(book.id)) continue;
+      const indexed = indexedCountsByBook[book.id] ?? book.indexedPageCount ?? 0;
+      if (indexed < Math.max(1, book.totalPages)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [books, indexedCountsByBook, missingPdfBookIds]);
+
+  const filteredBooks = useMemo(
+    () => filterLibraryBooks(books, deferredSearchQuery, facetFilter, indexedCountsByBook),
+    [books, deferredSearchQuery, facetFilter, indexedCountsByBook]
+  );
 
   const visibleBooks = useMemo(
     () => filteredBooks.slice(0, visibleBookLimit),
@@ -509,31 +526,161 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      {/* Library Filter (when >= 4 volumes) */}
-      {(books.length >= 4 || searchQuery.trim().length > 0) && (
-        <div className="mt-4 flex items-center gap-2">
-          <div className="relative flex-1 max-w-md min-w-0">
-            <Search
-              className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter textbooks by title, author, or filename..."
-              aria-label="Filter textbooks"
-              className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
-            />
+      {/* Library Search, Subject/Rotation Filters & Batch Offline Indexing */}
+      {(books.length >= 2 ||
+        facets.subjects.length > 0 ||
+        facets.rotations.length > 0 ||
+        facets.unindexedCount > 0 ||
+        searchQuery.trim().length > 0 ||
+        facetFilter.kind !== 'all') && (
+        <div className="mt-4 space-y-2.5" data-testid="library-filter-controls">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {(books.length >= 4 || searchQuery.trim().length > 0) ? (
+              <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
+                <div className="relative flex-1 min-w-0">
+                  <Search
+                    className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter textbooks by title, author, subject..."
+                    aria-label="Filter textbooks"
+                    className="w-full min-h-[42px] pl-10 pr-3 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
+                  />
+                </div>
+                {searchQuery.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="vade-btn-secondary text-xs shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div />
+            )}
+
+            {onIndexRemainingBooks && indexableUnindexedCount > 0 && !indexingBookId && (
+              <button
+                type="button"
+                data-testid="library-index-all-unindexed-btn"
+                onClick={onIndexRemainingBooks}
+                className="vade-btn-secondary text-xs font-semibold border-[var(--vade-accent-border)] text-[var(--vade-accent-text)] whitespace-nowrap shrink-0"
+              >
+                <SearchCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Index All Unindexed ({indexableUnindexedCount})</span>
+              </button>
+            )}
           </div>
-          {searchQuery.trim().length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="vade-btn-secondary text-xs"
+
+          {(facets.subjects.length > 0 ||
+            facets.rotations.length > 0 ||
+            facets.unindexedCount > 0) && (
+            <div
+              role="group"
+              aria-label="Filter textbooks by subject, rotation, or index status"
+              data-testid="library-facet-filter-row"
+              className="flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar py-0.5"
             >
-              Clear
-            </button>
+              <button
+                type="button"
+                data-testid="library-filter-all"
+                aria-pressed={facetFilter.kind === 'all'}
+                onClick={() => setFacetFilter(ALL_LIBRARY_FILTER)}
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  facetFilter.kind === 'all'
+                    ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black border-transparent font-semibold'
+                    : 'bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white border-[var(--vade-border)] eink:border-black eink-dark:border-white hover:bg-[var(--vade-surface-hover)]'
+                }`}
+              >
+                All ({books.length})
+              </button>
+
+              {facets.unindexedCount > 0 && (
+                <button
+                  type="button"
+                  data-testid="library-filter-unindexed"
+                  aria-pressed={facetFilter.kind === 'unindexed'}
+                  onClick={() =>
+                    setFacetFilter((prev) =>
+                      prev.kind === 'unindexed'
+                        ? ALL_LIBRARY_FILTER
+                        : { kind: 'unindexed', value: 'unindexed' }
+                    )
+                  }
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    facetFilter.kind === 'unindexed'
+                      ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black border-transparent font-semibold'
+                      : 'bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white border-[var(--vade-border)] eink:border-black eink-dark:border-white hover:bg-[var(--vade-surface-hover)]'
+                  }`}
+                >
+                  Unindexed ({facets.unindexedCount})
+                </button>
+              )}
+
+              {facets.subjects.map((sub) => {
+                const active =
+                  facetFilter.kind === 'subject' &&
+                  facetFilter.value.toLowerCase() === sub.label.toLowerCase();
+                return (
+                  <button
+                    key={`sub-${sub.label}`}
+                    type="button"
+                    data-testid={`library-filter-subject-${sub.label}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      setFacetFilter((prev) =>
+                        prev.kind === 'subject' &&
+                        prev.value.toLowerCase() === sub.label.toLowerCase()
+                          ? ALL_LIBRARY_FILTER
+                          : { kind: 'subject', value: sub.label }
+                      )
+                    }
+                    className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      active
+                        ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black border-transparent font-semibold'
+                        : 'bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white border-[var(--vade-border)] eink:border-black eink-dark:border-white hover:bg-[var(--vade-surface-hover)]'
+                    }`}
+                  >
+                    {sub.label} ({sub.count})
+                  </button>
+                );
+              })}
+
+              {facets.rotations.map((rot) => {
+                const active =
+                  facetFilter.kind === 'rotation' &&
+                  facetFilter.value.toLowerCase() === rot.label.toLowerCase();
+                return (
+                  <button
+                    key={`rot-${rot.label}`}
+                    type="button"
+                    data-testid={`library-filter-rotation-${rot.label}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      setFacetFilter((prev) =>
+                        prev.kind === 'rotation' &&
+                        prev.value.toLowerCase() === rot.label.toLowerCase()
+                          ? ALL_LIBRARY_FILTER
+                          : { kind: 'rotation', value: rot.label }
+                      )
+                    }
+                    className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      active
+                        ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black border-transparent font-semibold'
+                        : 'bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white border-[var(--vade-border)] eink:border-black eink-dark:border-white hover:bg-[var(--vade-surface-hover)]'
+                    }`}
+                  >
+                    {rot.label} ({rot.count})
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
@@ -576,14 +723,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       ) : filteredBooks.length === 0 ? (
         <div className="mt-6 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-8 text-center space-y-3">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white">
-            No textbooks match &ldquo;{searchQuery.trim()}&rdquo;
+            {searchQuery.trim()
+              ? `No textbooks match "${searchQuery.trim()}"`
+              : 'No textbooks match the selected filter'}
           </p>
           <button
             type="button"
-            onClick={() => setSearchQuery('')}
+            onClick={() => {
+              setSearchQuery('');
+              setFacetFilter(ALL_LIBRARY_FILTER);
+            }}
             className="vade-btn-secondary text-xs font-semibold text-[var(--vade-accent-muted)]"
           >
-            Clear search
+            Reset filters
           </button>
         </div>
       ) : (

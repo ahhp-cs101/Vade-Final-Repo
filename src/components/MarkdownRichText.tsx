@@ -76,6 +76,11 @@ interface MarkdownInlineCallbacks {
   onOpenMediaLightbox?: (media: ActiveNoteMediaLightbox) => void;
   onRelinkMissingMedia?: (missingTarget: string, file: File) => Promise<void> | void;
   onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
+  searchTracker?: {
+    query: string;
+    activeIndex: number;
+    count: number;
+  };
 }
 
 interface MarkdownRichTextProps {
@@ -111,6 +116,8 @@ interface MarkdownRichTextProps {
   onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
   onPacerWordsChange?: (words: ReadonlyArray<PacerWordTokenLike>) => void;
   onPacerSelectWord?: (wordIndex: number) => void;
+  highlightQuery?: string;
+  activeHighlightIndex?: number;
 }
 
 const ALIGN_CLASS: Record<TableAlign, string> = {
@@ -148,15 +155,13 @@ function renderTokenTextContent(
   );
 }
 
-function renderInteractiveWordsRun(
+function renderWordTokensForRun(
   text: string,
   keyPrefix: string,
-  callbacks?: MarkdownInlineCallbacks,
-  allowWordClick = true
+  tracker: MarkdownInlineCallbacks['wordTracker'],
+  bionic: BionicReadingConfig | undefined,
+  allowWordClick: boolean
 ): React.ReactNode {
-  const tracker = callbacks?.wordTracker;
-  const bionic = callbacks?.bionicConfig;
-
   if (!tracker?.enabled && !bionic?.enabled) {
     return text;
   }
@@ -199,6 +204,97 @@ function renderInteractiveWordsRun(
       <span key={tokKey}>{renderTokenTextContent(tok.text, bionic, tokKey)}</span>
     );
   });
+}
+
+function renderInteractiveWordsRun(
+  text: string,
+  keyPrefix: string,
+  callbacks?: MarkdownInlineCallbacks,
+  allowWordClick = true
+): React.ReactNode {
+  const tracker = callbacks?.wordTracker;
+  const bionic = callbacks?.bionicConfig;
+  const search = callbacks?.searchTracker;
+  const needle = search?.query ? search.query.toLowerCase() : '';
+
+  if (!needle) {
+    return renderWordTokensForRun(text, keyPrefix, tracker, bionic, allowWordClick);
+  }
+
+  const lower = text.toLowerCase();
+  const firstHit = lower.indexOf(needle);
+  if (firstHit === -1) {
+    return renderWordTokensForRun(text, keyPrefix, tracker, bionic, allowWordClick);
+  }
+
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  let hitIdx = firstHit;
+  let segmentSeq = 0;
+
+  while (hitIdx !== -1) {
+    if (hitIdx > cursor) {
+      const plainSlice = text.slice(cursor, hitIdx);
+      parts.push(
+        <React.Fragment key={`${keyPrefix}-seg-${segmentSeq++}`}>
+          {renderWordTokensForRun(
+            plainSlice,
+            `${keyPrefix}-p-${segmentSeq}`,
+            tracker,
+            bionic,
+            allowWordClick
+          )}
+        </React.Fragment>
+      );
+    }
+
+    const matchSlice = text.slice(hitIdx, hitIdx + needle.length);
+    const matchIndex = search!.count;
+    search!.count += 1;
+    const isActive = matchIndex === search!.activeIndex;
+
+    parts.push(
+      <mark
+        key={`${keyPrefix}-m-${matchIndex}`}
+        data-testid="note-search-match"
+        data-match-index={matchIndex}
+        data-active={isActive ? 'true' : 'false'}
+        className={
+          isActive
+            ? 'px-0.5 rounded bg-amber-400 text-slate-950 ring-2 ring-amber-500/80 dark:bg-amber-300 dark:text-slate-950 eink:bg-black eink:text-white eink:ring-black eink-dark:bg-white eink-dark:text-black eink-dark:ring-white font-semibold'
+            : 'px-0.5 rounded bg-amber-200/80 dark:bg-amber-500/35 eink:bg-neutral-300 eink-dark:bg-neutral-700 text-inherit'
+        }
+      >
+        {renderWordTokensForRun(
+          matchSlice,
+          `${keyPrefix}-ms-${matchIndex}`,
+          tracker,
+          bionic,
+          allowWordClick
+        )}
+      </mark>
+    );
+
+    cursor = hitIdx + needle.length;
+    hitIdx = lower.indexOf(needle, cursor);
+  }
+
+  if (cursor < text.length) {
+    const tailSlice = text.slice(cursor);
+    parts.push(
+      <React.Fragment key={`${keyPrefix}-seg-${segmentSeq++}`}>
+        {renderWordTokensForRun(
+          tailSlice,
+          `${keyPrefix}-tail`,
+          tracker,
+          bionic,
+          allowWordClick
+        )}
+      </React.Fragment>
+    );
+  }
+
+  return parts;
 }
 
 function renderInlineNodes(
@@ -1289,6 +1385,8 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     onImportMediaPdfToLibrary,
     onPacerWordsChange,
     onPacerSelectWord,
+    highlightQuery,
+    activeHighlightIndex,
   }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [activeLightboxMedia, setActiveLightboxMedia] =
@@ -1328,6 +1426,17 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     // Reset array cleanly before each render pass
     wordTracker.words = [];
 
+    const trimmedHighlightQuery = (highlightQuery ?? '').trim();
+    const searchTracker = useMemo(
+      () => ({
+        query: trimmedHighlightQuery,
+        activeIndex: Math.max(0, activeHighlightIndex ?? 0),
+        count: 0,
+      }),
+      [trimmedHighlightQuery, activeHighlightIndex]
+    );
+    searchTracker.count = 0;
+
     const callbacks = useMemo<MarkdownInlineCallbacks>(
       () => ({
         onWikilinkClick,
@@ -1348,6 +1457,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         onOpenMediaLightbox: setActiveLightboxMedia,
         onRelinkMissingMedia,
         onImportMediaPdfToLibrary,
+        searchTracker: trimmedHighlightQuery ? searchTracker : undefined,
       }),
       [
         onWikilinkClick,
@@ -1367,6 +1477,8 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         variant,
         onRelinkMissingMedia,
         onImportMediaPdfToLibrary,
+        trimmedHighlightQuery,
+        searchTracker,
       ]
     );
 

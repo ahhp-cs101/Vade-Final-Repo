@@ -1,5 +1,16 @@
 # Vade Changelog
 
+## v6.1.0 (Android `versionCode 20`)
+
+### In-Reader Quick Study Notes, Templates & Clinical Workflow
+- **In-Reader Quick Study Note Drawer:** Added a responsive Study Note drawer directly inside the PDF Reader (side-by-side split column on desktop/tablets, full-height slide-over drawer on mobile) with 1-tap **Cite p. N**, **Append Selection**, Read/Edit mode switching, clickable citations and wikilinks, and jump-to-Notebook support.
+- **Clinical Templates, `/` Slash Commands & Read-Mode Search Highlights:** Added built-in clinical note templates (Drug Monograph, Morning Report, Differential Diagnosis, Daily Clinical Log), an inline `/` slash-command picker, multi-style callout presets (`[!warning]`, `[!tip]`, `[!question]`, etc.), and persistent visual match highlighting when searching inside Read mode.
+
+### Offline Vault Search, Explore Links & Library Batch Tools
+- **Study Notes & Vault Offline Indexing:** Extended Vade's offline BM25 search engine to index Study Notes and Obsidian Vault content automatically in the background and on demand from Backup & Storage Health.
+- **Global Search Keyboard Ergonomics & Linked Notes in Explore:** Added `Ctrl/Cmd+K` toggling, `ArrowUp`/`ArrowDown`/`Enter` navigation, and `#tag` filtering in Global Search, and surfaced Linked Study Notes alongside cross-textbook matches in Explore.
+- **Library Subject Filters & Batch Indexing:** Added interactive Subject, Rotation, and Unindexed filter chips plus a 1-tap **Index All Unindexed** queue action in Library.
+
 ## v6.0.0 (Android `versionCode 19`)
 
 ### Dynamic Material Design 3 & Follow & Listen Polish

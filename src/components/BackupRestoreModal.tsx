@@ -101,10 +101,12 @@ interface BackupRestoreModalProps {
   savedTextbookFolderName: string | null;
   indexingBusy: boolean;
   indexingStatusLabel: string | null;
+  vaultIndexing?: boolean;
   onRefreshStorageHealth: (options?: { deep?: boolean }) => Promise<void>;
   onPurgeOrphanedImages: () => Promise<{ purgedCount: number; freedBytes: number }>;
   onIndexAllBooksOffline: () => Promise<void>;
   onIndexSingleBook?: (bookId: string, options?: { forceReindex?: boolean }) => Promise<void>;
+  onIndexStudyVault?: () => Promise<void>;
   onCancelIndexing: () => void;
   onClearSearchIndex: () => Promise<void>;
   onAutoRelinkMissingPdfs: (
@@ -167,10 +169,12 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   savedTextbookFolderName,
   indexingBusy,
   indexingStatusLabel,
+  vaultIndexing = false,
   onRefreshStorageHealth,
   onPurgeOrphanedImages,
   onIndexAllBooksOffline,
   onIndexSingleBook,
+  onIndexStudyVault,
   onCancelIndexing,
   onClearSearchIndex,
   onAutoRelinkMissingPdfs,
@@ -1223,9 +1227,48 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   </button>
                 </div>
 
-                {/* Per-book indexing status */}
-                {books.length > 0 && (
+                {/* Study Notes & Vault + Per-book indexing status */}
+                {(books.length > 0 || studyNotes.length > 0) && (
                   <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white overflow-hidden">
+                    {(studyNotes.length > 0 || (storageHealth?.vaultIndexedNotesCount ?? 0) > 0) && (
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 bg-slate-50/60 dark:bg-[#0E1217]/60 eink:bg-white eink-dark:bg-black">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                            Study Notes &amp; Obsidian Vault
+                          </p>
+                          <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                            {Math.min(
+                              studyNotes.length,
+                              storageHealth?.vaultIndexedNotesCount ?? 0
+                            )}
+                            /{studyNotes.length} notes indexed
+                            {(storageHealth?.vaultIndexBytes ?? 0) > 0
+                              ? ` · ${formatFileSize(storageHealth!.vaultIndexBytes!)}`
+                              : ''}
+                          </p>
+                        </div>
+                        {onIndexStudyVault && (
+                          <button
+                            type="button"
+                            disabled={busy || indexingBusy || vaultIndexing || studyNotes.length === 0}
+                            data-testid="index-study-vault-btn"
+                            onClick={() =>
+                              void onIndexStudyVault().then(() =>
+                                setSuccessMsg('Rebuilt Study Notes & Vault search index.')
+                              )
+                            }
+                            className="vade-btn-secondary !min-h-[32px] !px-3 !py-1 text-[11px] shrink-0"
+                          >
+                            {vaultIndexing
+                              ? 'Indexing…'
+                              : (storageHealth?.vaultIndexedNotesCount ?? 0) >= studyNotes.length &&
+                                  studyNotes.length > 0
+                                ? 'Rebuild'
+                                : 'Index Notes'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                     {books.map((book) => {
                       const indexed = storageHealth?.indexStatsByBook[book.id]?.total ?? 0;
                       const pct =

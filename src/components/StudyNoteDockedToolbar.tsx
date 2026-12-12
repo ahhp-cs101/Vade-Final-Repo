@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bold,
   BookOpen,
+  ChevronDown,
   Code2,
   Heading1,
   Heading2,
@@ -25,6 +26,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { MarkdownEditKind } from '../lib/markdownEditActions';
+import { CALLOUT_PRESETS, type CalloutPreset } from '../lib/studyNoteTemplates';
 
 interface StudyNoteDockedToolbarProps {
   canUndo: boolean;
@@ -32,6 +34,7 @@ interface StudyNoteDockedToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onFormat: (kind: MarkdownEditKind) => void;
+  onInsertCalloutPreset?: (preset: CalloutPreset) => void;
   onInsertWikilink: () => void;
   onInsertBookCitation: () => void;
   onInsertHighlight: () => void;
@@ -47,6 +50,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
   onUndo,
   onRedo,
   onFormat,
+  onInsertCalloutPreset,
   onInsertWikilink,
   onInsertBookCitation,
   onInsertHighlight,
@@ -55,6 +59,28 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
   bottomInset = 0,
   dockedOnMobile = true,
 }) => {
+  const [calloutMenuOpen, setCalloutMenuOpen] = useState(false);
+  const calloutMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!calloutMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (calloutMenuRef.current && target && !calloutMenuRef.current.contains(target)) {
+        setCalloutMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCalloutMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [calloutMenuOpen]);
+
   const preventBlur = (e: React.MouseEvent | React.PointerEvent) => {
     // Keeps soft keyboard open and preserves textarea cursor selection while tapping toolbar tools
     e.preventDefault();
@@ -232,17 +258,68 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
         >
           <Quote className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          data-testid="study-note-md-callout"
-          onMouseDown={preventBlur}
-          onClick={() => onFormat('callout')}
-          aria-label="Obsidian Callout"
-          title="Obsidian Callout (> [!note])"
-          className={iconBtnCls}
-        >
-          <MessageSquareQuote className="w-4 h-4 shrink-0" aria-hidden="true" />
-        </button>
+        <div ref={calloutMenuRef} className="relative inline-flex items-center shrink-0">
+          <button
+            type="button"
+            data-testid="study-note-md-callout"
+            onMouseDown={preventBlur}
+            onClick={() => onFormat('callout')}
+            aria-label="Obsidian Callout"
+            title="Obsidian Callout (> [!note])"
+            className={iconBtnCls}
+          >
+            <MessageSquareQuote className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
+          {onInsertCalloutPreset && (
+            <>
+              <button
+                type="button"
+                data-testid="study-note-callout-preset-trigger"
+                onMouseDown={preventBlur}
+                onClick={() => setCalloutMenuOpen((v) => !v)}
+                aria-label="Choose callout preset"
+                aria-expanded={calloutMenuOpen}
+                aria-haspopup="menu"
+                title="Callout styles"
+                className="relative min-h-[36px] w-6 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 shrink-0 -ml-1 before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
+              >
+                <ChevronDown className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </button>
+              {calloutMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Callout presets"
+                  data-testid="study-note-callout-preset-menu"
+                  className={`${
+                    dockedOnMobile
+                      ? 'fixed bottom-[56px] left-3 right-3 sm:left-auto sm:right-3 sm:w-52 z-50'
+                      : 'absolute left-0 top-full mt-1.5 w-52 z-40'
+                  } rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden`}
+                >
+                  {CALLOUT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      role="menuitem"
+                      data-testid={`callout-preset-${preset.id}`}
+                      onMouseDown={preventBlur}
+                      onClick={() => {
+                        setCalloutMenuOpen(false);
+                        onInsertCalloutPreset(preset);
+                      }}
+                      className="w-full min-h-[38px] px-3 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                    >
+                      <span className="truncate">{preset.label}</span>
+                      <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
+                        [!{preset.id}]
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
         <button
           type="button"
           data-testid="study-note-md-highlight"

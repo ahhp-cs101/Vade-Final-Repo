@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { JobAlertItem, TextbookMeta } from '../types/vade';
+import type {
+  JobAlertItem,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
+  TextbookMeta,
+} from '../types/vade';
 import {
+  applyStudyVaultIndexEntries,
   clearAllPageTextIndexes,
   getIndexedPagesForBook,
+  getStudyVaultSlotMap,
   savePageTextEntries,
 } from '../lib/vadeStorage';
+import {
+  buildStudyVaultIndexPlan,
+  STUDY_VAULT_BOOK_ID,
+  STUDY_VAULT_BOOK_TITLE,
+} from '../lib/vaultSearchIndex';
 import {
   resolveTrailingFailedPages,
   sharedPageTextLruCache,
@@ -27,6 +40,12 @@ export interface UseIndexingControllerOptions {
   loading: boolean;
   books: TextbookMeta[];
   booksRef: React.MutableRefObject<TextbookMeta[]>;
+  studyNotes?: StudyNote[];
+  studyNotebooks?: StudyNotebook[];
+  studyNoteFolders?: StudyNoteFolder[];
+  studyNotesRef?: React.MutableRefObject<StudyNote[]>;
+  studyNotebooksRef?: React.MutableRefObject<StudyNotebook[]>;
+  studyNoteFoldersRef?: React.MutableRefObject<StudyNoteFolder[]>;
   indexedCountsByBook: Record<string, number>;
   getBookPdfSource: (
     book: TextbookMeta
@@ -36,10 +55,20 @@ export interface UseIndexingControllerOptions {
   setJobAlert: (alert: JobAlertItem | null) => void;
 }
 
+const EMPTY_NOTES: StudyNote[] = [];
+const EMPTY_NOTEBOOKS: StudyNotebook[] = [];
+const EMPTY_FOLDERS: StudyNoteFolder[] = [];
+
 export function useIndexingController({
   loading,
   books,
   booksRef,
+  studyNotes = EMPTY_NOTES,
+  studyNotebooks = EMPTY_NOTEBOOKS,
+  studyNoteFolders = EMPTY_FOLDERS,
+  studyNotesRef,
+  studyNotebooksRef,
+  studyNoteFoldersRef,
   indexedCountsByBook,
   getBookPdfSource,
   refreshStorageDiagnostics,
@@ -54,7 +83,10 @@ export function useIndexingController({
   const [indexingProgressLabel, setIndexingProgressLabel] = useState<string | null>(null);
   const [intelligenceStatus, setIntelligenceStatus] =
     useState<IntelligenceEngineStatus | null>(null);
+  const [vaultIndexing, setVaultIndexing] = useState(false);
   const indexingAbortRef = useRef<AbortController | null>(null);
+  const vaultSyncInFlightRef = useRef(false);
+  const vaultSyncQueuedRef = useRef(false);
 
   // Quiet low-priority background auto-indexing queue after PDF import
   const [autoIndexQueue, setAutoIndexQueue] = useState<string[]>([]);
@@ -108,12 +140,139 @@ export function useIndexingController({
     [indexedCountsByBook]
   );
 
+  const buildCompactBooksWithVault = useCallback(
+    () => [
+      ...booksRef.current.map((b) => ({ id: b.id, title: b.title })),
+      { id: STUDY_VAULT_BOOK_ID, title: STUDY_VAULT_BOOK_TITLE },
+    ],
+    [booksRef]
+  );
+
   useEffect(() => {
-    if (loading || !booksBackfillSig || !indexedCountsBackfillSig) return;
-    const compactBooks = booksRef.current.map((b) => ({ id: b.id, title: b.title }));
+    if (loading || !indexedCountsBackfillSig) return;
+    const compactBooks = buildCompactBooksWithVault();
     if (compactBooks.length === 0) return;
     void intelligenceEngine.syncBackfill(compactBooks).catch(() => {});
-  }, [loading, booksBackfillSig, indexedCountsBackfillSig, booksRef]);
+  }, [loading, booksBackfillSig, indexedCountsBackfillSig, buildCompactBooksWithVault]);
+
+  const syncStudyVaultIndex = useCallback(
+    async (options?: { forceRebuild?: boolean; silent?: boolean }): Promise<number> => {
+      if (vaultSyncInFlightRef.current) {
+        vaultSyncQueuedRef.current = true;
+        return 0;
+      }
+      vaultSyncInFlightRef.current = true;
+      if (!options?.silent) {
+        setVaultIndexing(true);
+      }
+
+      try {
+        const curNotes = studyNotesRef?.current ?? studyNotes;
+        const curNotebooks = studyNotebooksRef?.current ?? studyNotebooks;
+        const curFolders = studyNoteFoldersRef?.current ?? studyNoteFolders;
+
+        const existingMap = await getStudyVaultSlotMap().catch(() => null);
+        const plan = buildStudyVaultIndexPlan(
+          curNotes,
+          curNotebooks,
+          curFolders,
+          existingMap,
+          Date.now(),
+          { forceRebuild: options?.forceRebuild }
+        );
+
+        if (
+          !options?.forceRebuild &&
+          plan.changedCount === 0 &&
+          plan.removedCount === 0
+        ) {
+          return plan.activeNoteCount;
+        }
+
+        await applyStudyVaultIndexEntries(plan);
+
+        if (plan.needsFullRebuild) {
+          await intelligenceEngine.removeBook(STUDY_VAULT_BOOK_ID).catch(() => {});
+          const entriesToPush = options?.forceRebuild
+            ? plan.changedEntries
+            : await getIndexedPagesForBook(STUDY_VAULT_BOOK_ID).catch(() => plan.changedEntries);
+          for (let i = 0; i < entriesToPush.length; i += 80) {
+            await intelligenceEngine
+              .indexPagesBatch(
+                STUDY_VAULT_BOOK_ID,
+                STUDY_VAULT_BOOK_TITLE,
+                entriesToPush.slice(i, i + 80)
+              )
+              .catch(() => {});
+          }
+        } else if (plan.changedEntries.length > 0) {
+          for (let i = 0; i < plan.changedEntries.length; i += 80) {
+            await intelligenceEngine
+              .indexPagesBatch(
+                STUDY_VAULT_BOOK_ID,
+                STUDY_VAULT_BOOK_TITLE,
+                plan.changedEntries.slice(i, i + 80)
+              )
+              .catch(() => {});
+          }
+        }
+
+        if (!unmountedRef.current) {
+          await refreshStorageDiagnostics();
+          if (!options?.silent) {
+            setLibraryStatusMessage(
+              `Indexed ${plan.activeNoteCount} study note${plan.activeNoteCount === 1 ? '' : 's'} & vault entries offline.`
+            );
+            window.setTimeout(() => setLibraryStatusMessage(null), 3200);
+          }
+        }
+        return plan.activeNoteCount;
+      } finally {
+        vaultSyncInFlightRef.current = false;
+        if (!options?.silent && !unmountedRef.current) {
+          setVaultIndexing(false);
+        }
+        if (vaultSyncQueuedRef.current && !unmountedRef.current) {
+          vaultSyncQueuedRef.current = false;
+          void syncStudyVaultIndex({ silent: true });
+        }
+      }
+    },
+    [
+      studyNotes,
+      studyNotebooks,
+      studyNoteFolders,
+      studyNotesRef,
+      studyNotebooksRef,
+      studyNoteFoldersRef,
+      refreshStorageDiagnostics,
+      setLibraryStatusMessage,
+    ]
+  );
+
+  const studyVaultSyncSig = useMemo(() => {
+    const notePart = studyNotes
+      .map((n) => `${n.id}:${n.updatedAt}`)
+      .sort()
+      .join('|');
+    const nbPart = studyNotebooks
+      .map((nb) => `${nb.id}:${nb.updatedAt}`)
+      .sort()
+      .join('|');
+    const fldPart = studyNoteFolders
+      .map((f) => `${f.id}:${f.updatedAt}`)
+      .sort()
+      .join('|');
+    return `${notePart}::${nbPart}::${fldPart}`;
+  }, [studyNotes, studyNotebooks, studyNoteFolders]);
+
+  useEffect(() => {
+    if (loading) return;
+    const timer = window.setTimeout(() => {
+      void syncStudyVaultIndex({ silent: true });
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [loading, studyVaultSyncSig, syncStudyVaultIndex]);
 
   const resetIndexedPagesSnapshot = useCallback((clearLoaded = false) => {
     indexedPagesCountSnapRef.current = {};
@@ -243,7 +402,7 @@ export function useIndexingController({
         if (!unmountedRef.current) {
           await refreshStorageDiagnostics();
           void intelligenceEngine
-            .syncBackfill(booksRef.current.map((b) => ({ id: b.id, title: b.title })))
+            .syncBackfill(buildCompactBooksWithVault())
             .catch(() => {});
         }
 
@@ -407,7 +566,7 @@ export function useIndexingController({
         indexedPagesCountSnapRef.current = {};
         await refreshStorageDiagnostics();
         void intelligenceEngine
-          .syncBackfill(booksRef.current.map((b) => ({ id: b.id, title: b.title })))
+          .syncBackfill(buildCompactBooksWithVault())
           .catch(() => {});
       }
 
@@ -556,7 +715,7 @@ export function useIndexingController({
         indexedPagesCountSnapRef.current = {};
         await refreshStorageDiagnostics();
         void intelligenceEngine
-          .syncBackfill(booksRef.current.map((b) => ({ id: b.id, title: b.title })))
+          .syncBackfill(buildCompactBooksWithVault())
           .catch(() => {});
       }
 
@@ -571,16 +730,24 @@ export function useIndexingController({
         setJobAlert(alert);
       }
     },
-    [booksRef, getBookPdfSource, indexingBookId, refreshStorageDiagnostics, setJobAlert]
+    [booksRef, buildCompactBooksWithVault, getBookPdfSource, indexingBookId, refreshStorageDiagnostics, setJobAlert]
   );
 
   const handleIndexRemainingBooksOffline = useCallback(async () => {
     const remainingIds = booksRef.current
       .filter((b) => (indexedCountsByBook[b.id] ?? 0) < b.totalPages)
       .map((b) => b.id);
-    if (remainingIds.length === 0) return;
+    if (remainingIds.length === 0) {
+      await syncStudyVaultIndex({ silent: true });
+      return;
+    }
     await handleIndexAllBooksOffline({ onlyBookIds: remainingIds });
-  }, [booksRef, handleIndexAllBooksOffline, indexedCountsByBook]);
+    await syncStudyVaultIndex({ silent: true });
+  }, [booksRef, handleIndexAllBooksOffline, indexedCountsByBook, syncStudyVaultIndex]);
+
+  const handleIndexStudyVaultOffline = useCallback(async () => {
+    await syncStudyVaultIndex({ forceRebuild: true, silent: false });
+  }, [syncStudyVaultIndex]);
 
   const handleClearSearchIndex = useCallback(async () => {
     if (autoIndexAbortRef.current) {
@@ -599,6 +766,7 @@ export function useIndexingController({
     indexedPagesByBook,
     indexingBookId,
     indexingProgressLabel,
+    vaultIndexing,
     intelligenceStatus,
     autoIndexQueue,
     autoIndexActiveBookId,
@@ -614,6 +782,7 @@ export function useIndexingController({
     handleIndexBookOffline,
     handleIndexAllBooksOffline,
     handleIndexRemainingBooksOffline,
+    handleIndexStudyVaultOffline,
     handleClearSearchIndex,
   };
 }

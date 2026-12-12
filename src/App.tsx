@@ -226,6 +226,12 @@ export default function App() {
     loading: workspace.loading,
     books: workspace.books,
     booksRef: workspace.booksRef,
+    studyNotes: workspace.studyNotes,
+    studyNotebooks: workspace.studyNotebooks,
+    studyNoteFolders: workspace.studyNoteFolders,
+    studyNotesRef: workspace.studyNotesRef,
+    studyNotebooksRef: workspace.studyNotebooksRef,
+    studyNoteFoldersRef: workspace.studyNoteFoldersRef,
     indexedCountsByBook: workspace.indexedCountsByBook,
     getBookPdfSource: workspace.getBookPdfSource,
     refreshStorageDiagnostics: workspace.refreshStorageDiagnostics,
@@ -794,8 +800,10 @@ export default function App() {
                     dueCards={workspace.dueCards}
                     allCards={workspace.cards}
                     allAnnotations={workspace.allAnnotations}
+                    studyNotes={workspace.studyNotes}
                     indexedPagesByBook={indexing.indexedPagesByBook}
                     onOpenBook={workspace.handleOpenBook}
+                    onOpenStudyNote={handleOpenStudyNote}
                     onOpenReview={handleOpenReviewTab}
                     onOpenLibrary={handleOpenLibraryTab}
                     onImportPdf={handleTriggerImport}
@@ -829,6 +837,7 @@ export default function App() {
                       onRelinkPdf={handleRelinkPdf}
                       onAutoRelinkMissingPdfs={handleAutoRelinkMissingPdfs}
                       onIndexBookOffline={handleIndexBookOffline}
+                      onIndexRemainingBooks={indexing.handleIndexRemainingBooksOffline}
                       onCancelIndexing={indexing.handleCancelIndexing}
                       onImportFiles={handleImportFiles}
                       onNativeImport={handleNativeImportForLibrary}
@@ -1063,6 +1072,14 @@ export default function App() {
               onJobError={handleReaderJobError}
               onSendToStudyNote={setSendToNotePayload}
               onSaveNoteMediaAsset={workspace.handleSaveNoteMediaAsset}
+              studyNotes={workspace.studyNotes}
+              studyNotebooks={workspace.studyNotebooks}
+              studyNoteFolders={workspace.studyNoteFolders}
+              noteMediaMeta={workspace.noteMediaMeta}
+              onSaveStudyNoteImmediate={workspace.handleSaveStudyNoteImmediate}
+              onScheduleStudyNoteAutosave={workspace.handleScheduleStudyNoteAutosave}
+              onOpenOrCreateDailyStudyNote={workspace.handleOpenOrCreateDailyStudyNote}
+              onOpenStudyNote={handleOpenStudyNote}
             />
           </Suspense>
         </ScopedErrorBoundary>
@@ -1127,10 +1144,12 @@ export default function App() {
               savedTextbookFolderName={relink.savedTextbookFolder?.folderName ?? null}
               indexingBusy={Boolean(indexing.indexingBookId)}
               indexingStatusLabel={indexing.indexingProgressLabel}
+              vaultIndexing={indexing.vaultIndexing}
               onRefreshStorageHealth={workspace.refreshStorageDiagnostics}
               onPurgeOrphanedImages={workspace.handlePurgeOrphanedImages}
               onIndexAllBooksOffline={handleIndexAllBooksOffline}
               onIndexSingleBook={handleIndexSingleBook}
+              onIndexStudyVault={indexing.handleIndexStudyVaultOffline}
               onCancelIndexing={indexing.handleCancelIndexing}
               onClearSearchIndex={indexing.handleClearSearchIndex}
               onAutoRelinkMissingPdfs={relink.handleAutoRelinkMissingPdfs}

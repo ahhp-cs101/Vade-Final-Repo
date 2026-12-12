@@ -21,7 +21,14 @@ import {
   type PageTextSearchHit,
   searchWorkspace,
 } from '../lib/globalSearch';
-import { getPdfBlob } from '../lib/vadeStorage';
+import { getPdfBlob, getStudyVaultSlotMap } from '../lib/vadeStorage';
+import { mergeTagsWithInlineContent } from '../lib/studyNotesVault';
+import {
+  extractTagFilterFromQuery,
+  STUDY_VAULT_BOOK_ID,
+  STUDY_VAULT_BOOK_TITLE,
+  type StudyVaultSlotMap,
+} from '../lib/vaultSearchIndex';
 import { isNativeAndroid } from '../lib/nativeSafBridge';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
@@ -85,12 +92,15 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const [filter, setFilter] = useState<SearchFilter>('all');
   const [includeReferences, setIncludeReferences] = useState(false);
   const [bm25Response, setBm25Response] = useState<Bm25SearchResponse | null>(null);
+  const [studyVaultSlotMap, setStudyVaultSlotMap] = useState<StudyVaultSlotMap | null>(null);
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [fallbackPageHits, setFallbackPageHits] = useState<PageTextSearchHit[]>([]);
   const [scanningPages, setScanningPages] = useState(false);
   const [scanProgressLabel, setScanProgressLabel] = useState<string | null>(null);
+  const [activeResultIdx, setActiveResultIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const resultButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useScrollLock(open);
   useDialogFocus(open, { initialFocusRef: inputRef, containerRef: dialogRef });
@@ -115,9 +125,28 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     [books]
   );
   const compactBooks = useMemo(
-    () => booksRef.current.map((b) => ({ id: b.id, title: b.title })),
+    () => [
+      ...booksRef.current.map((b) => ({ id: b.id, title: b.title })),
+      { id: STUDY_VAULT_BOOK_ID, title: STUDY_VAULT_BOOK_TITLE },
+    ],
     [booksIdentityKey]
   );
+
+  // Load latest Study Vault slot-to-note mapping while modal is open
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    getStudyVaultSlotMap()
+      .then((map) => {
+        if (!cancelled) setStudyVaultSlotMap(map);
+      })
+      .catch(() => {
+        if (!cancelled) setStudyVaultSlotMap(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, studyNotes.length]);
 
   const effectiveIndexedCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -142,14 +171,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   // Instant off-thread prefix autocomplete
   useEffect(() => {
     if (!open) return;
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
+    const { textQuery } = extractTagFilterFromQuery(query);
+    if (textQuery.length < 2) {
       setSuggestions([]);
       return;
     }
     let cancelled = false;
     intelligenceEngine
-      .autocomplete(trimmed, 6)
+      .autocomplete(textQuery, 6)
       .then((list) => {
         if (!cancelled) setSuggestions(list);
       })
@@ -165,7 +194,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const trimmed = query.trim();
-    if (trimmed.length < 2 || (filter !== 'all' && filter !== 'textbooks')) {
+    const { textQuery } = extractTagFilterFromQuery(trimmed);
+    const supportsBm25 = filter === 'all' || filter === 'textbooks' || filter === 'notes';
+    if (textQuery.length < 2 || !supportsBm25) {
       setBm25Response(null);
       setFallbackPageHits([]);
       setScanningPages(false);
@@ -183,10 +214,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       let matchedBookIds = new Set<string>();
       try {
         const res = await intelligenceEngine.searchBM25({
-          query: trimmed,
+          query: textQuery,
           books: compactBooks,
-          includeReferences,
-          limit: 36,
+          ...(filter === 'notes' ? { scopeBookIds: [STUDY_VAULT_BOOK_ID] } : {}),
+          ...(filter === 'textbooks' ? { excludeBookId: STUDY_VAULT_BOOK_ID } : {}),
+          includeReferences: filter === 'notes' ? true : includeReferences,
+          limit: 42,
         });
         if (!active || controller.signal.aborted) return;
         setBm25Response(res);
@@ -194,6 +227,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       } catch {
         if (!active || controller.signal.aborted) return;
         setBm25Response(null);
+      }
+
+      if (filter !== 'all' && filter !== 'textbooks') {
+        setScanningPages(false);
+        return;
       }
 
       const countsSnapshot = effectiveIndexedCountsRef.current;
@@ -227,7 +265,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           const source = await resolveSource(book);
           if (controller.signal.aborted || !active) break;
 
-          await searchPdfBookTextPages(book.id, book.title, source, trimmed, {
+          await searchPdfBookTextPages(book.id, book.title, source, textQuery, {
             startPage: 1,
             endPage: Math.min(book.totalPages, 240),
             maxHits: 12,
@@ -274,15 +312,59 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     if (
       !bm25Response ||
       bm25Response.hits.length === 0 ||
-      (filter !== 'all' && filter !== 'textbooks')
+      (filter !== 'all' && filter !== 'textbooks' && filter !== 'notes')
     ) {
       return baseResults;
     }
 
+    const { tags: requiredTags } = extractTagFilterFromQuery(deferredQuery);
+    const notesById = new Map(studyNotes.map((n) => [n.id, n]));
+    const notebookById = new Map(studyNotebooks.map((nb) => [nb.id, nb.name]));
     const seenIds = new Set(baseResults.map((r) => r.id));
+    const seenNoteIds = new Set(
+      baseResults
+        .filter((r) => r.kind === 'study_note' && r.noteId)
+        .map((r) => r.noteId!)
+    );
     const merged: GlobalSearchResult[] = [...baseResults];
 
     for (const hit of bm25Response.hits) {
+      if (hit.bookId === STUDY_VAULT_BOOK_ID) {
+        if (filter !== 'all' && filter !== 'notes') continue;
+        const noteId = studyVaultSlotMap?.noteIdBySlotPage[hit.pageNumber];
+        const note = noteId ? notesById.get(noteId) : undefined;
+        if (!note) continue;
+        if (seenNoteIds.has(note.id) || seenIds.has(`study_note_${note.id}`)) continue;
+
+        if (requiredTags.length > 0) {
+          const noteTags = mergeTagsWithInlineContent(note.tags, note.content).map((t) =>
+            t.toLowerCase()
+          );
+          const hasAllTags = requiredTags.every((reqTag) =>
+            noteTags.some((nt) => nt === reqTag || nt.startsWith(`${reqTag}/`))
+          );
+          if (!hasAllTags) continue;
+        }
+
+        const resId = `study_note_${note.id}`;
+        seenIds.add(resId);
+        seenNoteIds.add(note.id);
+        const nbName = note.notebookId ? notebookById.get(note.notebookId) : undefined;
+        merged.push({
+          id: resId,
+          kind: 'study_note',
+          bookId: STUDY_VAULT_BOOK_ID,
+          bookTitle: nbName ? `Note · ${nbName}` : 'Personal Study Note',
+          pageNumber: 1,
+          noteId: note.id,
+          title: note.title || 'Untitled Note',
+          snippet: hit.snippet || note.content.replace(/\s+/g, ' ').trim().slice(0, 180),
+          score: Math.min(97, 68 + hit.score * 4),
+        });
+        continue;
+      }
+
+      if (filter !== 'all' && filter !== 'textbooks') continue;
       const id = `page_${hit.bookId}_${hit.pageNumber}`;
       if (seenIds.has(id)) continue;
       seenIds.add(id);
@@ -311,7 +393,28 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     fallbackPageHits,
     filter,
     bm25Response,
+    studyVaultSlotMap,
   ]);
+
+  useEffect(() => {
+    setActiveResultIdx(0);
+  }, [deferredQuery, filter, open]);
+
+  useEffect(() => {
+    if (results.length === 0) {
+      setActiveResultIdx(0);
+      return;
+    }
+    if (activeResultIdx >= results.length) {
+      setActiveResultIdx(results.length - 1);
+    }
+  }, [results.length, activeResultIdx]);
+
+  useEffect(() => {
+    if (!open || results.length === 0) return;
+    const el = resultButtonRefs.current[activeResultIdx];
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeResultIdx, results.length]);
 
   if (!open) return null;
 
@@ -326,6 +429,21 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       return;
     }
     onOpenLocation(item.bookId, item.pageNumber, item.topicId);
+  };
+
+  const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (results.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveResultIdx((prev) => (prev + 1) % results.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveResultIdx((prev) => (prev - 1 + results.length) % results.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = results[activeResultIdx] ?? results[0];
+      if (chosen) handleSelectResult(chosen);
+    }
   };
 
   const fuzzyCorrection = bm25Response?.fuzzyCorrections[0] ?? null;
@@ -412,8 +530,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search topics, PDF pages, highlights, flashcards…"
-            aria-label="Search across textbooks, annotations, and cards"
+            onKeyDown={handleSearchInputKeyDown}
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls="global-search-results-listbox"
+            aria-activedescendant={
+              results.length > 0 && results[activeResultIdx]
+                ? `global-search-option-${activeResultIdx}`
+                : undefined
+            }
+            placeholder="Search topics, notes, #tags, highlights, flashcards…"
+            aria-label="Search across textbooks, study notes, annotations, and cards"
             data-testid="global-search-input"
             className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden"
           />
@@ -514,6 +641,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
         {/* Results List */}
         <div
+          id="global-search-results-listbox"
+          role="listbox"
+          aria-label="Search results"
           data-vade-scroll-container="true"
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white/35"
         >
@@ -564,6 +694,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 {annotations.length} highlight{annotations.length === 1 ? '' : 's'}, and{' '}
                 {cards.length} flashcard{cards.length === 1 ? '' : 's'} with UK/US spelling and typo tolerance.
               </p>
+              <p className="text-[11px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400">
+                Use <span className="font-semibold">#tag</span> to filter study notes ·{' '}
+                <span className="hidden sm:inline">↑↓ &amp; Enter to open · Ctrl/Cmd+K anytime</span>
+              </p>
             </div>
           ) : results.length === 0 ? (
             <div className="px-6 py-10 text-center">
@@ -577,40 +711,66 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               )}
             </div>
           ) : (
-            results.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectResult(item)}
-                className="w-full px-4 py-3.5 text-left flex items-start gap-3 hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors group"
-              >
-                <span className="mt-0.5 w-8 h-8 rounded-xl bg-[var(--vade-surface-elevated)] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white flex items-center justify-center shrink-0">
-                  {renderKindIcon(item.kind)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate group-hover:text-[var(--vade-accent-muted)] min-w-0">
-                      {item.title}
+            results.map((item, idx) => {
+              const isActive = idx === activeResultIdx;
+              return (
+                <button
+                  key={item.id}
+                  id={`global-search-option-${idx}`}
+                  ref={(el) => {
+                    resultButtonRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={isActive}
+                  data-active={isActive ? 'true' : 'false'}
+                  data-testid={`global-search-result-${idx}`}
+                  onMouseEnter={() => setActiveResultIdx(idx)}
+                  onClick={() => handleSelectResult(item)}
+                  className={`w-full px-4 py-3.5 text-left flex items-start gap-3 transition-colors group ${
+                    isActive
+                      ? 'bg-[var(--vade-accent-soft)] eink:bg-neutral-200 eink-dark:bg-neutral-900'
+                      : 'hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'
+                  }`}
+                >
+                  <span className="mt-0.5 w-8 h-8 rounded-xl bg-[var(--vade-surface-elevated)] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white flex items-center justify-center shrink-0">
+                    {renderKindIcon(item.kind)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <p
+                        className={`text-sm font-medium truncate min-w-0 ${
+                          isActive
+                            ? 'text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
+                            : 'text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white group-hover:text-[var(--vade-accent-muted)]'
+                        }`}
+                      >
+                        {item.title}
+                      </p>
+                      <span className="text-[11px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
+                        {item.kind === 'study_note'
+                          ? renderKindLabel(item.kind)
+                          : `${renderKindLabel(item.kind)} · p. ${item.pageNumber}`}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2 leading-relaxed break-words">
+                      {item.snippet}
                     </p>
-                    <span className="text-[11px] font-mono-num text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
-                      {item.kind === 'study_note'
-                        ? renderKindLabel(item.kind)
-                        : `${renderKindLabel(item.kind)} · p. ${item.pageNumber}`}
-                    </span>
+                    <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 truncate">
+                      {item.bookTitle}
+                    </p>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2 leading-relaxed break-words">
-                    {item.snippet}
-                  </p>
-                  <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 truncate">
-                    {item.bookTitle}
-                  </p>
-                </div>
-                <ArrowRight
-                  className="w-4 h-4 mt-1 text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white group-hover:text-[var(--vade-accent-muted)] shrink-0"
-                  aria-hidden="true"
-                />
-              </button>
-            ))
+                  <ArrowRight
+                    className={`w-4 h-4 mt-1 shrink-0 transition-transform ${
+                      isActive
+                        ? 'text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white translate-x-0.5'
+                        : 'text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white group-hover:text-[var(--vade-accent-muted)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })
           )}
         </div>
       </div>

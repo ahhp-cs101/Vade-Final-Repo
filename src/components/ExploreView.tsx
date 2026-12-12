@@ -10,6 +10,7 @@ import {
   FilePlus2,
   Layers,
   Library,
+  NotebookPen,
   RotateCcw,
   Search,
   Shuffle,
@@ -19,6 +20,7 @@ import {
 import type {
   PdfAnnotation,
   StudyCard,
+  StudyNote,
   TextbookMeta,
   TopicSection,
 } from '../types/vade';
@@ -35,6 +37,7 @@ import {
   buildCrossTextbookLookup,
   extractClinicalLookupKeywords,
 } from '../lib/crossTextbookLookup';
+import { findStudyNotesForTopic } from '../lib/globalSearch';
 import {
   attachWindowScrollPreservation,
   getExploreViewSession,
@@ -46,8 +49,10 @@ interface ExploreViewProps {
   dueCards: StudyCard[];
   allCards: StudyCard[];
   allAnnotations: PdfAnnotation[];
+  studyNotes?: StudyNote[];
   indexedPagesByBook?: Record<string, IndexedPageTextEntry[]>;
   onOpenBook: (bookId: string, pageNumber?: number, topicId?: string) => void;
+  onOpenStudyNote?: (noteId: string) => void;
   onOpenReview: () => void;
   onOpenLibrary: () => void;
   onImportPdf: () => void;
@@ -78,8 +83,10 @@ interface RelatedBooksPanelProps {
   allBooks: TextbookMeta[];
   annotationsByBook: Map<string, PdfAnnotation[]>;
   cardsByBook: Map<string, StudyCard[]>;
+  studyNotes?: StudyNote[];
   indexedPagesByBook?: Record<string, IndexedPageTextEntry[]>;
   onOpenBook: (bookId: string, pageNumber?: number, topicId?: string) => void;
+  onOpenStudyNote?: (noteId: string) => void;
 }
 
 const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
@@ -88,8 +95,10 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
   allBooks,
   annotationsByBook,
   cardsByBook,
+  studyNotes = [],
   indexedPagesByBook,
   onOpenBook,
+  onOpenStudyNote,
 }) => {
   const lookup = useMemo(() => {
     const otherAnnotations: PdfAnnotation[] = [];
@@ -122,10 +131,21 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
     });
   }, [book.id, topic, allBooks, annotationsByBook, cardsByBook, indexedPagesByBook]);
 
-  if (lookup.bookGroups.length === 0) {
+  const linkedNotes = useMemo(
+    () =>
+      findStudyNotesForTopic({
+        bookId: book.id,
+        topic,
+        notes: studyNotes,
+        limit: 5,
+      }),
+    [book.id, topic, studyNotes]
+  );
+
+  if (lookup.bookGroups.length === 0 && linkedNotes.length === 0) {
     return (
       <div className="mt-3 pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
-        No matching chapters found in your other textbooks for this topic yet.
+        No matching chapters in other textbooks or linked study notes for this topic yet.
       </div>
     );
   }
@@ -133,39 +153,81 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
   return (
     <div
       data-testid={`explore-related-panel-${topic.id}`}
-      className="mt-3 pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 space-y-2"
+      className="mt-3 pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 space-y-3"
     >
-      <p className="text-[11px] font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
-        Connected in {lookup.bookGroups.length}{' '}
-        {lookup.bookGroups.length === 1 ? 'other textbook' : 'other textbooks'}
-      </p>
-      <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black overflow-hidden">
-        {lookup.bookGroups.slice(0, 5).map((group) => {
-          const hit = group.topHit;
-          return (
-            <button
-              key={group.bookId}
-              type="button"
-              onClick={() => onOpenBook(hit.bookId, hit.pageNumber, hit.topicId)}
-              className="w-full px-4 py-2.5 text-left flex items-center justify-between gap-2.5 hover:bg-slate-100/80 dark:hover:bg-[#171F28] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                  {hit.title}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                  {group.bookTitle} · <span className="font-mono-num">p. {hit.pageNumber}</span>
-                  {group.totalHitCount > 1 ? ` · +${group.totalHitCount - 1} more` : ''}
-                </p>
-              </div>
-              <ChevronRight
-                className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0"
-                aria-hidden="true"
-              />
-            </button>
-          );
-        })}
-      </div>
+      {linkedNotes.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
+            Linked Study {linkedNotes.length === 1 ? 'Note' : 'Notes'} ({linkedNotes.length})
+          </p>
+          <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black overflow-hidden">
+            {linkedNotes.map((hit) => (
+              <button
+                key={hit.note.id}
+                type="button"
+                data-testid={`explore-linked-note-${hit.note.id}`}
+                onClick={() => onOpenStudyNote?.(hit.note.id)}
+                className="w-full px-4 py-2.5 text-left flex items-center justify-between gap-2.5 hover:bg-slate-100/80 dark:hover:bg-[#171F28] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <NotebookPen
+                    className="w-3.5 h-3.5 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                      {hit.note.title || 'Untitled Note'}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                      {hit.reason}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight
+                  className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {lookup.bookGroups.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
+            Connected in {lookup.bookGroups.length}{' '}
+            {lookup.bookGroups.length === 1 ? 'other textbook' : 'other textbooks'}
+          </p>
+          <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black overflow-hidden">
+            {lookup.bookGroups.slice(0, 5).map((group) => {
+              const hit = group.topHit;
+              return (
+                <button
+                  key={group.bookId}
+                  type="button"
+                  onClick={() => onOpenBook(hit.bookId, hit.pageNumber, hit.topicId)}
+                  className="w-full px-4 py-2.5 text-left flex items-center justify-between gap-2.5 hover:bg-slate-100/80 dark:hover:bg-[#171F28] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                      {hit.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                      {group.bookTitle} · <span className="font-mono-num">p. {hit.pageNumber}</span>
+                      {group.totalHitCount > 1 ? ` · +${group.totalHitCount - 1} more` : ''}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0"
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 });
@@ -175,8 +237,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   dueCards,
   allCards,
   allAnnotations,
+  studyNotes = [],
   indexedPagesByBook,
   onOpenBook,
+  onOpenStudyNote,
   onOpenReview,
   onOpenLibrary,
   onImportPdf,
@@ -906,8 +970,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Lazy Cross-Book Discovery Trigger (when library has >1 textbook) */}
-                    {books.length > 1 && (
+                    {/* Lazy Cross-Book & Linked Study Note Discovery Trigger */}
+                    {(books.length > 1 || studyNotes.length > 0) && (
                       <div className="mt-2.5 flex items-center justify-between gap-2">
                         <button
                           type="button"
@@ -917,7 +981,13 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                           className="vade-btn-ghost -ml-2.5 text-xs"
                         >
                           <Library className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Related in other books</span>
+                          <span>
+                            {books.length > 1 && studyNotes.length > 0
+                              ? 'Related books & notes'
+                              : books.length > 1
+                                ? 'Related in other books'
+                                : 'Linked study notes'}
+                          </span>
                           {isRelatedOpen ? (
                             <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           ) : (
@@ -934,8 +1004,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         allBooks={books}
                         annotationsByBook={annotationsByBook}
                         cardsByBook={cardsByBook}
+                        studyNotes={studyNotes}
                         indexedPagesByBook={indexedPagesByBook}
                         onOpenBook={onOpenBook}
+                        onOpenStudyNote={onOpenStudyNote}
                       />
                     )}
                   </article>

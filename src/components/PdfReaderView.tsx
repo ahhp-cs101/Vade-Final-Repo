@@ -22,6 +22,9 @@ import type {
   ReaderPaperMode,
   ReaderScrollMode,
   StudyCard,
+  StudyNote,
+  StudyNoteFolder,
+  StudyNotebook,
   TextbookMeta,
   TopicSection,
 } from '../types/vade';
@@ -150,6 +153,7 @@ import { ReaderPdfWordGlowOverlay } from './reader/ReaderPdfWordGlowOverlay';
 import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
 import { ReaderSpeechRuleModal } from './reader/ReaderSpeechRuleModal';
 import type { SendToStudyNotePayload } from './SendToStudyNoteModal';
+import { ReaderStudyNoteDrawer } from './reader/ReaderStudyNoteDrawer';
 import type { StudyNoteMediaMeta } from '../types/vade';
 import { loadOrGetNoteMediaUrl } from '../lib/noteMediaCache';
 import {
@@ -293,6 +297,14 @@ interface PdfReaderViewProps {
     blob: Blob,
     options: { fileName: string; mimeType?: string; vaultPath?: string }
   ) => Promise<StudyNoteMediaMeta>;
+  studyNotes?: StudyNote[];
+  studyNotebooks?: StudyNotebook[];
+  studyNoteFolders?: StudyNoteFolder[];
+  noteMediaMeta?: StudyNoteMediaMeta[];
+  onSaveStudyNoteImmediate?: (note: StudyNote) => void;
+  onScheduleStudyNoteAutosave?: (note: StudyNote) => void;
+  onOpenOrCreateDailyStudyNote?: () => StudyNote;
+  onOpenStudyNote?: (noteId: string) => void;
 }
 
 type SnipDraft = ReaderSnipDraft;
@@ -347,6 +359,14 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   onJobError,
   onSendToStudyNote,
   onSaveNoteMediaAsset,
+  studyNotes = [],
+  studyNotebooks = [],
+  studyNoteFolders = [],
+  noteMediaMeta = [],
+  onSaveStudyNoteImmediate,
+  onScheduleStudyNoteAutosave,
+  onOpenOrCreateDailyStudyNote,
+  onOpenStudyNote,
 }) => {
   const [pageNumber, setPageNumber] = useState<number>(initialPage);
   const [zoom, setZoom] = useState<number>(() =>
@@ -775,6 +795,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   // Drawers & Modals
   const [showToc, setShowToc] = useState(false);
   const [showBookmarksDrawer, setShowBookmarksDrawer] = useState(false);
+  const [showStudyNoteDrawer, setShowStudyNoteDrawer] = useState(false);
+  const [activeDrawerNoteId, setActiveDrawerNoteId] = useState<string | null>(null);
   const [twoPageSpread, setTwoPageSpread] = useState(false);
   const [showCardModal, setShowCardModal] = useState(false);
   const [cardFront, setCardFront] = useState('');
@@ -6140,6 +6162,17 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               }
             : undefined
         }
+        onOpenStudyNotesDrawer={
+          onSaveStudyNoteImmediate &&
+          onScheduleStudyNoteAutosave &&
+          onOpenOrCreateDailyStudyNote
+            ? () => {
+                setShowOverflowMenu(false);
+                setShowStudyNoteDrawer(true);
+                keepChromeAwake();
+              }
+            : undefined
+        }
         onOpenCompleteSheet={() => {
           setShowOverflowMenu(false);
           setCompleteError('');
@@ -6204,6 +6237,18 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           keepChromeAwake();
         }}
         onOpenCrossLookup={() => openCrossLookup('')}
+        studyNotesDrawerOpen={showStudyNoteDrawer}
+        onToggleStudyNotesDrawer={
+          onSaveStudyNoteImmediate &&
+          onScheduleStudyNoteAutosave &&
+          onOpenOrCreateDailyStudyNote
+            ? () => {
+                setShowOverflowMenu(false);
+                setShowStudyNoteDrawer((open) => !open);
+                keepChromeAwake();
+              }
+            : undefined
+        }
         onToggleBookmarks={() => {
           setShowOverflowMenu(false);
           setShowBookmarksDrawer((open) => !open);
@@ -6316,6 +6361,63 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         />
       )}
       </div>
+
+      {/* In-Reader Quick Study Note Drawer: Modal slide-over on Phones, Docked Right Split-Pane on Tablets/Desktop */}
+      {onSaveStudyNoteImmediate &&
+        onScheduleStudyNoteAutosave &&
+        onOpenOrCreateDailyStudyNote && (
+          <ReaderStudyNoteDrawer
+            open={showStudyNoteDrawer}
+            book={book}
+            currentPage={pageNumber}
+            currentTopicId={currentTopic?.id ?? activeTopicId}
+            currentTopicTitle={currentTopic?.title}
+            selectionText={
+              selectionDraft?.text ||
+              (reflowSelectionActive && typeof window !== 'undefined'
+                ? window.getSelection()?.toString() ?? ''
+                : '')
+            }
+            displayTheme={displayTheme}
+            notes={studyNotes}
+            notebooks={studyNotebooks}
+            folders={studyNoteFolders}
+            noteMediaMeta={noteMediaMeta}
+            activeNoteId={activeDrawerNoteId}
+            onSelectNoteId={setActiveDrawerNoteId}
+            onSaveNoteImmediate={onSaveStudyNoteImmediate}
+            onScheduleNoteAutosave={onScheduleStudyNoteAutosave}
+            onOpenOrCreateDailyNote={onOpenOrCreateDailyStudyNote}
+            onOpenBookCitation={(citBookId, citPage, citTopicId) => {
+              if (citBookId === book.id) {
+                setJumpHistory((prev) =>
+                  pushJumpHistory(prev, {
+                    pageNumber,
+                    scrollTop: 0,
+                    scrollLeft: 0,
+                    fromLabel: `p. ${pageNumber}`,
+                  })
+                );
+                setPageNumber(citPage);
+                keepChromeAwake();
+                return;
+              }
+              onCrossBookJump?.(
+                { bookId: citBookId, pageNumber: citPage, topicId: citTopicId },
+                {
+                  bookId: book.id,
+                  bookTitle: book.title,
+                  pageNumber,
+                  topicId: currentTopic?.id ?? activeTopicId,
+                  reflowMode,
+                }
+              );
+            }}
+            onOpenNoteInTab={onOpenStudyNote}
+            onFlashNotice={flashNotice}
+            onClose={() => setShowStudyNoteDrawer(false)}
+          />
+        )}
 
       {/* Create Card / Snipped Diagram Pearl: Modal on Phones, Docked Right Split-Pane on Tablets */}
       <ReaderCardComposerModal

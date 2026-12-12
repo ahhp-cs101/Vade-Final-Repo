@@ -165,6 +165,17 @@ import {
   type EditorAutocompleteTrigger,
   type NoteOutlineHeading,
 } from '../lib/studyNoteWorkflow';
+import {
+  CLINICAL_NOTE_TEMPLATES,
+  applySlashCommandInsertion,
+  applyTemplateToNoteContent,
+  detectSlashCommandTrigger,
+  filterSlashCommands,
+  type CalloutPreset,
+  type ClinicalNoteTemplate,
+  type SlashCommandItem,
+  type SlashCommandTrigger,
+} from '../lib/studyNoteTemplates';
 import { MarkdownRichText } from './MarkdownRichText';
 import { StudyNoteDockedToolbar } from './StudyNoteDockedToolbar';
 import { StudyNoteOverflowSheet } from './StudyNoteOverflowSheet';
@@ -420,6 +431,10 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const [autocompleteTrigger, setAutocompleteTrigger] =
     useState<EditorAutocompleteTrigger | null>(null);
   const [autocompleteIdx, setAutocompleteIdx] = useState(0);
+  const [slashTrigger, setSlashTrigger] = useState<SlashCommandTrigger | null>(null);
+  const [slashIdx, setSlashIdx] = useState(0);
+  const [showTemplateMenu, setShowTemplateMenu] = useState(false);
+  const templateMenuRef = useRef<HTMLDivElement>(null);
 
   // Autosave indicator status
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -664,7 +679,27 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   useEffect(() => {
     setShowOutlineMenu(false);
     setShowFocusOutlineMenu(false);
+    setSlashTrigger(null);
   }, [activeNote?.id, effectiveNoteMode]);
+
+  useEffect(() => {
+    if (!showTemplateMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (templateMenuRef.current && target && !templateMenuRef.current.contains(target)) {
+        setShowTemplateMenu(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowTemplateMenu(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [showTemplateMenu]);
 
   useEffect(() => {
     if (!showOutlineMenu && !showFocusOutlineMenu) return;
@@ -904,8 +939,22 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     setNoteHistoryIds([]);
   }, [noteHistoryIds, notes]);
 
+  const slashOptions = useMemo(
+    () => (slashTrigger ? filterSlashCommands(slashTrigger.query, 10) : []),
+    [slashTrigger]
+  );
+
+  useEffect(() => {
+    setSlashIdx(0);
+  }, [slashTrigger?.query]);
+
   const handleCreateNote = useCallback(
-    (overrides?: { title?: string; content?: string; pushHistoryFromId?: string }) => {
+    (overrides?: {
+      title?: string;
+      content?: string;
+      tags?: string[];
+      pushHistoryFromId?: string;
+    }) => {
       const now = Date.now();
       const targetNotebookId =
         activeNotebookId !== 'all' &&
@@ -915,10 +964,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           : undefined;
       const targetFolderId = activeFolderId !== 'all' ? activeFolderId : undefined;
       const initialContent = overrides?.content ?? '';
-      const initialTags = mergeTagsWithInlineContent(
-        activeTag ? [activeTag] : [],
-        initialContent
-      );
+      const seedTags = [...(activeTag ? [activeTag] : []), ...(overrides?.tags ?? [])];
+      const initialTags = mergeTagsWithInlineContent(seedTags, initialContent);
       const created: StudyNote = {
         id: createVaultEntityId('note'),
         title: overrides?.title?.trim() || 'Untitled Note',
@@ -944,6 +991,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       setNoteMode('edit');
       setMobilePane('editor');
       setAutocompleteTrigger(null);
+      setSlashTrigger(null);
       setShowOutlineMenu(false);
 
       // New notes open directly in Edit mode with immediate focus
@@ -1103,6 +1151,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       markSavedFeedback(true);
     }
     setAutocompleteTrigger(null);
+    setSlashTrigger(null);
     setNoteMode('read');
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -1126,9 +1175,12 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     );
     handleUpdateActiveNote({ content: nextVal }, false);
     if (selStart !== null) {
-      setAutocompleteTrigger(detectEditorAutocompleteTrigger(nextVal, selStart));
+      const nextAuto = detectEditorAutocompleteTrigger(nextVal, selStart);
+      setAutocompleteTrigger(nextAuto);
+      setSlashTrigger(nextAuto ? null : detectSlashCommandTrigger(nextVal, selStart));
     } else {
       setAutocompleteTrigger(null);
+      setSlashTrigger(null);
     }
   };
 
@@ -1194,13 +1246,20 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       if (effectiveNoteMode === 'read' || effectiveNoteMode === 'split') {
         const container = readPreviewRef.current;
         if (container) {
-          const hit = findTextRangeInContainer(container, findQuery, wrapped);
-          if (hit) {
-            hit.element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            const sel = window.getSelection();
-            if (sel) {
-              sel.removeAllRanges();
-              sel.addRange(hit.range);
+          const markEl = container.querySelector<HTMLElement>(
+            `[data-testid="note-search-match"][data-match-index="${wrapped}"]`
+          );
+          if (markEl) {
+            markEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            const hit = findTextRangeInContainer(container, findQuery, wrapped);
+            if (hit) {
+              hit.element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const sel = window.getSelection();
+              if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(hit.range);
+              }
             }
           }
         }
@@ -1237,6 +1296,161 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       restoreCursorSelection(res.nextCursorStart, res.nextCursorEnd);
     },
     [activeNote, handleUpdateActiveNote, noteMode]
+  );
+
+  const handleInsertCalloutPreset = useCallback(
+    (preset: CalloutPreset) => {
+      if (!activeNote) return;
+      const el = textareaRef.current;
+      const content = activeNote.content;
+      const start = el ? (el.selectionStart ?? content.length) : content.length;
+      const end = el ? (el.selectionEnd ?? start) : start;
+      const needsLeadingNewline = start > 0 && content[start - 1] !== '\n';
+      const insertion = `${needsLeadingNewline ? '\n\n' : ''}${preset.syntax}`;
+      const nextContent = content.slice(0, start) + insertion + content.slice(end);
+      const nextCursor = start + insertion.length;
+      setHistoryStack((prev) => {
+        const seeded = pushEditHistory(prev, {
+          text: content,
+          selStart: start,
+          selEnd: end,
+          source: 'toolbar',
+        });
+        return pushEditHistory(seeded, {
+          text: nextContent,
+          selStart: nextCursor,
+          selEnd: nextCursor,
+          source: 'toolbar',
+        });
+      });
+      handleUpdateActiveNote({ content: nextContent }, false);
+      if (noteMode === 'read') setNoteMode('edit');
+      restoreCursorSelection(nextCursor, nextCursor);
+    },
+    [activeNote, handleUpdateActiveNote, noteMode]
+  );
+
+  const handleCreateNoteFromTemplate = useCallback(
+    (tpl: ClinicalNoteTemplate) => {
+      setShowTemplateMenu(false);
+      handleCreateNote({
+        title: tpl.defaultTitle,
+        content: tpl.body,
+        tags: tpl.defaultTags,
+      });
+      onNotify?.({ tone: 'success', message: `Created note from ${tpl.label} template.` });
+    },
+    [handleCreateNote, onNotify]
+  );
+
+  const handleApplyTemplateToActiveNote = useCallback(
+    (tpl: ClinicalNoteTemplate) => {
+      if (!activeNote) return;
+      const applied = applyTemplateToNoteContent(
+        activeNote.title,
+        activeNote.content,
+        activeNote.tags,
+        tpl
+      );
+      setHistoryStack((prev) =>
+        pushEditHistory(prev, {
+          text: applied.nextContent,
+          selStart: applied.nextContent.length,
+          selEnd: applied.nextContent.length,
+          source: 'toolbar',
+        })
+      );
+      handleUpdateActiveNote(
+        {
+          title: applied.nextTitle,
+          content: applied.nextContent,
+          tags: applied.nextTags,
+        },
+        true
+      );
+      setNoteMode('edit');
+      setSlashTrigger(null);
+      window.setTimeout(() => textareaRef.current?.focus(), 35);
+      onNotify?.({ tone: 'info', message: `Applied ${tpl.label} template.` });
+    },
+    [activeNote, handleUpdateActiveNote, onNotify]
+  );
+
+  const handleCommitSlashCommand = useCallback(
+    (cmd: SlashCommandItem) => {
+      if (!activeNote || !slashTrigger) return;
+      const content = activeNote.content;
+
+      if (cmd.kind === 'wikilink') {
+        const res = applySlashCommandInsertion(content, slashTrigger, cmd);
+        setHistoryStack((prev) =>
+          pushEditHistory(prev, {
+            text: res.nextValue,
+            selStart: res.nextCursor,
+            selEnd: res.nextCursor,
+            source: 'toolbar',
+          })
+        );
+        handleUpdateActiveNote({ content: res.nextValue }, false);
+        setSlashTrigger(null);
+        setAutocompleteTrigger({
+          kind: 'wikilink',
+          startIdx: slashTrigger.startIdx,
+          endIdx: res.nextCursor,
+          query: '',
+        });
+        restoreCursorSelection(res.nextCursor, res.nextCursor);
+        return;
+      }
+
+      if (cmd.kind === 'template' && cmd.templateId) {
+        const tpl = CLINICAL_NOTE_TEMPLATES.find((t) => t.id === cmd.templateId);
+        if (tpl) {
+          const stripped = content.slice(0, slashTrigger.startIdx) + content.slice(slashTrigger.endIdx);
+          if (!stripped.trim()) {
+            const applied = applyTemplateToNoteContent(
+              activeNote.title,
+              '',
+              activeNote.tags,
+              tpl
+            );
+            setHistoryStack((prev) =>
+              pushEditHistory(prev, {
+                text: applied.nextContent,
+                selStart: 0,
+                selEnd: 0,
+                source: 'toolbar',
+              })
+            );
+            handleUpdateActiveNote(
+              {
+                title: applied.nextTitle,
+                content: applied.nextContent,
+                tags: applied.nextTags,
+              },
+              true
+            );
+            setSlashTrigger(null);
+            window.setTimeout(() => textareaRef.current?.focus(), 20);
+            return;
+          }
+        }
+      }
+
+      const res = applySlashCommandInsertion(content, slashTrigger, cmd);
+      setHistoryStack((prev) =>
+        pushEditHistory(prev, {
+          text: res.nextValue,
+          selStart: res.nextCursor,
+          selEnd: res.nextCursor,
+          source: 'toolbar',
+        })
+      );
+      handleUpdateActiveNote({ content: res.nextValue }, false);
+      setSlashTrigger(null);
+      restoreCursorSelection(res.nextCursor, res.nextCursor);
+    },
+    [activeNote, slashTrigger, handleUpdateActiveNote]
   );
 
   const handleUndoEdit = useCallback(() => {
@@ -2347,6 +2561,46 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>New Note</span>
                 </button>
+
+                <div ref={templateMenuRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    data-testid="study-note-template-menu-btn"
+                    aria-haspopup="menu"
+                    aria-expanded={showTemplateMenu}
+                    onClick={() => setShowTemplateMenu((v) => !v)}
+                    className="vade-btn-secondary !px-2.5 sm:!px-3.5 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] whitespace-nowrap"
+                  >
+                    <span>Templates</span>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </button>
+                  {showTemplateMenu && (
+                    <div
+                      role="menu"
+                      aria-label="Clinical note templates"
+                      data-testid="study-note-template-menu"
+                      className="absolute left-0 top-full mt-1.5 z-40 w-[260px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
+                    >
+                      {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          role="menuitem"
+                          data-testid={`create-template-${tpl.id}`}
+                          onClick={() => handleCreateNoteFromTemplate(tpl)}
+                          className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                        >
+                          <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                            {tpl.label}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-snug">
+                            {tpl.shortDesc}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Mobile Vault Organizer Sheet Trigger */}
@@ -3681,20 +3935,37 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           onBookCitationClick={(bookId, pageNumber, topicId) =>
                             onOpenLocation(bookId, pageNumber, topicId)
                           }
+                          highlightQuery={findBarOpen ? findQuery : ''}
+                          activeHighlightIndex={findMatchIdx}
                         />
                       ) : (
-                        <div className="py-8 border-t border-b border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 text-center space-y-3">
+                        <div className="py-8 border-t border-b border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 text-center space-y-4">
                           <p className="text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                            This note is blank. Start writing in Markdown, add checklists, or cite a textbook page.
+                            This note is blank. Start writing in Markdown, use <code className="font-mono-num">/</code> for commands, or pick a clinical template.
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => handleEnterEditMode('edit')}
-                            className="vade-btn-primary"
-                          >
-                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Start Writing</span>
-                          </button>
+                          <div className="flex flex-wrap items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEnterEditMode('edit')}
+                              className="vade-btn-primary"
+                            >
+                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Start Writing</span>
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                            {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
+                              <button
+                                key={tpl.id}
+                                type="button"
+                                data-testid={`blank-note-template-${tpl.id}`}
+                                onClick={() => handleApplyTemplateToActiveNote(tpl)}
+                                className="vade-btn-secondary !min-h-[34px] !px-3 !py-1.5 text-xs"
+                              >
+                                {tpl.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       )}
 
@@ -3722,6 +3993,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                           onUndo={handleUndoEdit}
                           onRedo={handleRedoEdit}
                           onFormat={handleApplyMarkdownEdit}
+                          onInsertCalloutPreset={handleInsertCalloutPreset}
                           onInsertWikilink={handleInsertWikilinkFromToolbar}
                           onInsertBookCitation={() => setShowCitePicker(true)}
                           onInsertHighlight={() => setShowHighlightPicker(true)}
@@ -3839,6 +4111,32 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                                 }
                               }
 
+                              if (slashTrigger && slashOptions.length > 0) {
+                                if (e.key === 'ArrowDown') {
+                                  e.preventDefault();
+                                  setSlashIdx((i) => (i + 1) % slashOptions.length);
+                                  return;
+                                }
+                                if (e.key === 'ArrowUp') {
+                                  e.preventDefault();
+                                  setSlashIdx(
+                                    (i) => (i - 1 + slashOptions.length) % slashOptions.length
+                                  );
+                                  return;
+                                }
+                                if (e.key === 'Enter' || e.key === 'Tab') {
+                                  e.preventDefault();
+                                  const chosen = slashOptions[slashIdx] ?? slashOptions[0];
+                                  if (chosen) handleCommitSlashCommand(chosen);
+                                  return;
+                                }
+                                if (e.key === 'Escape') {
+                                  e.preventDefault();
+                                  setSlashTrigger(null);
+                                  return;
+                                }
+                              }
+
                               if ((e.metaKey || e.ctrlKey) && !e.altKey) {
                                 const k = e.key.toLowerCase();
                                 if (k === 'z') {
@@ -3859,7 +4157,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                             }}
                             onKeyUp={(e) => {
                               if (
-                                autocompleteTrigger &&
+                                (autocompleteTrigger || slashTrigger) &&
                                 (e.key === 'ArrowDown' ||
                                   e.key === 'ArrowUp' ||
                                   e.key === 'Enter' ||
@@ -3868,19 +4166,26 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                               ) {
                                 return;
                               }
-                              setAutocompleteTrigger(
-                                detectEditorAutocompleteTrigger(
-                                  e.currentTarget.value,
-                                  e.currentTarget.selectionStart ?? e.currentTarget.value.length
-                                )
+                              const pos =
+                                e.currentTarget.selectionStart ?? e.currentTarget.value.length;
+                              const nextAuto = detectEditorAutocompleteTrigger(
+                                e.currentTarget.value,
+                                pos
+                              );
+                              setAutocompleteTrigger(nextAuto);
+                              setSlashTrigger(
+                                nextAuto ? null : detectSlashCommandTrigger(e.currentTarget.value, pos)
                               );
                             }}
                             onBlur={() => {
                               onSaveNoteImmediate(activeNote);
                               markSavedFeedback(true);
-                              window.setTimeout(() => setAutocompleteTrigger(null), 160);
+                              window.setTimeout(() => {
+                                setAutocompleteTrigger(null);
+                                setSlashTrigger(null);
+                              }, 160);
                             }}
-                            placeholder="Write study pearls, checklists (- [ ]), or tables in Markdown. Paste or drop images, audio, video, or PDFs — or type [[ to link or # for tags..."
+                            placeholder="Write study pearls, checklists (- [ ]), or tables in Markdown. Type / for commands & templates, [[ to link, or # for tags..."
                             aria-label="Study note Markdown content"
                             data-testid="study-note-body-textarea"
                             rows={isMobileNoteOpen ? 14 : effectiveNoteMode === 'split' ? 16 : 13}
@@ -3957,6 +4262,59 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                               )}
                             </div>
                           )}
+
+                          {/* Live / Slash Commands & Callout Presets Menu */}
+                          {!autocompleteTrigger && slashTrigger && (
+                            <div
+                              data-testid="slash-command-menu"
+                              role="listbox"
+                              aria-label="Slash commands and clinical templates"
+                              style={
+                                isMobileNoteOpen
+                                  ? { bottom: `${(bottomInset || 0) + 54}px` }
+                                  : undefined
+                              }
+                              className={
+                                isMobileNoteOpen
+                                  ? 'fixed left-2 right-2 z-40 max-h-[225px] overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl divide-y divide-[var(--vade-border-subtle)]'
+                                  : 'sticky bottom-2 z-30 mt-2 max-h-[240px] overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-lg divide-y divide-[var(--vade-border-subtle)]'
+                              }
+                            >
+                              {slashOptions.length > 0 ? (
+                                slashOptions.map((cmd, idx) => {
+                                  const selected = idx === slashIdx;
+                                  return (
+                                    <button
+                                      key={cmd.id}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={selected}
+                                      data-testid={`slash-cmd-${cmd.id}`}
+                                      onMouseEnter={() => setSlashIdx(idx)}
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        handleCommitSlashCommand(cmd);
+                                      }}
+                                      className={`w-full px-3.5 py-2.5 min-h-[42px] flex items-center justify-between gap-2 text-left text-xs transition-colors ${
+                                        selected
+                                          ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
+                                          : 'text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]'
+                                      }`}
+                                    >
+                                      <span className="truncate font-medium">{cmd.label}</span>
+                                      <span className="text-[11px] font-mono-num opacity-70 shrink-0">
+                                        {cmd.sublabel}
+                                      </span>
+                                    </button>
+                                  );
+                                })
+                              ) : (
+                                <p className="px-3.5 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                                  No matching slash commands for &ldquo;/{slashTrigger.query}&rdquo;
+                                </p>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {effectiveNoteMode === 'split' && (
@@ -3994,6 +4352,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                                 onBookCitationClick={(bookId, pageNumber, topicId) =>
                                   onOpenLocation(bookId, pageNumber, topicId)
                                 }
+                                highlightQuery={findBarOpen ? findQuery : ''}
+                                activeHighlightIndex={findMatchIdx}
                               />
                             ) : (
                               <p className="text-xs italic text-slate-400 dark:text-slate-500">
@@ -4054,6 +4414,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   onUndo={handleUndoEdit}
                   onRedo={handleRedoEdit}
                   onFormat={handleApplyMarkdownEdit}
+                  onInsertCalloutPreset={handleInsertCalloutPreset}
                   onInsertWikilink={handleInsertWikilinkFromToolbar}
                   onInsertBookCitation={() => setShowCitePicker(true)}
                   onInsertHighlight={() => setShowHighlightPicker(true)}
@@ -4548,6 +4909,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     setFocusReadOpen(false);
                     setMobilePane('browse');
                   }}
+                  highlightQuery={findBarOpen ? findQuery : ''}
+                  activeHighlightIndex={findMatchIdx}
                   onBookCitationClick={(bookId, pageNumber, topicId) => {
                     setFocusReadOpen(false);
                     onOpenLocation(bookId, pageNumber, topicId);

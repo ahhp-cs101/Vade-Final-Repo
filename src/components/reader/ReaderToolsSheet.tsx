@@ -120,6 +120,7 @@ interface ReaderToolsSheetProps {
   onTogglePalmRejection: () => void;
   onOpenNewCardModal: () => void;
   onSendPageToStudyNote?: () => void;
+  onOpenStudyNotesDrawer?: () => void;
   onOpenCompleteSheet: () => void;
   onOpenGlobalSearch: () => void;
 }
@@ -182,6 +183,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
   onTogglePalmRejection,
   onOpenNewCardModal,
   onSendPageToStudyNote,
+  onOpenStudyNotesDrawer,
   onOpenCompleteSheet,
   onOpenGlobalSearch,
 }) => {
@@ -933,6 +935,21 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                 />
                 <span>New Clinical Pearl Flashcard</span>
               </button>
+
+              {onOpenStudyNotesDrawer && (
+                <button
+                  type="button"
+                  data-testid="tools-open-study-note-drawer-btn"
+                  onClick={onOpenStudyNotesDrawer}
+                  className="w-full min-h-[40px] px-3.5 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
+                >
+                  <NotebookPen
+                    className="w-4 h-4 shrink-0 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
+                    aria-hidden="true"
+                  />
+                  <span>Open Quick Study Note Drawer</span>
+                </button>
+              )}
 
               {onSendPageToStudyNote && (
                 <button

@@ -3,6 +3,7 @@ import type {
   StudyCard,
   TextbookMeta,
 } from '../types/vade';
+import { STUDY_VAULT_BOOK_ID } from './vaultSearchIndex';
 
 export interface BookDeleteImpact {
   bookId: string;
@@ -42,6 +43,8 @@ export interface StorageHealthSummary {
   indexStatsByBook: Record<string, BookIndexStorageStats>;
   totalIndexBytes: number;
   legacyIndexedBooksCount: number;
+  vaultIndexedNotesCount?: number;
+  vaultIndexBytes?: number;
   /** True only when full-table index byte/version and diagram blob-size scans ran (Storage Health tab). */
   hasDeepStats?: boolean;
 }
@@ -203,6 +206,12 @@ export function buildStorageHealthSummary(params: {
       ? Math.min(100, Math.round((params.usageBytes / params.quotaBytes) * 1000) / 10)
       : undefined;
 
+  const vaultIndexedNotesCount =
+    params.indexStatsByBook?.[STUDY_VAULT_BOOK_ID]?.total ??
+    params.indexedPageCountsByBook[STUDY_VAULT_BOOK_ID] ??
+    0;
+  const vaultIndexBytes = params.indexStatsByBook?.[STUDY_VAULT_BOOK_ID]?.bytes ?? 0;
+
   return {
     persisted: params.persisted,
     usageBytes: params.usageBytes,
@@ -224,6 +233,8 @@ export function buildStorageHealthSummary(params: {
     indexStatsByBook,
     totalIndexBytes,
     legacyIndexedBooksCount,
+    vaultIndexedNotesCount,
+    vaultIndexBytes,
     hasDeepStats: params.hasDeepStats ?? hasDeepIndexStats,
   };
 }
