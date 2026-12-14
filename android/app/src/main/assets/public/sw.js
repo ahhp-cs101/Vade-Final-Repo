@@ -93,7 +93,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "8841af8d647d71fecca8f783e1e35f8b"
   }, {
     "url": "index.html",
-    "revision": "ce875309d095da65f3aee0cebe587240"
+    "revision": "f206d4c4c84e67f62d9890001bf0c9a1"
   }, {
     "url": "icon.svg",
     "revision": "96f47408bd0f889ff9a7180cdab2139f"
@@ -152,10 +152,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/pdfZoom-C-2mbTSC.js",
     "revision": null
   }, {
-    "url": "assets/pdfReaderEngine-H50pDEz0.js",
+    "url": "assets/pdfReaderEngine-DKTBuGpa.js",
     "revision": null
   }, {
-    "url": "assets/pdfReaderEngine-Dd7qHWlU.js",
+    "url": "assets/pdfReaderEngine-CJ8Ii5ma.js",
     "revision": null
   }, {
     "url": "assets/pdfEngineAdapter-BSzTTS3Z.js",
@@ -194,7 +194,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/markdownEngine-DhflUb3a.js",
     "revision": null
   }, {
-    "url": "assets/markdownEditActions-C5mjZGyU.js",
+    "url": "assets/markdownEditActions-lVc3W1ym.js",
     "revision": null
   }, {
     "url": "assets/keyboardViewport-CYda2vE4.js",
@@ -206,10 +206,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/intelligenceClient-CSxI6yLz.js",
     "revision": null
   }, {
-    "url": "assets/index-D051AbXC.js",
+    "url": "assets/index-Dq_utxIJ.css",
     "revision": null
   }, {
-    "url": "assets/index-BDxUhFgc.css",
+    "url": "assets/index-Bjhpoj0K.js",
     "revision": null
   }, {
     "url": "assets/hybridSpeechEngine-kn3IOL6r.js",
@@ -257,28 +257,28 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/WorkspacePreferencesDrawer-iKhr4SNY.js",
     "revision": null
   }, {
-    "url": "assets/TocEditorModal-Bc2WY_ei.js",
+    "url": "assets/TocEditorModal-DvABcPes.js",
     "revision": null
   }, {
-    "url": "assets/SmartClozeComposerModal-BpIHz5Un.js",
+    "url": "assets/SmartClozeComposerModal-DTIt5nlY.js",
     "revision": null
   }, {
     "url": "assets/SendToStudyNoteModal-DmomtvzY.js",
     "revision": null
   }, {
-    "url": "assets/ReviewView-nVlHR99k.js",
+    "url": "assets/ReviewView-a_eM21bT.js",
     "revision": null
   }, {
     "url": "assets/ReaderWordPacerDock-CefB5xmF.js",
     "revision": null
   }, {
-    "url": "assets/PdfReaderView-D-IgBz3s.js",
+    "url": "assets/PdfReaderView-CN6Yu8dL.js",
     "revision": null
   }, {
-    "url": "assets/NotebookView-DBK-Mt1q.js",
+    "url": "assets/NotebookView-BNmW2G77.js",
     "revision": null
   }, {
-    "url": "assets/MarkdownFormatToolbar-fjbSEJ8W.js",
+    "url": "assets/MarkdownFormatToolbar-C8QrKOw0.js",
     "revision": null
   }, {
     "url": "assets/LibraryView-CyVrh3iU.js",
@@ -287,7 +287,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/JobAlertModal-BhHKsncv.js",
     "revision": null
   }, {
-    "url": "assets/GlobalSearchModal-CbR6Xm4l.js",
+    "url": "assets/GlobalSearchModal-na7mg8Gu.js",
     "revision": null
   }, {
     "url": "assets/FirstRunSetupView-BpGxPBKZ.js",
@@ -299,7 +299,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/BookMetadataModal-DXLDdnXR.js",
     "revision": null
   }, {
-    "url": "assets/BookAbbreviationsModal-BeIxyzjx.js",
+    "url": "assets/BookAbbreviationsModal-DIjw4zZz.js",
     "revision": null
   }, {
     "url": "assets/BackupRestoreModal-CojFBAYo.js",

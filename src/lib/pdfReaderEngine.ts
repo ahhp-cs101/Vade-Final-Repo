@@ -103,6 +103,7 @@ import { withTimeout } from './jobResilience';
 import {
   buildReflowBlocksFromPositionedPage,
   classifyAndMergeVisualRegions,
+  extractShadedBoxesFromVectors,
   extractTextForPositionedRects,
   normalizePdfTextLigatures,
   type ReflowBlock,
@@ -170,13 +171,17 @@ export async function openPdfDocumentFromBlob(blob: Blob): Promise<OpenedPdfHand
       rangeChunkSize: chunkSize,
       disableAutoFetch: true,
       disableStream: true,
+      fontExtraProperties: true,
     });
     const pdfDoc = await task.promise;
     return { pdfDoc, destroy: () => task.destroy() };
   }
 
   const buffer = await blob.arrayBuffer();
-  const task = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+  const task = pdfjsLib.getDocument({
+    data: new Uint8Array(buffer),
+    fontExtraProperties: true,
+  });
   const pdfDoc = await task.promise;
   return { pdfDoc, destroy: () => task.destroy() };
 }
@@ -296,6 +301,7 @@ export async function openPdfDocumentFromSafUri(
     rangeChunkSize: chunkSize,
     disableAutoFetch: true,
     disableStream: true,
+    fontExtraProperties: true,
   });
   const pdfDoc = await task.promise;
   return { pdfDoc, destroy: () => task.destroy() };
@@ -2263,6 +2269,83 @@ export async function samplePagesForAiTopicDetection(
   }
 }
 
+interface ResolvedPdfFontMeta {
+  descriptor: string;
+  isSans?: boolean;
+}
+
+function enrichPositionedSpansWithCommonObjs(
+  page: Awaited<ReturnType<PDFDocumentProxy['getPage']>>,
+  spans: PositionedSpan[]
+): void {
+  const fontCache = new Map<string, ResolvedPdfFontMeta>();
+  for (const sp of spans) {
+    const fk = sp.fontKey;
+    if (!fk) continue;
+    let meta = fontCache.get(fk);
+    if (meta === undefined) {
+      let descriptor = '';
+      let isSans: boolean | undefined;
+      if (page.commonObjs.has(fk)) {
+        try {
+          const obj = page.commonObjs.get(fk) as {
+            name?: string;
+            bold?: boolean;
+            black?: boolean;
+            italic?: boolean;
+            isSerifFont?: boolean;
+            isMonospace?: boolean;
+            fallbackName?: string;
+            cssFontInfo?: { fontFamily?: string; fontWeight?: string; italicAngle?: string };
+          } | undefined;
+          const parts: string[] = [];
+          if (obj?.name) parts.push(obj.name);
+          if (obj?.cssFontInfo?.fontFamily) parts.push(obj.cssFontInfo.fontFamily);
+          if (
+            obj?.bold ||
+            obj?.black ||
+            (obj?.cssFontInfo?.fontWeight && Number(obj.cssFontInfo.fontWeight) >= 600)
+          ) {
+            parts.push('Bold');
+          }
+          if (
+            obj?.italic ||
+            (obj?.cssFontInfo?.italicAngle && Number(obj.cssFontInfo.italicAngle) !== 0)
+          ) {
+            parts.push('Italic');
+          }
+          descriptor = parts.join(' ').trim();
+          if (obj?.isSerifFont === false && !obj?.isMonospace) {
+            isSans = true;
+          } else if (obj?.fallbackName === 'sans-serif') {
+            isSans = true;
+          } else if (obj?.isSerifFont === true || obj?.fallbackName === 'serif') {
+            isSans = false;
+          }
+        } catch {
+          descriptor = '';
+        }
+      }
+      meta = { descriptor, isSans };
+      fontCache.set(fk, meta);
+    }
+    if (meta.descriptor && !(sp.fontName ?? '').includes(meta.descriptor)) {
+      sp.fontName = `${sp.fontName ?? ''} ${meta.descriptor}`.trim();
+    }
+    if (meta.isSans !== undefined) {
+      sp.isSans = meta.isSans;
+    } else if (
+      sp.isSans === undefined &&
+      sp.fontName &&
+      /sans-serif|helvetica|arial|myriad|calibri|frutiger|univers|futura|inter|roboto|segoe|tahoma|verdana|gothic|gill|optima|trebuchet|avenir|proxima|lato|open\s*sans|source\s*sans/i.test(
+        sp.fontName
+      )
+    ) {
+      sp.isSans = true;
+    }
+  }
+}
+
 async function extractPositionedPageInput(
   pdfDoc: PDFDocumentProxy,
   pageNumber: number
@@ -2287,6 +2370,7 @@ async function extractPositionedPageInput(
     const tr = rawItem.transform;
     const yNorm = tr[5] - originY;
     const fontSize = Math.hypot(tr[0], tr[1]) || Math.abs(tr[3]) || 10;
+    const isRotatedVertical = Math.abs(tr[1]) > Math.abs(tr[0]) * 0.5;
 
     // Preserve explicit space-only items (common at italic/font transitions in publisher PDFs)
     if (!normalized.trim()) {
@@ -2319,12 +2403,15 @@ async function extractPositionedPageInput(
       fontName: `${fontKey} ${fontFamily}`.trim(),
       fontKey: fontKey || undefined,
       spaceBefore: spaceBefore || undefined,
+      isSans: /sans-serif/i.test(fontFamily) ? true : undefined,
+      isVerticalMargin: isRotatedVertical || undefined,
     });
 
     pendingSpaceBefore = hasTrailingSpace;
     prevRawY = yNorm;
   }
 
+  enrichPositionedSpansWithCommonObjs(page, spans);
   page.cleanup();
   return {
     pageNumber,
@@ -2798,15 +2885,137 @@ function transformRectWithMatrix(
   };
 }
 
+function normalizeOperatorColorToHex(raw: unknown): string | undefined {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+      const r = trimmed[1];
+      const g = trimmed[2];
+      const b = trimmed[3];
+      return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
+    }
+    const rgbMatch = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (rgbMatch) {
+      const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+      return `#${toHex(Number(rgbMatch[1]))}${toHex(Number(rgbMatch[2]))}${toHex(Number(rgbMatch[3]))}`.toUpperCase();
+    }
+    return undefined;
+  }
+  if (raw && typeof (raw as ArrayLike<number>).length === 'number') {
+    const arr = raw as ArrayLike<number>;
+    if (arr.length >= 3) {
+      let r = Number(arr[0]);
+      let g = Number(arr[1]);
+      let b = Number(arr[2]);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        if (r <= 1 && g <= 1 && b <= 1) {
+          r *= 255;
+          g *= 255;
+          b *= 255;
+        }
+        const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+      }
+    }
+  }
+  return undefined;
+}
+
+function isNearWhiteHex(hex?: string): boolean {
+  if (!hex || hex.length !== 7) return false;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return r >= 246 && g >= 246 && b >= 246;
+}
+
+/**
+ * Fast text-first Reflow pass (<15ms): extracts positioned text blocks & embedded highlights
+ * immediately without waiting for offscreen 1.85x visual diagram/table canvas crops.
+ */
+export async function extractPdfPageReflowTextContent(
+  pdfDoc: PDFDocumentProxy,
+  pageNumber: number,
+  bookId?: string,
+  options?: { bookTitle?: string; topicTitle?: string }
+): Promise<{
+  pageNumber: number;
+  blocks: ReflowBlock[];
+  positioned: PositionedPageInput;
+  embeddedAnnotations: PdfAnnotation[];
+  totalTextWords: number;
+}> {
+  const positioned = await extractPositionedPageInput(pdfDoc, pageNumber);
+  let embeddedAnnotations: PdfAnnotation[] = [];
+
+  if (bookId) {
+    try {
+      const page = await pdfDoc.getPage(pageNumber);
+      const rawEmbedded = await readEmbeddedPdfAnnotations(page, bookId, pageNumber);
+      const ox = positioned.viewBoxOffsetX ?? 0;
+      const oy = positioned.viewBoxOffsetY ?? 0;
+      embeddedAnnotations = rawEmbedded.map((ann) => {
+        if (ann.selectedText?.trim() || ann.kind === 'ink' || ann.rects.length === 0) {
+          return ann;
+        }
+        const normRects =
+          ox !== 0 || oy !== 0
+            ? ann.rects.map((r) => ({
+                x1: r.x1 - ox,
+                y1: r.y1 - oy,
+                x2: r.x2 - ox,
+                y2: r.y2 - oy,
+              }))
+            : ann.rects;
+        const resolved = extractTextForPositionedRects(positioned, normRects);
+        return resolved ? { ...ann, selectedText: resolved } : ann;
+      });
+      page.cleanup();
+    } catch {
+      embeddedAnnotations = [];
+    }
+  }
+
+  const totalTextWords = positioned.spans
+    .map((s) => s.str.trim())
+    .filter(Boolean)
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+
+  const blocks =
+    totalTextWords >= 12
+      ? buildReflowBlocksFromPositionedPage(positioned, [], options)
+      : [];
+
+  return {
+    pageNumber,
+    blocks,
+    positioned,
+    embeddedAnnotations,
+    totalTextWords,
+  };
+}
+
 /**
  * Extracts semantic text blocks AND cropped inline figures, vector clinical diagrams,
+ * shaded heading/callout boxes, true PostScript font styles, text colors,
  * and high-clarity table snapshots from a PDF page for Reading Mode (Text Reflow).
  */
 export async function extractPdfPageReflowContent(
   pdfDoc: PDFDocumentProxy,
   pageNumber: number,
   bookId?: string,
-  options?: { bookTitle?: string; topicTitle?: string; renderVisualCrops?: boolean }
+  options?: {
+    bookTitle?: string;
+    topicTitle?: string;
+    renderVisualCrops?: boolean;
+    preExtracted?: {
+      positioned: PositionedPageInput;
+      embeddedAnnotations: PdfAnnotation[];
+    };
+  }
 ): Promise<{
   pageNumber: number;
   blocks: ReflowBlock[];
@@ -2814,14 +3023,19 @@ export async function extractPdfPageReflowContent(
   positioned: PositionedPageInput;
   embeddedAnnotations: PdfAnnotation[];
 }> {
-  const positioned = await extractPositionedPageInput(pdfDoc, pageNumber);
+  const positioned = options?.preExtracted?.positioned
+    ? {
+        ...options.preExtracted.positioned,
+        spans: options.preExtracted.positioned.spans.map((s) => ({ ...s })),
+      }
+    : await extractPositionedPageInput(pdfDoc, pageNumber);
   const page = await pdfDoc.getPage(pageNumber);
   const baseViewport = page.getViewport({ scale: 1 });
   const figures: ReflowFigureInput[] = [];
   let hasScannedFallback = false;
-  let embeddedAnnotations: PdfAnnotation[] = [];
+  let embeddedAnnotations: PdfAnnotation[] = options?.preExtracted?.embeddedAnnotations ?? [];
 
-  if (bookId) {
+  if (bookId && !options?.preExtracted) {
     try {
       const rawEmbedded = await readEmbeddedPdfAnnotations(page, bookId, pageNumber);
       const ox = positioned.viewBoxOffsetX ?? 0;
@@ -2847,31 +3061,100 @@ export async function extractPdfPageReflowContent(
     }
   }
 
+  let shadedBoxes: ReturnType<typeof extractShadedBoxesFromVectors> = [];
+
   try {
     const ops = await page.getOperatorList();
     const OPS = pdfjsLib.OPS;
-    const ctmStack: number[][] = [];
+    const stateStack: Array<{ ctm: number[]; fillHex?: string }> = [];
     let ctm: number[] = [1, 0, 0, 1, 0, 0];
+    let fillHex: string | undefined = '#000000';
+    let textMatrix: number[] = [1, 0, 0, 1, 0, 0];
+    let textLeading = 0;
 
     const rasterRects: ReflowPdfRect[] = [];
     const vectorPrimitives: ReflowVectorPrimitive[] = [];
+    const textColorPoints: Array<{ x: number; y: number; colorHex: string }> = [];
+
+    const ox = positioned.viewBoxOffsetX ?? 0;
+    const oy = positioned.viewBoxOffsetY ?? 0;
 
     for (let i = 0; i < ops.fnArray.length; i++) {
       const fn = ops.fnArray[i];
       const args = ops.argsArray[i];
       if (fn === OPS.save) {
-        ctmStack.push([...ctm]);
+        stateStack.push({ ctm: [...ctm], fillHex });
       } else if (fn === OPS.restore) {
-        ctm = ctmStack.pop() ?? [1, 0, 0, 1, 0, 0];
+        const prev = stateStack.pop();
+        if (prev) {
+          ctm = prev.ctm;
+          fillHex = prev.fillHex;
+        } else {
+          ctm = [1, 0, 0, 1, 0, 0];
+          fillHex = '#000000';
+        }
       } else if (fn === OPS.transform && Array.isArray(args) && args.length >= 6) {
         ctm = multiplyPdfMatrices(ctm, args as number[]);
       } else if (fn === OPS.paintFormXObjectBegin) {
-        ctmStack.push([...ctm]);
+        stateStack.push({ ctm: [...ctm], fillHex });
         if (Array.isArray(args?.[0]) && args[0].length >= 6) {
           ctm = multiplyPdfMatrices(ctm, args[0] as number[]);
         }
       } else if (fn === OPS.paintFormXObjectEnd) {
-        ctm = ctmStack.pop() ?? [1, 0, 0, 1, 0, 0];
+        const prev = stateStack.pop();
+        if (prev) {
+          ctm = prev.ctm;
+          fillHex = prev.fillHex;
+        } else {
+          ctm = [1, 0, 0, 1, 0, 0];
+        }
+      } else if (fn === OPS.setFillRGBColor && Array.isArray(args)) {
+        fillHex = normalizeOperatorColorToHex(args.length === 1 ? args[0] : args) ?? fillHex;
+      } else if (fn === OPS.setFillGray && Array.isArray(args) && typeof args[0] === 'number') {
+        const g = Math.max(0, Math.min(255, Math.round(args[0] <= 1 ? args[0] * 255 : args[0])));
+        const h = g.toString(16).padStart(2, '0').toUpperCase();
+        fillHex = `#${h}${h}${h}`;
+      } else if (fn === OPS.setFillCMYKColor && Array.isArray(args) && args.length >= 4) {
+        const c = Number(args[0]);
+        const m = Number(args[1]);
+        const y = Number(args[2]);
+        const k = Number(args[3]);
+        if ([c, m, y, k].every(Number.isFinite)) {
+          const r = Math.round(255 * (1 - c) * (1 - k));
+          const g = Math.round(255 * (1 - m) * (1 - k));
+          const b = Math.round(255 * (1 - y) * (1 - k));
+          fillHex = normalizeOperatorColorToHex([r, g, b]) ?? fillHex;
+        }
+      } else if (fn === OPS.setFillTransparent) {
+        fillHex = undefined;
+      } else if (fn === OPS.beginText) {
+        textMatrix = [1, 0, 0, 1, 0, 0];
+      } else if (fn === OPS.setTextMatrix && Array.isArray(args) && args.length >= 6) {
+        textMatrix = args.slice(0, 6) as number[];
+      } else if (fn === OPS.moveText && Array.isArray(args) && args.length >= 2) {
+        textMatrix = multiplyPdfMatrices(textMatrix, [1, 0, 0, 1, Number(args[0]) || 0, Number(args[1]) || 0]);
+      } else if (fn === OPS.setLeading && Array.isArray(args) && typeof args[0] === 'number') {
+        textLeading = args[0];
+      } else if (fn === OPS.setLeadingMoveText && Array.isArray(args) && args.length >= 2) {
+        textLeading = -(Number(args[1]) || 0);
+        textMatrix = multiplyPdfMatrices(textMatrix, [1, 0, 0, 1, Number(args[0]) || 0, Number(args[1]) || 0]);
+      } else if (
+        fn === OPS.showText ||
+        fn === OPS.showSpacedText ||
+        fn === OPS.nextLineShowText ||
+        fn === OPS.nextLineSetSpacingShowText
+      ) {
+        if (fn === OPS.nextLineShowText || fn === OPS.nextLineSetSpacingShowText) {
+          textMatrix = multiplyPdfMatrices(textMatrix, [1, 0, 0, 1, 0, -textLeading]);
+        }
+        if (fillHex && !isNearWhiteHex(fillHex)) {
+          const combined = multiplyPdfMatrices(ctm, textMatrix);
+          textColorPoints.push({
+            x: combined[4] - ox,
+            y: combined[5] - oy,
+            colorHex: fillHex,
+          });
+        }
       } else if (
         fn === OPS.paintImageXObject ||
         fn === OPS.paintInlineImageXObject ||
@@ -2879,7 +3162,6 @@ export async function extractPdfPageReflowContent(
         fn === OPS.paintImageMaskXObject ||
         fn === OPS.paintImageMaskXObjectGroup
       ) {
-        // Unit square [0..1]x[0..1] transformed into PDF page coordinates
         const rect = transformRectWithMatrix(
           ctm,
           0,
@@ -2893,10 +3175,16 @@ export async function extractPdfPageReflowContent(
           rasterRects.push(rect);
         }
       } else if (fn === OPS.constructPath && Array.isArray(args)) {
-        // PDF.js v5 constructPath args: [paintOp, [Float32Array], minMaxFloat32Array(4)]
-        // Skip pure endPath / clip-only paths without visible paint
         const paintOp = typeof args[0] === 'number' ? args[0] : null;
         if (paintOp === OPS.endPath) continue;
+
+        const isFilledOp =
+          paintOp === OPS.fill ||
+          paintOp === OPS.eoFill ||
+          paintOp === OPS.fillStroke ||
+          paintOp === OPS.eoFillStroke ||
+          paintOp === OPS.closeFillStroke ||
+          paintOp === OPS.closeEOFillStroke;
 
         const minMax = args[2];
         if (minMax && typeof minMax.length === 'number' && minMax.length >= 4) {
@@ -2922,13 +3210,51 @@ export async function extractPdfPageReflowContent(
             const w = rect.x2 - rect.x1;
             const h = rect.y2 - rect.y1;
             const isRule = (w >= 40 && h <= 3.5) || (h >= 30 && w <= 3.5);
-            if (isRule || (w >= 14 && h >= 12)) {
-              vectorPrimitives.push({ ...rect, isRule });
+            const validFill = isFilledOp && Boolean(fillHex) && !isNearWhiteHex(fillHex);
+            if (isRule || (w >= 14 && h >= 10)) {
+              vectorPrimitives.push({
+                ...rect,
+                isRule,
+                isFilled: validFill || undefined,
+                fillHex: validFill ? fillHex : undefined,
+              });
             }
           }
         }
       }
     }
+
+    // Now that getOperatorList() populated page.commonObjs, resolve real PostScript font names & colors
+    enrichPositionedSpansWithCommonObjs(page, positioned.spans);
+    if (textColorPoints.length > 0) {
+      for (const sp of positioned.spans) {
+        if (sp.colorHex) continue;
+        let bestScore = Infinity;
+        let bestColor: string | undefined;
+        const maxPrecedingDx = Math.max(140, sp.width + 80);
+        for (const pt of textColorPoints) {
+          const dy = Math.abs(pt.y - sp.y);
+          if (dy > 5.5) continue;
+          const dxSigned = sp.x - pt.x;
+          // Prefer a color point slightly before or right at sp.x on the same line
+          if (dxSigned < -28 || dxSigned > maxPrecedingDx) continue;
+          const penalty = dxSigned < 0 ? Math.abs(dxSigned) * 3 : dxSigned;
+          const score = dy * 8 + penalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestColor = pt.colorHex;
+          }
+        }
+        if (bestColor) {
+          sp.colorHex = bestColor;
+        }
+      }
+    }
+
+    shadedBoxes = extractShadedBoxesFromVectors({
+      page: positioned,
+      vectorPrimitives,
+    });
 
     const totalTextWords = positioned.spans
       .map((s) => s.str.trim())
@@ -2946,6 +3272,7 @@ export async function extractPdfPageReflowContent(
             kind: 'figure' as const,
             caption: `Page ${pageNumber} (scanned figure / diagram)`,
             suppressText: false,
+            hasRasterPhoto: false,
           },
         ]
       : classifyAndMergeVisualRegions({
@@ -2970,6 +3297,7 @@ export async function extractPdfPageReflowContent(
           dataUrl: '',
           pdfRect: region.rect,
           suppressText: region.suppressText,
+          hasRasterPhoto: region.hasRasterPhoto,
           caption:
             region.caption ||
             (region.kind === 'table'
@@ -3049,6 +3377,7 @@ export async function extractPdfPageReflowContent(
               dataUrl,
               pdfRect: r,
               suppressText: region.suppressText,
+              hasRasterPhoto: region.hasRasterPhoto,
               caption:
                 region.caption ||
                 (region.kind === 'table'
@@ -3072,7 +3401,10 @@ export async function extractPdfPageReflowContent(
     page.cleanup();
   }
 
-  const blocks = buildReflowBlocksFromPositionedPage(positioned, figures, options);
+  const blocks = buildReflowBlocksFromPositionedPage(positioned, figures, {
+    ...options,
+    shadedBoxes,
+  });
   return {
     pageNumber,
     blocks,

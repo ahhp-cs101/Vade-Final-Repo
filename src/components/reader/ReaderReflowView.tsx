@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   AlignJustify,
   BookOpen,
   Copy,
   Eye,
+  FileText,
   Layers,
   Library,
   Loader2,
@@ -35,7 +36,11 @@ import {
   type ReflowBlock,
   type ReflowInlineSpan,
 } from '../../lib/pdfReflowEngine';
-import { extractPdfPageReflowContent } from '../../lib/pdfReaderEngine';
+import {
+  extractPdfPageReflowContent,
+  extractPdfPageReflowTextContent,
+} from '../../lib/pdfReaderEngine';
+import type { InDocPageMatch } from '../../lib/inDocSearch';
 import { isNativeAndroid } from '../../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../../lib/clipboard';
 import { getEinkHighlightStyle } from '../../lib/displayTheme';
@@ -96,6 +101,8 @@ interface ReaderReflowViewProps {
   pacerFocusNonce?: number;
   pacerCursorStore?: PacerCursorStore;
   chromeVisible?: boolean;
+  searchQuery?: string;
+  activeSearchMatch?: InDocPageMatch | null;
   onSelectHighlightColor: (color: HighlightColor) => void;
   onVisiblePageChange: (pageNumber: number) => void;
   onToggleChrome: () => void;
@@ -103,6 +110,7 @@ interface ReaderReflowViewProps {
   onCreateAnnotationFromReflow?: (input: ReflowCreateAnnotationInput) => void;
   onSelectAnnotation?: (ann: PdfAnnotation, options?: { autoEditNote?: boolean }) => void;
   onCreateCardFromText?: (pageNumber: number, selectedText: string) => void;
+  onSendToStudyNote?: (pageNumber: number, selectedText: string, rects: PdfRect[]) => void;
   onCompareAcrossBooks?: (selectedText: string) => void;
   onListenSelection?: (selectedText: string, pageNumber: number) => void;
   isSpeakingSelection?: boolean;
@@ -119,6 +127,7 @@ interface ReflowPageEntry {
   hasScannedFallback: boolean;
   positioned?: PositionedPageInput;
   embeddedAnnotations?: PdfAnnotation[];
+  hydratingVisuals?: boolean;
   loading?: boolean;
   error?: string;
 }
@@ -220,84 +229,250 @@ interface ReflowPageWordTracker {
   words: Array<{ text: string }>;
 }
 
+interface ReflowSearchTracker {
+  query: string;
+  activeMatchIndex: number | null;
+  seenCount: number;
+  isNight: boolean;
+  isEinkDark: boolean;
+  isEinkLight: boolean;
+}
+
+function adaptTextbookAccentColor(
+  hex: string | undefined,
+  paperMode: ReaderPaperMode
+): { text?: string; bannerBg?: string; bannerBorder?: string } {
+  if (paperMode === 'eink' || paperMode === 'eink-dark') {
+    return {};
+  }
+  if (!hex || hex.length !== 7) {
+    return {};
+  }
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
+    return {};
+  }
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max - min < 18 && max < 95) {
+    return {};
+  }
+
+  if (paperMode === 'night') {
+    // Lift dark saturated textbook hues so they stay vivid and readable on #12161B
+    const lift = (v: number) => Math.min(242, Math.round(v + (245 - v) * 0.42));
+    const lr = lift(r);
+    const lg = lift(g);
+    const lb = lift(b);
+    return {
+      text: `rgb(${lr}, ${lg}, ${lb})`,
+      bannerBg: `rgba(${lr}, ${lg}, ${lb}, 0.14)`,
+      bannerBorder: `rgba(${lr}, ${lg}, ${lb}, 0.85)`,
+    };
+  }
+
+  // Daylight paper: ensure light pastel fills yield dark accessible text while preserving textbook hue
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const darken = (v: number, factor: number) => Math.max(18, Math.round(v * factor));
+  const textFactor = lum > 0.62 ? 0.48 : lum > 0.45 ? 0.68 : 0.88;
+  const tr = darken(r, textFactor);
+  const tg = darken(g, textFactor);
+  const tb = darken(b, textFactor);
+  return {
+    text: `rgb(${tr}, ${tg}, ${tb})`,
+    bannerBg: `rgba(${r}, ${g}, ${b}, 0.14)`,
+    bannerBorder: `rgb(${tr}, ${tg}, ${tb})`,
+  };
+}
+
+function renderTextWithSearchHighlights(
+  text: string,
+  searchTracker?: ReflowSearchTracker
+): React.ReactNode {
+  if (!searchTracker || searchTracker.query.length < 2 || !text) {
+    return text;
+  }
+  const lowerText = text.toLowerCase();
+  const lowerNeedle = searchTracker.query.toLowerCase();
+  const firstIdx = lowerText.indexOf(lowerNeedle);
+  if (firstIdx === -1) return text;
+
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  let idx = firstIdx;
+  while (idx !== -1) {
+    if (idx > cursor) {
+      parts.push(text.slice(cursor, idx));
+    }
+    const matchText = text.slice(idx, idx + searchTracker.query.length);
+    const matchOrdinal = searchTracker.seenCount++;
+    const isActive = searchTracker.activeMatchIndex === matchOrdinal;
+    const cls = searchTracker.isEinkDark
+      ? isActive
+        ? 'bg-white text-black px-0.5 rounded font-semibold ring-2 ring-white'
+        : 'bg-white/30 text-white px-0.5 rounded'
+      : searchTracker.isEinkLight
+      ? isActive
+        ? 'bg-black text-white px-0.5 rounded font-semibold ring-2 ring-black'
+        : 'bg-black/15 text-black px-0.5 rounded'
+      : searchTracker.isNight
+      ? isActive
+        ? 'bg-amber-400 text-[#0B0E11] px-0.5 rounded font-semibold ring-2 ring-amber-300'
+        : 'bg-amber-400/30 text-amber-100 px-0.5 rounded'
+      : isActive
+      ? 'bg-amber-300 text-slate-950 px-0.5 rounded font-semibold ring-2 ring-amber-500'
+      : 'bg-amber-200/80 text-slate-900 px-0.5 rounded';
+
+    parts.push(
+      <mark
+        key={`srch-${idx}`}
+        data-reflow-search-match="true"
+        data-reflow-search-active={isActive ? 'true' : undefined}
+        className={cls}
+      >
+        {matchText}
+      </mark>
+    );
+    cursor = idx + searchTracker.query.length;
+    idx = lowerText.indexOf(lowerNeedle, cursor);
+  }
+  if (cursor < text.length) {
+    parts.push(text.slice(cursor));
+  }
+  return parts;
+}
+
 function renderStyledLeaf(
   text: string,
-  bold: boolean | undefined,
-  italic: boolean | undefined,
+  seg: {
+    bold?: boolean;
+    italic?: boolean;
+    sup?: boolean;
+    sub?: boolean;
+    sans?: boolean;
+    colorHex?: string;
+  },
+  paperMode: ReaderPaperMode,
   bionicReading: BionicReadingConfig | undefined,
   pacerEnabled: boolean,
-  wordTracker: ReflowPageWordTracker | undefined
+  wordTracker: ReflowPageWordTracker | undefined,
+  searchTracker: ReflowSearchTracker | undefined,
+  suppressInlineColor = false
 ): React.ReactNode {
+  const { bold, italic, sup, sub, sans, colorHex } = seg;
+  const adaptedColor =
+    !suppressInlineColor && colorHex ? adaptTextbookAccentColor(colorHex, paperMode).text : undefined;
+  const styleProps: React.CSSProperties | undefined =
+    sans || adaptedColor
+      ? {
+          ...(sans ? { fontFamily: 'var(--font-sans)' } : undefined),
+          ...(adaptedColor ? { color: adaptedColor } : undefined),
+        }
+      : undefined;
+
+  const wrapScript = (node: React.ReactNode): React.ReactNode => {
+    if (sup) {
+      return (
+        <sup className="text-[0.72em] align-super leading-none font-medium" style={styleProps}>
+          {node}
+        </sup>
+      );
+    }
+    if (sub) {
+      return (
+        <sub className="text-[0.72em] align-sub leading-none font-medium" style={styleProps}>
+          {node}
+        </sub>
+      );
+    }
+    if (styleProps) {
+      return <span style={styleProps}>{node}</span>;
+    }
+    return node;
+  };
+
   const bionicEnabled = Boolean(bionicReading?.enabled);
   if (!bionicEnabled && !pacerEnabled) {
-    if (bold && italic) return <strong className="font-semibold italic">{text}</strong>;
-    if (bold) return <strong className="font-semibold">{text}</strong>;
-    if (italic) return <em className="italic">{text}</em>;
-    return text;
+    const highlighted = renderTextWithSearchHighlights(text, searchTracker);
+    if (bold && italic) {
+      return wrapScript(<strong className="font-bold italic">{highlighted}</strong>);
+    }
+    if (bold) {
+      return wrapScript(<strong className="font-bold">{highlighted}</strong>);
+    }
+    if (italic) {
+      return wrapScript(<em className="italic">{highlighted}</em>);
+    }
+    return wrapScript(highlighted);
   }
 
   const tokens = splitTextIntoWordTokens(text);
   const strength = bionicReading?.strength ?? 'balanced';
 
-  return tokens.map((tok, idx) => {
-    if (tok.isSpace) {
-      return <React.Fragment key={idx}>{tok.text}</React.Fragment>;
-    }
-
-    let wordIdx: number | undefined;
-    if (pacerEnabled && wordTracker) {
-      wordIdx = wordTracker.words.length;
-      wordTracker.words.push({ text: tok.text });
-    }
-
-    let inner: React.ReactNode = tok.text;
-    if (bionicEnabled && tok.isReadable) {
-      const split = computeBionicSplit(tok.text, strength);
-      if (split.isReadable && split.segments.length > 0) {
-        inner = (
-          <>
-            {split.leading}
-            {split.segments.map((seg, segIdx) => (
-              <React.Fragment key={segIdx}>
-                {seg.prefix && (
-                  <strong className={bold ? 'font-extrabold' : 'font-bold'}>
-                    {seg.prefix}
-                  </strong>
-                )}
-                {seg.suffix && (
-                  <span
-                    className={`vade-bionic-suffix ${
-                      bold ? 'font-normal' : ''
-                    }`}
-                  >
-                    {seg.suffix}
-                  </span>
-                )}
-                {seg.sep}
-              </React.Fragment>
-            ))}
-            {split.trailing}
-          </>
-        );
+  return wrapScript(
+    tokens.map((tok, idx) => {
+      if (tok.isSpace) {
+        return <React.Fragment key={idx}>{tok.text}</React.Fragment>;
       }
-    } else if (bold) {
-      inner = <strong className="font-semibold">{tok.text}</strong>;
-    }
 
-    return (
-      <span
-        key={idx}
-        data-reflow-word="true"
-        data-pacer-page={pacerEnabled && wordTracker ? wordTracker.pageNumber : undefined}
-        data-pacer-word-idx={wordIdx}
-        className={`${pacerEnabled ? 'vade-pacer-word cursor-pointer' : ''} ${
-          italic ? 'italic' : ''
-        }`.trim()}
-      >
-        {inner}
-      </span>
-    );
-  });
+      let wordIdx: number | undefined;
+      if (pacerEnabled && wordTracker) {
+        wordIdx = wordTracker.words.length;
+        wordTracker.words.push({ text: tok.text });
+      }
+
+      let inner: React.ReactNode = renderTextWithSearchHighlights(tok.text, searchTracker);
+      if (bionicEnabled && tok.isReadable && !searchTracker?.query) {
+        const split = computeBionicSplit(tok.text, strength);
+        if (split.isReadable && split.segments.length > 0) {
+          inner = (
+            <>
+              {split.leading}
+              {split.segments.map((sPart, segIdx) => (
+                <React.Fragment key={segIdx}>
+                  {sPart.prefix && (
+                    <strong className={bold ? 'font-extrabold' : 'font-bold'}>
+                      {sPart.prefix}
+                    </strong>
+                  )}
+                  {sPart.suffix && (
+                    <span
+                      className={`vade-bionic-suffix ${
+                        bold ? 'font-normal' : ''
+                      }`}
+                    >
+                      {sPart.suffix}
+                    </span>
+                  )}
+                  {sPart.sep}
+                </React.Fragment>
+              ))}
+              {split.trailing}
+            </>
+          );
+        }
+      } else if (bold) {
+        inner = <strong className="font-bold">{inner}</strong>;
+      }
+
+      return (
+        <span
+          key={idx}
+          data-reflow-word="true"
+          data-pacer-page={pacerEnabled && wordTracker ? wordTracker.pageNumber : undefined}
+          data-pacer-word-idx={wordIdx}
+          className={`${pacerEnabled ? 'vade-pacer-word cursor-pointer' : ''} ${
+            italic ? 'italic' : ''
+          }`.trim()}
+        >
+          {inner}
+        </span>
+      );
+    })
+  );
 }
 
 function renderAnnotatedRuns(
@@ -308,21 +483,28 @@ function renderAnnotatedRuns(
   onInspectAnnotation?: (ann: PdfAnnotation) => void,
   bionicReading?: BionicReadingConfig,
   pacerEnabled = false,
-  wordTracker?: ReflowPageWordTracker
+  wordTracker?: ReflowPageWordTracker,
+  searchTracker?: ReflowSearchTracker,
+  blockMeta?: { blockYFraction?: number; pageHeight?: number; suppressInlineColor?: boolean }
 ): React.ReactNode {
   const effectiveRuns: ReflowInlineSpan[] =
     runs && runs.length > 0 ? runs : [{ text: fallbackText }];
-  const segments = segmentRunsWithAnnotations(effectiveRuns, pageAnnotations);
+  const segments = segmentRunsWithAnnotations(effectiveRuns, pageAnnotations, {
+    blockYFraction: blockMeta?.blockYFraction,
+    pageHeight: blockMeta?.pageHeight,
+  });
   const annotById = new Map(pageAnnotations.map((a) => [a.id, a]));
 
   return segments.map((seg, idx) => {
     const content = renderStyledLeaf(
       seg.text,
-      seg.bold,
-      seg.italic,
+      seg,
+      paperMode,
       bionicReading,
       pacerEnabled,
-      wordTracker
+      wordTracker,
+      searchTracker,
+      blockMeta?.suppressInlineColor
     );
     if (!seg.annotation) {
       return <React.Fragment key={idx}>{content}</React.Fragment>;
@@ -401,6 +583,7 @@ interface ReflowPageSectionProps {
   pageNumber: number;
   totalPages: number;
   entry: ReflowPageEntry | undefined;
+  prevEndedMidSentence: boolean;
   rawVadeAnnots: PdfAnnotation[];
   openingTopic: TopicSection | undefined;
   paperMode: ReaderPaperMode;
@@ -410,6 +593,8 @@ interface ReflowPageSectionProps {
   isNight: boolean;
   bionicReading?: BionicReadingConfig;
   pacerEnabled: boolean;
+  searchQuery?: string;
+  activeSearchMatch?: InDocPageMatch | null;
   onSelectAnnotation?: (ann: PdfAnnotation, options?: { autoEditNote?: boolean }) => void;
   onOpenLightbox: (media: ActiveReflowLightboxMedia) => void;
   onRegisterNode: (pageNumber: number, el: HTMLElement | null) => void;
@@ -420,11 +605,25 @@ interface ReflowPageSectionProps {
   ) => void;
 }
 
+function renderFormattedCaptionLabel(label: string): React.ReactNode {
+  const m = label.match(
+    /^((?:Table|Tab\.?|Figure|Fig\.?|Box|Algorithm|Diagram|Flowchart|Chart|Scheme|ECG|Graph)\s+\d*(?:[.-]\d+)?(?:[a-z])?)([:.\s\-–—]+.*)?$/i
+  );
+  if (!m) return label;
+  return (
+    <>
+      <strong className="font-semibold">{m[1]}</strong>
+      {m[2] ?? ''}
+    </>
+  );
+}
+
 const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
   ({
     pageNumber: p,
     totalPages,
     entry,
+    prevEndedMidSentence,
     rawVadeAnnots,
     openingTopic,
     paperMode,
@@ -434,6 +633,8 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
     isNight,
     bionicReading,
     pacerEnabled,
+    searchQuery,
+    activeSearchMatch,
     onSelectAnnotation,
     onOpenLightbox,
     onRegisterNode,
@@ -459,16 +660,101 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
         ? { pageNumber: p, words: [] }
         : undefined;
 
-      const nodes = entry.blocks.map((block) => {
+      const trimmedQuery = searchQuery?.trim() ?? '';
+      const searchTracker: ReflowSearchTracker | undefined =
+        trimmedQuery.length >= 2
+          ? {
+              query: trimmedQuery,
+              activeMatchIndex:
+                activeSearchMatch && activeSearchMatch.pageNumber === p
+                  ? activeSearchMatch.matchIndexInPage
+                  : null,
+              seenCount: 0,
+              isNight,
+              isEinkDark,
+              isEinkLight,
+            }
+          : undefined;
+
+      const pageHeight = entry.positioned?.pageHeight;
+
+      const renderSingleBlock = (
+        block: ReflowBlock,
+        prevBlockKind?: ReflowBlock['kind'],
+        insideGroupCallout = false
+      ): React.ReactNode => {
+        const afterHeading = prevBlockKind === 'heading';
+
         if (block.kind === 'heading') {
+          const accent = adaptTextbookAccentColor(block.accentColor, paperMode);
+          const fontStyle: React.CSSProperties = {
+            ...(block.isSansHeading ? { fontFamily: 'var(--font-sans)' } : undefined),
+            ...(accent.text ? { color: accent.text } : undefined),
+          };
+
+          if (block.headingStyle === 'banner') {
+            const bannerClass = isEinkDark
+              ? 'border-l-4 border-white bg-white/10 text-white'
+              : isEinkLight
+              ? 'border-l-4 border-black bg-black/5 text-black'
+              : isNight
+              ? 'border-l-4 border-[var(--vade-pacer-night-accent,#4DA897)] bg-[#1A242E]'
+              : 'border-l-4 border-[var(--vade-pacer-paper-accent,#1E4D45)] bg-[#EEF3F1]';
+            const bannerInlineStyle: React.CSSProperties = {
+              ...(block.isSansHeading ? { fontFamily: 'var(--font-sans)' } : undefined),
+              ...(accent.bannerBg ? { backgroundColor: accent.bannerBg } : undefined),
+              ...(accent.bannerBorder ? { borderLeftColor: accent.bannerBorder } : undefined),
+              ...(accent.text ? { color: accent.text } : undefined),
+            };
+            return (
+              <h3
+                key={block.id}
+                data-reflow-block-id={block.id}
+                data-reflow-block-text={block.text}
+                style={bannerInlineStyle}
+                className={`mt-5 mb-1.5 px-3 py-1.5 rounded-r-lg text-[1.05em] font-bold leading-snug tracking-tight break-words ${bannerClass}`}
+              >
+                {renderAnnotatedRuns(
+                  block.runs,
+                  block.text,
+                  pageAnnotations,
+                  paperMode,
+                  onSelectAnnotation,
+                  bionicReading,
+                  pacerEnabled,
+                  wordTracker,
+                  searchTracker,
+                  { blockYFraction: block.yFraction, pageHeight, suppressInlineColor: true }
+                )}
+              </h3>
+            );
+          }
+
           const cls =
             block.headingLevel === 1
-              ? 'text-[1.45em] font-semibold leading-snug pt-3 pb-1 tracking-tight break-words'
+              ? `text-[1.46em] font-bold leading-snug mt-6 mb-1.5 pb-1.5 tracking-tight break-words border-b ${
+                  isEinkDark
+                    ? 'border-white/30'
+                    : isEinkLight
+                    ? 'border-black/25'
+                    : isNight
+                    ? 'border-[#2B3540]'
+                    : 'border-slate-200/90'
+                }`
               : block.headingLevel === 2
-              ? 'text-[1.22em] font-semibold leading-snug pt-2.5 break-words'
-              : 'text-[1.06em] font-semibold leading-snug pt-1.5 break-words';
+              ? 'text-[1.22em] font-bold leading-snug mt-5 mb-1 tracking-tight break-words'
+              : block.headingStyle === 'kicker'
+              ? 'text-[0.88em] font-bold uppercase tracking-[0.06em] leading-snug mt-4 mb-0.5 break-words'
+              : 'text-[1.04em] font-bold leading-snug mt-4 mb-0.5 break-words';
+
           return (
-            <h3 key={block.id} data-reflow-block-text={block.text} className={cls}>
+            <h3
+              key={block.id}
+              data-reflow-block-id={block.id}
+              data-reflow-block-text={block.text}
+              style={fontStyle}
+              className={cls}
+            >
               {renderAnnotatedRuns(
                 block.runs,
                 block.text,
@@ -477,15 +763,25 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                 onSelectAnnotation,
                 bionicReading,
                 pacerEnabled,
-                wordTracker
+                wordTracker,
+                searchTracker,
+                { blockYFraction: block.yFraction, pageHeight }
               )}
             </h3>
           );
         }
 
         if (block.kind === 'list-item') {
+          const isNumbered = Boolean(block.listMarker && /^[\dA-Za-z]/.test(block.listMarker));
+          const hangClass = isNumbered ? 'pl-6 -indent-5' : 'pl-5 -indent-3.5';
+          const topGap = afterHeading ? 'mt-1.5' : prevBlockKind === 'list-item' ? 'mt-1.5' : 'mt-2.5';
           return (
-            <div key={block.id} data-reflow-block-text={block.text} className="pl-4 break-words">
+            <div
+              key={block.id}
+              data-reflow-block-id={block.id}
+              data-reflow-block-text={block.text}
+              className={`${hangClass} ${topGap} break-words`}
+            >
               {renderAnnotatedRuns(
                 block.runs,
                 block.text,
@@ -494,18 +790,21 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                 onSelectAnnotation,
                 bionicReading,
                 pacerEnabled,
-                wordTracker
+                wordTracker,
+                searchTracker,
+                { blockYFraction: block.yFraction, pageHeight }
               )}
             </div>
           );
         }
 
-        if (block.kind === 'callout') {
+        if (block.kind === 'callout' && !insideGroupCallout) {
           return (
             <aside
               key={block.id}
+              data-reflow-block-id={block.id}
               data-reflow-block-text={block.text}
-              className={`rounded-xl border p-3.5 text-[0.94em] break-words ${
+              className={`mt-4 mb-1 rounded-xl border p-3.5 text-[0.94em] break-words ${
                 isEinkDark
                   ? 'border-white bg-black'
                   : isEinkLight
@@ -523,7 +822,9 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                 onSelectAnnotation,
                 bionicReading,
                 pacerEnabled,
-                wordTracker
+                wordTracker,
+                searchTracker,
+                { blockYFraction: block.yFraction, pageHeight }
               )}
             </aside>
           );
@@ -534,10 +835,12 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
           const isTable = block.kind === 'table';
           const visualLabel =
             fig.caption || (isTable ? `Table · Page ${p}` : `Figure · Page ${p}`);
+          const applyNightInvert = isNight && !fig.hasRasterPhoto;
 
           return (
             <figure
               key={block.id}
+              data-reflow-block-id={block.id}
               data-testid={`reflow-visual-${block.id}`}
               data-visual-kind={block.kind}
               className={`my-4 rounded-xl border overflow-hidden transition-colors ${
@@ -578,7 +881,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                       ? 'vade-pdf-eink-dark-paper'
                       : isEinkLight
                       ? 'vade-pdf-eink-paper'
-                      : isNight
+                      : applyNightInvert
                       ? 'vade-pdf-night-paper'
                       : ''
                   }`}
@@ -594,7 +897,9 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                       : 'border-slate-100 text-slate-600'
                   }`}
                 >
-                  <span className="min-w-0 flex-1 break-words leading-snug">{visualLabel}</span>
+                  <span className="min-w-0 flex-1 break-words leading-snug">
+                    {renderFormattedCaptionLabel(visualLabel)}
+                  </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium opacity-75 group-hover:opacity-100 whitespace-nowrap shrink-0">
                     <ZoomIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Zoom</span>
@@ -605,11 +910,20 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
           );
         }
 
+        const pGap = insideGroupCallout
+          ? 'mt-2'
+          : afterHeading
+          ? 'mt-1.5'
+          : block.startsMidSentence
+          ? 'mt-1'
+          : 'mt-3';
+
         return (
           <p
             key={block.id}
+            data-reflow-block-id={block.id}
             data-reflow-block-text={block.text}
-            className="break-words hyphens-auto"
+            className={`${pGap} break-words hyphens-auto`}
           >
             {renderAnnotatedRuns(
               block.runs,
@@ -619,11 +933,68 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               onSelectAnnotation,
               bionicReading,
               pacerEnabled,
-              wordTracker
+              wordTracker,
+              searchTracker,
+              { blockYFraction: block.yFraction, pageHeight }
             )}
           </p>
         );
-      });
+      };
+
+      // Group consecutive blocks sharing the same shaded PDF box (calloutGroupId) into unified <aside> cards
+      const nodes: React.ReactNode[] = [];
+      let bIdx = 0;
+      while (bIdx < entry.blocks.length) {
+        const blk = entry.blocks[bIdx];
+        if (blk.calloutGroupId) {
+          const groupId = blk.calloutGroupId;
+          const groupBlocks: ReflowBlock[] = [blk];
+          let j = bIdx + 1;
+          while (j < entry.blocks.length && entry.blocks[j].calloutGroupId === groupId) {
+            groupBlocks.push(entry.blocks[j]);
+            j++;
+          }
+          const groupColor = adaptTextbookAccentColor(blk.calloutColor, paperMode);
+          nodes.push(
+            <aside
+              key={groupId}
+              data-reflow-block-id={blk.id}
+              style={
+                groupColor.bannerBg || groupColor.bannerBorder
+                  ? {
+                      ...(groupColor.bannerBg ? { backgroundColor: groupColor.bannerBg } : undefined),
+                      ...(groupColor.bannerBorder
+                        ? { borderLeftColor: groupColor.bannerBorder }
+                        : undefined),
+                    }
+                  : undefined
+              }
+              className={`mt-4 mb-1 rounded-xl border border-l-4 p-3.5 text-[0.94em] break-words ${
+                isEinkDark
+                  ? 'border-white bg-black'
+                  : isEinkLight
+                  ? 'border-black bg-white'
+                  : isNight
+                  ? 'border-[#334150] bg-[#182029]'
+                  : 'vade-reflow-callout-paper'
+              }`}
+            >
+              {groupBlocks.map((gb, gIdx) =>
+                renderSingleBlock(
+                  gb,
+                  gIdx > 0 ? groupBlocks[gIdx - 1].kind : undefined,
+                  true
+                )
+              )}
+            </aside>
+          );
+          bIdx = j;
+        } else {
+          const prevKind = bIdx > 0 ? entry.blocks[bIdx - 1].kind : undefined;
+          nodes.push(renderSingleBlock(blk, prevKind, false));
+          bIdx++;
+        }
+      }
 
       return { nodes, words: wordTracker?.words ?? EMPTY_REFLOW_WORDS };
     }, [
@@ -632,6 +1003,8 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
       paperMode,
       bionicReading,
       pacerEnabled,
+      searchQuery,
+      activeSearchMatch,
       p,
       totalPages,
       isEinkDark,
@@ -645,12 +1018,18 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
       onPageWordsComputed(p, renderedContent.words, Boolean(entry && !entry.loading));
     }, [p, renderedContent.words, entry, onPageWordsComputed]);
 
+    const firstBodyBlock = entry?.blocks.find(
+      (b) => b.kind !== 'figure' && b.kind !== 'table'
+    );
+    const isSeamlessMidSentenceBreak =
+      !openingTopic && prevEndedMidSentence && Boolean(firstBodyBlock?.startsMidSentence);
+
     return (
       <section
         ref={(el) => onRegisterNode(p, el)}
         data-reflow-page={p}
         data-testid={`reflow-page-${p}`}
-        className="space-y-4 min-w-0"
+        className={`${isSeamlessMidSentenceBreak ? 'space-y-1.5' : 'space-y-3'} min-w-0`}
       >
         {openingTopic && (
           <ReaderTopicDivider
@@ -660,63 +1039,101 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
             pageNumber={p}
           />
         )}
-        {/* Subtle EPUB page folio divider + per-page Peek Original Page trigger */}
-        <div
-          data-reflow-folio="true"
-          className={`flex items-center justify-between gap-3 pt-2.5 border-t ${mutedClass}`}
-        >
-          <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono-num tracking-wide">
-            <span className="whitespace-nowrap">
-              Page {p} of {totalPages}
-            </span>
-            {entry?.hasScannedFallback && (
-              <span className="truncate opacity-80">· Scanned page</span>
-            )}
-          </div>
-          <button
-            type="button"
-            data-testid={`reflow-peek-page-${p}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenLightbox({
-                mode: 'full-page',
-                pageNumber: p,
-                totalPages,
-                kind: 'page',
-                title: `Original Page ${p}`,
-              });
-            }}
-            aria-label={`Peek original PDF page ${p}`}
-            className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vade-accent-text)] ${
-              isEinkDark
-                ? 'border-white text-white hover:bg-white hover:text-black'
-                : isEinkLight
-                ? 'border-black text-black hover:bg-black hover:text-white'
-                : isNight
-                ? 'border-[#2B3540] text-slate-300 hover:bg-[#1A212A] hover:text-white'
-                : 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
+        {/* Subtle EPUB page folio divider (softened inline cue when a sentence flows across the page break) */}
+        {isSeamlessMidSentenceBreak ? (
+          <div
+            data-reflow-folio="true"
+            className="flex items-center justify-between gap-2 py-0.5 text-[10px] font-mono-num opacity-55"
           >
-            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Peek Page</span>
-          </button>
-        </div>
+            <span className="whitespace-nowrap">· p. {p} (continued)</span>
+            <button
+              type="button"
+              data-testid={`reflow-peek-page-${p}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenLightbox({
+                  mode: 'full-page',
+                  pageNumber: p,
+                  totalPages,
+                  kind: 'page',
+                  title: `Original Page ${p}`,
+                });
+              }}
+              aria-label={`Peek original PDF page ${p}`}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-current/10 transition-colors"
+            >
+              <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Peek</span>
+            </button>
+          </div>
+        ) : (
+          <div
+            data-reflow-folio="true"
+            className={`flex items-center justify-between gap-3 pt-2 border-t ${mutedClass}`}
+          >
+            <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono-num tracking-wide">
+              <span className="whitespace-nowrap">
+                Page {p} of {totalPages}
+              </span>
+              {entry?.hasScannedFallback && (
+                <span className="truncate opacity-80">· Scanned page</span>
+              )}
+              {entry?.hydratingVisuals && (
+                <span className="truncate opacity-60">· Formatting visuals…</span>
+              )}
+            </div>
+            <button
+              type="button"
+              data-testid={`reflow-peek-page-${p}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenLightbox({
+                  mode: 'full-page',
+                  pageNumber: p,
+                  totalPages,
+                  kind: 'page',
+                  title: `Original Page ${p}`,
+                });
+              }}
+              aria-label={`Peek original PDF page ${p}`}
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vade-accent-text)] ${
+                isEinkDark
+                  ? 'border-white text-white hover:bg-white hover:text-black'
+                  : isEinkLight
+                  ? 'border-black text-black hover:bg-black hover:text-white'
+                  : isNight
+                  ? 'border-[#2B3540] text-slate-300 hover:bg-[#1A212A] hover:text-white'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Peek Page</span>
+            </button>
+          </div>
+        )}
 
         {!entry ? (
           <div className="flex items-center gap-2 py-8 text-xs opacity-70">
             <Loader2 className="w-4 h-4 animate-spin" />
-            Extracting text, tables &amp; figures for page {p}…
+            Extracting text for page {p}…
           </div>
         ) : entry.error ? (
           <div className="rounded-xl border border-current/25 p-4 text-xs opacity-80 break-words">
             Could not reflow page {p}: {entry.error}
           </div>
         ) : entry.blocks.length === 0 ? (
-          <p className="text-xs italic opacity-65 py-4">
-            No selectable text or figures detected on page {p}. Use Peek Page or switch back to Page View to inspect layout.
-          </p>
+          entry.hydratingVisuals ? (
+            <div className="flex items-center gap-2 py-8 text-xs opacity-70">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Rendering scanned page {p}…
+            </div>
+          ) : (
+            <p className="text-xs italic opacity-65 py-4">
+              No selectable text or figures detected on page {p}. Use Peek Page or switch back to Page View to inspect layout.
+            </p>
+          )
         ) : (
-          <div className="space-y-3.5 min-w-0">{renderedContent.nodes}</div>
+          <div className="min-w-0">{renderedContent.nodes}</div>
         )}
       </section>
     );
@@ -748,6 +1165,8 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
   pacerFocusNonce = 0,
   pacerCursorStore,
   chromeVisible = true,
+  searchQuery,
+  activeSearchMatch = null,
   onSelectHighlightColor,
   onVisiblePageChange,
   onToggleChrome,
@@ -755,6 +1174,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
   onCreateAnnotationFromReflow,
   onSelectAnnotation,
   onCreateCardFromText,
+  onSendToStudyNote,
   onCompareAcrossBooks,
   onListenSelection,
   isSpeakingSelection = false,
@@ -783,6 +1203,8 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
   const activeGlowNodesRef = useRef<HTMLElement[]>([]);
   const pacerActiveWordIndexRef = useRef<number | null>(pacerActiveWordIndex);
   pacerActiveWordIndexRef.current = pacerActiveWordIndex;
+  const typographyAnchorRef = useRef<{ blockId: string; offsetTop: number } | null>(null);
+  const prependAnchorRef = useRef<{ prevScrollHeight: number; prevScrollTop: number } | null>(null);
 
   // Native Android disables Chromium DOM selection in Reflow Mode to prevent dual-menu ActionMode conflicts
   const nativeAndroid = useMemo(() => isNativeAndroid(), []);
@@ -921,16 +1343,57 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
   const loadPage = useCallback(
     async (pageNum: number) => {
       if (pageNum < 1 || pageNum > totalPages) return;
-      if (cacheRef.current.has(pageNum) || inflightRef.current.has(pageNum)) return;
+      const existing = cacheRef.current.get(pageNum);
+      if ((existing && !existing.hydratingVisuals) || inflightRef.current.has(pageNum)) return;
       const targetDoc = pdfDoc;
       inflightRef.current.add(pageNum);
       try {
         const topicTitle = findTopicForPage(topics, pageNum)?.title;
-        const res = await extractPdfPageReflowContent(targetDoc, pageNum, bookId, {
+        // Stage 1: Instant text-first reflow (<15ms) so prose renders immediately without waiting for canvas crops
+        const textFirst = await extractPdfPageReflowTextContent(targetDoc, pageNum, bookId, {
           bookTitle,
           topicTitle,
         });
         if (activeDocRef.current !== targetDoc) return;
+
+        cacheRef.current.set(pageNum, {
+          pageNumber: pageNum,
+          blocks: textFirst.blocks,
+          hasScannedFallback: false,
+          positioned: textFirst.positioned,
+          embeddedAnnotations: textFirst.embeddedAnnotations,
+          hydratingVisuals: true,
+        });
+        setCacheVersion((v) => v + 1);
+
+        // Stage 2: Enrich with PostScript font styles, textbook colors, shaded boxes & visual crops
+        const res = await extractPdfPageReflowContent(targetDoc, pageNum, bookId, {
+          bookTitle,
+          topicTitle,
+          preExtracted: {
+            positioned: textFirst.positioned,
+            embeddedAnnotations: textFirst.embeddedAnnotations,
+          },
+        });
+        if (activeDocRef.current !== targetDoc) return;
+        // Preserve current viewport sentence position if Stage 2 adds visuals on a page above view
+        if (pageNum < lastProgrammaticPageRef.current && !typographyAnchorRef.current) {
+          const scroller = scrollContainerRef.current;
+          if (scroller) {
+            const containerTop = scroller.getBoundingClientRect().top;
+            const blocks = scroller.querySelectorAll<HTMLElement>('[data-reflow-block-id]');
+            for (const el of blocks) {
+              const rect = el.getBoundingClientRect();
+              if (rect.bottom > containerTop + 8) {
+                const blockId = el.dataset.reflowBlockId;
+                if (blockId) {
+                  typographyAnchorRef.current = { blockId, offsetTop: rect.top - containerTop };
+                }
+                break;
+              }
+            }
+          }
+        }
         const cache = cacheRef.current;
         cache.set(pageNum, {
           pageNumber: pageNum,
@@ -938,6 +1401,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
           hasScannedFallback: res.hasScannedFallback,
           positioned: res.positioned,
           embeddedAnnotations: res.embeddedAnnotations,
+          hydratingVisuals: false,
         });
         // Bounded furthest-page eviction to keep Android/mobile WebView RAM low
         while (cache.size > MAX_CACHED_REFLOW_PAGES) {
@@ -962,6 +1426,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
           pageNumber: pageNum,
           blocks: [],
           hasScannedFallback: false,
+          hydratingVisuals: false,
           error: err instanceof Error ? err.message : 'Unable to extract page text',
         });
       } finally {
@@ -1303,7 +1768,79 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     return () => window.cancelAnimationFrame(raf);
   }, [fontSize, fontFamily, lineSpacing, computeCustomReflowSnapshot, clearCustomSelection]);
 
-  // Non-passive touchmove scroll lock on Reflow scroll container while dragging handles, long-press-sliding, or 1-swiping
+  // Anchor topmost visible block before typography resize so current sentence stays on screen
+  const captureTypographyAnchor = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const blocks = container.querySelectorAll<HTMLElement>('[data-reflow-block-id]');
+    for (const el of blocks) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > containerTop + 8) {
+        const blockId = el.dataset.reflowBlockId;
+        if (blockId) {
+          typographyAnchorRef.current = { blockId, offsetTop: rect.top - containerTop };
+        }
+        break;
+      }
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    const anchor = typographyAnchorRef.current;
+    const container = scrollContainerRef.current;
+    if (!anchor || !container) return;
+    typographyAnchorRef.current = null;
+    const target = container.querySelector<HTMLElement>(
+      `[data-reflow-block-id="${anchor.blockId}"]`
+    );
+    if (!target) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const newOffsetTop = target.getBoundingClientRect().top - containerTop;
+    const delta = newOffsetTop - anchor.offsetTop;
+    if (Math.abs(delta) > 1) {
+      ignoreObserverUntilRef.current = Date.now() + 200;
+      container.scrollTop += delta;
+    }
+  }, [fontSize, fontFamily, lineSpacing, cacheVersion]);
+
+  // Compensate scrollTop seamlessly when earlier pages prepend above current view
+  useLayoutEffect(() => {
+    const prepend = prependAnchorRef.current;
+    const container = scrollContainerRef.current;
+    if (!prepend || !container) return;
+    prependAnchorRef.current = null;
+    const heightDelta = container.scrollHeight - prepend.prevScrollHeight;
+    if (heightDelta > 0) {
+      ignoreObserverUntilRef.current = Date.now() + 260;
+      container.scrollTop = prepend.prevScrollTop + heightDelta;
+    }
+  }, [windowRange.start, cacheVersion]);
+
+  // Auto-scroll active In-Book Search match cleanly into view in Reflow Mode
+  useEffect(() => {
+    if (!activeSearchMatch || !searchQuery?.trim()) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const activeEl =
+      container.querySelector<HTMLElement>(
+        `[data-reflow-page="${activeSearchMatch.pageNumber}"] [data-reflow-search-active="true"]`
+      ) ??
+      container.querySelector<HTMLElement>(
+        `[data-reflow-page="${activeSearchMatch.pageNumber}"] [data-reflow-search-match="true"]`
+      );
+    if (!activeEl) return;
+    const raf = window.requestAnimationFrame(() => {
+      ignoreObserverUntilRef.current = Date.now() + 450;
+      activeEl.scrollIntoView({
+        behavior: paperMode === 'eink' || paperMode === 'eink-dark' ? 'auto' : 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [activeSearchMatch, searchQuery, cacheVersion, windowRange.start, windowRange.end, paperMode]);
+
+  // Non-passive touchmove scroll lock on Reflow scroll container + seamless upward prepend trigger
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -1314,6 +1851,21 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     };
     const handleScroll = () => {
       cancelPendingReflowLongPress();
+      if (
+        container.scrollTop < 140 &&
+        windowRange.start > 1 &&
+        !prependAnchorRef.current &&
+        Date.now() >= ignoreObserverUntilRef.current
+      ) {
+        prependAnchorRef.current = {
+          prevScrollHeight: container.scrollHeight,
+          prevScrollTop: container.scrollTop,
+        };
+        setWindowRange((prev) => ({
+          start: Math.max(1, prev.start - 2),
+          end: prev.end,
+        }));
+      }
     };
     container.addEventListener('touchmove', handleTouchMove, { passive: false });
     container.addEventListener('scroll', handleScroll, { passive: true });
@@ -1321,7 +1873,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       container.removeEventListener('touchmove', handleTouchMove);
       container.removeEventListener('scroll', handleScroll);
     };
-  }, [cancelPendingReflowLongPress]);
+  }, [cancelPendingReflowLongPress, windowRange.start]);
 
   // Shared 60fps rAF drag session for handle dragging, long-press-and-slide, and native 1-swipe marking
   const startReflowDragSession = useCallback(
@@ -1804,6 +2356,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
   }, [fontSize, lineHeightValue, onTypographyChange]);
 
   const cycleLineSpacing = () => {
+    captureTypographyAnchor();
     setLineSpacing((prev) =>
       prev === 'compact' ? 'normal' : prev === 'normal' ? 'airy' : 'compact'
     );
@@ -1995,71 +2548,82 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       data-native-custom-selection={nativeAndroid ? 'true' : 'false'}
       className={`flex-1 flex flex-col min-h-0 min-w-0 w-full overflow-hidden ${surfaceClass}`}
     >
-      {/* Compact EPUB Reading Mode typography bar */}
-      <div
-        className={`shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 text-xs ${toolbarBgClass}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-1.5 min-w-0">
-          <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="font-semibold whitespace-nowrap">Reading Mode</span>
-          <span className="hidden sm:inline opacity-65 text-[11px] truncate">
-            {tool === 'highlight'
-              ? '· Highlight active'
-              : tool === 'underline'
-              ? '· Underline active'
-              : '· Text Reflow'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <div className="inline-flex items-center rounded-lg border border-current/25 overflow-hidden">
-            <button
-              type="button"
-              data-testid="reflow-font-dec"
-              onClick={() => setFontSize((s) => Math.max(14, s - 1))}
-              aria-label="Decrease reading font size"
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <span className="px-2 py-0.5 font-mono-num text-[11px] font-medium">
-              {fontSize}px
+      {/* Compact EPUB Reading Mode typography bar (collapses cleanly when reader chrome is hidden) */}
+      {chromeVisible && (
+        <div
+          className={`shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 text-xs ${toolbarBgClass}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="font-semibold whitespace-nowrap">Reading Mode</span>
+            <span className="hidden sm:inline opacity-65 text-[11px] truncate">
+              {tool === 'highlight'
+                ? '· Highlight active'
+                : tool === 'underline'
+                ? '· Underline active'
+                : '· Text Reflow'}
             </span>
-            <button
-              type="button"
-              data-testid="reflow-font-inc"
-              onClick={() => setFontSize((s) => Math.min(26, s + 1))}
-              aria-label="Increase reading font size"
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
           </div>
 
-          <button
-            type="button"
-            data-testid="reflow-font-family-btn"
-            onClick={() => setFontFamily((f) => (f === 'serif' ? 'sans' : 'serif'))}
-            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 whitespace-nowrap"
-            title="Switch font family"
-          >
-            <Type className="w-3 h-3" />
-            {fontFamily === 'serif' ? 'Serif' : 'Sans'}
-          </button>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="inline-flex items-center rounded-lg border border-current/25 overflow-hidden">
+              <button
+                type="button"
+                data-testid="reflow-font-dec"
+                onClick={() => {
+                  captureTypographyAnchor();
+                  setFontSize((s) => Math.max(14, s - 1));
+                }}
+                aria-label="Decrease reading font size"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-2 py-0.5 font-mono-num text-[11px] font-medium">
+                {fontSize}px
+              </span>
+              <button
+                type="button"
+                data-testid="reflow-font-inc"
+                onClick={() => {
+                  captureTypographyAnchor();
+                  setFontSize((s) => Math.min(26, s + 1));
+                }}
+                aria-label="Increase reading font size"
+                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
-          <button
-            type="button"
-            data-testid="reflow-spacing-btn"
-            onClick={cycleLineSpacing}
-            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 capitalize whitespace-nowrap"
-            title="Cycle line spacing"
-          >
-            <AlignJustify className="w-3 h-3" />
-            {lineSpacing}
-          </button>
+            <button
+              type="button"
+              data-testid="reflow-font-family-btn"
+              onClick={() => {
+                captureTypographyAnchor();
+                setFontFamily((f) => (f === 'serif' ? 'sans' : 'serif'));
+              }}
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 whitespace-nowrap"
+              title="Switch font family"
+            >
+              <Type className="w-3 h-3" />
+              {fontFamily === 'serif' ? 'Serif' : 'Sans'}
+            </button>
+
+            <button
+              type="button"
+              data-testid="reflow-spacing-btn"
+              onClick={cycleLineSpacing}
+              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 capitalize whitespace-nowrap"
+              title="Cycle line spacing"
+            >
+              <AlignJustify className="w-3 h-3" />
+              {lineSpacing}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Floating Selection Annotation Bar (6 clinical colors · Underline · Note · Card · Copy; hides smoothly while dragging handles) */}
       {selectionPrompt &&
@@ -2210,6 +2774,35 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                 >
                   <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>+ Card</span>
+                </button>
+              )}
+
+              {onSendToStudyNote && (
+                <button
+                  type="button"
+                  data-testid="reflow-select-cite"
+                  onClick={() => {
+                    const entry = cacheRef.current.get(selectionPrompt.pageNumber);
+                    const rects = entry?.positioned
+                      ? matchSelectedTextToPdfRects(
+                          entry.positioned,
+                          selectionPrompt.text,
+                          selectionPrompt.contextText
+                        )
+                      : [];
+                    onSendToStudyNote(selectionPrompt.pageNumber, selectionPrompt.text, rects);
+                    clearCustomSelection();
+                  }}
+                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
+                    isEinkDark
+                      ? 'border border-white text-white hover:bg-white hover:text-black'
+                      : isEinkLight
+                      ? 'border border-black text-black hover:bg-black hover:text-white'
+                      : 'bg-white/12 hover:bg-white/20 text-white'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Cite</span>
                 </button>
               )}
 
@@ -2526,27 +3119,36 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
             </div>
           )}
 
-          {renderedPages.map((p) => (
-            <ReflowPageSection
-              key={p}
-              pageNumber={p}
-              totalPages={totalPages}
-              entry={cacheRef.current.get(p)}
-              rawVadeAnnots={vadeAnnotationsByPage.get(p) ?? EMPTY_REFLOW_PAGE_ANNOTS}
-              openingTopic={topicBreaks.topicByStartPage.get(p)}
-              paperMode={paperMode}
-              mutedClass={mutedClass}
-              isEinkLight={isEinkLight}
-              isEinkDark={isEinkDark}
-              isNight={isNight}
-              bionicReading={bionicReading}
-              pacerEnabled={pacerEnabled}
-              onSelectAnnotation={onSelectAnnotation}
-              onOpenLightbox={setActiveLightboxMedia}
-              onRegisterNode={handleRegisterPageNode}
-              onPageWordsComputed={handlePageWordsComputed}
-            />
-          ))}
+          {renderedPages.map((p) => {
+            const prevBlocks = cacheRef.current.get(p - 1)?.blocks;
+            const prevLastText = prevBlocks
+              ? [...prevBlocks].reverse().find((b) => b.kind !== 'figure' && b.kind !== 'table')
+              : undefined;
+            return (
+              <ReflowPageSection
+                key={p}
+                pageNumber={p}
+                totalPages={totalPages}
+                entry={cacheRef.current.get(p)}
+                prevEndedMidSentence={Boolean(prevLastText?.endsMidSentence)}
+                rawVadeAnnots={vadeAnnotationsByPage.get(p) ?? EMPTY_REFLOW_PAGE_ANNOTS}
+                openingTopic={topicBreaks.topicByStartPage.get(p)}
+                paperMode={paperMode}
+                mutedClass={mutedClass}
+                isEinkLight={isEinkLight}
+                isEinkDark={isEinkDark}
+                isNight={isNight}
+                bionicReading={bionicReading}
+                pacerEnabled={pacerEnabled}
+                searchQuery={searchQuery}
+                activeSearchMatch={activeSearchMatch}
+                onSelectAnnotation={onSelectAnnotation}
+                onOpenLightbox={setActiveLightboxMedia}
+                onRegisterNode={handleRegisterPageNode}
+                onPageWordsComputed={handlePageWordsComputed}
+              />
+            );
+          })}
 
           {windowRange.end < totalPages && (
             <div className="flex justify-center pt-2">

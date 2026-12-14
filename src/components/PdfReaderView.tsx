@@ -4863,6 +4863,60 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     [openCardModalFromHighlight]
   );
 
+  const handleSendToStudyNoteFromReflow = useCallback(
+    (targetPage: number, selectedText: string, rects: PdfAnnotation['rects']) => {
+      if (!onSendToStudyNote) return;
+      const targetTopic =
+        findTopicForPage(book.topics, targetPage, activeTopicId) ??
+        currentTopic ??
+        undefined;
+      const capturedRects = normalizeHighlightRects(rects);
+      stopSelectionSpeech();
+      onSendToStudyNote({
+        bookId: book.id,
+        bookTitle: book.title,
+        pageNumber: targetPage,
+        topicId: targetTopic?.id,
+        topicTitle: targetTopic?.title,
+        excerpt: selectedText || undefined,
+        canSavePdfHighlight: capturedRects.length > 0,
+        onAlsoSavePdfHighlight:
+          capturedRects.length > 0
+            ? (chosenColor, noteText) => {
+                const cleanedNote = noteText?.trim() || undefined;
+                const newAnn: PdfAnnotation = {
+                  id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                  bookId: book.id,
+                  pageNumber: targetPage,
+                  kind: 'highlight',
+                  color: chosenColor,
+                  rects: capturedRects,
+                  selectedText,
+                  noteText: cleanedNote,
+                  createdAt: Date.now(),
+                  syncedToPdf: false,
+                  source: 'vade',
+                };
+                onAddAnnotation(newAnn);
+                setAnnotHistory((prev) =>
+                  pushAnnotationAction(prev, { type: 'add', ann: newAnn })
+                );
+              }
+            : undefined,
+      });
+    },
+    [
+      onSendToStudyNote,
+      book.id,
+      book.title,
+      book.topics,
+      activeTopicId,
+      currentTopic,
+      stopSelectionSpeech,
+      onAddAnnotation,
+    ]
+  );
+
   const handleCopyPassageNotice = useCallback(() => {
     flashNotice('Copied selected passage');
   }, [flashNotice]);
@@ -5220,6 +5274,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               pacerActivePage={pacerActivePage}
               pacerCursorStore={pacerCursorStore}
               chromeVisible={effectiveChromeVisible}
+              searchQuery={showDocSearch ? docSearchQuery : undefined}
+              activeSearchMatch={showDocSearch ? activeDocSearchMatch : null}
               onSelectHighlightColor={setHighlightColor}
               onVisiblePageChange={handleVisiblePageChange}
               onToggleChrome={handleToggleChrome}
@@ -5231,6 +5287,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               onCreateAnnotationFromReflow={handleCreateAnnotationFromReflow}
               onSelectAnnotation={handleSelectReflowAnnotation}
               onCreateCardFromText={handleCreateCardFromText}
+              onSendToStudyNote={onSendToStudyNote ? handleSendToStudyNoteFromReflow : undefined}
               onCompareAcrossBooks={openCrossLookup}
               onListenSelection={handleListenSelection}
               isSpeakingSelection={isSpeakingSelection}

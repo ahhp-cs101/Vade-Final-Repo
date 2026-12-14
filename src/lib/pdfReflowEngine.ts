@@ -2,9 +2,15 @@ import type { HighlightColor } from '../types/vade';
 import { splitTextIntoWordTokens } from './bionicReading';
 import { classifyPageMarginChromeLines } from './pdfMarginChrome';
 
+export interface ReflowShadedBox extends ReflowPdfRect {
+  kind: 'heading-banner' | 'callout-box';
+  fillHex?: string;
+}
+
 export interface ReflowExtractionOptions {
   bookTitle?: string;
   topicTitle?: string;
+  shadedBoxes?: ReflowShadedBox[];
 }
 
 /** Positioned text span extracted from a PDF page (origin bottom-left in PDF points). */
@@ -18,6 +24,9 @@ export interface PositionedSpan {
   fontName?: string;
   fontKey?: string;
   spaceBefore?: boolean;
+  colorHex?: string;
+  isSans?: boolean;
+  isVerticalMargin?: boolean;
 }
 
 export interface PositionedPageInput {
@@ -31,6 +40,7 @@ export interface PositionedPageInput {
 
 export type ReflowBlockKind = 'heading' | 'paragraph' | 'list-item' | 'callout' | 'figure' | 'table';
 export type ReflowMediaKind = 'figure' | 'table';
+export type ReflowHeadingStyle = 'banner' | 'underline' | 'kicker' | 'plain';
 
 export interface ReflowPdfRect {
   x1: number;
@@ -42,12 +52,20 @@ export interface ReflowPdfRect {
 export interface ReflowVectorPrimitive extends ReflowPdfRect {
   /** True for thin horizontal/vertical rules or divider strokes */
   isRule?: boolean;
+  /** True when the path is painted with a non-white fill */
+  isFilled?: boolean;
+  /** Normalized #RRGGBB fill color if filled */
+  fillHex?: string;
 }
 
 export interface ReflowInlineSpan {
   text: string;
   bold?: boolean;
   italic?: boolean;
+  sup?: boolean;
+  sub?: boolean;
+  sans?: boolean;
+  colorHex?: string;
 }
 
 export interface ReflowInlineAnnotation {
@@ -56,12 +74,17 @@ export interface ReflowInlineAnnotation {
   color: HighlightColor;
   selectedText?: string;
   noteText?: string;
+  rects?: ReflowPdfRect[];
 }
 
 export interface AnnotatedReflowSegment {
   text: string;
   bold?: boolean;
   italic?: boolean;
+  sup?: boolean;
+  sub?: boolean;
+  sans?: boolean;
+  colorHex?: string;
   annotation?: ReflowInlineAnnotation;
   /** True on the final segment of an annotation that has a clinical note */
   showNoteIcon?: boolean;
@@ -82,6 +105,8 @@ export interface ReflowFigureInput {
   pdfRect?: ReflowPdfRect;
   /** When true, text spans inside pdfRect are omitted from flattened prose to prevent duplication */
   suppressText?: boolean;
+  /** True when crop contains an embedded photographic/raster image (skip Night inversion) */
+  hasRasterPhoto?: boolean;
 }
 
 export interface ReflowBlock {
@@ -89,6 +114,16 @@ export interface ReflowBlock {
   pageNumber: number;
   kind: ReflowBlockKind;
   headingLevel?: 1 | 2 | 3;
+  headingStyle?: ReflowHeadingStyle;
+  accentColor?: string;
+  isSansHeading?: boolean;
+  calloutGroupId?: string;
+  calloutColor?: string;
+  listMarker?: string;
+  /** Band/column placement metadata for column-aware figure interleaving */
+  columnIndex?: number;
+  endsMidSentence?: boolean;
+  startsMidSentence?: boolean;
   text: string;
   runs?: ReflowInlineSpan[];
   yFraction: number;
@@ -100,6 +135,7 @@ export interface ClassifiedVisualRegion {
   kind: ReflowMediaKind;
   caption?: string;
   suppressText: boolean;
+  hasRasterPhoto?: boolean;
 }
 
 interface ReflowLine {
@@ -112,8 +148,12 @@ interface ReflowLine {
   runs: ReflowInlineSpan[];
   isBold: boolean;
   isItalic: boolean;
+  isSans: boolean;
+  dominantColorHex?: string;
   dominantFontKey?: string;
-  column: 'full' | 'left' | 'right';
+  column: string;
+  columnIndex: number;
+  bandIndex: number;
   spans: PositionedSpan[];
 }
 
@@ -133,6 +173,7 @@ const TABLE_CAPTION_RE = /^\s*(?:table|tab\.?|box)\s+\d+(?:[.-]\d+)?(?:[a-z])?(?
 const FIGURE_CAPTION_RE =
   /^\s*(?:figure|fig\.?|algorithm|diagram|flowchart|chart|scheme|ecg|graph)\s+\d*(?:[.-]\d+)?(?:[a-z])?(?:[:.\s\-–—]|$)/i;
 const DOTTED_LEADER_RE = /^[.\u00B7\u2022…_\-–—\s'`,:;]{6,}$/;
+const BULLET_OR_LIST_MARKER_RE = /^([•●▪▸◦\-–—]|\d{1,2}[.)]|[a-zA-Z][.)])\s+(\S.*)$/;
 
 /**
  * Expands Unicode typographic ligatures (ff, fi, fl, ffi, ffl, st) and non-breaking spaces
@@ -161,11 +202,44 @@ function getEffectiveSpanWidth(sp: PositionedSpan, textLen?: number): number {
 }
 
 function isFontBold(fontName?: string): boolean {
-  return Boolean(fontName && /bold|black|heavy|demi|semibold|medi/i.test(fontName));
+  return Boolean(
+    fontName &&
+      /(?:bold|black|heavy|demi|semibold|extrabold|ultrabold|-bd\b|-medi\b|medium|\.b(?:i)?\b|cmbx)/i.test(
+        fontName
+      )
+  );
 }
 
 function isFontItalic(fontName?: string): boolean {
-  return Boolean(fontName && /italic|oblique|slant/i.test(fontName));
+  return Boolean(
+    fontName &&
+      /(?:italic|oblique|slant|-it\b|-obl\b|ital|\.i\b|\.bi\b|cmti)/i.test(fontName)
+  );
+}
+
+function isFontSans(sp: PositionedSpan): boolean {
+  if (typeof sp.isSans === 'boolean') return sp.isSans;
+  if (!sp.fontName) return false;
+  if (/sans-serif|helvetica|arial|myriad|calibri|frutiger|univers|futura|inter|roboto|segoe|tahoma|verdana|gothic|gill|optima|trebuchet|avenir|proxima|lato|open\s*sans|source\s*sans/i.test(sp.fontName)) {
+    return true;
+  }
+  return false;
+}
+
+function isNeutralBodyColor(hex?: string): boolean {
+  if (!hex) return true;
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return true;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return true;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const sat = max - min;
+  // Near-black, charcoal, or pure white (which usually sits on dark/colored banner backgrounds)
+  if (sat < 22 && (max < 95 || min > 235)) return true;
+  return false;
 }
 
 function resolveSpanFontKey(sp: PositionedSpan): string | undefined {
@@ -180,7 +254,15 @@ function normalizeInlineRuns(runs: ReflowInlineSpan[]): ReflowInlineSpan[] {
   for (const run of runs) {
     if (!run.text) continue;
     const prev = merged[merged.length - 1];
-    if (prev && Boolean(prev.bold) === Boolean(run.bold) && Boolean(prev.italic) === Boolean(run.italic)) {
+    if (
+      prev &&
+      Boolean(prev.bold) === Boolean(run.bold) &&
+      Boolean(prev.italic) === Boolean(run.italic) &&
+      Boolean(prev.sup) === Boolean(run.sup) &&
+      Boolean(prev.sub) === Boolean(run.sub) &&
+      Boolean(prev.sans) === Boolean(run.sans) &&
+      (prev.colorHex ?? '') === (run.colorHex ?? '')
+    ) {
       prev.text += run.text;
     } else {
       merged.push({ ...run });
@@ -227,6 +309,26 @@ function spanCenterInRect(sp: PositionedSpan, rect: ReflowPdfRect, margin = 2): 
   );
 }
 
+function filterOuterEdgeVerticalChrome(
+  spans: PositionedSpan[],
+  pageWidth: number
+): PositionedSpan[] {
+  if (pageWidth <= 0 || spans.length === 0) return spans;
+  return spans.filter((sp) => {
+    const clean = normalizePdfTextLigatures(sp.str).trim();
+    if (!clean) return false;
+    const cx = sp.x + getEffectiveSpanWidth(sp, clean.length) * 0.5;
+    const inSideMargin = cx <= pageWidth * 0.055 || cx >= pageWidth * 0.945;
+    if (sp.isVerticalMargin && (cx <= pageWidth * 0.085 || cx >= pageWidth * 0.915)) {
+      return false;
+    }
+    if (inSideMargin && clean.length <= 20 && (/^\d{1,4}$/.test(clean) || /^[A-Z\s]{3,20}$/.test(clean))) {
+      return false;
+    }
+    return true;
+  });
+}
+
 function groupSpansIntoRows(spans: PositionedSpan[]): SpanRow[] {
   const valid = spans.filter((s) => normalizePdfTextLigatures(s.str).trim().length > 0);
   if (valid.length === 0) return [];
@@ -259,7 +361,7 @@ function groupSpansIntoRows(spans: PositionedSpan[]): SpanRow[] {
       maxFont = Math.max(maxFont, sp.fontSize);
 
       const gap = prevRight !== null ? sp.x - prevRight : 0;
-      const isCellBreak = prevRight !== null && gap >= Math.max(18, sp.fontSize * 1.9);
+      const isCellBreak = prevRight !== null && gap >= Math.max(15, sp.fontSize * 1.65);
 
       if (cells.length === 0 || isCellBreak) {
         cells.push({ x1: sp.x, x2: spRight, text: clean });
@@ -298,10 +400,247 @@ function groupSpansIntoRows(spans: PositionedSpan[]): SpanRow[] {
   return rows;
 }
 
+export interface MultiColumnLayoutAnalysis {
+  columnCount: number;
+  gutters: number[];
+  isTwoColumn: boolean;
+  gutterX: number;
+}
+
+/**
+ * Multi-column textbook layout detector (supports 1, 2, 3, or 4 columns).
+ * Inspects horizontal gaps across body rows to locate persistent vertical gutters anywhere
+ * across 15%–85% of page width, immune to single-column ligature/kerning span splits.
+ */
+export function detectMultiColumnLayout(
+  spans: PositionedSpan[],
+  pageWidth: number,
+  pageHeight: number
+): MultiColumnLayoutAnalysis {
+  const defaultMid = pageWidth * 0.5;
+  if (pageWidth <= 0 || pageHeight <= 0 || spans.length < 10) {
+    return { columnCount: 1, gutters: [], isTwoColumn: false, gutterX: defaultMid };
+  }
+
+  const cleanSpans = filterOuterEdgeVerticalChrome(spans, pageWidth);
+  const rows = groupSpansIntoRows(cleanSpans).filter((r) => {
+    const yFrac = 1 - r.yAvg / pageHeight;
+    return yFrac >= 0.055 && yFrac <= 0.945;
+  });
+  if (rows.length < 5) {
+    return { columnCount: 1, gutters: [], isTwoColumn: false, gutterX: defaultMid };
+  }
+
+  const minGutterWidth = Math.max(10.5, pageWidth * 0.016);
+  const minGutterX = pageWidth * 0.16;
+  const maxGutterX = pageWidth * 0.84;
+
+  // Collect every significant horizontal gap on rows that span meaningful width
+  const gapSamples: Array<{ mid: number; rowIdx: number }> = [];
+  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+    const row = rows[rIdx];
+    if (row.xMax - row.xMin < pageWidth * 0.35) continue;
+    const words = row.text.split(/\s+/).filter(Boolean);
+    if (words.length < 3) continue;
+
+    const sorted = [...row.spans].sort((a, b) => a.x - b.x);
+    let runningRight = -Infinity;
+    let leftChars = 0;
+    const totalChars = sorted.reduce(
+      (sum, s) => sum + normalizePdfTextLigatures(s.str).trim().length,
+      0
+    );
+
+    for (let i = 0; i < sorted.length; i++) {
+      const sp = sorted[i];
+      const spLen = normalizePdfTextLigatures(sp.str).trim().length;
+      const spRight = sp.x + getEffectiveSpanWidth(sp, spLen);
+
+      if (i > 0 && runningRight > -Infinity) {
+        const gap = sp.x - runningRight;
+        const gapMid = (runningRight + sp.x) * 0.5;
+        const rightChars = totalChars - leftChars;
+        if (
+          gap >= minGutterWidth &&
+          gapMid >= minGutterX &&
+          gapMid <= maxGutterX &&
+          leftChars >= 4 &&
+          rightChars >= 4
+        ) {
+          gapSamples.push({ mid: gapMid, rowIdx: rIdx });
+        }
+      }
+
+      leftChars += spLen;
+      runningRight = Math.max(runningRight, spRight);
+    }
+  }
+
+  if (gapSamples.length < 4) {
+    return { columnCount: 1, gutters: [], isTwoColumn: false, gutterX: defaultMid };
+  }
+
+  // Cluster gap midpoints into gutter buckets (tolerance ~22pt or 3.4% of pageWidth)
+  const clusterTol = Math.max(18, pageWidth * 0.032);
+  const sortedGaps = [...gapSamples].sort((a, b) => a.mid - b.mid);
+  const clusters: Array<{ mids: number[]; rowIndices: Set<number>; center: number }> = [];
+
+  for (const g of sortedGaps) {
+    const last = clusters[clusters.length - 1];
+    if (last && Math.abs(g.mid - last.center) <= clusterTol) {
+      last.mids.push(g.mid);
+      last.rowIndices.add(g.rowIdx);
+      const sortedMids = [...last.mids].sort((a, b) => a - b);
+      last.center = sortedMids[Math.floor(sortedMids.length * 0.5)];
+    } else {
+      clusters.push({ mids: [g.mid], rowIndices: new Set([g.rowIdx]), center: g.mid });
+    }
+  }
+
+  // Merge clusters that drifted close together & evaluate each candidate gutter
+  const minColumnSpacing = pageWidth * 0.16;
+  const strongGutters: Array<{ x: number; support: number; crossing: number }> = [];
+
+  const sortedBySupport = [...clusters].sort((a, b) => b.rowIndices.size - a.rowIndices.size);
+  for (const cl of sortedBySupport) {
+    if (cl.rowIndices.size < 4) continue;
+    if (strongGutters.some((g) => Math.abs(g.x - cl.center) < minColumnSpacing)) continue;
+
+    const gx = cl.center;
+    let gutterHits = 0;
+    let crossings = 0;
+
+    for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+      const row = rows[rIdx];
+      // Does row span across gx?
+      if (row.xMin >= gx - 8 || row.xMax <= gx + 8) continue;
+
+      const sorted = [...row.spans].sort((a, b) => a.x - b.x);
+      let hasGapAtGx = false;
+      let runRight = -Infinity;
+      for (let i = 0; i < sorted.length; i++) {
+        const sp = sorted[i];
+        const spRight = sp.x + getEffectiveSpanWidth(sp);
+        if (i > 0) {
+          const gap = sp.x - runRight;
+          if (gap >= minGutterWidth * 0.85 && runRight <= gx + 14 && sp.x >= gx - 14) {
+            hasGapAtGx = true;
+            break;
+          }
+        }
+        runRight = Math.max(runRight, spRight);
+      }
+      if (hasGapAtGx) {
+        gutterHits++;
+      } else {
+        crossings++;
+      }
+    }
+
+    const totalCrossable = gutterHits + crossings;
+    if (
+      totalCrossable > 0 &&
+      gutterHits >= 4 &&
+      gutterHits / totalCrossable >= 0.48 &&
+      crossings / totalCrossable < 0.34
+    ) {
+      strongGutters.push({ x: gx, support: gutterHits, crossing: crossings });
+    }
+  }
+
+  if (strongGutters.length === 0) {
+    return { columnCount: 1, gutters: [], isTwoColumn: false, gutterX: defaultMid };
+  }
+
+  // Sort left-to-right; cap at 3 gutters (4 columns)
+  const gutters = strongGutters
+    .slice(0, 3)
+    .map((g) => g.x)
+    .sort((a, b) => a - b);
+
+  // Confirm overall wide-row gutter share isn't just a tiny embedded table inside 1-col prose
+  const wideBodyRows = rows.filter((r) => r.xMax - r.xMin >= pageWidth * 0.45);
+  if (wideBodyRows.length >= 6) {
+    const anyGutterHits = wideBodyRows.filter((row) => {
+      const sorted = [...row.spans].sort((a, b) => a.x - b.x);
+      let runRight = -Infinity;
+      for (let i = 0; i < sorted.length; i++) {
+        const sp = sorted[i];
+        const spRight = sp.x + getEffectiveSpanWidth(sp);
+        if (i > 0) {
+          const gap = sp.x - runRight;
+          if (
+            gap >= minGutterWidth * 0.85 &&
+            gutters.some((gx) => runRight <= gx + 14 && sp.x >= gx - 14)
+          ) {
+            return true;
+          }
+        }
+        runRight = Math.max(runRight, spRight);
+      }
+      return false;
+    }).length;
+
+    if (anyGutterHits / wideBodyRows.length < 0.42) {
+      return { columnCount: 1, gutters: [], isTwoColumn: false, gutterX: defaultMid };
+    }
+  }
+
+  return {
+    columnCount: gutters.length + 1,
+    gutters,
+    isTwoColumn: gutters.length === 1,
+    gutterX: gutters[0] ?? defaultMid,
+  };
+}
+
+function rowLooksLikeMultiColumnProse(
+  row: SpanRow,
+  pageWidth: number,
+  gutters: number[]
+): boolean {
+  if (row.cells.length < 2) return false;
+
+  // Classic 2-column long sentence check
+  if (row.cells.length === 2) {
+    const [c0, c1] = row.cells;
+    const c0Words = c0.text.split(/\s+/).filter(Boolean).length;
+    const c1Words = c1.text.split(/\s+/).filter(Boolean).length;
+    const mid = pageWidth * 0.5;
+    const symmetricHalves =
+      c0.x1 < mid * 0.48 && c0.x2 > mid * 0.78 && c1.x1 > mid * 0.92 && c1.x2 > pageWidth * 0.76;
+    if (symmetricHalves && c0Words >= 5 && c1Words >= 5 && c0.text.length >= 28 && c1.text.length >= 28) {
+      return true;
+    }
+  }
+
+  // Multi-column (2, 3, or 4 col) textbook prose check:
+  // Bullets inside cells, long wrapped sentence cells, or >= 5 words per cell across columns
+  const bulletCells = row.cells.filter((c) => BULLET_OR_LIST_MARKER_RE.test(c.text)).length;
+  if (bulletCells >= 1 && row.cells.some((c) => c.text.length >= 26)) {
+    return true;
+  }
+
+  const wordCounts = row.cells.map((c) => c.text.split(/\s+/).filter(Boolean).length);
+  const longProseCells = row.cells.filter(
+    (c, idx) => wordCounts[idx] >= 5 && c.text.length >= 26
+  ).length;
+
+  if (longProseCells >= 2) {
+    // If the gaps between cells land near detected column gutters, it's textbook columns, not a table
+    if (gutters.length >= 1) return true;
+    // Even without page-wide gutters, 3+ wide long prose cells with no compact values is prose
+    const avgWords = wordCounts.reduce((a, b) => a + b, 0) / wordCounts.length;
+    if (avgWords >= 5.5) return true;
+  }
+
+  return false;
+}
+
 /**
  * Detects borderless or minimal-rule multi-column clinical tables purely from positioned text spans.
  * Carefully distinguishes structured tables (e.g. dosing regimens, lab reference grids) from
- * ordinary 2-column textbook body prose.
+ * 2-column and 3-column textbook prose (e.g. Essence of Anesthesia Practice).
  */
 export function detectTabularRegionsFromSpans(
   page: PositionedPageInput
@@ -309,23 +648,14 @@ export function detectTabularRegionsFromSpans(
   const { pageWidth, pageHeight, spans } = page;
   if (pageWidth <= 0 || pageHeight <= 0 || spans.length < 4) return [];
 
-  const rows = groupSpansIntoRows(spans).filter((r) => {
+  const cleanSpans = filterOuterEdgeVerticalChrome(spans, pageWidth);
+  const layout = detectMultiColumnLayout(cleanSpans, pageWidth, pageHeight);
+
+  const rows = groupSpansIntoRows(cleanSpans).filter((r) => {
     const yFrac = 1 - r.yAvg / pageHeight;
     return yFrac >= 0.055 && yFrac <= 0.945;
   });
   if (rows.length < 2) return [];
-
-  // Guard against misclassifying a standard 2-column textbook page as one giant table:
-  // In 2-column prose, both halves contain long running prose sentences (> 36 chars per side).
-  const isLikelyTwoColumnProseRow = (row: SpanRow): boolean => {
-    if (row.cells.length !== 2) return false;
-    const [c0, c1] = row.cells;
-    const c0Words = c0.text.split(/\s+/).filter(Boolean).length;
-    const c1Words = c1.text.split(/\s+/).filter(Boolean).length;
-    const mid = pageWidth * 0.5;
-    const symmetricHalves = c0.x1 < mid * 0.45 && c0.x2 > mid * 0.82 && c1.x1 > mid * 0.95 && c1.x2 > pageWidth * 0.8;
-    return symmetricHalves && c0Words >= 6 && c1Words >= 6 && c0.text.length >= 36 && c1.text.length >= 36;
-  };
 
   const results: Array<{ rect: ReflowPdfRect; caption?: string }> = [];
   let i = 0;
@@ -340,7 +670,11 @@ export function detectTabularRegionsFromSpans(
     }
 
     const firstRow = rows[startIdx];
-    if (!firstRow || firstRow.cells.length < 2 || isLikelyTwoColumnProseRow(firstRow)) {
+    if (
+      !firstRow ||
+      firstRow.cells.length < 2 ||
+      (!captionRow && rowLooksLikeMultiColumnProse(firstRow, pageWidth, layout.gutters))
+    ) {
       i++;
       continue;
     }
@@ -353,9 +687,13 @@ export function detectTabularRegionsFromSpans(
       const cur = rows[j];
       const vGap = prev.yAvg - cur.yAvg;
       if (vGap < 0 || vGap > Math.max(36, prev.maxFont * 3.4)) break;
-      if (cur.cells.length < 2 || isLikelyTwoColumnProseRow(cur)) break;
+      if (
+        cur.cells.length < 2 ||
+        (!captionRow && rowLooksLikeMultiColumnProse(cur, pageWidth, layout.gutters))
+      ) {
+        break;
+      }
 
-      // Check that at least 2 column start positions align reasonably with the first row or previous row
       const refCols = prev.cells.map((c) => c.x1);
       const alignedCount = cur.cells.filter((c) =>
         refCols.some((rx) => Math.abs(c.x1 - rx) <= 28)
@@ -366,25 +704,48 @@ export function detectTabularRegionsFromSpans(
       j++;
     }
 
-    // Require >= 2 rows when anchored by a "Table X" caption, or >= 3 rows (with >= 3 cols or tabular structure) otherwise
+    // Check if run has a nearby "Table X" title right above firstRow
+    if (!captionRow && startIdx > 0) {
+      const prevRow = rows[startIdx - 1];
+      const gapToCaption = prevRow.yAvg - firstRow.yAvg;
+      if (gapToCaption >= 0 && gapToCaption <= 34 && TABLE_CAPTION_RE.test(prevRow.text)) {
+        captionRow = prevRow;
+      }
+    }
+
+    // Guard against multi-column prose without a Table caption:
+    // A real un-captioned borderless table has compact cells (low words-per-cell, high digit/unit ratio, no bullet lists).
+    const allRunCells = run.flatMap((r) => r.cells);
+    const totalCellWords = allRunCells.reduce(
+      (sum, c) => sum + c.text.split(/\s+/).filter(Boolean).length,
+      0
+    );
+    const avgWordsPerCell = allRunCells.length > 0 ? totalCellWords / allRunCells.length : 0;
+    const bulletRowCount = run.filter((r) =>
+      r.cells.some((c) => BULLET_OR_LIST_MARKER_RE.test(c.text))
+    ).length;
+
     const hasThreePlusCols = run.filter((r) => r.cells.length >= 3).length >= 2;
-    const hasCompactValues =
-      run.filter((r) => r.cells.some((c) => /\d|mg|mcg|mL|mmHg|cmH2O|%|>=|<=|IV|PO/i.test(c.text))).length >= 2;
+    const compactValueRows = run.filter((r) =>
+      r.cells.some(
+        (c) =>
+          c.text.length <= 28 &&
+          /\d|mg|mcg|mL|mmHg|cmH2O|%|>=|<=|\bIV\b|\bPO\b/i.test(c.text)
+      )
+    ).length;
+
+    const looksLikeProseBlock =
+      !captionRow &&
+      (bulletRowCount >= 1 ||
+        avgWordsPerCell > 4.4 ||
+        (layout.gutters.length >= 1 && compactValueRows < Math.ceil(run.length * 0.55)));
 
     const qualifies =
-      (captionRow !== null && run.length >= 2) ||
-      (run.length >= 3 && (hasThreePlusCols || hasCompactValues));
+      !looksLikeProseBlock &&
+      ((captionRow !== null && run.length >= 2) ||
+        (run.length >= 3 && (hasThreePlusCols || compactValueRows >= 2)));
 
     if (qualifies) {
-      // Check if an immediate preceding row (not yet captured) is a "Table X" title
-      if (!captionRow && startIdx > 0) {
-        const prevRow = rows[startIdx - 1];
-        const gapToCaption = prevRow.yAvg - firstRow.yAvg;
-        if (gapToCaption >= 0 && gapToCaption <= 34 && TABLE_CAPTION_RE.test(prevRow.text)) {
-          captionRow = prevRow;
-        }
-      }
-
       const includedRows = captionRow ? [captionRow, ...run] : run;
       const rawRect: ReflowPdfRect = {
         x1: Math.min(...includedRows.map((r) => r.xMin)) - 8,
@@ -440,8 +801,70 @@ function findCaptionNearRect(
 }
 
 /**
+ * Identifies shaded textbook heading banners (e.g. orange/blue/teal section header bars)
+ * and multi-paragraph shaded clinical callout boxes from filled vector rectangles.
+ */
+export function extractShadedBoxesFromVectors(input: {
+  page: PositionedPageInput;
+  vectorPrimitives: ReflowVectorPrimitive[];
+}): ReflowShadedBox[] {
+  const { page, vectorPrimitives } = input;
+  const { pageWidth, pageHeight, spans } = page;
+  if (pageWidth <= 0 || pageHeight <= 0 || vectorPrimitives.length === 0) return [];
+
+  const pageArea = Math.max(1, pageWidth * pageHeight);
+  const rows = groupSpansIntoRows(filterOuterEdgeVerticalChrome(spans, pageWidth));
+  const out: ReflowShadedBox[] = [];
+
+  for (const prim of vectorPrimitives) {
+    if (prim.isRule || !prim.isFilled) continue;
+    const rect = clampRect(prim, pageWidth, pageHeight);
+    const w = rect.x2 - rect.x1;
+    const h = rect.y2 - rect.y1;
+    if (w < 44 || h < 10) continue;
+    // Skip side thumb-index bars (like "DISEASES" right-edge vertical strip)
+    if (w < pageWidth * 0.08 && h > pageHeight * 0.25 && (rect.x1 > pageWidth * 0.88 || rect.x2 < pageWidth * 0.12)) {
+      continue;
+    }
+    if ((w * h) / pageArea >= 0.72) continue;
+
+    const insideRows = rows.filter(
+      (r) =>
+        r.xMax >= rect.x1 - 4 &&
+        r.xMin <= rect.x2 + 4 &&
+        r.yAvg >= rect.y1 - 3 &&
+        r.yAvg <= rect.y2 + 3
+    );
+    if (insideRows.length === 0) continue;
+
+    const avgCells = insideRows.reduce((s, r) => s + r.cells.length, 0) / insideRows.length;
+    if (insideRows.length === 1 && h <= 34 && insideRows[0].text.length <= 85 && avgCells <= 1.5) {
+      out.push({
+        ...rect,
+        kind: 'heading-banner',
+        fillHex: prim.fillHex,
+      });
+    } else if (
+      insideRows.length >= 1 &&
+      h >= 34 &&
+      avgCells <= 1.5 &&
+      !insideRows.some((r) => TABLE_CAPTION_RE.test(r.text) || FIGURE_CAPTION_RE.test(r.text))
+    ) {
+      out.push({
+        ...rect,
+        kind: 'callout-box',
+        fillHex: prim.fillHex,
+      });
+    }
+  }
+
+  return out;
+}
+
+/**
  * Unifies raster embedded images, clustered vector diagrams/shaded tables, and
- * text-detected borderless tables into clean, non-overlapping crop regions with captions.
+ * text-detected borderless tables into clean, non-overlapping crop regions with captions,
+ * while safeguarding multi-column prose and shaded heading banners from false table crops.
  */
 export function classifyAndMergeVisualRegions(input: {
   page: PositionedPageInput;
@@ -453,19 +876,52 @@ export function classifyAndMergeVisualRegions(input: {
   if (pageWidth <= 0 || pageHeight <= 0) return [];
 
   const pageArea = Math.max(1, pageWidth * pageHeight);
-  const rows = groupSpansIntoRows(spans);
+  const cleanSpans = filterOuterEdgeVerticalChrome(spans, pageWidth);
+  const rows = groupSpansIntoRows(cleanSpans);
+  const layout = detectMultiColumnLayout(cleanSpans, pageWidth, pageHeight);
 
-  // 1. Filter out edge rules (running header/footer hairlines) and full-page background frames
+  // 1. Filter out edge rules, margin thumb-tabs, wide section divider rules, and single-row heading banners
   const usableVectors = vectorPrimitives
-    .map((v) => ({ ...clampRect(v, pageWidth, pageHeight), isRule: v.isRule }))
+    .map((v) => ({
+      ...clampRect(v, pageWidth, pageHeight),
+      isRule: v.isRule,
+      isFilled: v.isFilled,
+    }))
     .filter((v) => {
       const w = v.x2 - v.x1;
       const h = v.y2 - v.y1;
       const areaFrac = (w * h) / pageArea;
-      if (areaFrac >= 0.86) return false;
-      const yCenterFrac = 1 - (v.y1 + v.y2) * 0.5 / pageHeight;
-      if (h <= 3 && (yCenterFrac < 0.08 || yCenterFrac > 0.92)) return false;
+      if (areaFrac >= 0.84) return false;
+      const yCenterFrac = 1 - ((v.y1 + v.y2) * 0.5) / pageHeight;
+      if (h <= 3.5 && (yCenterFrac < 0.08 || yCenterFrac > 0.92)) return false;
+      // Wide standalone horizontal section divider rule should not bridge adjacent diagrams/columns
+      if (v.isRule && h <= 3.5 && w >= pageWidth * 0.45) return false;
+      // Margin thumb-index strip on left/right edge
+      if (w <= pageWidth * 0.085 && h >= pageHeight * 0.18 && (v.x1 >= pageWidth * 0.88 || v.x2 <= pageWidth * 0.12)) {
+        return false;
+      }
       if (w < 8 && h < 8) return false;
+
+      // Single-row shaded heading banner (e.g., "Risk", "Overview", "Diagnosis") -> keep as styled heading!
+      if (!v.isRule && h <= 34) {
+        const inside = rows.filter(
+          (r) =>
+            r.xMax >= v.x1 - 4 &&
+            r.xMin <= v.x2 + 4 &&
+            r.yAvg >= v.y1 - 3 &&
+            r.yAvg <= v.y2 + 3
+        );
+        if (
+          inside.length <= 1 &&
+          (inside.length === 0 ||
+            (inside[0].cells.length === 1 &&
+              inside[0].text.length <= 85 &&
+              !TABLE_CAPTION_RE.test(inside[0].text) &&
+              !FIGURE_CAPTION_RE.test(inside[0].text)))
+        ) {
+          return false;
+        }
+      }
       return true;
     });
 
@@ -477,10 +933,10 @@ export function classifyAndMergeVisualRegions(input: {
   }
   const clusters: VectorCluster[] = [];
   for (const prim of usableVectors) {
-    // Find all existing clusters that touch this primitive (within 14pt)
+    const pad = prim.isRule ? 6 : 10;
     const touchingIndices: number[] = [];
     for (let idx = 0; idx < clusters.length; idx++) {
-      if (rectsOverlapOrNear(clusters[idx].rect, prim, 14)) {
+      if (rectsOverlapOrNear(clusters[idx].rect, prim, pad)) {
         touchingIndices.push(idx);
       }
     }
@@ -495,7 +951,6 @@ export function classifyAndMergeVisualRegions(input: {
       primary.rect = unionRects(primary.rect, prim);
       primary.shapeCount += prim.isRule ? 0 : 1;
       primary.ruleCount += prim.isRule ? 1 : 0;
-      // Merge any additional clusters bridged by this primitive
       for (let k = touchingIndices.length - 1; k >= 1; k--) {
         const other = clusters[touchingIndices[k]];
         primary.rect = unionRects(primary.rect, other.rect);
@@ -516,6 +971,10 @@ export function classifyAndMergeVisualRegions(input: {
     const h = r.y2 - r.y1;
     if (w < 48 || h < 40) continue;
     if ((w * h) / pageArea >= 0.88) continue;
+    // Skip tall thin margin edge graphics
+    if (w <= pageWidth * 0.08 && h >= pageHeight * 0.25 && (r.x1 >= pageWidth * 0.88 || r.x2 <= pageWidth * 0.12)) {
+      continue;
+    }
 
     const existing = mergedRasters.find((m) => rectsOverlapOrNear(m, r, 12));
     if (existing) {
@@ -533,6 +992,7 @@ export function classifyAndMergeVisualRegions(input: {
       kind: isTableCaption ? 'table' : 'figure',
       caption,
       suppressText: isTableCaption,
+      hasRasterPhoto: !isTableCaption,
     });
   }
 
@@ -542,7 +1002,7 @@ export function classifyAndMergeVisualRegions(input: {
     const w = rect.x2 - rect.x1;
     const h = rect.y2 - rect.y1;
     if (w < 68 || h < 46) continue;
-    if ((w * h) / pageArea >= 0.86) continue;
+    if ((w * h) / pageArea >= 0.84) continue;
 
     const insideRows = rows.filter(
       (r) =>
@@ -552,39 +1012,54 @@ export function classifyAndMergeVisualRegions(input: {
         r.yAvg <= rect.y2 + 4
     );
     const multiColRows = insideRows.filter((r) => r.cells.length >= 2).length;
+    const proseLikeRows = insideRows.filter((r) =>
+      rowLooksLikeMultiColumnProse(r, pageWidth, layout.gutters)
+    ).length;
+
+    const nearTableCap = findCaptionNearRect(rows, rect, 'table');
     const hasTableLabel =
       insideRows.some((r) => TABLE_CAPTION_RE.test(r.text)) ||
-      Boolean(findCaptionNearRect(rows, rect, 'table') && TABLE_CAPTION_RE.test(findCaptionNearRect(rows, rect, 'table')!));
+      Boolean(nearTableCap && TABLE_CAPTION_RE.test(nearTableCap));
+
+    const nearFigCap = findCaptionNearRect(rows, rect, 'figure');
     const hasFigureLabel =
       insideRows.some((r) => FIGURE_CAPTION_RE.test(r.text)) ||
-      Boolean(findCaptionNearRect(rows, rect, 'figure') && FIGURE_CAPTION_RE.test(findCaptionNearRect(rows, rect, 'figure')!));
+      Boolean(nearFigCap && FIGURE_CAPTION_RE.test(nearFigCap));
+
+    // Reject false vector table when the region is simply multi-column textbook prose with shaded headings/rules
+    const isProseFalsePositive =
+      !hasTableLabel &&
+      !hasFigureLabel &&
+      (proseLikeRows >= 2 || (layout.gutters.length >= 1 && w >= pageWidth * 0.65 && ruleCount < 3));
 
     const isVectorTable =
-      hasTableLabel ||
-      (multiColRows >= 2 && (shapeCount >= 1 || ruleCount >= 2)) ||
-      (ruleCount >= 3 && insideRows.length >= 3);
+      !isProseFalsePositive &&
+      (hasTableLabel ||
+        (multiColRows >= 2 && (shapeCount >= 2 || ruleCount >= 2)) ||
+        (ruleCount >= 3 && insideRows.length >= 3));
 
     const isVectorDiagram =
       !isVectorTable &&
+      !isProseFalsePositive &&
       (hasFigureLabel ||
         (shapeCount >= 3 && h >= 72) ||
         (shapeCount + ruleCount >= 6 && h >= 72));
 
     if (isVectorTable) {
-      const caption = findCaptionNearRect(rows, rect, 'table');
       candidates.push({
         rect,
         kind: 'table',
-        caption,
+        caption: nearTableCap,
         suppressText: true,
+        hasRasterPhoto: false,
       });
     } else if (isVectorDiagram) {
-      const caption = findCaptionNearRect(rows, rect, 'figure');
       candidates.push({
         rect,
         kind: 'figure',
-        caption,
+        caption: nearFigCap,
         suppressText: true,
+        hasRasterPhoto: false,
       });
     }
   }
@@ -599,6 +1074,7 @@ export function classifyAndMergeVisualRegions(input: {
         kind: 'table',
         caption: tbl.caption ?? findCaptionNearRect(rows, tbl.rect, 'table'),
         suppressText: true,
+        hasRasterPhoto: false,
       });
     }
   }
@@ -611,6 +1087,7 @@ export function classifyAndMergeVisualRegions(input: {
       existing.rect = unionRects(existing.rect, cand.rect);
       if (cand.kind === 'table') existing.kind = 'table';
       if (cand.suppressText) existing.suppressText = true;
+      if (cand.hasRasterPhoto) existing.hasRasterPhoto = true;
       if (!existing.caption && cand.caption) existing.caption = cand.caption;
     } else {
       merged.push({ ...cand, rect: { ...cand.rect } });
@@ -705,25 +1182,21 @@ function shouldInsertSpaceBetweenSpans(
   // Never insert a stray space right before a tiny vertically offset superscript/subscript (e.g. mmol.L⁻¹)
   const isTinyScript =
     sp.fontSize <= lineBaseFont * 0.84 &&
-    Math.abs(sp.y - lineBaseY) >= 1.4 &&
-    trimmedClean.length <= 5;
+    Math.abs(sp.y - lineBaseY) >= 1.2 &&
+    trimmedClean.length <= 6;
   const gap = sp.x - prevRight;
   if (isTinyScript && gap < sp.fontSize * 0.55) {
     return false;
   }
 
-  // Explicit whitespace item or leading/trailing space in the PDF text stream
   if (sp.spaceBefore) {
     return true;
   }
 
-  // Clear horizontal word gap (using exact glyph advance width so narrow chars don't swallow spaces)
   if (gap > Math.max(1.0, sp.fontSize * 0.12)) {
     return true;
   }
 
-  // Punctuation followed immediately by a word or opening delimiter across span/font boundary
-  // e.g. "equal;" + italic "bolus" -> "equal; bolus", "isos," + "equal" -> "isos, equal"
   const prevChar = fullText[fullText.length - 1];
   const nextChar = trimmedClean[0];
   if (prevChar === ';' || prevChar === ':' || prevChar === ')') {
@@ -745,7 +1218,9 @@ function shouldInsertSpaceBetweenSpans(
 function buildLinesFromSpans(
   spans: PositionedSpan[],
   pageHeight: number,
-  column: 'full' | 'left' | 'right',
+  column: string,
+  columnIndex: number,
+  bandIndex: number,
   medianSpanFont?: number
 ): ReflowLine[] {
   if (spans.length === 0) return [];
@@ -769,7 +1244,7 @@ function buildLinesFromSpans(
     }
   }
 
-  // Merge isolated tiny superscript/subscript groups (e.g. "−1" in "mmol.L⁻¹") back onto their parent line
+  // Merge isolated tiny superscript/subscript groups (e.g. "−1" in "mmol.L⁻¹", "2" in "PaCO₂") back onto parent line
   const mergedGroups: PositionedSpan[][] = [];
   const consumed = new Set<number>();
 
@@ -800,7 +1275,7 @@ function buildLinesFromSpans(
       const cm = groupMetrics[candidate];
       if (cm.maxFont <= baseFontRef * 0.84 && cm.text.length <= 8) continue;
       const dist = Math.abs(cm.avgY - m.avgY);
-      const horizNear = m.xLeft >= cm.xLeft - 8 && m.xRight <= cm.xRight + 20;
+      const horizNear = m.xLeft >= cm.xLeft - 8 && m.xRight <= cm.xRight + 24;
       if (dist <= maxVerticalOffset && horizNear && dist < bestDist) {
         bestDist = dist;
         bestTarget = candidate;
@@ -827,11 +1302,12 @@ function buildLinesFromSpans(
     let maxFont = 0;
     let boldChars = 0;
     let italicChars = 0;
+    let sansChars = 0;
     let totalChars = 0;
     let prevRight: number | null = null;
     const fontKeyCounts = new Map<string, number>();
+    const colorCounts = new Map<string, number>();
 
-    // Determine primary line baseline & font size (ignoring tiny superscripts/subscripts)
     const primarySpans = group.filter((g) => g.fontSize >= baseFontRef * 0.84);
     const baselineSource = primarySpans.length > 0 ? primarySpans : group;
     const lineBaseY = baselineSource.reduce((sum, g) => sum + g.y, 0) / baselineSource.length;
@@ -854,14 +1330,35 @@ function buildLinesFromSpans(
       const piece = needSpace ? ` ${clean.trimStart()}` : clean;
       const bold = isFontBold(sp.fontName);
       const italic = isFontItalic(sp.fontName);
-      runs.push({ text: piece, bold: bold || undefined, italic: italic || undefined });
+      const sans = isFontSans(sp);
+      const colorHex = !isNeutralBodyColor(sp.colorHex) ? sp.colorHex : undefined;
+
+      const trimmedClean = clean.trim();
+      const isTinyScript =
+        sp.fontSize <= lineBaseFont * 0.84 && trimmedClean.length <= 8;
+      const sup = isTinyScript && sp.y - lineBaseY >= 1.35;
+      const sub = isTinyScript && !sup && lineBaseY - sp.y >= 1.1;
+
+      runs.push({
+        text: piece,
+        bold: bold || undefined,
+        italic: italic || undefined,
+        sup: sup || undefined,
+        sub: sub || undefined,
+        sans: sans || undefined,
+        colorHex,
+      });
       fullText += piece;
       maxFont = Math.max(maxFont, sp.fontSize);
 
-      const trimmedLen = clean.trim().length;
+      const trimmedLen = trimmedClean.length;
       totalChars += trimmedLen;
       if (bold) boldChars += trimmedLen;
       if (italic) italicChars += trimmedLen;
+      if (sans) sansChars += trimmedLen;
+      if (colorHex) {
+        colorCounts.set(colorHex, (colorCounts.get(colorHex) ?? 0) + trimmedLen);
+      }
 
       const fk = resolveSpanFontKey(sp);
       if (fk && sp.fontSize >= lineBaseFont * 0.85) {
@@ -874,7 +1371,6 @@ function buildLinesFromSpans(
     const trimmed = fullText.replace(/\s+/g, ' ').trim();
     if (!trimmed) continue;
 
-    // Filter decorative dotted/dashed leader rules (e.g. footer divider dots in medical textbooks)
     if (DOTTED_LEADER_RE.test(trimmed)) {
       continue;
     }
@@ -892,6 +1388,15 @@ function buildLinesFromSpans(
       }
     }
 
+    let dominantColorHex: string | undefined;
+    let bestColorCount = 0;
+    for (const [hex, count] of colorCounts.entries()) {
+      if (count > bestColorCount) {
+        bestColorCount = count;
+        dominantColorHex = hex;
+      }
+    }
+
     lines.push({
       yPdf: lineBaseY,
       yFraction,
@@ -900,10 +1405,14 @@ function buildLinesFromSpans(
       fontSize: maxFont || 10,
       text: trimmed,
       runs: normalizeInlineRuns(runs),
-      isBold: totalChars > 0 && boldChars / totalChars >= 0.65,
-      isItalic: totalChars > 0 && italicChars / totalChars >= 0.65,
+      isBold: totalChars > 0 && boldChars / totalChars >= 0.6,
+      isItalic: totalChars > 0 && italicChars / totalChars >= 0.6,
+      isSans: totalChars > 0 && sansChars / totalChars >= 0.6,
+      dominantColorHex,
       dominantFontKey,
       column,
+      columnIndex,
+      bandIndex,
       spans: group,
     });
   }
@@ -911,119 +1420,16 @@ function buildLinesFromSpans(
   return lines;
 }
 
-interface TwoColumnLayoutAnalysis {
-  isTwoColumn: boolean;
-  gutterX: number;
-}
-
-/**
- * Gutter-based 2-column page layout detector.
- * Groups spans into full-page horizontal rows first and verifies whether a genuine vertical
- * whitespace gutter (>= 12-14pt) consistently separates left & right text clusters down the
- * central band (42%-58% of page width). Completely immune to single-column publisher PDFs
- * that fragment each line into narrow spans at ligatures (ff/fi), italics, or kerning shifts.
- */
-function detectTwoColumnLayout(
-  spans: PositionedSpan[],
-  pageWidth: number,
-  pageHeight: number
-): TwoColumnLayoutAnalysis {
-  const defaultMid = pageWidth * 0.5;
-  if (pageWidth <= 0 || pageHeight <= 0 || spans.length < 12) {
-    return { isTwoColumn: false, gutterX: defaultMid };
-  }
-
-  const rows = groupSpansIntoRows(spans).filter((r) => {
-    const yFrac = 1 - r.yAvg / pageHeight;
-    return yFrac >= 0.06 && yFrac <= 0.94;
-  });
-  if (rows.length < 6) {
-    return { isTwoColumn: false, gutterX: defaultMid };
-  }
-
-  const minGutterWidth = Math.max(12, pageWidth * 0.022);
-  const centerBandLeft = pageWidth * 0.42;
-  const centerBandRight = pageWidth * 0.58;
-  const gutterCenters: number[] = [];
-  let gutterRowCount = 0;
-  let crossingRowCount = 0;
-
-  for (const row of rows) {
-    if (row.xMax - row.xMin < pageWidth * 0.42) continue;
-    const words = row.text.split(/\s+/).filter(Boolean);
-    if (words.length < 4) continue;
-
-    const sorted = [...row.spans].sort((a, b) => a.x - b.x);
-    let bestGutter: { mid: number; width: number; leftChars: number; rightChars: number } | null = null;
-    let runningRight = -Infinity;
-    let leftCharAccum = 0;
-    const totalRowChars = sorted.reduce(
-      (sum, s) => sum + normalizePdfTextLigatures(s.str).trim().length,
-      0
-    );
-
-    for (let i = 0; i < sorted.length; i++) {
-      const sp = sorted[i];
-      const spTextLen = normalizePdfTextLigatures(sp.str).trim().length;
-      const spRight = sp.x + getEffectiveSpanWidth(sp, spTextLen);
-
-      if (i > 0 && runningRight > -Infinity) {
-        const gap = sp.x - runningRight;
-        const gapMid = (runningRight + sp.x) * 0.5;
-        if (
-          gap >= minGutterWidth &&
-          gapMid >= centerBandLeft &&
-          gapMid <= centerBandRight &&
-          runningRight <= pageWidth * 0.56 &&
-          sp.x >= pageWidth * 0.44
-        ) {
-          const rightChars = totalRowChars - leftCharAccum;
-          if (leftCharAccum >= 10 && rightChars >= 10) {
-            if (!bestGutter || gap > bestGutter.width) {
-              bestGutter = { mid: gapMid, width: gap, leftChars: leftCharAccum, rightChars };
-            }
-          }
-        }
-      }
-
-      leftCharAccum += spTextLen;
-      runningRight = Math.max(runningRight, spRight);
-    }
-
-    if (bestGutter) {
-      gutterRowCount++;
-      gutterCenters.push(bestGutter.mid);
-    } else if (row.xMin < pageWidth * 0.44 && row.xMax > pageWidth * 0.56) {
-      crossingRowCount++;
-    }
-  }
-
-  const evaluatedRows = gutterRowCount + crossingRowCount;
-  if (gutterRowCount < 6 || evaluatedRows === 0) {
-    return { isTwoColumn: false, gutterX: defaultMid };
-  }
-
-  const gutterShare = gutterRowCount / evaluatedRows;
-  const crossingShare = crossingRowCount / evaluatedRows;
-  const isTwoColumn = gutterShare >= 0.55 && crossingShare < 0.25;
-
-  gutterCenters.sort((a, b) => a - b);
-  const gutterX =
-    gutterCenters.length > 0
-      ? gutterCenters[Math.floor(gutterCenters.length * 0.5)]
-      : defaultMid;
-
-  return { isTwoColumn, gutterX };
-}
-
 function buildOrderedLinesForPage(
   validSpans: PositionedSpan[],
   pageWidth: number,
   pageHeight: number,
   options?: ReflowExtractionOptions
-): ReflowLine[] {
-  if (validSpans.length === 0) return [];
-  const fullPageRows = groupSpansIntoRows(validSpans);
+): { lines: ReflowLine[]; gutters: number[] } {
+  if (validSpans.length === 0) return { lines: [], gutters: [] };
+
+  const sideCleanSpans = filterOuterEdgeVerticalChrome(validSpans, pageWidth);
+  const fullPageRows = groupSpansIntoRows(sideCleanSpans);
   const chromeRowIndices = classifyPageMarginChromeLines(
     fullPageRows.map((row) => ({
       y1: row.yMin,
@@ -1046,97 +1452,131 @@ function buildOrderedLinesForPage(
     }
   }
   const bodySpans =
-    chromeSpans.size > 0 ? validSpans.filter((sp) => !chromeSpans.has(sp)) : validSpans;
-  if (bodySpans.length === 0) return [];
+    chromeSpans.size > 0 ? sideCleanSpans.filter((sp) => !chromeSpans.has(sp)) : sideCleanSpans;
+  if (bodySpans.length === 0) return { lines: [], gutters: [] };
 
   const medianSpanFont = computeMedianSpanFont(bodySpans);
-  const layout = detectTwoColumnLayout(bodySpans, pageWidth, pageHeight);
+  const layout = detectMultiColumnLayout(bodySpans, pageWidth, pageHeight);
 
-  if (!layout.isTwoColumn) {
-    return buildLinesFromSpans(bodySpans, pageHeight, 'full', medianSpanFont);
+  if (layout.gutters.length === 0) {
+    return {
+      lines: buildLinesFromSpans(bodySpans, pageHeight, 'full', -1, 0, medianSpanFont),
+      gutters: [],
+    };
   }
 
-  // Split row-by-row using the verified vertical gutter so full-width headers/banners stay intact
-  // while left & right columns read cleanly top-to-bottom.
+  // Band-segmented N-column ordering:
+  // Full-width crossing rows (e.g. chapter headers, mid-page topic titles, wide authors/dividers)
+  // divide the page vertically into bands; inside each band, columns read left-to-right top-to-bottom.
   const rows = groupSpansIntoRows(bodySpans);
-  const minGutterWidth = Math.max(11, pageWidth * 0.018);
-  const topFullSpans: PositionedSpan[] = [];
-  const bottomFullSpans: PositionedSpan[] = [];
-  const leftSpans: PositionedSpan[] = [];
-  const rightSpans: PositionedSpan[] = [];
+  const minGutterWidth = Math.max(10, pageWidth * 0.016);
 
   interface ClassifiedRow {
     kind: 'full' | 'split';
-    yAvg: number;
     spans: PositionedSpan[];
   }
 
   const classified: ClassifiedRow[] = [];
   for (const row of rows) {
     const sorted = [...row.spans].sort((a, b) => a.x - b.x);
-    let hasGutterGap = false;
-    let runRight = -Infinity;
-    for (let i = 0; i < sorted.length; i++) {
-      const sp = sorted[i];
-      const spRight = sp.x + getEffectiveSpanWidth(sp);
-      if (i > 0) {
-        const gap = sp.x - runRight;
-        if (
-          gap >= minGutterWidth &&
-          runRight <= layout.gutterX + 12 &&
-          sp.x >= layout.gutterX - 12
-        ) {
-          hasGutterGap = true;
+    let crossesAnyGutterWithoutGap = false;
+
+    for (const gx of layout.gutters) {
+      if (row.xMin < gx - pageWidth * 0.045 && row.xMax > gx + pageWidth * 0.045) {
+        let hasGapAtGx = false;
+        let runRight = -Infinity;
+        for (let i = 0; i < sorted.length; i++) {
+          const sp = sorted[i];
+          const spRight = sp.x + getEffectiveSpanWidth(sp);
+          if (i > 0) {
+            const gap = sp.x - runRight;
+            if (gap >= minGutterWidth && runRight <= gx + 14 && sp.x >= gx - 14) {
+              hasGapAtGx = true;
+              break;
+            }
+          }
+          runRight = Math.max(runRight, spRight);
+        }
+        if (!hasGapAtGx) {
+          crossesAnyGutterWithoutGap = true;
           break;
         }
       }
-      runRight = Math.max(runRight, spRight);
     }
 
-    const crossesGutterWithoutGap =
-      !hasGutterGap &&
-      row.xMin < layout.gutterX - pageWidth * 0.05 &&
-      row.xMax > layout.gutterX + pageWidth * 0.05;
-
     classified.push({
-      kind: crossesGutterWithoutGap ? 'full' : 'split',
-      yAvg: row.yAvg,
+      kind: crossesAnyGutterWithoutGap ? 'full' : 'split',
       spans: row.spans,
     });
   }
 
-  const splitRows = classified.filter((r) => r.kind === 'split');
-  const firstSplitY = splitRows.length > 0 ? Math.max(...splitRows.map((r) => r.yAvg)) : -Infinity;
+  const resultLines: ReflowLine[] = [];
+  let bandIndex = 0;
+  let idx = 0;
 
-  for (const row of classified) {
-    if (row.kind === 'full') {
-      if (row.yAvg >= firstSplitY) {
-        topFullSpans.push(...row.spans);
-      } else {
-        bottomFullSpans.push(...row.spans);
+  while (idx < classified.length) {
+    if (classified[idx].kind === 'full') {
+      const fullSpans: PositionedSpan[] = [];
+      while (idx < classified.length && classified[idx].kind === 'full') {
+        fullSpans.push(...classified[idx].spans);
+        idx++;
       }
+      resultLines.push(
+        ...buildLinesFromSpans(fullSpans, pageHeight, 'full', -1, bandIndex++, medianSpanFont)
+      );
     } else {
-      for (const sp of row.spans) {
-        const cx = sp.x + getEffectiveSpanWidth(sp) * 0.5;
-        if (cx < layout.gutterX) {
-          leftSpans.push(sp);
-        } else {
-          rightSpans.push(sp);
+      const colBuckets: PositionedSpan[][] = Array.from(
+        { length: layout.gutters.length + 1 },
+        () => []
+      );
+      while (idx < classified.length && classified[idx].kind === 'split') {
+        for (const sp of classified[idx].spans) {
+          const cx = sp.x + getEffectiveSpanWidth(sp) * 0.5;
+          let colIdx = layout.gutters.length;
+          for (let g = 0; g < layout.gutters.length; g++) {
+            if (cx < layout.gutters[g]) {
+              colIdx = g;
+              break;
+            }
+          }
+          colBuckets[colIdx].push(sp);
         }
+        idx++;
+      }
+      const thisBand = bandIndex++;
+      for (let c = 0; c < colBuckets.length; c++) {
+        if (colBuckets[c].length === 0) continue;
+        const colTag =
+          colBuckets.length === 2
+            ? c === 0
+              ? 'left'
+              : 'right'
+            : `col-${c}`;
+        resultLines.push(
+          ...buildLinesFromSpans(
+            colBuckets[c],
+            pageHeight,
+            colTag,
+            c,
+            thisBand,
+            medianSpanFont
+          )
+        );
       }
     }
   }
 
-  return [
-    ...buildLinesFromSpans(topFullSpans, pageHeight, 'full', medianSpanFont),
-    ...buildLinesFromSpans(leftSpans, pageHeight, 'left', medianSpanFont),
-    ...buildLinesFromSpans(rightSpans, pageHeight, 'right', medianSpanFont),
-    ...buildLinesFromSpans(bottomFullSpans, pageHeight, 'full', medianSpanFont),
-  ];
+  return { lines: resultLines, gutters: layout.gutters };
 }
 
 function isBulletOrNumberedList(text: string): boolean {
   return /^(?:[•●▪▸◦\-–—]|\d{1,2}[.)]|[a-zA-Z][.)])\s+\S/.test(text);
+}
+
+function splitListMarker(text: string): { marker?: string; bodyText: string } {
+  const m = text.match(BULLET_OR_LIST_MARKER_RE);
+  if (!m) return { bodyText: text };
+  return { marker: m[1], bodyText: m[2] };
 }
 
 function isCalloutPrefix(text: string): boolean {
@@ -1145,11 +1585,43 @@ function isCalloutPrefix(text: string): boolean {
   );
 }
 
+function isAllCapsHeading(text: string): boolean {
+  if (text.length < 3 || text.length > 68) return false;
+  const letters = text.replace(/[^A-Za-z]/g, '');
+  if (letters.length < 3) return false;
+  return letters === letters.toUpperCase() && !/[.;,]$/.test(text);
+}
+
+function findMatchingShadedBox(
+  line: ReflowLine,
+  pageHeight: number,
+  shadedBoxes?: ReflowShadedBox[]
+): ReflowShadedBox | undefined {
+  if (!shadedBoxes || shadedBoxes.length === 0 || pageHeight <= 0) return undefined;
+  const cx = (line.xLeft + line.xRight) * 0.5;
+  const cy = line.yPdf;
+  return shadedBoxes.find(
+    (box) =>
+      cx >= box.x1 - 4 &&
+      cx <= box.x2 + 4 &&
+      cy >= box.y1 - 4 &&
+      cy <= box.y2 + 6
+  );
+}
+
+function resolveColumnIndexForX(xMid: number, gutters: number[]): number {
+  if (gutters.length === 0) return -1;
+  for (let i = 0; i < gutters.length; i++) {
+    if (xMid < gutters[i]) return i;
+  }
+  return gutters.length;
+}
+
 /**
  * Pure semantic PDF text & inline figure/table reflow engine.
- * Converts positioned PDF text spans + extracted visual snapshots into clean,
- * responsive, EPUB-like reading blocks in true 1-column or 2-column reading order,
- * suppressing duplicated flattened prose inside cropped table/diagram regions.
+ * Converts positioned PDF text spans + extracted visual snapshots + shaded banners into clean,
+ * responsive, EPUB-like reading blocks in true 1-, 2-, or 3-column reading order,
+ * preserving textbook heading hierarchy, colors, superscripts/subscripts, and callouts.
  */
 export function buildReflowBlocksFromPositionedPage(
   page: PositionedPageInput,
@@ -1169,7 +1641,12 @@ export function buildReflowBlocksFromPositionedPage(
     return true;
   });
 
-  const orderedLines = buildOrderedLinesForPage(validSpans, pageWidth, pageHeight, options);
+  const { lines: orderedLines, gutters } = buildOrderedLinesForPage(
+    validSpans,
+    pageWidth,
+    pageHeight,
+    options
+  );
 
   // Compute median body font size, dominant body font key, body right edge, and typical line leading
   const bodyLines = orderedLines.filter((l) => l.text.length >= 24);
@@ -1207,7 +1684,7 @@ export function buildReflowBlocksFromPositionedPage(
   for (let i = 1; i < orderedLines.length; i++) {
     const a = orderedLines[i - 1];
     const b = orderedLines[i];
-    if (a.column === b.column) {
+    if (a.column === b.column && a.bandIndex === b.bandIndex) {
       const step = a.yPdf - b.yPdf;
       if (step > 4 && step < medianFont * 2.4) {
         lineSteps.push(step);
@@ -1224,8 +1701,15 @@ export function buildReflowBlocksFromPositionedPage(
       .filter((c): c is string => Boolean(c && c.length >= 8))
   );
 
+  const shadedBoxes = options?.shadedBoxes ?? [];
+  const shadedBoxGroupIds = new Map<ReflowShadedBox, string>();
+  shadedBoxes.forEach((box, idx) => {
+    shadedBoxGroupIds.set(box, `p${pageNumber}-callout-${idx}`);
+  });
+
   const textBlocks: ReflowBlock[] = [];
   let paraBuffer: ReflowLine[] = [];
+  let paraCalloutBox: ReflowShadedBox | undefined;
   let blockSeq = 0;
 
   const flushParagraph = () => {
@@ -1233,17 +1717,23 @@ export function buildReflowBlocksFromPositionedPage(
     const text = joinReflowLines(paraBuffer.map((l) => l.text));
     if (text && !attachedCaptions.has(text.trim().toLowerCase())) {
       const first = paraBuffer[0];
-      const kind: ReflowBlockKind = isCalloutPrefix(text) ? 'callout' : 'paragraph';
+      const hasBoxCallout = Boolean(paraCalloutBox && paraCalloutBox.kind === 'callout-box');
+      const kind: ReflowBlockKind =
+        hasBoxCallout || isCalloutPrefix(text) ? 'callout' : 'paragraph';
       textBlocks.push({
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind,
+        calloutGroupId: hasBoxCallout ? shadedBoxGroupIds.get(paraCalloutBox!) : undefined,
+        calloutColor: hasBoxCallout ? paraCalloutBox?.fillHex : undefined,
+        columnIndex: first.columnIndex,
         text,
         runs: mergeLineRuns(paraBuffer),
         yFraction: first.yFraction,
       });
     }
     paraBuffer = [];
+    paraCalloutBox = undefined;
   };
 
   for (let i = 0; i < orderedLines.length; i++) {
@@ -1253,18 +1743,24 @@ export function buildReflowBlocksFromPositionedPage(
       continue;
     }
 
+    const matchedBox = findMatchingShadedBox(line, pageHeight, shadedBoxes);
+    const inBannerBox = matchedBox?.kind === 'heading-banner';
+    const inCalloutBox = matchedBox?.kind === 'callout-box' ? matchedBox : undefined;
+
     const ratio = line.fontSize / Math.max(6, medianFont);
     const prev = paraBuffer[paraBuffer.length - 1];
     const prevOrdered = i > 0 ? orderedLines[i - 1] : null;
     const nextOrdered = i + 1 < orderedLines.length ? orderedLines[i + 1] : null;
 
     const prevGap =
-      prevOrdered && prevOrdered.column === line.column ? prevOrdered.yPdf - line.yPdf : Infinity;
+      prevOrdered &&
+      prevOrdered.column === line.column &&
+      prevOrdered.bandIndex === line.bandIndex
+        ? prevOrdered.yPdf - line.yPdf
+        : Infinity;
     const lineWidth = line.xRight - line.xLeft;
     const wordCount = line.text.split(/\s+/).filter(Boolean).length;
 
-    // Detect standalone subheadings even when PDF.js emits obfuscated font keys without "Bold" in the name
-    // (e.g. "Isobologram" in Cambridge/Elsevier pharmacology textbooks)
     const hasDistinctSubheadingFont =
       Boolean(dominantBodyFontKey) &&
       Boolean(line.dominantFontKey) &&
@@ -1273,44 +1769,74 @@ export function buildReflowBlocksFromPositionedPage(
     const precededByBreak =
       !prevOrdered ||
       prevOrdered.column !== line.column ||
+      prevOrdered.bandIndex !== line.bandIndex ||
       prevGap > medianLineStep * 1.18 ||
       /[.?!:"”]$/.test(prevOrdered.text);
     const followedByBodyStart =
       Boolean(nextOrdered) &&
       nextOrdered!.column === line.column &&
-      nextOrdered!.xRight - nextOrdered!.xLeft >= typicalBodyWidth * 0.6 &&
-      /^[A-Z0-9(\[]/.test(nextOrdered!.text);
+      nextOrdered!.bandIndex === line.bandIndex &&
+      nextOrdered!.xRight - nextOrdered!.xLeft >= typicalBodyWidth * 0.55 &&
+      /^[A-Z0-9(•●▪▸◦\[]/.test(nextOrdered!.text);
+
     const looksLikeStandaloneSubheading =
       ratio >= 0.92 &&
       ratio < 1.18 &&
       line.text.length >= 3 &&
-      line.text.length <= 65 &&
-      wordCount <= 8 &&
-      lineWidth < typicalBodyWidth * 0.62 &&
+      line.text.length <= 72 &&
+      wordCount <= 9 &&
+      lineWidth < typicalBodyWidth * 0.68 &&
       /^[A-Z0-9]/.test(line.text) &&
       !/[.,;:?!]$/.test(line.text) &&
       precededByBreak &&
       (hasDistinctSubheadingFont || followedByBodyStart);
 
-    // Check semantic heading
+    const looksLikeColoredHeading =
+      Boolean(line.dominantColorHex) &&
+      line.text.length <= 80 &&
+      wordCount <= 9 &&
+      !/[.;,]$/.test(line.text) &&
+      precededByBreak;
+
     const looksLikeHeading =
-      line.text.length <= 135 &&
-      !isBulletOrNumberedList(line.text) &&
-      (ratio >= 1.18 ||
-        (line.isBold &&
-          ratio >= 0.95 &&
-          line.text.length <= 90 &&
-          !/[.;,]$/.test(line.text)) ||
-        looksLikeStandaloneSubheading);
+      inBannerBox ||
+      (!isBulletOrNumberedList(line.text) &&
+        line.text.length <= 135 &&
+        (ratio >= 1.18 ||
+          (line.isBold &&
+            ratio >= 0.94 &&
+            line.text.length <= 92 &&
+            !/[.;,]$/.test(line.text)) ||
+          isAllCapsHeading(line.text) ||
+          looksLikeColoredHeading ||
+          looksLikeStandaloneSubheading));
 
     if (looksLikeHeading) {
       flushParagraph();
-      const headingLevel: 1 | 2 | 3 = ratio >= 1.48 ? 1 : ratio >= 1.18 ? 2 : 3;
+      const headingLevel: 1 | 2 | 3 =
+        ratio >= 1.44 || (line.columnIndex === -1 && ratio >= 1.24)
+          ? 1
+          : inBannerBox || ratio >= 1.16 || Boolean(line.dominantColorHex)
+          ? 2
+          : 3;
+      const headingStyle: ReflowHeadingStyle = inBannerBox
+        ? 'banner'
+        : headingLevel === 1
+        ? 'underline'
+        : isAllCapsHeading(line.text)
+        ? 'kicker'
+        : 'plain';
       textBlocks.push({
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'heading',
         headingLevel,
+        headingStyle,
+        accentColor: inBannerBox ? matchedBox?.fillHex : line.dominantColorHex,
+        isSansHeading: line.isSans || inBannerBox || headingLevel <= 2,
+        calloutGroupId: inCalloutBox ? shadedBoxGroupIds.get(inCalloutBox) : undefined,
+        calloutColor: inCalloutBox?.fillHex,
+        columnIndex: line.columnIndex,
         text: line.text,
         runs: line.runs,
         yFraction: line.yFraction,
@@ -1318,7 +1844,7 @@ export function buildReflowBlocksFromPositionedPage(
       continue;
     }
 
-    // Check bulleted / numbered list item
+    // Bulleted / numbered list item
     if (isBulletOrNumberedList(line.text)) {
       flushParagraph();
       const itemLines: ReflowLine[] = [line];
@@ -1326,8 +1852,11 @@ export function buildReflowBlocksFromPositionedPage(
         const nxt = orderedLines[i + 1];
         const vGap = Math.abs(itemLines[itemLines.length - 1].yPdf - nxt.yPdf);
         const nxtRatio = nxt.fontSize / Math.max(6, medianFont);
+        const nxtBox = findMatchingShadedBox(nxt, pageHeight, shadedBoxes);
         if (
           nxt.column === line.column &&
+          nxt.bandIndex === line.bandIndex &&
+          nxtBox?.kind !== 'heading-banner' &&
           !isBulletOrNumberedList(nxt.text) &&
           nxtRatio < 1.18 &&
           vGap <= line.fontSize * 1.85 &&
@@ -1339,21 +1868,28 @@ export function buildReflowBlocksFromPositionedPage(
           break;
         }
       }
+      const joinedText = joinReflowLines(itemLines.map((l) => l.text));
+      const { marker } = splitListMarker(joinedText);
       textBlocks.push({
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'list-item',
-        text: joinReflowLines(itemLines.map((l) => l.text)),
+        listMarker: marker,
+        calloutGroupId: inCalloutBox ? shadedBoxGroupIds.get(inCalloutBox) : undefined,
+        calloutColor: inCalloutBox?.fillHex,
+        columnIndex: line.columnIndex,
+        text: joinedText,
         runs: mergeLineRuns(itemLines),
         yFraction: line.yFraction,
       });
       continue;
     }
 
-    // Decide whether to start a new paragraph (column change, large vertical gap, or first-line indent)
+    // Check paragraph boundary (column/band change, callout box change, large gap, indent, or short line end)
     if (prev) {
       const vGap = Math.abs(prev.yPdf - line.yPdf);
-      const colChanged = prev.column !== line.column;
+      const colChanged = prev.column !== line.column || prev.bandIndex !== line.bandIndex;
+      const boxChanged = paraCalloutBox !== inCalloutBox;
       const largeGap = vGap > Math.max(prev.fontSize, line.fontSize) * 1.65;
       const indentBreak =
         line.xLeft - prev.xLeft > line.fontSize * 0.85 &&
@@ -1362,15 +1898,44 @@ export function buildReflowBlocksFromPositionedPage(
         prev.xRight - prev.xLeft < typicalBodyWidth * 0.72 &&
         /[.?!:"”]$/.test(prev.text) &&
         /^[A-Z0-9(\[]/.test(line.text);
-      if (colChanged || largeGap || indentBreak || prevShortLineEnded) {
+
+      // Carry hyphenated / mid-sentence lines cleanly across a column break when no heading separates them
+      const carriesAcrossColumn =
+        colChanged &&
+        prev.bandIndex === line.bandIndex &&
+        !boxChanged &&
+        ((/[a-z]{2,}-$/.test(prev.text) && /^[a-z]/.test(line.text)) ||
+          (!/[.?!:"”]$/.test(prev.text) && /^[a-z(,;]/.test(line.text)));
+
+      if ((colChanged && !carriesAcrossColumn) || boxChanged || largeGap || indentBreak || prevShortLineEnded) {
         flushParagraph();
       }
     }
 
+    if (paraBuffer.length === 0) {
+      paraCalloutBox = inCalloutBox;
+    }
     paraBuffer.push(line);
   }
 
   flushParagraph();
+
+  // Annotate subtle cross-page sentence continuity hints
+  if (textBlocks.length > 0) {
+    const firstText = textBlocks.find((b) => b.kind === 'paragraph' || b.kind === 'list-item');
+    if (firstText && /^[a-z,;)]/.test(firstText.text)) {
+      firstText.startsMidSentence = true;
+    }
+    for (let k = textBlocks.length - 1; k >= 0; k--) {
+      const b = textBlocks[k];
+      if (b.kind === 'paragraph' || b.kind === 'list-item') {
+        if (/[a-zA-Z,;:\-–—]$/.test(b.text) && !/[.?!:"”)]$/.test(b.text)) {
+          b.endsMidSentence = true;
+        }
+        break;
+      }
+    }
+  }
 
   if (figures.length === 0) {
     return textBlocks;
@@ -1378,11 +1943,22 @@ export function buildReflowBlocksFromPositionedPage(
 
   const figureBlocks: ReflowBlock[] = figures.map((fig, idx) => {
     const mediaKind: ReflowMediaKind = fig.kind === 'table' ? 'table' : 'figure';
+    let figCol = -1;
+    if (fig.pdfRect && gutters.length > 0) {
+      const figWidth = fig.pdfRect.x2 - fig.pdfRect.x1;
+      if (figWidth < pageWidth * 0.58) {
+        const figMidX = (fig.pdfRect.x1 + fig.pdfRect.x2) * 0.5;
+        figCol = resolveColumnIndexForX(figMidX, gutters);
+      }
+    }
     return {
       id: `p${pageNumber}-${mediaKind}-${idx}`,
       pageNumber,
       kind: mediaKind,
-      text: fig.caption || (mediaKind === 'table' ? `Table on page ${pageNumber}` : `Figure on page ${pageNumber}`),
+      columnIndex: figCol,
+      text:
+        fig.caption ||
+        (mediaKind === 'table' ? `Table on page ${pageNumber}` : `Figure on page ${pageNumber}`),
       yFraction: Math.max(0, Math.min(1, fig.yFraction)),
       figure: { ...fig, kind: mediaKind },
     };
@@ -1392,13 +1968,30 @@ export function buildReflowBlocksFromPositionedPage(
     return figureBlocks;
   }
 
-  // Interleave figures & tables smoothly at their natural vertical reading position
-  const combined: ReflowBlock[] = [];
-  const remainingFigs = [...figureBlocks].sort((a, b) => a.yFraction - b.yFraction);
+  // Column-aware interleaving: pair each figure with text in its matching column (when multi-column)
+  // before falling back to natural vertical reading order.
+  const remainingFigs = [...figureBlocks].sort((a, b) => {
+    const colA = a.columnIndex ?? -1;
+    const colB = b.columnIndex ?? -1;
+    if (colA !== colB) return colA - colB;
+    return a.yFraction - b.yFraction;
+  });
 
+  const combined: ReflowBlock[] = [];
   for (const tb of textBlocks) {
-    while (remainingFigs.length > 0 && remainingFigs[0].yFraction <= tb.yFraction) {
-      combined.push(remainingFigs.shift()!);
+    const tbCol = tb.columnIndex ?? -1;
+    while (remainingFigs.length > 0) {
+      const nextFig = remainingFigs[0];
+      const figCol = nextFig.columnIndex ?? -1;
+      const sameColAndBefore =
+        (figCol === -1 || tbCol === -1 || figCol === tbCol) &&
+        nextFig.yFraction <= tb.yFraction;
+      const earlierCol = figCol !== -1 && tbCol !== -1 && figCol < tbCol;
+      if (sameColAndBefore || earlierCol) {
+        combined.push(remainingFigs.shift()!);
+      } else {
+        break;
+      }
     }
     combined.push(tb);
   }
@@ -1444,7 +2037,7 @@ export function matchSelectedTextToPdfRects(
   if (normNeedle.length < 2) return [];
 
   const validSpans = spans.filter((s) => normalizePdfTextLigatures(s.str).trim().length > 0);
-  const orderedLines = buildOrderedLinesForPage(validSpans, pageWidth, pageHeight);
+  const { lines: orderedLines } = buildOrderedLinesForPage(validSpans, pageWidth, pageHeight);
   if (orderedLines.length === 0) return [];
 
   interface CharCoordRef {
@@ -1480,7 +2073,6 @@ export function matchSelectedTextToPdfRects(
 
   if (normStream.length < normNeedle.length) return [];
 
-  // Find all exact occurrences in the normalized alphanumeric stream
   const matches: number[] = [];
   let searchFrom = 0;
   while (searchFrom <= normStream.length - normNeedle.length) {
@@ -1501,7 +2093,6 @@ export function matchSelectedTextToPdfRects(
         const winStart = Math.max(0, mIdx - 60);
         const winEnd = Math.min(normStream.length, mIdx + normNeedle.length + 60);
         const windowStr = normStream.slice(winStart, winEnd);
-        // Score overlap with surrounding context window
         let score = 0;
         const step = Math.max(4, Math.floor(normContext.length / 10));
         for (let k = 0; k + 8 <= normContext.length; k += step) {
@@ -1519,7 +2110,6 @@ export function matchSelectedTextToPdfRects(
   const matchedRefs = normRefs.slice(chosenIdx, chosenIdx + normNeedle.length);
   if (matchedRefs.length === 0) return [];
 
-  // Group matched character coordinates by line and proportionally slice partial spans
   const byLine = new Map<
     number,
     Map<PositionedSpan, { minChar: number; maxChar: number; spanTextLen: number }>
@@ -1627,11 +2217,13 @@ export function extractTextForPositionedRects(
 
 /**
  * Splits a block's styled inline runs against active page annotations (highlights, underlines, notes)
- * so Reading Mode renders inline marks while preserving bold/italic typography cleanly.
+ * so Reading Mode renders inline marks while preserving bold/italic/sup/sub/color typography cleanly.
+ * Uses optional block yFraction & PDF annotation rects to disambiguate short repeated phrases.
  */
 export function segmentRunsWithAnnotations(
   runs: ReflowInlineSpan[],
-  annotations: ReflowInlineAnnotation[]
+  annotations: ReflowInlineAnnotation[],
+  options?: { blockYFraction?: number; pageHeight?: number }
 ): AnnotatedReflowSegment[] {
   if (runs.length === 0) return [];
   const activeAnnots = annotations.filter(
@@ -1640,18 +2232,34 @@ export function segmentRunsWithAnnotations(
       Boolean(a.selectedText && a.selectedText.trim().length >= 2)
   );
   if (activeAnnots.length === 0) {
-    return runs.map((r) => ({ text: r.text, bold: r.bold, italic: r.italic }));
+    return runs.map((r) => ({
+      text: r.text,
+      bold: r.bold,
+      italic: r.italic,
+      sup: r.sup,
+      sub: r.sub,
+      sans: r.sans,
+      colorHex: r.colorHex,
+    }));
   }
 
   let fullText = '';
   const charBold: boolean[] = [];
   const charItalic: boolean[] = [];
+  const charSup: boolean[] = [];
+  const charSub: boolean[] = [];
+  const charSans: boolean[] = [];
+  const charColor: Array<string | undefined> = [];
   for (const r of runs) {
     if (!r.text) continue;
     for (let i = 0; i < r.text.length; i++) {
       fullText += r.text[i];
       charBold.push(Boolean(r.bold));
       charItalic.push(Boolean(r.italic));
+      charSup.push(Boolean(r.sup));
+      charSub.push(Boolean(r.sub));
+      charSans.push(Boolean(r.sans));
+      charColor.push(r.colorHex);
     }
   }
   if (!fullText) return [];
@@ -1662,6 +2270,28 @@ export function segmentRunsWithAnnotations(
   const annEndPos = new Map<string, number>();
 
   for (const ann of activeAnnots) {
+    // If annotation has bounding rects and block coordinates are known, skip blocks clearly far away vertically
+    if (
+      options?.blockYFraction !== undefined &&
+      options?.pageHeight &&
+      options.pageHeight > 0 &&
+      ann.rects &&
+      ann.rects.length > 0
+    ) {
+      const minRectYFrac = Math.min(
+        ...ann.rects.map((rc) => Math.max(0, Math.min(1, 1 - rc.y2 / options.pageHeight!)))
+      );
+      const maxRectYFrac = Math.max(
+        ...ann.rects.map((rc) => Math.max(0, Math.min(1, 1 - rc.y1 / options.pageHeight!)))
+      );
+      if (
+        options.blockYFraction < minRectYFrac - 0.16 ||
+        options.blockYFraction > maxRectYFrac + 0.16
+      ) {
+        continue;
+      }
+    }
+
     const needleRaw = normalizePdfTextLigatures(ann.selectedText ?? '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -1670,13 +2300,11 @@ export function segmentRunsWithAnnotations(
     let matchStart = -1;
     let matchEnd = -1;
 
-    // 1. Fast exact case-insensitive substring match
     const exactIdx = lowerFull.indexOf(needleRaw.toLowerCase());
     if (exactIdx !== -1) {
       matchStart = exactIdx;
       matchEnd = exactIdx + needleRaw.length;
     } else {
-      // 2. Normalized alphanumeric match (handles hyphenation / smart quotes / whitespace drift)
       const { norm: normNeedle } = normalizeAlphaNum(needleRaw);
       if (normNeedle.length >= 2) {
         const normIdx = normFull.indexOf(normNeedle);
@@ -1684,7 +2312,6 @@ export function segmentRunsWithAnnotations(
           matchStart = toOrig[normIdx];
           matchEnd = toOrig[normIdx + normNeedle.length - 1] + 1;
         } else if (normFull.length >= 12 && normNeedle.includes(normFull)) {
-          // 3. Cross-block selection covering this entire block
           matchStart = 0;
           matchEnd = fullText.length;
         }
@@ -1699,11 +2326,14 @@ export function segmentRunsWithAnnotations(
     }
   }
 
-  // Coalesce consecutive characters with identical (bold, italic, annotation.id)
   const segments: AnnotatedReflowSegment[] = [];
   for (let i = 0; i < fullText.length; i++) {
     const bold = charBold[i] || undefined;
     const italic = charItalic[i] || undefined;
+    const sup = charSup[i] || undefined;
+    const sub = charSub[i] || undefined;
+    const sans = charSans[i] || undefined;
+    const colorHex = charColor[i];
     const ann = charAnn[i];
     const prev = segments[segments.length - 1];
 
@@ -1711,6 +2341,10 @@ export function segmentRunsWithAnnotations(
       prev &&
       Boolean(prev.bold) === Boolean(bold) &&
       Boolean(prev.italic) === Boolean(italic) &&
+      Boolean(prev.sup) === Boolean(sup) &&
+      Boolean(prev.sub) === Boolean(sub) &&
+      Boolean(prev.sans) === Boolean(sans) &&
+      (prev.colorHex ?? '') === (colorHex ?? '') &&
       prev.annotation?.id === ann?.id &&
       !prev.showNoteIcon
     ) {
@@ -1720,6 +2354,10 @@ export function segmentRunsWithAnnotations(
         text: fullText[i],
         bold,
         italic,
+        sup,
+        sub,
+        sans,
+        colorHex,
         annotation: ann,
       });
     }
@@ -1746,15 +2384,15 @@ export function extractReflowPageWordTokens(
     }
     const runs =
       block.runs && block.runs.length > 0 ? block.runs : [{ text: block.text }];
-    const fullText = runs.map((r) => r.text).join('');
-    if (!fullText) continue;
-    const tokens = splitTextIntoWordTokens(fullText);
-    for (const tok of tokens) {
-      if (!tok.isSpace) {
-        words.push({ text: tok.text });
+    for (const run of runs) {
+      if (!run.text) continue;
+      const tokens = splitTextIntoWordTokens(run.text);
+      for (const tok of tokens) {
+        if (!tok.isSpace) {
+          words.push({ text: tok.text });
+        }
       }
     }
   }
   return words;
 }
-

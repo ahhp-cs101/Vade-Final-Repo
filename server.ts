@@ -50,37 +50,56 @@ async function createServer() {
   // Frontend serving: Vite dev middleware in development, static dist/ in production
   if (!isProd) {
     const disableHmr = process.env.DISABLE_HMR === 'true';
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      plugins: disableHmr
-        ? [
-            {
-              name: 'vade-disable-hmr-client-ws',
-              enforce: 'post',
-              transform(code: string, id: string) {
-                if (id.replace(/\\/g, '/').endsWith('/vite/dist/client/client.mjs')) {
-                  return code.replace(
-                    /const transport = normalizeModuleRunnerTransport\(\(\(\) => \{[\s\S]*?\}\)\(\)\);/,
-                    'const transport = normalizeModuleRunnerTransport({ async connect() {}, async disconnect() {}, send() {} });'
-                  );
-                }
-                return null;
+    const vitePromise = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      return createViteServer({
+        plugins: disableHmr
+          ? [
+              {
+                name: 'vade-disable-hmr-client-ws',
+                enforce: 'post',
+                transform(code: string, id: string) {
+                  if (id.replace(/\\/g, '/').endsWith('/vite/dist/client/client.mjs')) {
+                    return code.replace(
+                      /const transport = normalizeModuleRunnerTransport\(\(\(\) => \{[\s\S]*?\}\)\(\)\);/,
+                      'const transport = normalizeModuleRunnerTransport({ async connect() {}, async disconnect() {}, send() {} });'
+                    );
+                  }
+                  return null;
+                },
               },
-            },
-          ]
-        : [],
-      server: {
-        middlewareMode: true,
-        allowedHosts: true,
-        // Attach Vite 8 WebSocket + HMR directly to the Express HTTP server on port 3000
-        // (and Cloud Run HTTPS proxy) instead of falling back to unreachable port 24678.
-        hmr: disableHmr ? false : { server: httpServer },
-        ws: disableHmr ? false : { server: httpServer },
-        watch: disableHmr ? null : undefined,
-      },
-      appType: 'spa',
+            ]
+          : [],
+        server: {
+          middlewareMode: true,
+          allowedHosts: true,
+          // Attach Vite 8 HMR WebSocket directly to the Express HTTP server on port 3000
+          // instead of falling back to unreachable port 24678.
+          hmr: disableHmr ? false : { server: httpServer },
+          ws: disableHmr ? false : undefined,
+          watch: disableHmr
+            ? null
+            : {
+                ignored: ['**/android/**', '**/dist/**', '**/.aistudio/**'],
+              },
+        },
+        appType: 'spa',
+      });
+    })();
+
+    vitePromise.catch((err) => {
+      console.error('[Vade] Fatal Vite initialization error:', err);
+      process.exit(1);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
@@ -89,8 +108,12 @@ async function createServer() {
     });
   }
 
-  httpServer.listen(PORT, HOST, () => {
-    console.log(`[Vade] Server listening on http://${HOST}:${PORT}`);
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('error', reject);
+    httpServer.listen(PORT, HOST, () => {
+      console.log(`[Vade] Server listening on http://${HOST}:${PORT}`);
+      resolve();
+    });
   });
 }
 

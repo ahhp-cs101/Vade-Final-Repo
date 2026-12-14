@@ -14,6 +14,7 @@ import {
   buildReflowBlocksFromPositionedPage,
   classifyAndMergeVisualRegions,
   detectTabularRegionsFromSpans,
+  extractReflowPageWordTokens,
   extractTextForPositionedRects,
   joinReflowLines,
   matchSelectedTextToPdfRects,
@@ -548,5 +549,240 @@ test('segmentRunsWithAnnotations preserves bold/italic runs, attaches note icons
   const underlined = segments.filter((s) => s.annotation?.id === 'ann-2');
   assert.equal(underlined.map((s) => s.text).join(''), 'combined action');
 });
+
+test('buildReflowBlocksFromPositionedPage handles 3-column textbooks with full-width dividers, orange banners, and zero false tables', () => {
+  // Simulates a 3-column reference page like "Essence of Anesthesia Practice" (p. 42)
+  const pageWidth = 612;
+  const pageHeight = 792;
+  const spans = [
+    // Right-edge rotated thumb tab ("DISEASES" + "5") — must be filtered out
+    { str: 'DISEASES', x: 594, y: 500, width: 10, height: 60, fontSize: 10, fontName: 'Helvetica-Bold', isSans: true, isVerticalMargin: true },
+    { str: '5', x: 594, y: 80, width: 6, height: 10, fontSize: 9, fontName: 'Helvetica-Bold', isSans: true },
+
+    // Top 3-column band
+    { str: 'Perioperative Implications', x: 36, y: 740, width: 130, height: 10, fontSize: 9, fontName: 'Helvetica-Bold', isSans: true, colorHex: '#1A1A1A' },
+    { str: '• Hemodynamic instability may occur rapidly.', x: 36, y: 724, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+    { str: '• Correct underlying acid-base deficit first.', x: 36, y: 710, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+
+    { str: 'Intraoperative', x: 222, y: 740, width: 70, height: 9, fontSize: 8.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: '• Invasive arterial monitoring is indicated.', x: 222, y: 724, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+    { str: '• Inotropes and vasopressors ready.', x: 222, y: 710, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+
+    { str: 'Anticipated Problems', x: 408, y: 740, width: 110, height: 9, fontSize: 9, fontName: 'Helvetica-Bold', isSans: true },
+    { str: '• Reduced responsiveness to pressors.', x: 408, y: 724, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+    { str: '• Bicarbonate therapy raises PaCO', x: 408, y: 710, width: 130, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+    { str: '2', x: 538, y: 708, width: 4, height: 6, fontSize: 5.5, fontName: 'Times-Roman' },
+
+    // Mid-page full-width section header band
+    { str: 'Acidosis, Renal Tubular', x: 36, y: 635, width: 190, height: 16, fontSize: 15, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Amit Prabhakar | Alan David Kaye', x: 420, y: 637, width: 150, height: 9, fontSize: 8.5, fontName: 'Times-Italic' },
+
+    // Lower 3-column band with shaded orange banners
+    { str: 'Risk', x: 38, y: 590, width: 28, height: 10, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: '• Incidence in USA remains unknown.', x: 36, y: 572, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+    { str: '• Present in a variety of disease states.', x: 36, y: 558, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+
+    { str: 'Overview', x: 224, y: 590, width: 55, height: 10, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: '• Distal RTA (type 1) impairs tubular H', x: 222, y: 572, width: 155, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+    { str: '+', x: 377, y: 575, width: 5, height: 6, fontSize: 5.5, fontName: 'Times-Roman' },
+    { str: '  secretion and causes acidosis.', x: 222, y: 558, width: 150, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+
+    { str: 'Usual Treatment', x: 410, y: 590, width: 92, height: 10, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: '• Alkaline replacement with bicarbonate.', x: 408, y: 572, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+    { str: '• Treat hypokalemia carefully.', x: 408, y: 558, width: 165, height: 9, fontSize: 8.5, fontName: 'Times-Roman' },
+  ];
+
+  const page = { pageNumber: 42, pageWidth, pageHeight, spans };
+
+  // Ensure neither text-span table heuristic nor vector shape heuristic misclassifies 3-column prose as a table
+  const spanTables = detectTabularRegionsFromSpans(page);
+  assert.equal(spanTables.length, 0, '3-column textbook prose must not be misclassified as a table');
+
+  const visualRegions = classifyAndMergeVisualRegions({
+    page,
+    rasterRects: [],
+    vectorPrimitives: [
+      // Mid-page horizontal divider rule
+      { x1: 36, y1: 660, x2: 576, y2: 661.5, isRule: true },
+      // Orange shaded heading banners in col 1, 2, 3
+      { x1: 36, y1: 586, x2: 196, y2: 601, isFilled: true, fillHex: '#D97742' },
+      { x1: 222, y1: 586, x2: 382, y2: 601, isFilled: true, fillHex: '#D97742' },
+      { x1: 408, y1: 586, x2: 568, y2: 601, isFilled: true, fillHex: '#D97742' },
+      // Outer right-edge vertical orange DISEASES tab
+      { x1: 586, y1: 420, x2: 612, y2: 620, isFilled: true, fillHex: '#D94E28' },
+    ],
+  });
+  assert.equal(visualRegions.length, 0, 'horizontal rules, banners, and outer-edge tabs must not become table crops');
+
+  const blocks = buildReflowBlocksFromPositionedPage(
+    page,
+    [],
+    {
+      shadedBoxes: [
+        { x1: 36, y1: 586, x2: 196, y2: 601, fillHex: '#D97742', kind: 'heading-banner' },
+        { x1: 222, y1: 586, x2: 382, y2: 601, fillHex: '#D97742', kind: 'heading-banner' },
+        { x1: 408, y1: 586, x2: 568, y2: 601, fillHex: '#D97742', kind: 'heading-banner' },
+      ],
+    }
+  );
+
+  const combined = blocks.map((b) => b.text).join('\n');
+  // Outer vertical margin tab filtered out
+  assert.ok(!combined.includes('DISEASES'));
+
+  // Top band columns stay in order before mid-page heading, followed by bottom band columns left-to-right
+  assert.ok(combined.indexOf('Perioperative Implications') < combined.indexOf('Intraoperative'));
+  assert.ok(combined.indexOf('Intraoperative') < combined.indexOf('Anticipated Problems'));
+  assert.ok(combined.indexOf('Anticipated Problems') < combined.indexOf('Acidosis, Renal Tubular'));
+  assert.ok(combined.indexOf('Acidosis, Renal Tubular') < combined.indexOf('Risk'));
+  assert.ok(combined.indexOf('Risk') < combined.indexOf('Overview'));
+  assert.ok(combined.indexOf('Overview') < combined.indexOf('Usual Treatment'));
+
+  // Banner headings retain accentColor & headingStyle === 'banner'
+  const riskHeading = blocks.find((b) => b.text === 'Risk');
+  assert.ok(riskHeading && riskHeading.kind === 'heading');
+  assert.equal(riskHeading.headingStyle, 'banner');
+  assert.equal(riskHeading.accentColor, '#D97742');
+  assert.equal(riskHeading.isSansHeading, true);
+
+  // List markers detected and subscript/superscript runs preserved
+  const firstBullet = blocks.find((b) => b.text.includes('Hemodynamic instability'));
+  assert.equal(firstBullet?.listMarker, '•');
+
+  const paco2Block = blocks.find((b) => b.text.includes('PaCO'));
+  assert.ok(paco2Block?.runs?.some((r) => r.sub && r.text === '2'), 'PaCO2 subscript preserved');
+
+  const hPlusBlock = blocks.find((b) => b.text.includes('tubular H'));
+  assert.ok(hPlusBlock?.runs?.some((r) => r.sup && r.text === '+'), 'H+ superscript preserved');
+});
+
+test('buildReflowBlocksFromPositionedPage groups shaded callout boxes, places column figures accurately, and disambiguates duplicate inline highlights by rect yFraction', () => {
+  const pageWidth = 600;
+  const pageHeight = 800;
+  const spans = [
+    // Left column text + callout box
+    { str: 'Clinical Pearl', x: 50, y: 700, width: 90, height: 11, fontSize: 10.5, fontName: 'Helvetica-Bold', isSans: true, colorHex: '#1D4ED8' },
+    { str: 'Monitor electrolytes closely every 4 hours.', x: 50, y: 682, width: 210, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    { str: 'Avoid rapid overcorrection of acidosis.', x: 50, y: 666, width: 210, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    { str: 'Evaluate renal tubular acidification carefully.', x: 50, y: 620, width: 210, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    // Repeated short term near top-left
+    { str: 'Normal anion gap acidosis.', x: 50, y: 500, width: 150, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    { str: 'Serum potassium may vary by etiology.', x: 50, y: 200, width: 200, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+
+    // Right column text
+    { str: 'Management Overview', x: 320, y: 700, width: 140, height: 11, fontSize: 11, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Alkali therapy stabilizes serum potassium.', x: 320, y: 682, width: 210, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    { str: 'Oral citrate or bicarbonate is preferred.', x: 320, y: 666, width: 210, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    { str: 'Dose titration prevents nephrolithiasis.', x: 320, y: 620, width: 210, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    { str: 'Follow-up labs confirm resolution.', x: 320, y: 500, width: 190, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+    // Repeated short term near bottom-right
+    { str: 'Normal anion gap acidosis.', x: 320, y: 200, width: 150, height: 10, fontSize: 9.5, fontName: 'Times-Roman' },
+  ];
+
+  const rightColFigure: ReflowFigureInput = {
+    id: 'fig-1',
+    pageNumber: 9,
+    kind: 'figure',
+    yFraction: (pageHeight - 620) / pageHeight,
+    width: 220,
+    height: 160,
+    dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    caption: 'Figure 9-1. Diagnostic algorithm.',
+    pdfRect: { x1: 315, y1: 460, x2: 535, y2: 620 },
+    hasRasterPhoto: false,
+  };
+
+  const blocks = buildReflowBlocksFromPositionedPage(
+    { pageNumber: 9, pageWidth, pageHeight, spans },
+    [rightColFigure],
+    {
+      shadedBoxes: [
+        { x1: 44, y1: 654, x2: 268, y2: 716, fillHex: '#EEF4FA', kind: 'callout-box' },
+      ],
+    }
+  );
+
+  // Shaded callout box lines grouped under same calloutGroupId
+  const calloutBlocks = blocks.filter((b) => Boolean(b.calloutGroupId));
+  assert.ok(calloutBlocks.length >= 2);
+  assert.equal(new Set(calloutBlocks.map((b) => b.calloutGroupId)).size, 1);
+  assert.equal(calloutBlocks[0].calloutColor, '#EEF4FA');
+
+  // Colored sans heading preserved
+  const pearlHeading = calloutBlocks.find((b) => b.text === 'Clinical Pearl');
+  assert.equal(pearlHeading?.kind, 'heading');
+  assert.equal(pearlHeading?.accentColor, '#1D4ED8');
+
+  // Column-aware figure placement places right-column figure AFTER right-column intro ("Management Overview"), not inside left column
+  const figIndex = blocks.findIndex((b) => b.kind === 'figure');
+  const rightIntroIndex = blocks.findIndex((b) => b.text.includes('Alkali therapy'));
+  const leftBottomIndex = blocks.findIndex((b) => b.yFraction > 0.3 && b.text === 'Normal anion gap acidosis.');
+  assert.ok(figIndex > rightIntroIndex && rightIntroIndex > leftBottomIndex);
+
+  // Rect-aware highlight tiebreaking skips top-left occurrence when annotation rect is near bottom (y=200/800 => yFraction=0.75)
+  const topBlockRuns = [{ text: 'Normal anion gap acidosis.' }];
+  const annWithBottomRect = [
+    {
+      id: 'ann-bottom',
+      kind: 'highlight' as const,
+      color: 'amber' as const,
+      selectedText: 'Normal anion gap',
+      rects: [{ x1: 320, y1: 198, x2: 410, y2: 210 }],
+    },
+  ];
+  const topSegs = segmentRunsWithAnnotations(topBlockRuns, annWithBottomRect, {
+    blockYFraction: 1 - 500 / pageHeight,
+    pageHeight,
+  });
+  assert.equal(topSegs.some((s) => Boolean(s.annotation)), false, 'should NOT highlight top occurrence when PDF rect is at bottom');
+
+  const bottomSegs = segmentRunsWithAnnotations(topBlockRuns, annWithBottomRect, {
+    blockYFraction: 1 - 200 / pageHeight,
+    pageHeight,
+  });
+  assert.equal(bottomSegs.some((s) => s.annotation?.id === 'ann-bottom'), true, 'SHOULD highlight matching bottom occurrence');
+});
+
+test('pdfReflowEngine preserves Elsevier/Springer subset font styles, cross-page continuity hints, and per-run Word Glow token parity', () => {
+  const pageWidth = 600;
+  const pageHeight = 800;
+
+  // Page 1 ends mid-sentence with Elsevier .B and .I subset font names
+  const page1Blocks = buildReflowBlocksFromPositionedPage({
+    pageNumber: 1,
+    pageWidth,
+    pageHeight,
+    spans: [
+      { str: 'Severe hypercapnia', x: 50, y: 700, width: 110, height: 10, fontSize: 10, fontName: 'AdvOT3b30f6db.B' },
+      { str: ' increases ', x: 160, y: 700, width: 55, height: 10, fontSize: 10, fontName: 'AdvOTce3d9a73' },
+      { str: 'PaCO', x: 215, y: 700, width: 32, height: 10, fontSize: 10, fontName: 'AdvOTce3d9a73' },
+      { str: '2', x: 247, y: 698, width: 5, height: 6, fontSize: 6, fontName: 'AdvOTce3d9a73' },
+      { str: ' and induces ', x: 253, y: 700, width: 65, height: 10, fontSize: 10, fontName: 'AdvOTce3d9a73' },
+      { str: 'vasodilation', x: 318, y: 700, width: 70, height: 10, fontSize: 10, fontName: 'AdvOT3b30f6db.I' },
+    ],
+  });
+
+  assert.equal(page1Blocks.length, 1);
+  assert.equal(page1Blocks[0].endsMidSentence, true);
+  assert.equal(page1Blocks[0].runs?.some((r) => r.bold && r.text.includes('Severe hypercapnia')), true);
+  assert.equal(page1Blocks[0].runs?.some((r) => r.italic && r.text.includes('vasodilation')), true);
+
+  // Per-run token count matches DOM segment rendering ('Severe','hypercapnia','increases','PaCO','2','and','induces','vasodilation' = 8 tokens)
+  const wordTokens = extractReflowPageWordTokens(page1Blocks);
+  assert.equal(wordTokens.length, 8);
+
+  // Page 2 starts mid-sentence
+  const page2Blocks = buildReflowBlocksFromPositionedPage({
+    pageNumber: 2,
+    pageWidth,
+    pageHeight,
+    spans: [
+      { str: 'resulting in elevated intracranial pressure.', x: 50, y: 700, width: 230, height: 10, fontSize: 10, fontName: 'AdvOTce3d9a73' },
+    ],
+  });
+  assert.equal(page2Blocks[0].startsMidSentence, true);
+});
+
+
 
 
