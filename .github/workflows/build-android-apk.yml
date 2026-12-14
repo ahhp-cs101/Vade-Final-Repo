@@ -64,10 +64,51 @@ jobs:
           fi
           chmod +x gradlew
 
+      - name: Cache Robolectric Maven runtime artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-robolectric-${{ hashFiles('android/app/build.gradle', 'android/app/src/test/**') }}
+          restore-keys: |
+            ${{ runner.os }}-m2-robolectric-
+
       - name: Run Android JUnit / Robolectric unit tests
         working-directory: android
+        shell: bash
         run: |
-          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          set -o pipefail
+          REPOS=(
+            "https://maven-central.storage-download.googleapis.com/maven2/"
+            "https://maven-central-eu.storage-download.googleapis.com/maven2/"
+            "https://repo.maven.apache.org/maven2/"
+          )
+          REPO_IDS=(
+            "maven-central-gcs"
+            "maven-central-gcs-eu"
+            "maven-central-apache"
+          )
+          BACKOFFS=(10 20)
+          LOG_FILE="$(mktemp)"
+          trap 'rm -f "$LOG_FILE"' EXIT
+
+          for idx in "${!REPOS[@]}"; do
+            repo_url="${REPOS[$idx]}"
+            repo_id="${REPO_IDS[$idx]}"
+            echo "Running Robolectric unit tests (attempt $((idx + 1))/${#REPOS[@]}, repo=${repo_url})..."
+            if ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace \
+              -Drobolectric.dependency.repo.url="${repo_url}" \
+              -Drobolectric.dependency.repo.id="${repo_id}" 2>&1 | tee "$LOG_FILE"; then
+              exit 0
+            fi
+
+            if [ "$idx" -lt $((${#REPOS[@]} - 1)) ] && grep -qE "HTTP response code: (429|50[0-9]|503)|Could not transfer artifact|ArtifactResolutionException|DependencyResolutionException|Connection reset|timed out|UnknownHostException" "$LOG_FILE"; then
+              delay="${BACKOFFS[$idx]}"
+              echo "Transient dependency download error detected; retrying with fallback mirror in ${delay}s..."
+              sleep "$delay"
+            else
+              exit 1
+            fi
+          done
 
       - name: Upload Android JUnit test reports
         if: always()
