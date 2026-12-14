@@ -29,13 +29,13 @@ import {
 } from '../lib/ergonomicsPreferences';
 import { CardDiagramView } from './CardDiagramView';
 import { MarkdownRichText } from './MarkdownRichText';
-import { MarkdownFormatToolbar } from './MarkdownFormatToolbar';
+import { UnifiedMarkdownEditor } from './noteEditor/UnifiedMarkdownEditor';
 import {
   isClozeCardText,
   stripClozeSyntax,
 } from '../lib/smartClozeEngine';
 import { saveTextFileWithAndroidSafFallback } from '../lib/nativeSafBridge';
-import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
+import { useKeyboardViewport } from '../lib/keyboardViewport';
 
 import type { EnqueueToastOptions } from '../lib/toastQueue';
 import { loadSpeechPreferences, type SpeechPreferences } from '../lib/speechPreferences';
@@ -134,23 +134,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const [showAddForm, setShowAddForm] = useState(false);
   const [manualFront, setManualFront] = useState('');
   const [manualBack, setManualBack] = useState('');
-  const [previewManualFront, setPreviewManualFront] = useState(false);
-  const [previewManualBack, setPreviewManualBack] = useState(false);
   const [formError, setFormError] = useState('');
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [editFront, setEditFront] = useState('');
   const [editBack, setEditBack] = useState('');
   const [editTopicTitle, setEditTopicTitle] = useState('');
-  const [previewEditFront, setPreviewEditFront] = useState(false);
-  const [previewEditBack, setPreviewEditBack] = useState(false);
   const [editError, setEditError] = useState('');
   const [earlyReviewCardId, setEarlyReviewCardId] = useState<string | null>(null);
   const [fallbackNow, setFallbackNow] = useState<number>(() => Date.now());
   const [speakingSection, setSpeakingSection] = useState<'front' | 'back' | null>(null);
-  const manualFrontRef = useRef<HTMLTextAreaElement>(null);
-  const manualBackRef = useRef<HTMLTextAreaElement>(null);
-  const editFrontRef = useRef<HTMLTextAreaElement>(null);
-  const editBackRef = useRef<HTMLTextAreaElement>(null);
   const speechSessionRef = useRef<SpeechSessionHandle | null>(null);
   const speechRunNonceRef = useRef<number>(0);
   const autoReadCardIdRef = useRef<string | null>(null);
@@ -418,8 +410,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     setEditFront(card.front);
     setEditBack(card.back);
     setEditTopicTitle(card.topicTitle);
-    setPreviewEditFront(false);
-    setPreviewEditBack(false);
     setEditError('');
   };
 
@@ -554,8 +544,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     onAddManualCard(manualFront.trim(), manualBack.trim());
     setManualFront('');
     setManualBack('');
-    setPreviewManualFront(false);
-    setPreviewManualBack(false);
     setFormError('');
     setShowAddForm(false);
     onNotify?.({
@@ -688,41 +676,24 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               >
                 Clinical Question / Cue
               </label>
-              <MarkdownFormatToolbar
-                textareaRef={manualFrontRef}
+              <UnifiedMarkdownEditor
+                editorKey="manual-card-front"
+                density="compact"
+                defaultMode="edit"
+                textareaId="manual-card-front"
                 value={manualFront}
                 onChange={(next) => {
                   setManualFront(next);
                   setFormError('');
                 }}
-                preview={previewManualFront}
-                onTogglePreview={() => setPreviewManualFront((p) => !p)}
-                compact
+                rows={isCompactLandscape ? 3 : manualFront.includes('\n') ? 4 : 2}
+                renderVariant="compact"
+                clozeMode="masked"
+                noteTitle="Clinical Question / Cue"
+                placeholder="Prompt (supports Markdown, {{c1::cloze}}, / commands & | tables |)..."
+                ariaLabel="Clinical question or cue"
                 testIdPrefix="manual-card-front-md"
               />
-              {previewManualFront ? (
-                <div className="min-h-[72px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  {manualFront.trim() ? (
-                    <MarkdownRichText text={manualFront} variant="compact" clozeMode="masked" />
-                  ) : (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
-                  )}
-                </div>
-              ) : (
-                <textarea
-                  id="manual-card-front"
-                  ref={manualFrontRef}
-                  rows={isCompactLandscape ? 3 : manualFront.includes('\n') ? 4 : 2}
-                  {...PROSE_IME_PROPS}
-                  value={manualFront}
-                  onChange={(e) => {
-                    setManualFront(e.target.value);
-                    setFormError('');
-                  }}
-                  placeholder="Prompt (supports Markdown, {{c1::cloze}}, & | tables |)..."
-                  className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
-                />
-              )}
             </div>
             <div className={`${isCompactLandscape ? 'col-span-6' : ''} space-y-1.5 min-w-0`}>
               <label
@@ -731,41 +702,24 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               >
                 Answer / Mechanism
               </label>
-              <MarkdownFormatToolbar
-                textareaRef={manualBackRef}
+              <UnifiedMarkdownEditor
+                editorKey="manual-card-back"
+                density="compact"
+                defaultMode="edit"
+                textareaId="manual-card-back"
                 value={manualBack}
                 onChange={(next) => {
                   setManualBack(next);
                   setFormError('');
                 }}
-                preview={previewManualBack}
-                onTogglePreview={() => setPreviewManualBack((p) => !p)}
-                compact
+                rows={isCompactLandscape ? 3 : manualBack.includes('\n') ? 4 : 3}
+                renderVariant="compact"
+                clozeMode="plain"
+                noteTitle="Answer / Mechanism"
+                placeholder="Answer, Markdown list, / commands, or | comparison | table |..."
+                ariaLabel="Answer or mechanism"
                 testIdPrefix="manual-card-back-md"
               />
-              {previewManualBack ? (
-                <div className="min-h-[84px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  {manualBack.trim() ? (
-                    <MarkdownRichText text={manualBack} variant="compact" clozeMode="plain" />
-                  ) : (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
-                  )}
-                </div>
-              ) : (
-                <textarea
-                  id="manual-card-back"
-                  ref={manualBackRef}
-                  rows={isCompactLandscape ? 3 : manualBack.includes('\n') ? 4 : 3}
-                  {...PROSE_IME_PROPS}
-                  value={manualBack}
-                  onChange={(e) => {
-                    setManualBack(e.target.value);
-                    setFormError('');
-                  }}
-                  placeholder="Answer, Markdown list, or | comparison | table |..."
-                  className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
-                />
-              )}
             </div>
           </div>
           {formError && (
@@ -905,81 +859,55 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <label
                         htmlFor="review-edit-front"
                         className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
                       >
                         Clinical Question / Cue
                       </label>
-                      <MarkdownFormatToolbar
-                        textareaRef={editFrontRef}
+                      <UnifiedMarkdownEditor
+                        editorKey={`review-edit-front:${activeCard.id}`}
+                        density="compact"
+                        defaultMode="edit"
+                        textareaId="review-edit-front"
                         value={editFront}
                         onChange={(next) => {
                           setEditFront(next);
                           setEditError('');
                         }}
-                        preview={previewEditFront}
-                        onTogglePreview={() => setPreviewEditFront((p) => !p)}
-                        compact
+                        rows={3}
+                        renderVariant="compact"
+                        clozeMode="masked"
+                        noteTitle="Clinical Question / Cue"
+                        ariaLabel="Clinical question or cue"
                         testIdPrefix="review-edit-front-md"
                       />
-                      {previewEditFront ? (
-                        <div className="min-h-[68px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm">
-                          <MarkdownRichText text={editFront} variant="compact" clozeMode="masked" />
-                        </div>
-                      ) : (
-                        <textarea
-                          id="review-edit-front"
-                          ref={editFrontRef}
-                          rows={3}
-                          {...PROSE_IME_PROPS}
-                          value={editFront}
-                          onChange={(e) => {
-                            setEditFront(e.target.value);
-                            setEditError('');
-                          }}
-                          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
-                        />
-                      )}
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <label
                         htmlFor="review-edit-back"
                         className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
                       >
                         Answer / Mechanism
                       </label>
-                      <MarkdownFormatToolbar
-                        textareaRef={editBackRef}
+                      <UnifiedMarkdownEditor
+                        editorKey={`review-edit-back:${activeCard.id}`}
+                        density="compact"
+                        defaultMode="edit"
+                        textareaId="review-edit-back"
                         value={editBack}
                         onChange={(next) => {
                           setEditBack(next);
                           setEditError('');
                         }}
-                        preview={previewEditBack}
-                        onTogglePreview={() => setPreviewEditBack((p) => !p)}
-                        compact
+                        rows={3}
+                        renderVariant="compact"
+                        clozeMode="plain"
+                        noteTitle="Answer / Mechanism"
+                        ariaLabel="Answer or mechanism"
                         testIdPrefix="review-edit-back-md"
                       />
-                      {previewEditBack ? (
-                        <div className="min-h-[78px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm">
-                          <MarkdownRichText text={editBack} variant="compact" clozeMode="plain" />
-                        </div>
-                      ) : (
-                        <textarea
-                          id="review-edit-back"
-                          ref={editBackRef}
-                          rows={3}
-                          {...PROSE_IME_PROPS}
-                          value={editBack}
-                          onChange={(e) => {
-                            setEditBack(e.target.value);
-                            setEditError('');
-                          }}
-                          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
-                        />
-                      )}
                     </div>
                     {editError && (
                       <p className="text-xs font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white">
@@ -1320,71 +1248,47 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         className="space-y-3"
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="space-y-1.5">
-                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                          <div className="space-y-1.5 min-w-0">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                               Clinical Question / Cue
                             </label>
-                            <MarkdownFormatToolbar
-                              textareaRef={editFrontRef}
+                            <UnifiedMarkdownEditor
+                              editorKey={`review-archive-edit-front:${card.id}`}
+                              density="compact"
+                              defaultMode="edit"
                               value={editFront}
                               onChange={(next) => {
                                 setEditFront(next);
                                 setEditError('');
                               }}
-                              preview={previewEditFront}
-                              onTogglePreview={() => setPreviewEditFront((p) => !p)}
-                              compact
+                              rows={3}
+                              renderVariant="compact"
+                              clozeMode="masked"
+                              noteTitle="Clinical Question / Cue"
+                              ariaLabel="Clinical question or cue"
+                              testIdPrefix="review-archive-front-md"
                             />
-                            {previewEditFront ? (
-                              <div className="min-h-[64px] rounded-xl border border-[var(--vade-border)] bg-slate-50/70 dark:bg-[#0E1217] px-3 py-2 text-sm">
-                                <MarkdownRichText text={editFront} variant="compact" clozeMode="masked" />
-                              </div>
-                            ) : (
-                              <textarea
-                                ref={editFrontRef}
-                                rows={3}
-                                {...PROSE_IME_PROPS}
-                                value={editFront}
-                                onChange={(e) => {
-                                  setEditFront(e.target.value);
-                                  setEditError('');
-                                }}
-                                className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
-                              />
-                            )}
                           </div>
-                          <div className="space-y-1.5">
-                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                          <div className="space-y-1.5 min-w-0">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                               Answer / Mechanism
                             </label>
-                            <MarkdownFormatToolbar
-                              textareaRef={editBackRef}
+                            <UnifiedMarkdownEditor
+                              editorKey={`review-archive-edit-back:${card.id}`}
+                              density="compact"
+                              defaultMode="edit"
                               value={editBack}
                               onChange={(next) => {
                                 setEditBack(next);
                                 setEditError('');
                               }}
-                              preview={previewEditBack}
-                              onTogglePreview={() => setPreviewEditBack((p) => !p)}
-                              compact
+                              rows={3}
+                              renderVariant="compact"
+                              clozeMode="plain"
+                              noteTitle="Answer / Mechanism"
+                              ariaLabel="Answer or mechanism"
+                              testIdPrefix="review-archive-back-md"
                             />
-                            {previewEditBack ? (
-                              <div className="min-h-[64px] rounded-xl border border-[var(--vade-border)] bg-slate-50/70 dark:bg-[#0E1217] px-3 py-2 text-sm">
-                                <MarkdownRichText text={editBack} variant="compact" clozeMode="plain" />
-                              </div>
-                            ) : (
-                              <textarea
-                                ref={editBackRef}
-                                rows={3}
-                                {...PROSE_IME_PROPS}
-                                value={editBack}
-                                onChange={(e) => {
-                                  setEditBack(e.target.value);
-                                  setEditError('');
-                                }}
-                                className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
-                              />
-                            )}
                           </div>
                         </div>
                         {editError && (

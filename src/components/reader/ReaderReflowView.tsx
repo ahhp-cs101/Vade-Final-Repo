@@ -10,14 +10,12 @@ import {
   GripHorizontal,
   Layers,
   Library,
-  List,
   Loader2,
   Minus,
   NotebookPen,
   Plus,
   Square,
   StickyNote,
-  Table2,
   Type,
   Underline as UnderlineIcon,
   Volume2,
@@ -73,11 +71,8 @@ import {
   type BionicReadingConfig,
   type WordPacerConfig,
 } from '../../lib/bionicReading';
-import {
-  applyMarkdownSnippetToValue,
-  type MarkdownInsertKind,
-} from '../MarkdownFormatToolbar';
-import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
+import { UnifiedMarkdownEditor } from '../noteEditor/UnifiedMarkdownEditor';
+import { useKeyboardViewport } from '../../lib/keyboardViewport';
 import { useFloatingWindowDrag } from '../../lib/floatingWindowDrag';
 import type { PacerCursorStore } from '../../lib/pacerCursorStore';
 
@@ -2751,20 +2746,6 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
             clearCustomSelection();
           };
 
-          const handleInsertReflowMarkdown = (kind: MarkdownInsertKind) => {
-            const el = reflowNoteInputRef.current;
-            const selStart = el ? (el.selectionStart ?? reflowNoteDraft.length) : reflowNoteDraft.length;
-            const selEnd = el ? (el.selectionEnd ?? reflowNoteDraft.length) : reflowNoteDraft.length;
-            const res = applyMarkdownSnippetToValue(reflowNoteDraft, kind, selStart, selEnd);
-            setReflowNoteDraft(res.nextValue);
-            window.setTimeout(() => {
-              const target = reflowNoteInputRef.current;
-              if (!target) return;
-              target.focus();
-              target.setSelectionRange(res.nextCursorStart, res.nextCursorEnd);
-            }, 15);
-          };
-
           const positionStyle: React.CSSProperties | undefined = reflowBarManualCoords
             ? { left: `${reflowBarManualCoords.left}px`, top: `${reflowBarManualCoords.top}px` }
             : isKeyboardOpen
@@ -2790,8 +2771,10 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
               style={positionStyle}
               className={`fixed z-50 ${
                 useCompactLandscapeNote
-                  ? 'w-[min(640px,calc(100vw-16px))] px-3 py-2'
-                  : 'max-w-[calc(100vw-16px)] px-3 pt-1.5 pb-2.5'
+                  ? 'w-[min(680px,calc(100vw-16px))] px-3 py-2'
+                  : showReflowNoteComposer
+                    ? 'w-[min(32rem,calc(100vw-16px))] px-3 pt-1.5 pb-2.5'
+                    : 'max-w-[calc(100vw-16px)] px-3 pt-1.5 pb-2.5'
               } vade-vv-modal-max-h overflow-y-auto overscroll-contain flex flex-col gap-1.5 rounded-2xl bg-[var(--vade-surface-card)]/96 eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-xl eink:shadow-none eink-dark:shadow-none backdrop-blur-md vade-popover-in ${
                 isReflowBarDragging
                   ? 'transition-none select-none'
@@ -2898,74 +2881,46 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
               </div>
 
               {useCompactLandscapeNote ? (
-                <form onSubmit={handleSaveReflowNote} className="grid grid-cols-12 gap-2 items-stretch">
-                  <div className="col-span-7 min-w-0">
-                    <textarea
-                      ref={reflowNoteInputRef}
-                      {...PROSE_IME_PROPS}
-                      rows={2}
-                      value={reflowNoteDraft}
-                      onChange={(e) => setReflowNoteDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                          e.preventDefault();
-                          handleSaveReflowNote();
-                        }
-                      }}
-                      placeholder="Write note or clinical takeaway (Markdown supported)…"
-                      className="w-full h-full min-h-[64px] rounded-lg px-3 py-2 text-sm bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
-                    />
-                  </div>
-                  <div className="col-span-5 flex flex-col justify-between gap-1.5 min-w-0">
-                    <div className="grid grid-cols-2 gap-1">
+                <form onSubmit={handleSaveReflowNote} className="space-y-1.5">
+                  <UnifiedMarkdownEditor
+                    editorKey={`reflow-sel-${selectionPrompt.text.slice(0, 32)}`}
+                    density="floating"
+                    defaultMode="edit"
+                    value={reflowNoteDraft}
+                    onChange={setReflowNoteDraft}
+                    textareaRef={reflowNoteInputRef}
+                    autoFocus
+                    rows={2}
+                    onSubmitShortcut={() => handleSaveReflowNote()}
+                    testIdPrefix="reflow-note-md"
+                    placeholder="Write note or clinical pearl (/ for templates & callouts)…"
+                  />
+                  <div className="flex items-center justify-end gap-1.5">
+                    {onSendToStudyNote && (
                       <button
                         type="button"
-                        data-testid="reflow-note-insert-list"
-                        onClick={() => handleInsertReflowMarkdown('list')}
-                        aria-label="Insert bullet list in note"
-                        className={subtleChipClass}
+                        data-testid="reflow-select-cite"
+                        aria-label="Send note and citation to Study Note"
+                        onClick={handleSendReflowDraftToStudyNote}
+                        className={`${subtleChipClass} min-h-[34px]`}
                       >
-                        <List className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>List</span>
+                        <NotebookPen
+                          className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Study Note</span>
                       </button>
+                    )}
+                    {onCreateAnnotationFromReflow && (
                       <button
-                        type="button"
-                        data-testid="reflow-note-insert-table"
-                        onClick={() => handleInsertReflowMarkdown('table')}
-                        aria-label="Insert Markdown table in note"
-                        className={subtleChipClass}
+                        type="submit"
+                        data-testid="reflow-save-note-btn"
+                        className={`${primaryBtnClass} justify-center min-h-[34px]`}
                       >
-                        <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>Table</span>
+                        <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Save Note</span>
                       </button>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {onSendToStudyNote && (
-                        <button
-                          type="button"
-                          data-testid="reflow-select-cite"
-                          aria-label="Send note and citation to Study Note"
-                          onClick={handleSendReflowDraftToStudyNote}
-                          className={`${subtleChipClass} flex-1 min-h-[36px]`}
-                        >
-                          <NotebookPen
-                            className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>Study Note</span>
-                        </button>
-                      )}
-                      {onCreateAnnotationFromReflow && (
-                        <button
-                          type="submit"
-                          data-testid="reflow-save-note-btn"
-                          className={`${primaryBtnClass} flex-1 justify-center min-h-[36px]`}
-                        >
-                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Save Note</span>
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </form>
               ) : (
@@ -3088,73 +3043,46 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                   {showReflowNoteComposer && (
                     <form
                       onSubmit={handleSaveReflowNote}
-                      className="pt-1.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white/40 flex flex-col gap-1.5"
+                      className="pt-1.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white/40 flex flex-col gap-2"
                     >
-                      <textarea
-                        ref={reflowNoteInputRef}
-                        {...PROSE_IME_PROPS}
-                        rows={reflowNoteDraft.includes('\n') ? 3 : 2}
+                      <UnifiedMarkdownEditor
+                        editorKey={`reflow-sel-${selectionPrompt.text.slice(0, 32)}`}
+                        density="floating"
+                        defaultMode="edit"
                         value={reflowNoteDraft}
-                        onChange={(e) => setReflowNoteDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                            e.preventDefault();
-                            handleSaveReflowNote();
-                          }
-                        }}
-                        placeholder="Add note or takeaway (Markdown & | tables | supported)…"
-                        className="w-full min-w-[min(260px,100%)] rounded-lg px-2.5 py-2 text-xs bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                        onChange={setReflowNoteDraft}
+                        textareaRef={reflowNoteInputRef}
+                        autoFocus
+                        onSubmitShortcut={() => handleSaveReflowNote()}
+                        testIdPrefix="reflow-note-md"
+                        placeholder="Add note, / for callouts & templates, or build a table…"
                       />
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {onSendToStudyNote && (
                           <button
                             type="button"
-                            data-testid="reflow-note-insert-list"
-                            onClick={() => handleInsertReflowMarkdown('list')}
-                            aria-label="Insert bullet list in note"
-                            className={subtleChipClass}
+                            data-testid="reflow-select-cite"
+                            aria-label="Send selected passage and note draft to Study Note"
+                            onClick={handleSendReflowDraftToStudyNote}
+                            className={`${subtleChipClass} min-h-[34px]`}
                           >
-                            <List className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            <span>List</span>
+                            <NotebookPen
+                              className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>Study Note</span>
                           </button>
+                        )}
+                        {onCreateAnnotationFromReflow && (
                           <button
-                            type="button"
-                            data-testid="reflow-note-insert-table"
-                            onClick={() => handleInsertReflowMarkdown('table')}
-                            aria-label="Insert Markdown table in note"
-                            className={subtleChipClass}
+                            type="submit"
+                            data-testid="reflow-save-note-btn"
+                            className={primaryBtnClass}
                           >
-                            <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            <span>Table</span>
+                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Save Note</span>
                           </button>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {onSendToStudyNote && (
-                            <button
-                              type="button"
-                              data-testid="reflow-select-cite"
-                              aria-label="Send selected passage and note draft to Study Note"
-                              onClick={handleSendReflowDraftToStudyNote}
-                              className={`${subtleChipClass} min-h-[34px]`}
-                            >
-                              <NotebookPen
-                                className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>Study Note</span>
-                            </button>
-                          )}
-                          {onCreateAnnotationFromReflow && (
-                            <button
-                              type="submit"
-                              data-testid="reflow-save-note-btn"
-                              className={primaryBtnClass}
-                            >
-                              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              <span>Save Note</span>
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </form>
                   )}

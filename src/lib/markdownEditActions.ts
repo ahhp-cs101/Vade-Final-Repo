@@ -13,6 +13,7 @@ export type MarkdownEditKind =
   | 'heading'
   | 'checklist'
   | 'list'
+  | 'numbered_list'
   | 'blockquote'
   | 'callout'
   | 'hr'
@@ -518,6 +519,62 @@ export function applyMarkdownEditAction(
       };
     }
 
+    case 'numbered_list': {
+      if (selected.includes('\n')) {
+        return transformSelectedLines(value, start, end, (lines) => {
+          const nonEmpty = lines.filter((l) => l.trim().length > 0);
+          const allOrdered = nonEmpty.length > 0 && nonEmpty.every((l) => /^\s*\d+\.\s+/.test(l));
+          let firstDelta = 0;
+          let totalDelta = 0;
+          let seq = 1;
+          const nextLines = lines.map((line, i) => {
+            const nextLine = allOrdered
+              ? line.replace(/^(\s*)\d+\.\s+/, '$1')
+              : line.trim().length === 0
+                ? line
+                : /^\s*\d+\.\s+/.test(line)
+                  ? line
+                  : `${seq++}. ${line}`;
+            const delta = nextLine.length - line.length;
+            if (i === 0) firstDelta = delta;
+            totalDelta += delta;
+            return nextLine;
+          });
+          return { nextLines, firstLineDelta: firstDelta, totalDelta };
+        });
+      }
+      const { blockStart, blockEnd, lines } = getLineRangeBounds(value, start, end);
+      const line = lines[0] ?? '';
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const nextLine = line.replace(/^(\s*)\d+\.\s+/, '$1');
+        const delta = nextLine.length - line.length;
+        return {
+          nextValue: value.slice(0, blockStart) + nextLine + value.slice(blockEnd),
+          nextCursorStart: Math.max(blockStart, start + delta),
+          nextCursorEnd: Math.max(blockStart, end + delta),
+        };
+      }
+      if (line.trim().length > 0 && start === end) {
+        const nextLine = `1. ${line}`;
+        return {
+          nextValue: value.slice(0, blockStart) + nextLine + value.slice(blockEnd),
+          nextCursorStart: start + 3,
+          nextCursorEnd: end + 3,
+        };
+      }
+      const before = value.slice(0, start);
+      const needLeadingNewline = before.length > 0 && !before.endsWith('\n');
+      const prefix = needLeadingNewline ? '\n1. ' : '1. ';
+      const inner = selected || 'Step one';
+      const insertion = `${prefix}${inner}`;
+      const nextValue = before + insertion + value.slice(end);
+      return {
+        nextValue,
+        nextCursorStart: before.length + prefix.length,
+        nextCursorEnd: before.length + prefix.length + inner.length,
+      };
+    }
+
     case 'table': {
       const before = value.slice(0, start);
       const after = value.slice(end);
@@ -534,4 +591,87 @@ export function applyMarkdownEditAction(
       };
     }
   }
+}
+
+export interface ActiveMarkdownFormatState {
+  h1: boolean;
+  h2: boolean;
+  h3: boolean;
+  bold: boolean;
+  italic: boolean;
+  strike: boolean;
+  highlight: boolean;
+  code: boolean;
+  math: boolean;
+  blockquote: boolean;
+  callout: boolean;
+  checklist: boolean;
+  list: boolean;
+  numbered_list: boolean;
+  table: boolean;
+}
+
+export function detectActiveMarkdownFormats(
+  value: string,
+  selStart: number,
+  selEnd: number
+): ActiveMarkdownFormatState {
+  const start = Math.max(0, Math.min(value.length, selStart));
+  const end = Math.max(start, Math.min(value.length, selEnd));
+  const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+  const lineEndRaw = value.indexOf('\n', start);
+  const lineEnd = lineEndRaw === -1 ? value.length : lineEndRaw;
+  const line = value.slice(lineStart, lineEnd);
+
+  const before = value.slice(0, start);
+  const selected = value.slice(start, end);
+  const after = value.slice(end);
+
+  const isWrappedWith = (delim: string) => {
+    if (selected.startsWith(delim) && selected.endsWith(delim) && selected.length >= delim.length * 2) {
+      return true;
+    }
+    if (before.endsWith(delim) && after.startsWith(delim)) return true;
+    const beforeInLine = line.slice(0, Math.max(0, start - lineStart));
+    const afterInLine = line.slice(Math.max(0, end - lineStart));
+    const countToken = (s: string) => {
+      let c = 0;
+      let idx = 0;
+      while ((idx = s.indexOf(delim, idx)) !== -1) {
+        c++;
+        idx += delim.length;
+      }
+      return c;
+    };
+    return countToken(beforeInLine) % 2 === 1 && countToken(afterInLine) % 2 === 1;
+  };
+
+  const trimmed = line.trimStart();
+  const isChecklist = /^[-*+]\s+\[(?: |x|X|\/|-|>|<|!|\?|\*)\]\s*/.test(trimmed);
+  const isBullet = !isChecklist && /^[-*+]\s+/.test(trimmed);
+  const isNumbered = /^\d+\.\s+/.test(trimmed);
+  const isCallout = /^>\s*\[![a-zA-Z0-9_-]+\]/.test(trimmed);
+  const isBlockquote = !isCallout && /^>\s?/.test(trimmed);
+  const isTable = trimmed.includes('|') && trimmed.startsWith('|');
+
+  return {
+    h1: /^#\s+/.test(trimmed),
+    h2: /^##\s+/.test(trimmed),
+    h3: /^###\s+/.test(trimmed),
+    bold: isWrappedWith('**'),
+    italic:
+      !isWrappedWith('**') &&
+      ((selected.startsWith('*') && selected.endsWith('*') && selected.length >= 2) ||
+        (before.endsWith('*') && !before.endsWith('**') && after.startsWith('*') && !after.startsWith('**'))),
+    strike: isWrappedWith('~~'),
+    highlight: isWrappedWith('=='),
+    code: isWrappedWith('`'),
+    math: isWrappedWith('$'),
+    blockquote: isBlockquote,
+    callout: isCallout,
+    checklist: isChecklist,
+    list: isBullet,
+    numbered_list: isNumbered,
+    table: isTable,
+  };
 }

@@ -10,11 +10,11 @@ import {
   selectDefaultClozeIds,
 } from '../lib/smartClozeEngine';
 import { MarkdownRichText } from './MarkdownRichText';
-import { MarkdownFormatToolbar } from './MarkdownFormatToolbar';
+import { UnifiedMarkdownEditor } from './noteEditor/UnifiedMarkdownEditor';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
-import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
+import { useKeyboardViewport } from '../lib/keyboardViewport';
 
 export interface SmartCardSeed {
   sourceText: string;
@@ -55,12 +55,8 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [customFront, setCustomFront] = useState<string | null>(null);
   const [customBack, setCustomBack] = useState<string | null>(null);
-  const [previewFront, setPreviewFront] = useState(false);
-  const [previewBack, setPreviewBack] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const frontInputRef = useRef<HTMLTextAreaElement>(null);
-  const backInputRef = useRef<HTMLTextAreaElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
 
@@ -100,8 +96,6 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
     setMode('cloze');
     setCustomFront(null);
     setCustomBack(null);
-    setPreviewFront(false);
-    setPreviewBack(false);
     setSavedNotice(false);
     const detected = extractClozeCandidates(clean);
     setSelectedIds(new Set(selectDefaultClozeIds(detected, 2)));
@@ -307,83 +301,53 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
   );
 
   const editFieldsPanel = (
-    <div className="space-y-2.5 min-w-0">
-      <div className="space-y-1.5">
+    <div className="space-y-3 min-w-0">
+      <div className="space-y-1.5 min-w-0">
         <label
           htmlFor="cloze-front-textarea"
           className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
         >
           Front Prompt {mode === 'cloze' ? '(uses {{c1::answer}} syntax · Markdown & tables)' : '(Markdown & tables)'}
         </label>
-        <MarkdownFormatToolbar
-          textareaRef={frontInputRef}
+        <UnifiedMarkdownEditor
+          editorKey={`cloze-front:${seed.bookId}:${seed.pageNumber}:${mode}`}
+          density="compact"
+          defaultMode="edit"
+          textareaId="cloze-front-textarea"
           value={effectiveFront}
           onChange={(next) => setCustomFront(next)}
-          preview={previewFront}
-          onTogglePreview={() => setPreviewFront((p) => !p)}
-          compact
+          rows={isCompactLandscape ? 3 : effectiveFront.includes('\n') ? 4 : 3}
+          renderVariant="compact"
+          clozeMode={mode === 'cloze' ? 'masked' : 'none'}
+          noteTitle="Front Prompt"
+          placeholder="Prompt (supports Markdown, {{c1::cloze}}, / commands & | tables |)…"
+          ariaLabel="Front prompt"
           testIdPrefix="cloze-front-md"
         />
-        {previewFront ? (
-          <div className="min-h-[78px] p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-            {effectiveFront.trim() ? (
-              <MarkdownRichText
-                text={effectiveFront}
-                variant="compact"
-                clozeMode={mode === 'cloze' ? 'masked' : 'none'}
-              />
-            ) : (
-              <p className="text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
-            )}
-          </div>
-        ) : (
-          <textarea
-            id="cloze-front-textarea"
-            ref={frontInputRef}
-            {...PROSE_IME_PROPS}
-            rows={isCompactLandscape ? 3 : effectiveFront.includes('\n') ? 4 : 3}
-            value={effectiveFront}
-            onChange={(e) => setCustomFront(e.target.value)}
- className="w-full p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[var(--vade-accent)]"
-          />
-        )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 min-w-0">
         <label
           htmlFor="cloze-back-textarea"
           className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
         >
           Back Answer &amp; Context (Markdown &amp; tables)
         </label>
-        <MarkdownFormatToolbar
-          textareaRef={backInputRef}
+        <UnifiedMarkdownEditor
+          editorKey={`cloze-back:${seed.bookId}:${seed.pageNumber}:${mode}`}
+          density="compact"
+          defaultMode="edit"
+          textareaId="cloze-back-textarea"
           value={effectiveBack}
           onChange={(next) => setCustomBack(next)}
-          preview={previewBack}
-          onTogglePreview={() => setPreviewBack((p) => !p)}
-          compact
+          rows={isCompactLandscape ? 3 : effectiveBack.includes('\n') ? 4 : 3}
+          renderVariant="compact"
+          clozeMode="plain"
+          noteTitle="Back Answer"
+          placeholder="Answer, Markdown list, / commands, or | table |…"
+          ariaLabel="Back answer and context"
           testIdPrefix="cloze-back-md"
         />
-        {previewBack ? (
-          <div className="min-h-[78px] p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-            {effectiveBack.trim() ? (
-              <MarkdownRichText text={effectiveBack} variant="compact" clozeMode="plain" />
-            ) : (
-              <p className="text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
-            )}
-          </div>
-        ) : (
-          <textarea
-            id="cloze-back-textarea"
-            ref={backInputRef}
-            {...PROSE_IME_PROPS}
-            rows={isCompactLandscape ? 3 : effectiveBack.includes('\n') ? 4 : 3}
-            value={effectiveBack}
-            onChange={(e) => setCustomBack(e.target.value)}
- className="w-full p-2.5 rounded-lg border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[var(--vade-accent)]"
-          />
-        )}
       </div>
     </div>
   );

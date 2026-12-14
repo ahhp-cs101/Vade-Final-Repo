@@ -8,7 +8,7 @@ export interface ClinicalNoteTemplate {
 }
 
 export interface CalloutPreset {
-  id: 'note' | 'clinical' | 'tip' | 'warning' | 'question' | 'failure';
+  id: 'note' | 'clinical' | 'tip' | 'warning' | 'question' | 'failure' | 'abstract' | 'success' | 'example';
   label: string;
   defaultHeading: string;
   syntax: string;
@@ -178,6 +178,24 @@ export const CALLOUT_PRESETS: readonly CalloutPreset[] = [
     defaultHeading: 'Common Pitfall',
     syntax: '> [!failure] Common Pitfall\n> ',
   },
+  {
+    id: 'abstract',
+    label: 'Summary',
+    defaultHeading: 'Key Summary',
+    syntax: '> [!abstract] Key Summary\n> ',
+  },
+  {
+    id: 'success',
+    label: 'Goal / Target',
+    defaultHeading: 'Clinical Target',
+    syntax: '> [!success] Clinical Target\n> ',
+  },
+  {
+    id: 'example',
+    label: 'Example',
+    defaultHeading: 'Worked Example',
+    syntax: '> [!example] Worked Example\n> ',
+  },
 ];
 
 export const SLASH_COMMAND_CATALOG: readonly SlashCommandItem[] = [
@@ -212,6 +230,14 @@ export const SLASH_COMMAND_CATALOG: readonly SlashCommandItem[] = [
     keywords: ['todo', 'task', 'check', 'checklist'],
     kind: 'block',
     insertText: '- [ ] ',
+  },
+  {
+    id: 'numbered-list',
+    label: 'Numbered List',
+    sublabel: '1. Step',
+    keywords: ['numbered', 'ordered', 'ol', 'steps'],
+    kind: 'block',
+    insertText: '1. ',
   },
   {
     id: 'table',

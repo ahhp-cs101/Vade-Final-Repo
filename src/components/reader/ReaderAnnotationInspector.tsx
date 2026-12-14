@@ -11,8 +11,10 @@ import {
 import type { HighlightColor, PdfAnnotation } from '../../types/vade';
 import { HIGHLIGHT_STYLES } from './highlightPalette';
 import { MarkdownRichText } from '../MarkdownRichText';
-import { MarkdownFormatToolbar } from '../MarkdownFormatToolbar';
-import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
+import { UnifiedMarkdownEditor } from '../noteEditor/UnifiedMarkdownEditor';
+import { NoteStyledCanvas } from '../noteEditor/NoteStyledCanvas';
+import { resolveEffectiveNoteAppearance } from '../../lib/noteAppearance';
+import { useKeyboardViewport } from '../../lib/keyboardViewport';
 import { useFloatingWindowDrag } from '../../lib/floatingWindowDrag';
 
 interface ReaderAnnotationInspectorProps {
@@ -47,7 +49,6 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
   }) => {
     const [noteDraft, setNoteDraft] = useState('');
     const [editingNote, setEditingNote] = useState(false);
-    const [previewNote, setPreviewNote] = useState(false);
     const inspectorRef = useRef<HTMLDivElement>(null);
     const noteInputRef = useRef<HTMLTextAreaElement>(null);
     const {
@@ -94,7 +95,6 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
       if (!annotation) return;
       setNoteDraft(annotation.noteText ?? '');
       setEditingNote(Boolean(autoEditNote && annotation.source === 'vade'));
-      setPreviewNote(false);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [annotation?.id, autoEditNote]);
 
@@ -104,11 +104,11 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
     }, [annotation?.noteText]);
 
     useEffect(() => {
-      if (editingNote && !previewNote) {
+      if (editingNote) {
         const timer = window.setTimeout(() => noteInputRef.current?.focus(), 30);
         return () => window.clearTimeout(timer);
       }
-    }, [editingNote, previewNote]);
+    }, [editingNote]);
 
     if (!annotation) return null;
 
@@ -335,38 +335,20 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
 
               {editingNote && canEdit ? (
                 <form onSubmit={handleSaveNote} className="space-y-2">
-                  <MarkdownFormatToolbar
-                    textareaRef={noteInputRef}
+                  <UnifiedMarkdownEditor
+                    editorKey={`insp-${annotation.id}`}
+                    density="floating"
+                    defaultMode="edit"
                     value={noteDraft}
                     onChange={setNoteDraft}
-                    preview={previewNote}
-                    onTogglePreview={() => setPreviewNote((p) => !p)}
-                    compact
+                    textareaRef={noteInputRef}
+                    textareaTestId="inspector-note-input"
                     testIdPrefix="inspector-note-md"
+                    autoFocus
+                    onSubmitShortcut={() => handleSaveNote({ preventDefault() {} } as React.FormEvent)}
+                    placeholder="Add clinical pearl, / for callouts & templates, or build a table…"
+                    ariaLabel="Clinical note for highlight"
                   />
-                  {previewNote ? (
-                    <div className="min-h-[72px] max-h-32 overflow-y-auto overscroll-contain rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
-                      {noteDraft.trim() ? (
-                        <MarkdownRichText text={noteDraft} variant="note" />
-                      ) : (
-                        <p className="text-[var(--vade-ink-muted)] eink:text-neutral-700 eink-dark:text-neutral-400 italic">
-                          Nothing to preview yet.
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <textarea
-                      ref={noteInputRef}
-                      {...PROSE_IME_PROPS}
-                      rows={3}
-                      value={noteDraft}
-                      onChange={(e) => setNoteDraft(e.target.value)}
-                      placeholder="Add clinical pearl, Markdown list, or | comparison | table |..."
-                      aria-label="Clinical note for highlight"
-                      data-testid="inspector-note-input"
-                      className="w-full rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black px-3 py-2 text-sm text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-white/50 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink-dark:focus:ring-white/40"
-                    />
-                  )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       {onSendToStudyNote && (
@@ -386,7 +368,6 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                         type="button"
                         onClick={() => {
                           setNoteDraft(annotation.noteText ?? '');
-                          setPreviewNote(false);
                           setEditingNote(false);
                         }}
                         className="vade-btn-ghost text-xs"
@@ -407,9 +388,11 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
               ) : annotation.noteText ? (
                 <div
                   data-testid="inspector-saved-note"
-                  className="rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-black eink-dark:border-white px-3 py-2 text-xs text-[var(--vade-ink)] eink:text-black eink-dark:text-white max-h-36 overflow-y-auto overscroll-contain space-y-1"
+                  className="rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-black eink-dark:border-white px-3 py-2 text-xs text-[var(--vade-ink)] eink:text-black eink-dark:text-white max-h-40 overflow-y-auto overscroll-contain space-y-1"
                 >
-                  <MarkdownRichText text={annotation.noteText} variant="note" />
+                  <NoteStyledCanvas appearance={resolveEffectiveNoteAppearance()} compact={true}>
+                    <MarkdownRichText text={annotation.noteText} variant="note" />
+                  </NoteStyledCanvas>
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-[var(--vade-border)] eink:border-black eink-dark:border-white px-3 py-3 text-xs text-[var(--vade-ink-muted)] eink:text-neutral-800 eink-dark:text-neutral-300">
@@ -526,38 +509,20 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
         {/* Unified Clinical Note Display / Editor (+ Study Note) */}
         {editingNote && canEdit ? (
           <form onSubmit={handleSaveNote} className="space-y-2">
-            <MarkdownFormatToolbar
-              textareaRef={noteInputRef}
+            <UnifiedMarkdownEditor
+              editorKey={`insp-${annotation.id}`}
+              density="floating"
+              defaultMode="edit"
               value={noteDraft}
               onChange={setNoteDraft}
-              preview={previewNote}
-              onTogglePreview={() => setPreviewNote((p) => !p)}
-              compact
+              textareaRef={noteInputRef}
+              textareaTestId="inspector-note-input"
               testIdPrefix="inspector-note-md"
+              autoFocus
+              onSubmitShortcut={() => handleSaveNote({ preventDefault() {} } as React.FormEvent)}
+              placeholder="Add clinical pearl, / for callouts & templates, or build a table…"
+              ariaLabel="Clinical note for highlight"
             />
-            {previewNote ? (
-              <div className="min-h-[76px] max-h-48 overflow-y-auto overscroll-contain rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
-                {noteDraft.trim() ? (
-                  <MarkdownRichText text={noteDraft} variant="note" />
-                ) : (
-                  <p className="text-[var(--vade-ink-muted)] eink:text-neutral-700 eink-dark:text-neutral-400 italic">
-                    Nothing to preview yet.
-                  </p>
-                )}
-              </div>
-            ) : (
-              <textarea
-                ref={noteInputRef}
-                {...PROSE_IME_PROPS}
-                rows={3}
-                value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder="Add clinical pearl, Markdown list, or | comparison | table |..."
-                aria-label="Clinical note for highlight"
-                data-testid="inspector-note-input"
-                className="w-full rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black px-3 py-2 text-xs text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-white/50 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink-dark:focus:ring-white/40"
-              />
-            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 {onSendToStudyNote && (
@@ -577,7 +542,6 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   type="button"
                   onClick={() => {
                     setNoteDraft(annotation.noteText ?? '');
-                    setPreviewNote(false);
                     setEditingNote(false);
                   }}
                   className="vade-btn-ghost text-xs"
@@ -616,7 +580,9 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                 </button>
               )}
             </div>
-            <MarkdownRichText text={annotation.noteText} variant="note" />
+            <NoteStyledCanvas appearance={resolveEffectiveNoteAppearance()} compact={true}>
+              <MarkdownRichText text={annotation.noteText} variant="note" />
+            </NoteStyledCanvas>
           </div>
         ) : null}
 

@@ -1,24 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  Bold,
   BookOpen,
   CalendarDays,
   ChevronDown,
+  Columns2,
   Eye,
-  Heading2,
   Highlighter,
-  Italic,
-  ListChecks,
-  MessageSquareQuote,
   NotebookPen,
+  Palette,
   Pencil,
   Plus,
-  Sigma,
   X,
 } from 'lucide-react';
 import type {
   DisplayTheme,
+  NoteAppearanceSettings,
   StudyNote,
   StudyNoteFolder,
   StudyNoteMediaMeta,
@@ -34,26 +31,22 @@ import {
 } from '../../lib/studyNotesVault';
 import {
   CLINICAL_NOTE_TEMPLATES,
-  CALLOUT_PRESETS,
-  applySlashCommandInsertion,
   applyTemplateToNoteContent,
-  detectSlashCommandTrigger,
-  filterSlashCommands,
-  type CalloutPreset,
   type ClinicalNoteTemplate,
-  type SlashCommandItem,
-  type SlashCommandTrigger,
 } from '../../lib/studyNoteTemplates';
 import {
-  detectEditorAutocompleteTrigger,
-  type EditorAutocompleteTrigger,
-} from '../../lib/studyNoteWorkflow';
-import { applyMarkdownEditAction, type MarkdownEditKind } from '../../lib/markdownEditActions';
+  loadWorkspaceNoteAppearance,
+  resolveEffectiveNoteAppearance,
+  saveWorkspaceNoteAppearance,
+} from '../../lib/noteAppearance';
 import { toggleMarkdownChecklistLine } from '../../lib/markdownEngine';
 import { useBackHandler } from '../../lib/backNavigation';
 import { useScrollLock } from '../../lib/scrollLock';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
 import { MarkdownRichText } from '../MarkdownRichText';
+import { UnifiedMarkdownEditor } from '../noteEditor/UnifiedMarkdownEditor';
+import { NoteStyledCanvas } from '../noteEditor/NoteStyledCanvas';
+import { NoteAppearancePopover } from '../noteEditor/NoteAppearancePopover';
 
 export interface ReaderStudyNoteDrawerProps {
   open: boolean;
@@ -117,20 +110,16 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
       { dismissOnEscape: true }
     );
 
-    const [mode, setMode] = useState<'read' | 'edit'>('read');
+    const [mode, setMode] = useState<'read' | 'split' | 'edit'>('read');
     const [showTemplates, setShowTemplates] = useState(false);
-    const [showCalloutPresets, setShowCalloutPresets] = useState(false);
-    const [slashTrigger, setSlashTrigger] = useState<SlashCommandTrigger | null>(null);
-    const [slashIdx, setSlashIdx] = useState(0);
-    const [autoTrigger, setAutoTrigger] = useState<EditorAutocompleteTrigger | null>(null);
-    const [autoIdx, setAutoIdx] = useState(0);
+    const [readAppearanceOpen, setReadAppearanceOpen] = useState(false);
+    const [workspaceDefaultAppearance, setWorkspaceDefaultAppearance] =
+      useState<NoteAppearanceSettings>(() => loadWorkspaceNoteAppearance());
 
     const titleInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const templateMenuRef = useRef<HTMLDivElement>(null);
     const templateDropdownRef = useRef<HTMLDivElement>(null);
-    const calloutMenuRef = useRef<HTMLDivElement>(null);
-    const calloutDropdownRef = useRef<HTMLDivElement>(null);
 
     const sortedNotes = useMemo(() => {
       return [...notes].sort((a, b) => {
@@ -156,26 +145,23 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
     );
     const linkGraph = useMemo(() => resolveNoteLinkGraph(notes), [notes]);
 
+    const effectiveAppearance = useMemo(
+      () => resolveEffectiveNoteAppearance(activeNote?.appearance, workspaceDefaultAppearance),
+      [activeNote?.appearance, workspaceDefaultAppearance]
+    );
+
     useEffect(() => {
       if (!open) {
         setShowTemplates(false);
-        setShowCalloutPresets(false);
-        setSlashTrigger(null);
-        setAutoTrigger(null);
+        setReadAppearanceOpen(false);
       }
     }, [open]);
 
     useEffect(() => {
-      setSlashTrigger(null);
-      setAutoTrigger(null);
-    }, [activeNote?.id, mode]);
-
-    useEffect(() => {
-      if (!showTemplates && !showCalloutPresets) return;
+      if (!showTemplates) return;
       const onPointerDown = (e: PointerEvent) => {
         const target = e.target as Node | null;
         if (
-          showTemplates &&
           templateMenuRef.current &&
           target &&
           !templateMenuRef.current.contains(target) &&
@@ -183,20 +169,10 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
         ) {
           setShowTemplates(false);
         }
-        if (
-          showCalloutPresets &&
-          calloutMenuRef.current &&
-          target &&
-          !calloutMenuRef.current.contains(target) &&
-          !calloutDropdownRef.current?.contains(target)
-        ) {
-          setShowCalloutPresets(false);
-        }
       };
       const onKey = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
           setShowTemplates(false);
-          setShowCalloutPresets(false);
         }
       };
       window.addEventListener('pointerdown', onPointerDown);
@@ -205,29 +181,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
         window.removeEventListener('pointerdown', onPointerDown);
         window.removeEventListener('keydown', onKey);
       };
-    }, [showTemplates, showCalloutPresets]);
-
-    const slashOptions = useMemo(
-      () => (slashTrigger ? filterSlashCommands(slashTrigger.query, 8) : []),
-      [slashTrigger]
-    );
-
-    const wikilinkOptions = useMemo(() => {
-      if (!autoTrigger || autoTrigger.kind !== 'wikilink') return [];
-      const q = autoTrigger.query.trim().toLowerCase();
-      return notes
-        .filter((n) => n.id !== activeNote?.id)
-        .filter((n) => !q || n.title.toLowerCase().includes(q))
-        .slice(0, 6);
-    }, [autoTrigger, notes, activeNote?.id]);
-
-    useEffect(() => {
-      setSlashIdx(0);
-    }, [slashTrigger?.query]);
-
-    useEffect(() => {
-      setAutoIdx(0);
-    }, [autoTrigger?.query]);
+    }, [showTemplates]);
 
     const updateActiveNote = useCallback(
       (patch: Partial<StudyNote>, immediate = false) => {
@@ -368,101 +322,6 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
       );
     };
 
-    const restoreCursor = (start: number, end: number) => {
-      window.setTimeout(() => {
-        const el = textareaRef.current;
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(start, end);
-      }, 15);
-    };
-
-    const handleFormat = (kind: MarkdownEditKind) => {
-      if (!activeNote) return;
-      const el = textareaRef.current;
-      const start = el ? (el.selectionStart ?? activeNote.content.length) : activeNote.content.length;
-      const end = el ? (el.selectionEnd ?? start) : start;
-      const res = applyMarkdownEditAction(activeNote.content, kind, start, end);
-      updateActiveNote({ content: res.nextValue }, false);
-      if (mode === 'read') setMode('edit');
-      restoreCursor(res.nextCursorStart, res.nextCursorEnd);
-    };
-
-    const handleInsertCalloutPreset = (preset: CalloutPreset) => {
-      setShowCalloutPresets(false);
-      if (!activeNote) return;
-      const el = textareaRef.current;
-      const content = activeNote.content;
-      const start = el ? (el.selectionStart ?? content.length) : content.length;
-      const end = el ? (el.selectionEnd ?? start) : start;
-      const lead = start > 0 && content[start - 1] !== '\n' ? '\n\n' : '';
-      const insertion = `${lead}${preset.syntax}`;
-      const nextVal = content.slice(0, start) + insertion + content.slice(end);
-      const nextCursor = start + insertion.length;
-      updateActiveNote({ content: nextVal }, false);
-      if (mode === 'read') setMode('edit');
-      restoreCursor(nextCursor, nextCursor);
-    };
-
-    const handleCommitSlash = (cmd: SlashCommandItem) => {
-      if (!activeNote || !slashTrigger) return;
-      if (cmd.kind === 'wikilink') {
-        const res = applySlashCommandInsertion(activeNote.content, slashTrigger, cmd);
-        updateActiveNote({ content: res.nextValue }, false);
-        setSlashTrigger(null);
-        setAutoTrigger({
-          kind: 'wikilink',
-          startIdx: slashTrigger.startIdx,
-          endIdx: res.nextCursor,
-          query: '',
-        });
-        restoreCursor(res.nextCursor, res.nextCursor);
-        return;
-      }
-      if (cmd.kind === 'template' && cmd.templateId) {
-        const tpl = CLINICAL_NOTE_TEMPLATES.find((t) => t.id === cmd.templateId);
-        const remainder =
-          activeNote.content.slice(0, slashTrigger.startIdx) +
-          activeNote.content.slice(slashTrigger.endIdx);
-        if (tpl && !remainder.trim()) {
-          const applied = applyTemplateToNoteContent(
-            activeNote.title,
-            '',
-            activeNote.tags,
-            tpl
-          );
-          updateActiveNote(
-            {
-              title: applied.nextTitle,
-              content: applied.nextContent,
-              tags: applied.nextTags,
-            },
-            true
-          );
-          setSlashTrigger(null);
-          window.setTimeout(() => textareaRef.current?.focus(), 20);
-          return;
-        }
-      }
-      const res = applySlashCommandInsertion(activeNote.content, slashTrigger, cmd);
-      updateActiveNote({ content: res.nextValue }, false);
-      setSlashTrigger(null);
-      restoreCursor(res.nextCursor, res.nextCursor);
-    };
-
-    const handleCommitWikilink = (targetTitle: string) => {
-      if (!activeNote || !autoTrigger) return;
-      const replacement = `[[${targetTitle}]]`;
-      const nextVal =
-        activeNote.content.slice(0, autoTrigger.startIdx) +
-        replacement +
-        activeNote.content.slice(autoTrigger.endIdx);
-      const cursor = autoTrigger.startIdx + replacement.length;
-      updateActiveNote({ content: nextVal }, true);
-      setAutoTrigger(null);
-      restoreCursor(cursor, cursor);
-    };
-
     if (!open) return null;
 
     const resolveEmbedNote = (target: string) => {
@@ -482,7 +341,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
         onClick={(e) => e.stopPropagation()}
         className={
           isDesktopSplit
-            ? 'relative z-40 w-[370px] xl:w-[410px] shrink-0 h-full bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col overflow-hidden'
+            ? 'relative z-40 w-[390px] xl:w-[440px] shrink-0 h-full bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col overflow-hidden'
             : 'w-full max-w-md h-full rounded-l-2xl overflow-hidden bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col vade-drawer-right'
         }
       >
@@ -600,8 +459,8 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
             )}
           </div>
 
-          {/* Note Selector + Read/Edit Toggle */}
-          <div className="px-4 pb-2.5 flex items-center gap-2">
+          {/* Note Selector + Read | Split | Edit Switcher */}
+          <div className="px-4 pb-2.5 flex flex-wrap items-center gap-2">
             <select
               aria-label="Active study note"
               data-testid="drawer-note-select"
@@ -611,7 +470,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                 onSelectNoteId(e.target.value);
                 setMode('read');
               }}
-              className="flex-1 min-w-0 min-h-[36px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+              className="flex-1 min-w-[140px] min-h-[36px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
             >
               {sortedNotes.length === 0 ? (
                 <option value="">No study notes yet</option>
@@ -626,36 +485,67 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
             </select>
 
             {activeNote && (
-              <button
-                type="button"
-                data-testid="drawer-toggle-mode-btn"
-                onClick={() => {
-                  if (mode === 'edit') {
+              <div
+                role="tablist"
+                aria-label="Drawer note view mode"
+                className="vade-segmented-track inline-grid grid-cols-3 gap-0.5 !p-0.5 shrink-0"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'read'}
+                  data-testid="drawer-mode-read"
+                  onClick={() => {
                     onSaveNoteImmediate(activeNote);
                     setMode('read');
-                  } else {
+                  }}
+                  className={`min-h-[32px] px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                    mode === 'read'
+                      ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                      : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
+                  }`}
+                >
+                  <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Read</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'split'}
+                  data-testid="drawer-mode-split"
+                  onClick={() => setMode('split')}
+                  className={`min-h-[32px] px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                    mode === 'split'
+                      ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                      : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
+                  }`}
+                >
+                  <Columns2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Split</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'edit'}
+                  data-testid="drawer-mode-edit"
+                  onClick={() => {
                     setMode('edit');
                     window.setTimeout(() => textareaRef.current?.focus(), 30);
-                  }
-                }}
-                className="vade-btn-secondary !min-h-[36px] !px-3 !py-1 text-xs shrink-0 whitespace-nowrap"
-              >
-                {mode === 'edit' ? (
-                  <>
-                    <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Done</span>
-                  </>
-                ) : (
-                  <>
-                    <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Edit</span>
-                  </>
-                )}
-              </button>
+                  }}
+                  className={`min-h-[32px] px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                    mode === 'edit'
+                      ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                      : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
+                  }`}
+                >
+                  <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Edit</span>
+                </button>
+              </div>
             )}
           </div>
 
-          {/* One-Tap Cite Page / Append Selection Action Bar */}
+          {/* One-Tap Cite Page / Append Selection / Style Action Bar */}
           <div className="px-4 pb-3 flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -676,6 +566,19 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
               >
                 <Highlighter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Append Selection</span>
+              </button>
+            )}
+
+            {activeNote && mode === 'read' && (
+              <button
+                type="button"
+                data-testid="drawer-read-style-btn"
+                onClick={() => setReadAppearanceOpen(true)}
+                aria-label="Note typography and card style"
+                className="vade-btn-secondary !min-h-[34px] !px-2.5 !py-1 text-xs ml-auto whitespace-nowrap"
+              >
+                <Palette className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Style</span>
               </button>
             )}
           </div>
@@ -716,71 +619,82 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
               </div>
             </div>
           ) : mode === 'read' ? (
-            <div className="space-y-3">
-              <div>
-                <h3
-                  data-testid="drawer-note-title"
-                  className="font-display text-lg font-semibold leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words"
-                >
-                  {activeNote.title || 'Untitled Note'}
-                </h3>
-                <p className="mt-1 text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                  {activeNotebook ? `${activeNotebook.name} · ` : ''}
-                  {activeNote.tags.length > 0
-                    ? activeNote.tags.map((t) => `#${t}`).join(' ')
-                    : `${activeNote.bookCitations.length} citations`}
-                </p>
-              </div>
-
-              {activeNote.content.trim() ? (
-                <MarkdownRichText
-                  text={activeNote.content}
-                  variant="note"
-                  displayTheme={displayTheme}
-                  noteMediaList={noteMediaMeta}
-                  resolveEmbedNote={resolveEmbedNote}
-                  isEinkMode={displayTheme === 'eink' || displayTheme === 'eink-dark'}
-                  wikilinkExists={(target) =>
-                    linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target))
-                  }
-                  onToggleTaskLine={(lineIndex) => {
-                    const nextContent = toggleMarkdownChecklistLine(activeNote.content, lineIndex);
-                    if (nextContent !== activeNote.content) {
-                      updateActiveNote({ content: nextContent }, true);
-                    }
-                  }}
-                  onWikilinkClick={(target) => {
-                    const hit = linkGraph.byNormalizedTitle.get(normalizeNoteTitleKey(target));
-                    if (hit) {
-                      onSelectNoteId(hit.id);
-                    } else {
-                      createNewNote({ title: target.trim(), content: '' });
-                    }
-                  }}
-                  onBookCitationClick={(citBookId, citPage, citTopicId) =>
-                    onOpenBookCitation(citBookId, citPage, citTopicId)
-                  }
-                />
-              ) : (
-                <div className="py-6 border-t border-b border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 text-center space-y-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                    This note is blank. Tap Edit, Cite p. {currentPage}, or pick a template:
+            <NoteStyledCanvas
+              appearance={effectiveAppearance}
+              compact={true}
+              headerLabel={activeNotebook?.name}
+              headerMeta={
+                activeNote.tags.length > 0
+                  ? activeNote.tags.map((t) => `#${t}`).join(' ')
+                  : `${activeNote.bookCitations.length} citations`
+              }
+            >
+              <div className="space-y-3">
+                <div>
+                  <h3
+                    data-testid="drawer-note-title"
+                    className="font-display text-lg font-semibold leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words"
+                  >
+                    {activeNote.title || 'Untitled Note'}
+                  </h3>
+                  <p className="mt-1 text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                    {activeNotebook ? `${activeNotebook.name} · ` : ''}
+                    {activeNote.tags.length > 0
+                      ? activeNote.tags.map((t) => `#${t}`).join(' ')
+                      : `${activeNote.bookCitations.length} citations`}
                   </p>
-                  <div className="flex flex-wrap justify-center gap-1.5">
-                    {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => handleApplyTemplate(tpl)}
-                        className="vade-btn-secondary !min-h-[32px] !px-2.5 !py-1 text-[11px]"
-                      >
-                        {tpl.label}
-                      </button>
-                    ))}
-                  </div>
                 </div>
-              )}
-            </div>
+
+                {activeNote.content.trim() ? (
+                  <MarkdownRichText
+                    text={activeNote.content}
+                    variant="note"
+                    displayTheme={displayTheme}
+                    noteMediaList={noteMediaMeta}
+                    resolveEmbedNote={resolveEmbedNote}
+                    isEinkMode={displayTheme === 'eink' || displayTheme === 'eink-dark'}
+                    wikilinkExists={(target) =>
+                      linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target))
+                    }
+                    onToggleTaskLine={(lineIndex) => {
+                      const nextContent = toggleMarkdownChecklistLine(activeNote.content, lineIndex);
+                      if (nextContent !== activeNote.content) {
+                        updateActiveNote({ content: nextContent }, true);
+                      }
+                    }}
+                    onWikilinkClick={(target) => {
+                      const hit = linkGraph.byNormalizedTitle.get(normalizeNoteTitleKey(target));
+                      if (hit) {
+                        onSelectNoteId(hit.id);
+                      } else {
+                        createNewNote({ title: target.trim(), content: '' });
+                      }
+                    }}
+                    onBookCitationClick={(citBookId, citPage, citTopicId) =>
+                      onOpenBookCitation(citBookId, citPage, citTopicId)
+                    }
+                  />
+                ) : (
+                  <div className="py-6 border-t border-b border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 text-center space-y-3">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                      This note is blank. Tap Edit, Cite p. {currentPage}, or pick a template:
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                      {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => handleApplyTemplate(tpl)}
+                          className="vade-btn-secondary !min-h-[32px] !px-2.5 !py-1 text-[11px]"
+                        >
+                          {tpl.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </NoteStyledCanvas>
           ) : (
             <div className="space-y-2.5 relative">
               <input
@@ -795,238 +709,61 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                 className="w-full min-h-[38px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-transparent font-display text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
               />
 
-              {/* Compact Quick Format Bar */}
-              <div className="relative">
-                <div className="flex flex-nowrap items-center gap-1 overflow-x-auto vade-no-scrollbar py-0.5">
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleFormat('h2')}
-                    aria-label="Heading 2"
-                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                  >
-                    <Heading2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleFormat('bold')}
-                    aria-label="Bold"
-                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                  >
-                    <Bold className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleFormat('italic')}
-                    aria-label="Italic"
-                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                  >
-                    <Italic className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleFormat('checklist')}
-                    aria-label="Checklist"
-                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                  >
-                    <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleFormat('math')}
-                    aria-label="Math equation"
-                    className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center justify-center text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] shrink-0"
-                  >
-                    <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-
-                  <div ref={calloutMenuRef} className="relative shrink-0">
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setShowCalloutPresets((v) => !v)}
-                      aria-label="Callout presets"
-                      aria-expanded={showCalloutPresets}
-                      className="min-h-[34px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] whitespace-nowrap"
-                    >
-                      <MessageSquareQuote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Callout</span>
-                    </button>
-                  </div>
-                </div>
-
-                {showCalloutPresets && (
-                  <div
-                    ref={calloutDropdownRef}
-                    role="menu"
-                    aria-label="Callout presets"
-                    className="absolute right-0 top-full mt-1 z-50 w-[min(13.5rem,calc(100%-0.5rem))] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
-                  >
-                    {CALLOUT_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        role="menuitem"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => handleInsertCalloutPreset(preset)}
-                        className="w-full px-3 py-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-2"
-                      >
-                        <span className="truncate">{preset.label}</span>
-                        <span className="font-mono-num text-[10px] opacity-70">
-                          [!{preset.id}]
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <textarea
-                ref={textareaRef}
-                {...PROSE_IME_PROPS}
+              <UnifiedMarkdownEditor
+                editorKey={activeNote.id}
+                density="compact"
+                mode={mode === 'split' ? 'split' : 'edit'}
+                hideViewModeTabs={true}
+                onModeChange={(nextMode) =>
+                  setMode(nextMode === 'rendered' ? 'read' : nextMode)
+                }
                 value={activeNote.content}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const pos = e.target.selectionStart;
-                  updateActiveNote({ content: val }, false);
-                  if (pos !== null) {
-                    const nextAuto = detectEditorAutocompleteTrigger(val, pos);
-                    setAutoTrigger(nextAuto);
-                    setSlashTrigger(nextAuto ? null : detectSlashCommandTrigger(val, pos));
-                  } else {
-                    setAutoTrigger(null);
-                    setSlashTrigger(null);
-                  }
+                onChange={(nextContent) => updateActiveNote({ content: nextContent }, false)}
+                textareaRef={textareaRef}
+                textareaTestId="drawer-note-textarea"
+                testIdPrefix="drawer-md"
+                rows={mode === 'split' ? 7 : 13}
+                displayTheme={displayTheme}
+                renderVariant="note"
+                appearance={activeNote.appearance}
+                onAppearanceChange={(next) => updateActiveNote({ appearance: next }, true)}
+                onResetAppearance={() => updateActiveNote({ appearance: undefined }, true)}
+                noteTitle={activeNote.title || 'Untitled Note'}
+                noteMetaLabel={activeNotebook?.name}
+                notesForWikilinks={notes}
+                noteMediaList={noteMediaMeta}
+                onApplyTemplate={handleApplyTemplate}
+                onInsertBookCitation={() => handleCiteOrAppendSelection(false)}
+                onWikilinkClick={(target) => {
+                  const hit = linkGraph.byNormalizedTitle.get(normalizeNoteTitleKey(target));
+                  if (hit) onSelectNoteId(hit.id);
+                  else createNewNote({ title: target.trim(), content: '' });
                 }}
-                onKeyDown={(e) => {
-                  if (autoTrigger?.kind === 'wikilink' && wikilinkOptions.length > 0) {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setAutoIdx((i) => (i + 1) % wikilinkOptions.length);
-                      return;
-                    }
-                    if (e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      setAutoIdx((i) => (i - 1 + wikilinkOptions.length) % wikilinkOptions.length);
-                      return;
-                    }
-                    if (e.key === 'Enter' || e.key === 'Tab') {
-                      e.preventDefault();
-                      const chosen = wikilinkOptions[autoIdx] ?? wikilinkOptions[0];
-                      if (chosen) handleCommitWikilink(chosen.title);
-                      return;
-                    }
-                    if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setAutoTrigger(null);
-                      return;
-                    }
-                  }
-
-                  if (slashTrigger && slashOptions.length > 0) {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setSlashIdx((i) => (i + 1) % slashOptions.length);
-                      return;
-                    }
-                    if (e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      setSlashIdx((i) => (i - 1 + slashOptions.length) % slashOptions.length);
-                      return;
-                    }
-                    if (e.key === 'Enter' || e.key === 'Tab') {
-                      e.preventDefault();
-                      const chosen = slashOptions[slashIdx] ?? slashOptions[0];
-                      if (chosen) handleCommitSlash(chosen);
-                      return;
-                    }
-                    if (e.key === 'Escape') {
-                      e.preventDefault();
-                      setSlashTrigger(null);
-                      return;
-                    }
-                  }
-                }}
-                onBlur={() => {
-                  onSaveNoteImmediate(activeNote);
-                  window.setTimeout(() => {
-                    setSlashTrigger(null);
-                    setAutoTrigger(null);
-                  }, 150);
-                }}
-                rows={13}
+                onBookCitationClick={(citBookId, citPage, citTopicId) =>
+                  onOpenBookCitation(citBookId, citPage, citTopicId)
+                }
+                onBlurSave={() => onSaveNoteImmediate(activeNote)}
                 placeholder="Write Markdown notes, type / for templates & callouts, or [[ to link notes..."
-                aria-label="Study note Markdown editor"
-                data-testid="drawer-note-textarea"
-                className="w-full min-h-[260px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/45 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 text-sm leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] resize-y"
+                ariaLabel="Study note Markdown editor"
               />
-
-              {autoTrigger?.kind === 'wikilink' && wikilinkOptions.length > 0 && (
-                <div
-                  role="listbox"
-                  aria-label="Link existing note"
-                  className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-lg divide-y divide-[var(--vade-border-subtle)] max-h-44 overflow-y-auto"
-                >
-                  {wikilinkOptions.map((n, idx) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      role="option"
-                      aria-selected={idx === autoIdx}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        handleCommitWikilink(n.title);
-                      }}
-                      className={`w-full px-3 py-2 text-left text-xs truncate ${
-                        idx === autoIdx
-                          ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black font-semibold'
-                          : 'text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
-                      }`}
-                    >
-                      {n.title || 'Untitled Note'}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {!autoTrigger && slashTrigger && slashOptions.length > 0 && (
-                <div
-                  role="listbox"
-                  aria-label="Slash commands"
-                  data-testid="drawer-slash-menu"
-                  className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-lg divide-y divide-[var(--vade-border-subtle)] max-h-48 overflow-y-auto"
-                >
-                  {slashOptions.map((cmd, idx) => (
-                    <button
-                      key={cmd.id}
-                      type="button"
-                      role="option"
-                      aria-selected={idx === slashIdx}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        handleCommitSlash(cmd);
-                      }}
-                      className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs ${
-                        idx === slashIdx
-                          ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black font-semibold'
-                          : 'text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
-                      }`}
-                    >
-                      <span className="truncate">{cmd.label}</span>
-                      <span className="font-mono-num text-[11px] opacity-70 shrink-0">
-                        {cmd.sublabel}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           )}
         </div>
+
+        {activeNote && (
+          <NoteAppearancePopover
+            open={readAppearanceOpen}
+            appearance={effectiveAppearance}
+            hasPerNoteOverride={Boolean(activeNote.appearance)}
+            onChange={(next) => updateActiveNote({ appearance: next }, true)}
+            onSaveAsWorkspaceDefault={(next) => {
+              const saved = saveWorkspaceNoteAppearance(next);
+              setWorkspaceDefaultAppearance(saved);
+            }}
+            onResetToDefault={() => updateActiveNote({ appearance: undefined }, true)}
+            onClose={() => setReadAppearanceOpen(false)}
+          />
+        )}
       </aside>
     );
 

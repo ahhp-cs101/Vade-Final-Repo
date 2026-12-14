@@ -12,8 +12,7 @@ import { useDialogFocus } from '../../lib/focusManagement';
 import { useScrollLock } from '../../lib/scrollLock';
 import { VirtualizedTocList } from '../VirtualizedTocList';
 import { ImageOcclusionEditor } from '../ImageOcclusionEditor';
-import { MarkdownRichText } from '../MarkdownRichText';
-import { MarkdownFormatToolbar } from '../MarkdownFormatToolbar';
+import { UnifiedMarkdownEditor } from '../noteEditor/UnifiedMarkdownEditor';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
 
 function useIsCompactViewport(): boolean {
@@ -227,19 +226,8 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
   const isCompactViewport = useIsCompactViewport();
   const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
   const formRef = useRef<HTMLFormElement>(null);
-  const frontTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const backTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const [previewFront, setPreviewFront] = useState(false);
-  const [previewBack, setPreviewBack] = useState(false);
   useScrollLock(open && isCompactViewport);
   useDialogFocus(open && isCompactViewport, { containerRef: formRef });
-
-  useEffect(() => {
-    if (!open) {
-      setPreviewFront(false);
-      setPreviewBack(false);
-    }
-  }, [open]);
 
   if (!open) return null;
 
@@ -251,41 +239,24 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
       >
         Question / Clinical Prompt
       </label>
-      <MarkdownFormatToolbar
-        textareaRef={frontTextareaRef}
+      <UnifiedMarkdownEditor
+        editorKey={`reader-card-front:${pageNumber}:${currentTopicTitle || ''}`}
+        density="compact"
+        defaultMode="edit"
+        textareaId="reader-card-front"
         value={cardFront}
         onChange={(next) => {
           onChangeCardFront(next);
           onClearCardError();
         }}
-        preview={previewFront}
-        onTogglePreview={() => setPreviewFront((p) => !p)}
-        compact
+        rows={isCompactLandscape ? 3 : cardFront.includes('\n') ? 4 : 2}
+        renderVariant="compact"
+        clozeMode="masked"
+        noteTitle="Question / Clinical Prompt"
+        placeholder="Prompt (supports Markdown, {{c1::cloze}}, / commands & | tables |)..."
+        ariaLabel="Question or clinical prompt"
         testIdPrefix="reader-card-front-md"
       />
-      {previewFront ? (
-        <div className="min-h-[68px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-          {cardFront.trim() ? (
-            <MarkdownRichText text={cardFront} variant="compact" clozeMode="masked" />
-          ) : (
-            <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
-          )}
-        </div>
-      ) : (
-        <textarea
-          id="reader-card-front"
-          ref={frontTextareaRef}
-          {...PROSE_IME_PROPS}
-          rows={isCompactLandscape ? 3 : cardFront.includes('\n') ? 4 : 2}
-          value={cardFront}
-          onChange={(e) => {
-            onChangeCardFront(e.target.value);
-            onClearCardError();
-          }}
-          placeholder="Prompt (supports Markdown, {{c1::cloze}}, & | tables |)..."
-          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
-        />
-      )}
     </div>
   );
 
@@ -299,45 +270,28 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
           ? 'Additional Pearl / Notes (Optional)'
           : 'Answer / Pearl'}
       </label>
-      <MarkdownFormatToolbar
-        textareaRef={backTextareaRef}
+      <UnifiedMarkdownEditor
+        editorKey={`reader-card-back:${pageNumber}:${currentTopicTitle || ''}`}
+        density="compact"
+        defaultMode="edit"
+        textareaId="reader-card-back"
         value={cardBack}
         onChange={(next) => {
           onChangeCardBack(next);
           onClearCardError();
         }}
-        preview={previewBack}
-        onTogglePreview={() => setPreviewBack((p) => !p)}
-        compact
+        rows={isCompactLandscape ? 3 : cardBack.includes('\n') ? 4 : snipDraft ? 2 : 3}
+        renderVariant="compact"
+        clozeMode="plain"
+        noteTitle="Answer / Pearl"
+        placeholder={
+          snipDraft && occlusionMasks.length > 0
+            ? 'Optional Markdown pearl, / callout, or table shown on reveal...'
+            : 'Key dose, Markdown list, / commands, or | comparison | table |...'
+        }
+        ariaLabel="Answer or pearl"
         testIdPrefix="reader-card-back-md"
       />
-      {previewBack ? (
-        <div className="min-h-[76px] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-          {cardBack.trim() ? (
-            <MarkdownRichText text={cardBack} variant="compact" clozeMode="plain" />
-          ) : (
-            <p className="text-xs text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 italic">Nothing to preview yet.</p>
-          )}
-        </div>
-      ) : (
-        <textarea
-          id="reader-card-back"
-          ref={backTextareaRef}
-          {...PROSE_IME_PROPS}
-          rows={isCompactLandscape ? 3 : cardBack.includes('\n') ? 4 : snipDraft ? 2 : 3}
-          value={cardBack}
-          onChange={(e) => {
-            onChangeCardBack(e.target.value);
-            onClearCardError();
-          }}
-          placeholder={
-            snipDraft && occlusionMasks.length > 0
-              ? 'Optional Markdown pearl or table shown on reveal...'
-              : 'Key dose, Markdown list, or | comparison | table |...'
-          }
-          className="w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] eink:focus:ring-black eink-dark:focus:ring-white"
-        />
-      )}
     </div>
   );
 
@@ -584,24 +538,30 @@ export const ReaderCompleteSectionModal: React.FC<ReaderCompleteSectionModalProp
             className="mt-1 w-full min-h-[42px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
           />
         </div>
-        <div>
+        <div className="space-y-1.5 min-w-0">
           <label
             htmlFor="quick-pearl-back"
             className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300"
           >
             Takeaway / Answer
           </label>
-          <textarea
-            id="quick-pearl-back"
-            {...PROSE_IME_PROPS}
-            rows={2}
+          <UnifiedMarkdownEditor
+            editorKey={`quick-pearl-back:${currentTopic.id || currentTopic.title}`}
+            density="compact"
+            defaultMode="edit"
+            textareaId="quick-pearl-back"
             value={quickPearlBack}
-            onChange={(e) => {
-              onChangeQuickPearlBack(e.target.value);
+            onChange={(next) => {
+              onChangeQuickPearlBack(next);
               onClearCompleteError();
             }}
+            rows={2}
+            renderVariant="compact"
+            clozeMode="plain"
+            noteTitle="Takeaway / Answer"
             placeholder="e.g. FiO2 1.0 and verify DLT position with fiberoptic bronchoscopy."
-            className="mt-1 w-full px-3 py-2 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
+            ariaLabel="Takeaway or answer"
+            testIdPrefix="quick-pearl-back-md"
           />
         </div>
       </div>

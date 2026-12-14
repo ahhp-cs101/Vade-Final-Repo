@@ -22,6 +22,7 @@ import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
 import { useKeyboardViewport } from '../lib/keyboardViewport';
+import { UnifiedMarkdownEditor } from './noteEditor/UnifiedMarkdownEditor';
 
 export interface SendToStudyNotePayload {
   bookId: string;
@@ -420,20 +421,28 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
             </div>
           )}
 
-          <div className="space-y-1">
+          <div className="space-y-1.5 min-w-0">
             <label
               htmlFor="send-personal-comment"
               className="block text-xs font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
             >
               Add personal note / clinical pearl (optional)
             </label>
-            <textarea
-              id="send-personal-comment"
-              rows={2}
+            <UnifiedMarkdownEditor
+              editorKey={`send-to-note:${payload.bookId}:${payload.pageNumber}:${payload.topicId || ''}`}
+              density="compact"
+              defaultMode="edit"
+              textareaId="send-personal-comment"
               value={personalComment}
-              onChange={(e) => setPersonalComment(e.target.value)}
-              placeholder="Write why this matters or add [[wikilinks]] and #tags…"
-              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white resize-y"
+              onChange={setPersonalComment}
+              rows={2}
+              renderVariant="note"
+              notesForWikilinks={notes}
+              noteTitle="Personal Pearl"
+              placeholder="Write why this matters, type / for callouts & tables, or [[ to link…"
+              ariaLabel="Add personal note or clinical pearl"
+              testIdPrefix="send-note-md"
+              textareaTestId="send-personal-comment-input"
             />
           </div>
 

@@ -415,6 +415,27 @@ export interface StudyNoteFolder {
   updatedAt: number;
 }
 
+export type NoteFontPreset = 'sans' | 'serif' | 'mono';
+
+export type NoteFontSizePreset = 'compact' | 'standard' | 'comfortable';
+
+export type NoteLineSpacingPreset = 'tight' | 'balanced' | 'airy';
+
+export type NoteMeasurePreset = 'narrow' | 'standard' | 'wide';
+
+export type NoteCardStylePreset = 'paper' | 'framed' | 'header_strip';
+
+export type NoteAccentTone = 'theme' | 'teal' | 'amber' | 'rose' | 'sky' | 'violet';
+
+export interface NoteAppearanceSettings {
+  fontPreset: NoteFontPreset;
+  fontSize: NoteFontSizePreset;
+  lineSpacing: NoteLineSpacingPreset;
+  measure: NoteMeasurePreset;
+  cardStyle: NoteCardStylePreset;
+  accentTone: NoteAccentTone;
+}
+
 export interface StudyNote {
   id: string;
   title: string;
@@ -423,6 +444,7 @@ export interface StudyNote {
   folderId?: string;
   tags: string[];
   bookCitations: NoteTextbookCitation[];
+  appearance?: NoteAppearanceSettings;
   isDailyNote?: boolean;
   dailyDateIso?: string;
   pinned?: boolean;

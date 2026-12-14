@@ -24,6 +24,7 @@ import {
   sanitizeCustomPronunciationRules,
   type CustomPronunciationRule,
 } from './speechPreferences';
+import { normalizeNoteAppearance } from './noteAppearance';
 
 export interface VadeWorkspaceSnapshot {
   books: TextbookMeta[];
@@ -628,6 +629,9 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
             ? n.tags.filter((t): t is string => typeof t === 'string')
             : [],
           bookCitations: Array.isArray(n.bookCitations) ? n.bookCitations : [],
+          ...(n.appearance && typeof n.appearance === 'object'
+            ? { appearance: normalizeNoteAppearance(n.appearance) }
+            : { appearance: undefined }),
           createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
           updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : Date.now(),
         }))
