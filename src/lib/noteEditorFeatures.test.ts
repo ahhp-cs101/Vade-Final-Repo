@@ -21,6 +21,7 @@ import {
   resolveEffectiveNoteAppearance,
 } from './noteAppearance';
 import { filterSlashCommands } from './studyNoteTemplates';
+import { parseMarkdownDocument } from './markdownEngine';
 
 test('createEmptyTableDraft bounds dimensions and initializes left alignments', () => {
   const draft = createEmptyTableDraft(4, 3);
@@ -186,4 +187,50 @@ test('filterSlashCommands includes table and numbered-list actions', () => {
 
   const numMatches = filterSlashCommands('numbered');
   assert.ok(numMatches.some((item) => item.id === 'numbered-list'));
+});
+
+test('table colWidths and rowHeights serialize cleanly, round-trip at cursor, and attach to Markdown AST', () => {
+  const autoDraft = createEmptyTableDraft(2, 1);
+  assert.equal(serializeTableDraftToMarkdown(autoDraft).includes('%%vade-table:'), false);
+
+  const sizedDraft: TableDraft = {
+    headers: ['Drug', 'Indication'],
+    alignments: ['left', 'center'],
+    rows: [
+      ['Lidocaine', 'Local infiltration'],
+      ['Ropivacaine', 'Nerve block'],
+    ],
+    colWidths: [148, 224],
+    rowHeights: [52, null, 84],
+  };
+
+  const md = serializeTableDraftToMarkdown(sizedDraft);
+  assert.ok(md.startsWith('%%vade-table:'));
+
+  const doc = `## Block Agents\n\n${md}\n\nAfter table.`;
+  const insidePos = doc.indexOf('Ropivacaine') + 2;
+  const detected = detectMarkdownTableAtCursor(doc, insidePos);
+  assert.ok(detected);
+  assert.deepEqual(detected.draft.colWidths, [148, 224]);
+  assert.deepEqual(detected.draft.rowHeights, [52, null, 84]);
+
+  // Updating table replaces the comment line + GFM block cleanly
+  const updated = applyTableDraftToText(
+    doc,
+    { ...detected.draft, colWidths: [180, null] },
+    {
+      start: insidePos,
+      end: insidePos,
+      existingRange: { startOffset: detected.startOffset, endOffset: detected.endOffset },
+    }
+  );
+  assert.ok(updated.nextValue.startsWith('## Block Agents\n\n%%vade-table:'));
+  assert.ok(updated.nextValue.endsWith('\n\nAfter table.'));
+  assert.equal(updated.nextValue.match(/%%vade-table:/g)?.length, 1);
+
+  const parsed = parseMarkdownDocument(doc);
+  const tableBlock = parsed.blocks.find((b) => b.type === 'table');
+  assert.ok(tableBlock && tableBlock.type === 'table');
+  assert.deepEqual(tableBlock.colWidths, [148, 224]);
+  assert.deepEqual(tableBlock.rowHeights, [52, null, 84]);
 });

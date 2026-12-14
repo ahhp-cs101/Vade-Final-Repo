@@ -108,7 +108,76 @@ export type MarkdownBlock =
       alignments: TableAlign[];
       headers: InlineNode[][];
       rows: InlineNode[][][];
+      colWidths?: (number | null)[];
+      rowHeights?: (number | null)[];
     };
+
+export const TABLE_COL_WIDTH_MIN = 64;
+export const TABLE_COL_WIDTH_MAX = 480;
+export const TABLE_ROW_HEIGHT_MIN = 28;
+export const TABLE_ROW_HEIGHT_MAX = 240;
+
+export interface TableSizingMetadata {
+  colWidths: (number | null)[];
+  rowHeights: (number | null)[];
+}
+
+export function clampTableColWidth(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  return Math.max(TABLE_COL_WIDTH_MIN, Math.min(TABLE_COL_WIDTH_MAX, Math.round(value)));
+}
+
+export function clampTableRowHeight(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  return Math.max(TABLE_ROW_HEIGHT_MIN, Math.min(TABLE_ROW_HEIGHT_MAX, Math.round(value)));
+}
+
+function trimTrailingNullSizes(list: (number | null)[]): (number | null)[] {
+  let end = list.length;
+  while (end > 0 && list[end - 1] === null) end--;
+  return list.slice(0, end);
+}
+
+export function serializeTableSizingComment(
+  colWidths?: (number | null)[],
+  rowHeights?: (number | null)[]
+): string | null {
+  const cols = trimTrailingNullSizes((colWidths ?? []).map(clampTableColWidth));
+  const rows = trimTrailingNullSizes((rowHeights ?? []).map(clampTableRowHeight));
+  const hasAnyCol = cols.some((v) => v !== null);
+  const hasAnyRow = rows.some((v) => v !== null);
+  if (!hasAnyCol && !hasAnyRow) return null;
+  const payload: { cols?: (number | null)[]; rows?: (number | null)[] } = {};
+  if (hasAnyCol) payload.cols = cols;
+  if (hasAnyRow) payload.rows = rows;
+  return `%%vade-table:${JSON.stringify(payload)}%%`;
+}
+
+const VADE_TABLE_SIZING_LINE_RE = /^\s*%%vade-table:(\{[^\n]+\})%%\s*$/;
+
+export function parseTableSizingCommentLine(line: string): TableSizingMetadata | null {
+  const match = line.match(VADE_TABLE_SIZING_LINE_RE);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[1]) as { cols?: unknown; rows?: unknown };
+    if (!parsed || typeof parsed !== 'object') return null;
+    const colWidths = Array.isArray(parsed.cols)
+      ? parsed.cols.slice(0, 16).map(clampTableColWidth)
+      : [];
+    const rowHeights = Array.isArray(parsed.rows)
+      ? parsed.rows.slice(0, 64).map(clampTableRowHeight)
+      : [];
+    if (
+      !colWidths.some((v) => v !== null) &&
+      !rowHeights.some((v) => v !== null)
+    ) {
+      return null;
+    }
+    return { colWidths, rowHeights };
+  } catch {
+    return null;
+  }
+}
 
 export interface ParsedMarkdownDocument {
   frontmatter: MarkdownFrontmatter | null;
@@ -1321,6 +1390,24 @@ function parseBodyBlocksInternal(
   options: { parseCloze: boolean; lineOffset: number }
 ): { blocks: MarkdownBlock[]; footnotes: MarkdownFootnoteDef[] } {
   const { parseCloze, lineOffset } = options;
+
+  const tableSizingByStartLine = new Map<number, TableSizingMetadata>();
+  if (bodyText.includes('%%vade-table:')) {
+    const rawLines = bodyText.replace(/\r\n?/g, '\n').split('\n');
+    let inFence = false;
+    for (let k = 0; k < rawLines.length; k++) {
+      if (/^\s{0,3}```/.test(rawLines[k])) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+      const sizing = parseTableSizingCommentLine(rawLines[k]);
+      if (sizing) {
+        tableSizingByStartLine.set(k + 1, sizing);
+      }
+    }
+  }
+
   const cleanedBody = stripObsidianComments(bodyText);
   if (!cleanedBody.trim()) {
     return { blocks: [], footnotes: [] };
@@ -1441,6 +1528,7 @@ function parseBodyBlocksInternal(
     if (idx + 1 < lines.length && looksLikeTableRow(line)) {
       const alignments = parseTableSeparatorRow(lines[idx + 1]);
       if (alignments) {
+        const tableStartIdx = idx;
         const rawHeaders = splitPipeRow(line);
         const colCount = Math.max(alignments.length, rawHeaders.length);
         const normAlignments: TableAlign[] = Array.from(
@@ -1461,11 +1549,22 @@ function parseBodyBlocksInternal(
           );
           idx += 1;
         }
+        const rawSizing = tableSizingByStartLine.get(tableStartIdx);
+        const normColWidths = rawSizing
+          ? Array.from({ length: colCount }, (_, c) => rawSizing.colWidths[c] ?? null)
+          : undefined;
+        const normRowHeights = rawSizing
+          ? Array.from({ length: 1 + rows.length }, (_, r) => rawSizing.rowHeights[r] ?? null)
+          : undefined;
+        const hasColWidths = Boolean(normColWidths?.some((w) => w !== null));
+        const hasRowHeights = Boolean(normRowHeights?.some((h) => h !== null));
         blocks.push({
           type: 'table',
           alignments: normAlignments,
           headers,
           rows,
+          ...(hasColWidths ? { colWidths: normColWidths } : {}),
+          ...(hasRowHeights ? { rowHeights: normRowHeights } : {}),
         });
         continue;
       }

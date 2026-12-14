@@ -10,6 +10,7 @@ export interface FloatingViewportBounds {
   visualWidth: number;
   visualHeight: number;
   visualOffsetTop: number;
+  safeAreaTop?: number;
 }
 
 export interface ClampFloatingPositionParams {
@@ -40,6 +41,7 @@ export function clampFloatingPosition({
   const vw = Math.max(1, Math.round(viewport.visualWidth || 1));
   const vh = Math.max(1, Math.round(viewport.visualHeight || 1));
   const vTop = Math.max(0, Math.round(viewport.visualOffsetTop || 0));
+  const safeTop = Math.max(0, Math.round(viewport.safeAreaTop || 0));
 
   const safeW = Math.max(0, boxWidth);
   const safeH = Math.max(0, boxHeight);
@@ -47,7 +49,7 @@ export function clampFloatingPosition({
   const minLeft = margin;
   const maxLeft = Math.max(minLeft, vw - safeW - margin);
 
-  const minTop = vTop + topClearance;
+  const minTop = vTop + safeTop + topClearance;
   const maxTop = Math.max(minTop, vTop + vh - safeH - bottomClearance);
 
   return {
@@ -86,6 +88,7 @@ export function computeAnchoredFloatingPosition({
   const vw = Math.max(1, Math.round(viewport.visualWidth || 1));
   const vh = Math.max(1, Math.round(viewport.visualHeight || 1));
   const vTop = Math.max(0, Math.round(viewport.visualOffsetTop || 0));
+  const safeTop = Math.max(0, Math.round(viewport.safeAreaTop || 0));
 
   if (
     !anchorRect ||
@@ -112,7 +115,7 @@ export function computeAnchoredFloatingPosition({
     ? 76
     : 20;
 
-  const topSafeMin = vTop + topClearance;
+  const topSafeMin = vTop + safeTop + topClearance;
   const bottomSafeMax = Math.max(topSafeMin, vTop + vh - boxHeight - bottomClearance);
 
   let rawTop: number;
@@ -226,6 +229,7 @@ export function useFloatingWindowDrag({
     viewport.visualWidth,
     viewport.visualHeight,
     viewport.visualOffsetTop,
+    viewport.safeAreaTop,
     viewport.isKeyboardOpen,
     margin,
     topClearance,

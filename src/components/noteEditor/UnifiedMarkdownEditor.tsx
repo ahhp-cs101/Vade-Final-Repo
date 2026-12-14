@@ -76,7 +76,7 @@ import {
   saveWorkspaceNoteAppearance,
 } from '../../lib/noteAppearance';
 import { toggleMarkdownChecklistLine } from '../../lib/markdownEngine';
-import { PROSE_IME_PROPS } from '../../lib/keyboardViewport';
+import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
 import { MarkdownRichText, type MarkdownClozeMode, type MarkdownRenderVariant } from '../MarkdownRichText';
 import { TableBuilderPopover } from './TableBuilderPopover';
 import { CalloutPickerPopover } from './CalloutPickerPopover';
@@ -167,6 +167,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
   const textareaRef = externalTextareaRef ?? internalTextareaRef;
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
   const syncingScrollRef = useRef(false);
+  const { bottomInset } = useKeyboardViewport();
 
   const [uncontrolledMode, setUncontrolledMode] = useState<UnifiedEditorViewMode>(defaultMode);
   const viewMode = controlledMode ?? uncontrolledMode;
@@ -541,14 +542,20 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
 
   const isCompactDensity = density === 'floating' || density === 'compact';
   const btnCls = (active = false) =>
-    `relative min-h-[34px] min-w-[34px] px-2 inline-flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 disabled:opacity-35 disabled:pointer-events-none ${
+    `relative ${
+      density === 'floating'
+        ? 'min-h-[30px] min-w-[30px] px-1.5 sm:min-h-[34px] sm:min-w-[34px] sm:px-2'
+        : 'min-h-[34px] min-w-[34px] px-2'
+    } inline-flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 disabled:opacity-35 disabled:pointer-events-none ${
       active
         ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
         : 'border-transparent text-[var(--vade-ink)] eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'
     }`;
 
   const chipBtnCls = (active = false) =>
-    `relative min-h-[34px] px-2.5 inline-flex items-center gap-1 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
+    `relative ${
+      density === 'floating' ? 'min-h-[30px] px-2 sm:min-h-[34px] sm:px-2.5' : 'min-h-[34px] px-2.5'
+    } inline-flex items-center gap-1 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
       active
         ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
         : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]'
@@ -568,10 +575,10 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
       className={`${
         viewMode === 'split'
           ? density === 'floating'
-            ? 'max-h-[145px] min-h-[76px] overflow-y-auto overscroll-contain'
+            ? 'max-h-[115px] min-h-[64px] overflow-y-auto overscroll-contain'
             : 'max-h-[240px] md:max-h-[420px] min-h-[110px] overflow-y-auto overscroll-contain'
           : density === 'floating'
-            ? 'max-h-[210px] min-h-[82px] overflow-y-auto overscroll-contain'
+            ? 'max-h-[195px] min-h-[76px] overflow-y-auto overscroll-contain'
             : 'min-h-[100px] max-h-[440px] overflow-y-auto overscroll-contain'
       } rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black p-2.5 sm:p-3`}
     >
@@ -622,7 +629,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
           rows ??
           (density === 'floating'
             ? viewMode === 'split'
-              ? 3
+              ? 2
               : value.includes('\n')
                 ? 4
                 : 3
@@ -758,7 +765,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
           }, 160);
         }}
         className={`w-full rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black px-3 py-2 text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)] resize-y ${
-          density === 'floating' ? 'text-xs leading-relaxed min-h-[76px]' : 'text-sm leading-relaxed min-h-[96px]'
+          density === 'floating' ? 'text-xs leading-relaxed min-h-[64px]' : 'text-sm leading-relaxed min-h-[96px]'
         } ${
           effectiveAppearance.fontPreset === 'mono'
             ? '[font-family:var(--font-mono)]'
@@ -832,7 +839,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
   return (
     <div className={`space-y-1.5 min-w-0 ${className}`}>
       {/* Header Control Bar: Edit | Split | Rendered + Appearance + Templates + Undo/Redo */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-1 min-w-0">
         {!hideViewModeTabs && (
           <div
             role="tablist"
@@ -845,13 +852,13 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               aria-selected={viewMode === 'edit'}
               data-testid={`${testIdPrefix}-mode-edit`}
               onClick={() => setViewMode('edit')}
-              className={`min-h-[30px] px-2 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'edit'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white hover:text-[var(--vade-ink)]'
               }`}
             >
-              <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <Pencil className="hidden min-[390px]:inline w-3 h-3 shrink-0" aria-hidden="true" />
               <span>Edit</span>
             </button>
             <button
@@ -860,13 +867,13 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               aria-selected={viewMode === 'split'}
               data-testid={`${testIdPrefix}-mode-split`}
               onClick={() => setViewMode('split')}
-              className={`min-h-[30px] px-2 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'split'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white hover:text-[var(--vade-ink)]'
               }`}
             >
-              <Columns2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <Columns2 className="hidden min-[390px]:inline w-3 h-3 shrink-0" aria-hidden="true" />
               <span>Split</span>
             </button>
             <button
@@ -875,19 +882,19 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               aria-selected={viewMode === 'rendered'}
               data-testid={`${testIdPrefix}-mode-rendered`}
               onClick={() => setViewMode('rendered')}
-              className={`min-h-[30px] px-2 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'rendered'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white hover:text-[var(--vade-ink)]'
               }`}
             >
-              <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <Eye className="hidden min-[390px]:inline w-3 h-3 shrink-0" aria-hidden="true" />
               <span>Rendered</span>
             </button>
           </div>
         )}
 
-        <div className="flex items-center gap-1 shrink-0 ml-auto">
+        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 ml-auto">
           <button
             type="button"
             data-testid={`${testIdPrefix}-undo`}
@@ -947,11 +954,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
           data-testid={`${testIdPrefix}-toolbar`}
           className="relative rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none eink:hidden eink-dark:hidden absolute right-0 top-0 bottom-0 w-6 z-10 rounded-r-xl bg-gradient-to-l from-[var(--vade-surface-card)] to-transparent"
-          />
-          <div className="flex flex-nowrap items-center gap-0.5 px-1.5 pr-5 py-1 overflow-x-auto overscroll-x-contain vade-no-scrollbar">
+          <div className="flex flex-nowrap items-center gap-1 px-1.5 py-1 overflow-x-auto overscroll-x-contain vade-no-scrollbar">
             <button
               type="button"
               data-testid={`${testIdPrefix}-h1`}
@@ -1325,11 +1328,12 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               if (e.target === e.currentTarget) setTemplatesOpen(false);
             }}
             onPointerDown={(e) => e.stopPropagation()}
-            className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none"
+            style={bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
+            className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] overscroll-none"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
+              className="w-full sm:max-w-md vade-vv-modal-max-h sm:max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
             >
               <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1386,11 +1390,12 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               if (e.target === e.currentTarget) setMoreToolsOpen(false);
             }}
             onPointerDown={(e) => e.stopPropagation()}
-            className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none"
+            style={bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
+            className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] overscroll-none"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
+              className="w-full sm:max-w-md vade-vv-modal-max-h sm:max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
             >
               <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2">
                 <h3 className="font-display text-sm sm:text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white">

@@ -465,13 +465,17 @@
   }
 }
 
-/* Visual-viewport-aware modal/sheet bounds for Android soft keyboards */
+/* Visual-viewport-aware modal/sheet bounds for Android soft keyboards & edge-to-edge status bars */
 @utility vade-vv-modal-max-h {
-  max-height: calc(var(--vade-vv-height, 100dvh) - 0.75rem);
+  max-height: calc(
+    var(--vade-vv-height, 100dvh) - max(0px, env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) - 1rem
+  );
 }
 
 @utility vade-vv-sheet-max-h {
-  max-height: calc(var(--vade-vv-height, 100dvh) - 0.35rem);
+  max-height: calc(
+    var(--vade-vv-height, 100dvh) - max(0px, env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) - 0.5rem
+  );
 }
 
 /* Safe area padding for Android 15/16 Edge-to-Edge (Capacitor 8 SystemBars) & iOS notches */

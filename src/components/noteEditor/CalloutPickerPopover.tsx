@@ -20,6 +20,7 @@ import {
   type CalloutFoldOption,
   type SemanticCalloutId,
 } from '../../lib/noteAppearance';
+import { useKeyboardViewport } from '../../lib/keyboardViewport';
 
 interface CalloutPickerPopoverProps {
   open: boolean;
@@ -74,6 +75,8 @@ export const CalloutPickerPopover: React.FC<CalloutPickerPopoverProps> = ({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, onClose]);
 
+  const { bottomInset } = useKeyboardViewport();
+
   if (!open || typeof document === 'undefined') return null;
 
   const activePreset =
@@ -102,11 +105,12 @@ export const CalloutPickerPopover: React.FC<CalloutPickerPopoverProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none"
+      style={bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] overscroll-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
+        className="w-full sm:max-w-lg vade-vv-modal-max-h sm:max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
       >
         <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">

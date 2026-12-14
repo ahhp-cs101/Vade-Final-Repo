@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Palette, RotateCcw, X } from 'lucide-react';
 import type { NoteAppearanceSettings } from '../../types/vade';
+import { useKeyboardViewport } from '../../lib/keyboardViewport';
 import {
   DEFAULT_NOTE_APPEARANCE,
   NOTE_ACCENT_TONES,
@@ -43,6 +44,8 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, onClose]);
 
+  const { bottomInset } = useKeyboardViewport();
+
   if (!open || typeof document === 'undefined') return null;
 
   const update = (patch: Partial<NoteAppearanceSettings>) => {
@@ -60,11 +63,12 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overscroll-none"
+      style={bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] overscroll-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
+        className="w-full sm:max-w-md vade-vv-modal-max-h sm:max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
       >
         <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -127,8 +131,8 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
           </div>
 
           {/* Text Size + Line Spacing */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5 min-w-0">
               <span className="block text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">
                 Text Size
               </span>
@@ -140,7 +144,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
                     data-testid={`note-style-size-${opt.id}`}
                     aria-pressed={appearance.fontSize === opt.id}
                     onClick={() => update({ fontSize: opt.id })}
-                    className={`min-h-[34px] px-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                    className={`min-h-[34px] min-w-0 px-1.5 rounded-lg text-[11px] font-semibold truncate transition-colors ${
                       appearance.fontSize === opt.id
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                         : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
@@ -152,7 +156,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <span className="block text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">
                 Line Spacing
               </span>
@@ -164,7 +168,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
                     data-testid={`note-style-spacing-${opt.id}`}
                     aria-pressed={appearance.lineSpacing === opt.id}
                     onClick={() => update({ lineSpacing: opt.id })}
-                    className={`min-h-[34px] px-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                    className={`min-h-[34px] min-w-0 px-1.5 rounded-lg text-[11px] font-semibold truncate transition-colors ${
                       appearance.lineSpacing === opt.id
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                         : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
@@ -234,11 +238,11 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
           </div>
 
           {/* Card Accent Tone (used for Framed & Accent Header cards) */}
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">
               Card Accent Tone
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {NOTE_ACCENT_TONES.map((tone) => {
                 const active = appearance.accentTone === tone.id;
                 return (

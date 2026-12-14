@@ -8,6 +8,7 @@ export interface ViewportMetricsInput {
   visualWidth: number;
   visualHeight: number;
   visualOffsetTop: number;
+  safeAreaTop?: number;
   orientationType?: string;
   baselineHeight?: number;
   hasFocusedEditable?: boolean;
@@ -19,6 +20,7 @@ export interface KeyboardViewportState {
   visualWidth: number;
   visualHeight: number;
   visualOffsetTop: number;
+  safeAreaTop: number;
   bottomInset: number;
   isLandscape: boolean;
   isCompactLandscape: boolean;
@@ -67,6 +69,7 @@ export function computeViewportMetrics(
   const visualWidth = Math.max(1, Math.round(input.visualWidth || layoutWidth));
   const visualHeight = Math.max(1, Math.round(input.visualHeight || layoutHeight));
   const visualOffsetTop = Math.max(0, Math.round(input.visualOffsetTop || 0));
+  const safeAreaTop = Math.max(0, Math.round(input.safeAreaTop || 0));
   const effectiveFullHeight = Math.max(
     layoutHeight,
     Math.round(input.baselineHeight || layoutHeight)
@@ -105,11 +108,47 @@ export function computeViewportMetrics(
     visualWidth,
     visualHeight,
     visualOffsetTop,
+    safeAreaTop,
     bottomInset,
     isLandscape,
     isCompactLandscape,
     isKeyboardOpen,
   };
+}
+
+let cachedSafeAreaProbeEl: HTMLDivElement | null = null;
+
+function readSafeAreaTopPx(): number {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return 0;
+  try {
+    const rootStyle = window.getComputedStyle(document.documentElement);
+    const varRaw = rootStyle.getPropertyValue('--safe-area-inset-top').trim();
+    const varPx = Number.parseFloat(varRaw);
+
+    let envPx = 0;
+    const body = document.body;
+    if (body) {
+      if (!cachedSafeAreaProbeEl || !cachedSafeAreaProbeEl.isConnected) {
+        const probe = document.createElement('div');
+        probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText =
+          'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:max(0px, env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));';
+        body.appendChild(probe);
+        cachedSafeAreaProbeEl = probe;
+      }
+      envPx = Number.parseFloat(
+        window.getComputedStyle(cachedSafeAreaProbeEl).paddingTop
+      );
+    }
+
+    const best = Math.max(
+      Number.isFinite(varPx) ? varPx : 0,
+      Number.isFinite(envPx) ? envPx : 0
+    );
+    return Math.max(0, Math.round(best));
+  } catch {
+    return 0;
+  }
 }
 
 function readWindowSnapshot(baselineRef: {
@@ -124,6 +163,7 @@ function readWindowSnapshot(baselineRef: {
       visualWidth: 1024,
       visualHeight: 768,
       visualOffsetTop: 0,
+      safeAreaTop: 0,
     });
   }
 
@@ -159,6 +199,7 @@ function readWindowSnapshot(baselineRef: {
     visualWidth: vv?.width ?? layoutWidth,
     visualHeight: vv?.height ?? layoutHeight,
     visualOffsetTop: vv?.offsetTop ?? 0,
+    safeAreaTop: readSafeAreaTopPx(),
     orientationType,
     baselineHeight: baselineRef.height,
     hasFocusedEditable: isEditableTextElement(activeEl),
@@ -262,6 +303,7 @@ export function useKeyboardViewport(): KeyboardViewportState {
           prev.visualWidth === next.visualWidth &&
           prev.visualHeight === next.visualHeight &&
           prev.visualOffsetTop === next.visualOffsetTop &&
+          prev.safeAreaTop === next.safeAreaTop &&
           prev.bottomInset === next.bottomInset &&
           prev.isLandscape === next.isLandscape &&
           prev.isCompactLandscape === next.isCompactLandscape &&

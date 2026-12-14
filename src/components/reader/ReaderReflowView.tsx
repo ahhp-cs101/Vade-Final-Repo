@@ -1281,6 +1281,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     visualWidth,
     visualHeight,
     visualOffsetTop,
+    safeAreaTop,
     bottomInset,
     isCompactLandscape,
     isKeyboardOpen,
@@ -1310,6 +1311,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       visualWidth,
       visualHeight,
       visualOffsetTop,
+      safeAreaTop,
       isKeyboardOpen,
     },
     margin: 8,
@@ -2925,8 +2927,14 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                 </form>
               ) : (
                 <>
-                  {/* Row 2: Unified Actions (Underline · Note · + Card · Compare · Listen · Copy) */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  {/* Row 2: Unified Actions (collapses to 1 clean horizontal strip while note composer is open) */}
+                  <div
+                    className={
+                      showReflowNoteComposer
+                        ? 'flex items-center gap-1.5 flex-nowrap overflow-x-auto overscroll-x-contain vade-no-scrollbar py-0.5'
+                        : 'flex items-center gap-1.5 flex-wrap'
+                    }
+                  >
                     {onCreateAnnotationFromReflow && (
                       <button
                         type="button"

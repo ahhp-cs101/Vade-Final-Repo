@@ -152,3 +152,34 @@ test('computeAnchoredFloatingPosition clears word-pacer dock and returns null wh
   // maxTop = 20 + 800 - 140 - 140 = 540
   assert.ok(nearBottomWithPacer.top <= 540);
 });
+
+test('floating window clamping respects Android status bar safeAreaTop above soft keyboard', () => {
+  const viewportWithStatusBar = {
+    visualWidth: 360,
+    visualHeight: 340,
+    visualOffsetTop: 0,
+    safeAreaTop: 34,
+  };
+
+  const clampedOversized = clampFloatingPosition({
+    left: 16,
+    top: 0,
+    boxWidth: 336,
+    boxHeight: 360,
+    viewport: viewportWithStatusBar,
+    margin: 10,
+    topClearance: 8,
+    bottomClearance: 8,
+  });
+  assert.equal(clampedOversized.top, 42);
+
+  const anchoredNearTop = computeAnchoredFloatingPosition({
+    anchorRect: { left: 60, top: 20, bottom: 44, width: 120 },
+    boxWidth: 320,
+    boxHeight: 220,
+    viewport: viewportWithStatusBar,
+    isKeyboardOpen: true,
+  });
+  assert.ok(anchoredNearTop !== null);
+  assert.ok(anchoredNearTop.top >= 42);
+});

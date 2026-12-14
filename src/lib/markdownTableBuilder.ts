@@ -1,10 +1,18 @@
-import type { TableAlign } from './markdownEngine';
+import {
+  clampTableColWidth,
+  clampTableRowHeight,
+  parseTableSizingCommentLine,
+  serializeTableSizingComment,
+  type TableAlign,
+} from './markdownEngine';
 import type { MarkdownEditResult } from './markdownEditActions';
 
 export interface TableDraft {
   headers: string[];
   alignments: TableAlign[];
   rows: string[][];
+  colWidths?: (number | null)[];
+  rowHeights?: (number | null)[];
 }
 
 export interface DetectedMarkdownTable {
@@ -85,6 +93,14 @@ export function serializeTableDraftToMarkdown(draft: TableDraft): string {
     (row) => Array.from({ length: colCount }, (_, c) => escapeCellText(row[c] ?? ''))
   );
 
+  const normColWidths = Array.from({ length: colCount }, (_, c) =>
+    clampTableColWidth(draft.colWidths?.[c])
+  );
+  const normRowHeights = Array.from({ length: 1 + normalizedRows.length }, (_, r) =>
+    clampTableRowHeight(draft.rowHeights?.[r])
+  );
+  const sizingLine = serializeTableSizingComment(normColWidths, normRowHeights);
+
   const headerLine = `| ${normalizedHeaders.join(' | ')} |`;
   const delimTokens = normalizedAligns.map((align) =>
     align === 'center' ? ':---:' : align === 'right' ? '---:' : ':---'
@@ -92,7 +108,9 @@ export function serializeTableDraftToMarkdown(draft: TableDraft): string {
   const delimLine = `| ${delimTokens.join(' | ')} |`;
   const rowLines = normalizedRows.map((row) => `| ${row.join(' | ')} |`);
 
-  return [headerLine, delimLine, ...rowLines].join('\n');
+  return sizingLine
+    ? [sizingLine, headerLine, delimLine, ...rowLines].join('\n')
+    : [headerLine, delimLine, ...rowLines].join('\n');
 }
 
 export function detectMarkdownTableAtCursor(
@@ -112,12 +130,21 @@ export function detectMarkdownTableAtCursor(
     offset += text.length + 1;
   }
 
-  const cursorLineIdx = lineBounds.findIndex(
+  let cursorLineIdx = lineBounds.findIndex(
     (b, idx) =>
       safeCursor >= b.start &&
       (safeCursor <= b.end || idx === lineBounds.length - 1)
   );
   if (cursorLineIdx === -1) return null;
+
+  if (
+    parseTableSizingCommentLine(lineBounds[cursorLineIdx].text) &&
+    cursorLineIdx + 1 < lineBounds.length &&
+    lineBounds[cursorLineIdx + 1].text.includes('|')
+  ) {
+    cursorLineIdx += 1;
+  }
+
   if (!lineBounds[cursorLineIdx].text.includes('|')) return null;
 
   // Walk up and down contiguous pipe-containing lines
@@ -152,13 +179,28 @@ export function detectMarkdownTableAtCursor(
     rows.push(Array.from({ length: colCount }, () => ''));
   }
 
+  const sizing =
+    startLine > 0 ? parseTableSizingCommentLine(lineBounds[startLine - 1].text) : null;
+  const startOffset = sizing
+    ? lineBounds[startLine - 1].start
+    : lineBounds[startLine].start;
+
+  const colWidths = sizing
+    ? Array.from({ length: colCount }, (_, c) => sizing.colWidths[c] ?? null)
+    : undefined;
+  const rowHeights = sizing
+    ? Array.from({ length: 1 + rows.length }, (_, r) => sizing.rowHeights[r] ?? null)
+    : undefined;
+
   return {
-    startOffset: lineBounds[startLine].start,
+    startOffset,
     endOffset: lineBounds[endLine].end,
     draft: {
       headers: headerCells.map((h) => h.replace(/\\\|/g, '|')),
       alignments,
       rows,
+      ...(colWidths?.some((v) => v !== null) ? { colWidths } : {}),
+      ...(rowHeights?.some((v) => v !== null) ? { rowHeights } : {}),
     },
   };
 }

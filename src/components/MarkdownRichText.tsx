@@ -1314,7 +1314,20 @@ function renderBlock(
         </ul>
       );
 
-    case 'table':
+    case 'table': {
+      const colWidths = block.colWidths;
+      const rowHeights = block.rowHeights;
+      const hasColWidths = Boolean(colWidths?.some((w) => typeof w === 'number' && w > 0));
+      const allColsExplicit = Boolean(
+        hasColWidths &&
+          colWidths &&
+          colWidths.length === block.headers.length &&
+          colWidths.every((w) => typeof w === 'number' && w > 0)
+      );
+      const totalExplicitWidth = allColsExplicit
+        ? colWidths!.reduce<number>((sum, w) => sum + (w ?? 0), 0)
+        : 0;
+      const headerHeight = rowHeights?.[0] ?? null;
       return (
         <div
           key={key}
@@ -1322,56 +1335,108 @@ function renderBlock(
           className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black"
         >
           <table
-            className={`w-full border-collapse tabular-nums ${
+            style={
+              allColsExplicit
+                ? {
+                    width: `${totalExplicitWidth}px`,
+                    minWidth: `${totalExplicitWidth}px`,
+                    tableLayout: 'fixed',
+                  }
+                : undefined
+            }
+            className={`${allColsExplicit ? '' : 'w-full'} border-collapse tabular-nums ${
               isCompact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-[13px]'
             }`}
           >
+            {hasColWidths && colWidths && (
+              <colgroup>
+                {block.headers.map((_, colIdx) => {
+                  const colW = colWidths[colIdx];
+                  return (
+                    <col
+                      key={`${key}-col-${colIdx}`}
+                      style={colW ? { width: `${colW}px`, minWidth: `${colW}px` } : undefined}
+                    />
+                  );
+                })}
+              </colgroup>
+            )}
             <thead>
-              <tr className="bg-slate-50/95 dark:bg-[#192029] eink:bg-neutral-100 eink-dark:bg-neutral-900 border-b border-[var(--vade-border)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
-                {block.headers.map((hdr, colIdx) => (
-                  <th
-                    key={`${key}-h-${colIdx}`}
-                    scope="col"
-                    className={`${ALIGN_CLASS[block.alignments[colIdx] ?? 'left']} ${
-                      isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
-                    } font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/75 dark:border-[#26303B] eink:border-black/45 eink-dark:border-white/45 align-bottom`}
-                  >
-                    {renderInlineNodes(hdr, clozeMode, `${key}-h-${colIdx}`, callbacks)}
-                  </th>
-                ))}
+              <tr
+                style={headerHeight ? { height: `${headerHeight}px` } : undefined}
+                className="bg-slate-50/95 dark:bg-[#192029] eink:bg-neutral-100 eink-dark:bg-neutral-900 border-b border-[var(--vade-border)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white"
+              >
+                {block.headers.map((hdr, colIdx) => {
+                  const colW = colWidths?.[colIdx] ?? null;
+                  return (
+                    <th
+                      key={`${key}-h-${colIdx}`}
+                      scope="col"
+                      style={
+                        colW || headerHeight
+                          ? {
+                              ...(colW ? { width: `${colW}px`, minWidth: `${colW}px` } : {}),
+                              ...(headerHeight ? { height: `${headerHeight}px` } : {}),
+                            }
+                          : undefined
+                      }
+                      className={`${ALIGN_CLASS[block.alignments[colIdx] ?? 'left']} ${
+                        isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                      } font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/75 dark:border-[#26303B] eink:border-black/45 eink-dark:border-white/45 align-bottom`}
+                    >
+                      {renderInlineNodes(hdr, clozeMode, `${key}-h-${colIdx}`, callbacks)}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/40 eink-dark:divide-white/40">
-              {block.rows.map((row, rowIdx) => (
-                <tr
-                  key={`${key}-r-${rowIdx}`}
-                  className={
-                    rowIdx % 2 === 1
-                      ? 'bg-slate-50/45 dark:bg-[#121820]/60 eink:bg-white eink-dark:bg-black'
-                      : 'bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black'
-                  }
-                >
-                  {row.map((cell, colIdx) => (
-                    <td
-                      key={`${key}-r-${rowIdx}-c-${colIdx}`}
-                      className={`${ALIGN_CLASS[block.alignments[colIdx] ?? 'left']} ${
-                        isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
-                      } text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/65 dark:border-[#232B35] eink:border-black/35 eink-dark:border-white/35 align-top break-words`}
-                    >
-                      {renderInlineNodes(
-                        cell,
-                        clozeMode,
-                        `${key}-r-${rowIdx}-c-${colIdx}`,
-                        callbacks
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              {block.rows.map((row, rowIdx) => {
+                const rowH = rowHeights?.[rowIdx + 1] ?? null;
+                return (
+                  <tr
+                    key={`${key}-r-${rowIdx}`}
+                    style={rowH ? { height: `${rowH}px` } : undefined}
+                    className={
+                      rowIdx % 2 === 1
+                        ? 'bg-slate-50/45 dark:bg-[#121820]/60 eink:bg-white eink-dark:bg-black'
+                        : 'bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black'
+                    }
+                  >
+                    {row.map((cell, colIdx) => {
+                      const colW = colWidths?.[colIdx] ?? null;
+                      return (
+                        <td
+                          key={`${key}-r-${rowIdx}-c-${colIdx}`}
+                          style={
+                            colW || rowH
+                              ? {
+                                  ...(colW ? { width: `${colW}px`, minWidth: `${colW}px` } : {}),
+                                  ...(rowH ? { height: `${rowH}px` } : {}),
+                                }
+                              : undefined
+                          }
+                          className={`${ALIGN_CLASS[block.alignments[colIdx] ?? 'left']} ${
+                            isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                          } text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/65 dark:border-[#232B35] eink:border-black/35 eink-dark:border-white/35 align-top break-words`}
+                        >
+                          {renderInlineNodes(
+                            cell,
+                            clozeMode,
+                            `${key}-r-${rowIdx}-c-${colIdx}`,
+                            callbacks
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       );
+    }
   }
 }
 

@@ -90,6 +90,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     visualWidth,
     visualHeight,
     visualOffsetTop,
+    safeAreaTop,
     bottomInset,
     isCompactLandscape,
     isKeyboardOpen,
@@ -120,6 +121,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
       visualWidth,
       visualHeight,
       visualOffsetTop,
+      safeAreaTop,
       isKeyboardOpen,
     },
     margin: 10,
@@ -159,6 +161,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
         visualWidth: vw,
         visualHeight: vh,
         visualOffsetTop: vTop,
+        safeAreaTop,
       },
       chromeVisible,
       wordPacerEnabled,
@@ -178,6 +181,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     visualWidth,
     visualHeight,
     visualOffsetTop,
+    safeAreaTop,
     isKeyboardOpen,
   ]);
 
@@ -370,8 +374,14 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
         </form>
       ) : (
         <>
-          {/* Row 2: Unified Action Controls (single Note button — no duplicate Study Note chip) */}
-          <div className="flex items-center gap-1 flex-wrap">
+          {/* Row 2: Unified Action Controls (single horizontal strip while editing note to avoid vertical cramming) */}
+          <div
+            className={
+              showNoteComposer
+                ? 'flex items-center gap-1.5 flex-nowrap overflow-x-auto overscroll-x-contain vade-no-scrollbar py-0.5'
+                : 'flex items-center gap-1.5 flex-wrap'
+            }
+          >
             <button
               type="button"
               onClick={() => onHighlight()}
