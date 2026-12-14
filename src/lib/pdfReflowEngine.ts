@@ -1674,6 +1674,14 @@ export function buildReflowBlocksFromPositionedPage(
     }
   }
 
+  let bodySansChars = 0;
+  let bodyTotalChars = 0;
+  for (const bl of bodyLines) {
+    bodyTotalChars += bl.text.length;
+    if (bl.isSans) bodySansChars += bl.text.length;
+  }
+  const bodyIsSans = bodyTotalChars > 0 && bodySansChars / bodyTotalChars >= 0.5;
+
   const bodyWidths = bodyLines.map((l) => l.xRight - l.xLeft).sort((a, b) => a - b);
   const typicalBodyWidth =
     bodyWidths.length > 0
@@ -1706,6 +1714,147 @@ export function buildReflowBlocksFromPositionedPage(
   shadedBoxes.forEach((box, idx) => {
     shadedBoxGroupIds.set(box, `p${pageNumber}-callout-${idx}`);
   });
+
+  const classifyHeadingLine = (
+    idx: number
+  ): {
+    headingLevel: 1 | 2 | 3;
+    headingStyle: ReflowHeadingStyle;
+    accentColor?: string;
+    isSansHeading: boolean;
+  } | null => {
+    const candidate = orderedLines[idx];
+    if (!candidate) return null;
+    if (attachedCaptions.has(candidate.text.trim().toLowerCase())) return null;
+
+    const matchedBox = findMatchingShadedBox(candidate, pageHeight, shadedBoxes);
+    const inBannerBox = matchedBox?.kind === 'heading-banner';
+    const ratio = candidate.fontSize / Math.max(6, medianFont);
+    const prevOrdered = idx > 0 ? orderedLines[idx - 1] : null;
+    const nextOrdered = idx + 1 < orderedLines.length ? orderedLines[idx + 1] : null;
+
+    const prevGap =
+      prevOrdered &&
+      prevOrdered.column === candidate.column &&
+      prevOrdered.bandIndex === candidate.bandIndex
+        ? prevOrdered.yPdf - candidate.yPdf
+        : Infinity;
+    const lineWidth = candidate.xRight - candidate.xLeft;
+    const wordCount = candidate.text.split(/\s+/).filter(Boolean).length;
+
+    const hasDistinctSubheadingFont =
+      (Boolean(dominantBodyFontKey) &&
+        Boolean(candidate.dominantFontKey) &&
+        candidate.dominantFontKey !== dominantBodyFontKey &&
+        !candidate.isItalic) ||
+      (!bodyIsSans && candidate.isSans && !candidate.isItalic);
+
+    const precededByBreak =
+      !prevOrdered ||
+      prevOrdered.column !== candidate.column ||
+      prevOrdered.bandIndex !== candidate.bandIndex ||
+      prevGap > medianLineStep * 1.18 ||
+      /[.?!:"”]$/.test(prevOrdered.text) ||
+      prevOrdered.xLeft - candidate.xLeft >= 6;
+
+    const nextIsListStart = Boolean(nextOrdered && isBulletOrNumberedList(nextOrdered.text));
+    const followedByBodyStart =
+      Boolean(nextOrdered) &&
+      nextOrdered!.column === candidate.column &&
+      nextOrdered!.bandIndex === candidate.bandIndex &&
+      (nextIsListStart ||
+        (nextOrdered!.xRight - nextOrdered!.xLeft >= typicalBodyWidth * 0.45 &&
+          /^[A-Z0-9(•●▪▸◦\[]/.test(nextOrdered!.text)));
+
+    const nextContinuesLowercase =
+      Boolean(nextOrdered) &&
+      nextOrdered!.column === candidate.column &&
+      nextOrdered!.bandIndex === candidate.bandIndex &&
+      /^[a-z,;)]/.test(nextOrdered!.text) &&
+      !nextOrdered!.isBold;
+
+    const prevContinuesMidSentence =
+      Boolean(prevOrdered) &&
+      prevOrdered!.column === candidate.column &&
+      prevOrdered!.bandIndex === candidate.bandIndex &&
+      prevGap <= medianLineStep * 1.22 &&
+      !/[.?!:"”)]$/.test(prevOrdered!.text) &&
+      !isBulletOrNumberedList(prevOrdered!.text);
+
+    const looksLikeBoldHeading =
+      candidate.isBold &&
+      !/[.;,]$/.test(candidate.text) &&
+      !nextContinuesLowercase &&
+      ((ratio >= 0.94 &&
+        candidate.text.length <= 92 &&
+        !(prevContinuesMidSentence && /^[a-z]/.test(candidate.text))) ||
+        (ratio >= 0.8 &&
+          candidate.text.length >= 3 &&
+          candidate.text.length <= 84 &&
+          wordCount <= 10 &&
+          /^[A-Z0-9]/.test(candidate.text) &&
+          precededByBreak));
+
+    const maxStandaloneWidth =
+      hasDistinctSubheadingFont || candidate.isBold || nextIsListStart
+        ? typicalBodyWidth * 0.86
+        : typicalBodyWidth * 0.65;
+    const maxStandaloneWords =
+      hasDistinctSubheadingFont || candidate.isBold || nextIsListStart ? 9 : 6;
+
+    const looksLikeStandaloneSubheading =
+      ratio >= 0.8 &&
+      ratio < 1.18 &&
+      candidate.text.length >= 3 &&
+      candidate.text.length <= 72 &&
+      wordCount <= maxStandaloneWords &&
+      lineWidth < maxStandaloneWidth &&
+      /^[A-Z0-9]/.test(candidate.text) &&
+      !/[.,;:?!]$/.test(candidate.text) &&
+      precededByBreak &&
+      !nextContinuesLowercase &&
+      (hasDistinctSubheadingFont || followedByBodyStart);
+
+    const looksLikeColoredHeading =
+      Boolean(candidate.dominantColorHex) &&
+      candidate.text.length <= 80 &&
+      wordCount <= 9 &&
+      !/[.;,]$/.test(candidate.text) &&
+      precededByBreak;
+
+    const looksLikeHeading =
+      inBannerBox ||
+      (!isBulletOrNumberedList(candidate.text) &&
+        candidate.text.length <= 135 &&
+        (ratio >= 1.18 ||
+          looksLikeBoldHeading ||
+          isAllCapsHeading(candidate.text) ||
+          looksLikeColoredHeading ||
+          looksLikeStandaloneSubheading));
+
+    if (!looksLikeHeading) return null;
+
+    const headingLevel: 1 | 2 | 3 =
+      ratio >= 1.44 || (candidate.columnIndex === -1 && ratio >= 1.24)
+        ? 1
+        : inBannerBox || ratio >= 1.16 || Boolean(candidate.dominantColorHex)
+        ? 2
+        : 3;
+    const headingStyle: ReflowHeadingStyle = inBannerBox
+      ? 'banner'
+      : headingLevel === 1
+      ? 'underline'
+      : isAllCapsHeading(candidate.text)
+      ? 'kicker'
+      : 'plain';
+
+    return {
+      headingLevel,
+      headingStyle,
+      accentColor: inBannerBox ? matchedBox?.fillHex : candidate.dominantColorHex,
+      isSansHeading: candidate.isSans || inBannerBox || headingLevel <= 2,
+    };
+  };
 
   const textBlocks: ReflowBlock[] = [];
   let paraBuffer: ReflowLine[] = [];
@@ -1744,96 +1893,20 @@ export function buildReflowBlocksFromPositionedPage(
     }
 
     const matchedBox = findMatchingShadedBox(line, pageHeight, shadedBoxes);
-    const inBannerBox = matchedBox?.kind === 'heading-banner';
     const inCalloutBox = matchedBox?.kind === 'callout-box' ? matchedBox : undefined;
-
-    const ratio = line.fontSize / Math.max(6, medianFont);
     const prev = paraBuffer[paraBuffer.length - 1];
-    const prevOrdered = i > 0 ? orderedLines[i - 1] : null;
-    const nextOrdered = i + 1 < orderedLines.length ? orderedLines[i + 1] : null;
 
-    const prevGap =
-      prevOrdered &&
-      prevOrdered.column === line.column &&
-      prevOrdered.bandIndex === line.bandIndex
-        ? prevOrdered.yPdf - line.yPdf
-        : Infinity;
-    const lineWidth = line.xRight - line.xLeft;
-    const wordCount = line.text.split(/\s+/).filter(Boolean).length;
-
-    const hasDistinctSubheadingFont =
-      Boolean(dominantBodyFontKey) &&
-      Boolean(line.dominantFontKey) &&
-      line.dominantFontKey !== dominantBodyFontKey &&
-      !line.isItalic;
-    const precededByBreak =
-      !prevOrdered ||
-      prevOrdered.column !== line.column ||
-      prevOrdered.bandIndex !== line.bandIndex ||
-      prevGap > medianLineStep * 1.18 ||
-      /[.?!:"”]$/.test(prevOrdered.text);
-    const followedByBodyStart =
-      Boolean(nextOrdered) &&
-      nextOrdered!.column === line.column &&
-      nextOrdered!.bandIndex === line.bandIndex &&
-      nextOrdered!.xRight - nextOrdered!.xLeft >= typicalBodyWidth * 0.55 &&
-      /^[A-Z0-9(•●▪▸◦\[]/.test(nextOrdered!.text);
-
-    const looksLikeStandaloneSubheading =
-      ratio >= 0.92 &&
-      ratio < 1.18 &&
-      line.text.length >= 3 &&
-      line.text.length <= 72 &&
-      wordCount <= 9 &&
-      lineWidth < typicalBodyWidth * 0.68 &&
-      /^[A-Z0-9]/.test(line.text) &&
-      !/[.,;:?!]$/.test(line.text) &&
-      precededByBreak &&
-      (hasDistinctSubheadingFont || followedByBodyStart);
-
-    const looksLikeColoredHeading =
-      Boolean(line.dominantColorHex) &&
-      line.text.length <= 80 &&
-      wordCount <= 9 &&
-      !/[.;,]$/.test(line.text) &&
-      precededByBreak;
-
-    const looksLikeHeading =
-      inBannerBox ||
-      (!isBulletOrNumberedList(line.text) &&
-        line.text.length <= 135 &&
-        (ratio >= 1.18 ||
-          (line.isBold &&
-            ratio >= 0.94 &&
-            line.text.length <= 92 &&
-            !/[.;,]$/.test(line.text)) ||
-          isAllCapsHeading(line.text) ||
-          looksLikeColoredHeading ||
-          looksLikeStandaloneSubheading));
-
-    if (looksLikeHeading) {
+    const headingMeta = classifyHeadingLine(i);
+    if (headingMeta) {
       flushParagraph();
-      const headingLevel: 1 | 2 | 3 =
-        ratio >= 1.44 || (line.columnIndex === -1 && ratio >= 1.24)
-          ? 1
-          : inBannerBox || ratio >= 1.16 || Boolean(line.dominantColorHex)
-          ? 2
-          : 3;
-      const headingStyle: ReflowHeadingStyle = inBannerBox
-        ? 'banner'
-        : headingLevel === 1
-        ? 'underline'
-        : isAllCapsHeading(line.text)
-        ? 'kicker'
-        : 'plain';
       textBlocks.push({
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'heading',
-        headingLevel,
-        headingStyle,
-        accentColor: inBannerBox ? matchedBox?.fillHex : line.dominantColorHex,
-        isSansHeading: line.isSans || inBannerBox || headingLevel <= 2,
+        headingLevel: headingMeta.headingLevel,
+        headingStyle: headingMeta.headingStyle,
+        accentColor: headingMeta.accentColor,
+        isSansHeading: headingMeta.isSansHeading,
         calloutGroupId: inCalloutBox ? shadedBoxGroupIds.get(inCalloutBox) : undefined,
         calloutColor: inCalloutBox?.fillHex,
         columnIndex: line.columnIndex,
@@ -1850,14 +1923,27 @@ export function buildReflowBlocksFromPositionedPage(
       const itemLines: ReflowLine[] = [line];
       while (i + 1 < orderedLines.length) {
         const nxt = orderedLines[i + 1];
-        const vGap = Math.abs(itemLines[itemLines.length - 1].yPdf - nxt.yPdf);
+        const prevItem = itemLines[itemLines.length - 1];
+        const vGap = Math.abs(prevItem.yPdf - nxt.yPdf);
         const nxtRatio = nxt.fontSize / Math.max(6, medianFont);
         const nxtBox = findMatchingShadedBox(nxt, pageHeight, shadedBoxes);
+        const nxtCalloutBox = nxtBox?.kind === 'callout-box' ? nxtBox : undefined;
+        const nxtIsHeading = Boolean(classifyHeadingLine(i + 1));
+        const prevEndedSentence = /[.?!:"”)]$/.test(prevItem.text);
+        const paragraphGapAfterBullet =
+          prevEndedSentence &&
+          vGap > Math.max(line.fontSize * 1.45, medianLineStep * 1.32) &&
+          nxt.xLeft <= line.xLeft + 4 &&
+          /^[A-Z0-9(\[]/.test(nxt.text);
         if (
           nxt.column === line.column &&
           nxt.bandIndex === line.bandIndex &&
+          nxtCalloutBox === inCalloutBox &&
           nxtBox?.kind !== 'heading-banner' &&
           !isBulletOrNumberedList(nxt.text) &&
+          !isCalloutPrefix(nxt.text) &&
+          !nxtIsHeading &&
+          !paragraphGapAfterBullet &&
           nxtRatio < 1.18 &&
           vGap <= line.fontSize * 1.85 &&
           nxt.xLeft >= line.xLeft - 8

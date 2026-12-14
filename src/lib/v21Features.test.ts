@@ -783,6 +783,41 @@ test('pdfReflowEngine preserves Elsevier/Springer subset font styles, cross-page
   assert.equal(page2Blocks[0].startsMidSentence, true);
 });
 
+test('buildReflowBlocksFromPositionedPage keeps smaller bold subheadings after bullet items on their own heading line without splitting mid-sentence bold text', () => {
+  const pageWidth = 420;
+  const pageHeight = 680;
 
+  const blocks = buildReflowBlocksFromPositionedPage({
+    pageNumber: 312,
+    pageWidth,
+    pageHeight,
+    spans: [
+      // Bullet item ending a sentence on a wrapped continuation line
+      { str: '• Marfan syndrome and Ehlers–Danlos', x: 40, y: 580, width: 175, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+      { str: 'syndrome.', x: 50, y: 567, width: 52, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+      // Smaller bold subheading immediately following (8.5pt bold vs 10pt body)
+      { str: 'Conduct of anaesthesia', x: 40, y: 552, width: 105, height: 8.5, fontSize: 8.5, fontName: 'Helvetica-Bold', isSans: true },
+      // Next bullet item below the subheading
+      { str: '• Formal PFTs. Cobb angle exceeding 65° is', x: 40, y: 538, width: 195, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+      { str: 'likely to be associated with compromised', x: 50, y: 525, width: 185, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+      { str: 'respiratory function.', x: 50, y: 512, width: 92, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+      // Mid-sentence bold emphasis wrapped inside a paragraph (must NOT become a heading)
+      { str: 'Patients with severe kyphoscoliosis', x: 40, y: 486, width: 175, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+      { str: 'perioperative pulmonary hypertension', x: 40, y: 473, width: 175, height: 10, fontSize: 10, fontName: 'Helvetica-Bold', isSans: true },
+      { str: 'require invasive arterial monitoring.', x: 40, y: 460, width: 170, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    ],
+  });
 
+  assert.equal(blocks[0]?.kind, 'list-item');
+  assert.equal(blocks[0]?.text, '• Marfan syndrome and Ehlers–Danlos syndrome.');
 
+  assert.equal(blocks[1]?.kind, 'heading');
+  assert.equal(blocks[1]?.headingLevel, 3);
+  assert.equal(blocks[1]?.text, 'Conduct of anaesthesia');
+
+  assert.equal(blocks[2]?.kind, 'list-item');
+  assert.match(blocks[2]?.text ?? '', /^• Formal PFTs\. Cobb angle exceeding 65°/);
+
+  assert.equal(blocks[3]?.kind, 'paragraph');
+  assert.match(blocks[3]?.text ?? '', /perioperative pulmonary hypertension require invasive/);
+});
