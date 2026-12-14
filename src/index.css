@@ -440,6 +440,13 @@
     border-radius: 0.6875rem;
     background-color: rgba(241, 245, 249, 0.95);
     border: 1px solid rgba(226, 232, 240, 0.9);
+    overflow: hidden;
+  }
+  .vade-segmented-track > button,
+  .vade-segmented-track > [role="tab"] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   html.dark .vade-segmented-track {
     background-color: #10151B;
@@ -1116,7 +1123,7 @@ html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-tab-active {
     background-color: var(--md-sys-color-surface-container-high);
     border-color: var(--md-sys-color-outline-variant);
     border-radius: 9999px;
-    padding: 4px;
+    padding: 3px;
   }
 
   html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-segmented-track [aria-checked="true"],

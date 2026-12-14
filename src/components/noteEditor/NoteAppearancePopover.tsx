@@ -130,13 +130,13 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
             </div>
           </div>
 
-          {/* Text Size + Line Spacing */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Text Size + Line Spacing (full-width stacked rows prevent pill crowding at all widths) */}
+          <div className="grid grid-cols-1 gap-3.5">
             <div className="space-y-1.5 min-w-0">
               <span className="block text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">
                 Text Size
               </span>
-              <div className="vade-segmented-track grid grid-cols-3 gap-0.5 !p-0.5">
+              <div className="vade-segmented-track grid grid-cols-3 gap-1">
                 {NOTE_SIZE_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -144,7 +144,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
                     data-testid={`note-style-size-${opt.id}`}
                     aria-pressed={appearance.fontSize === opt.id}
                     onClick={() => update({ fontSize: opt.id })}
-                    className={`min-h-[34px] min-w-0 px-1.5 rounded-lg text-[11px] font-semibold truncate transition-colors ${
+                    className={`w-full min-h-[36px] min-w-0 px-2 rounded-lg text-xs font-semibold overflow-hidden truncate transition-colors ${
                       appearance.fontSize === opt.id
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                         : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
@@ -160,7 +160,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
               <span className="block text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">
                 Line Spacing
               </span>
-              <div className="vade-segmented-track grid grid-cols-3 gap-0.5 !p-0.5">
+              <div className="vade-segmented-track grid grid-cols-3 gap-1">
                 {NOTE_SPACING_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -168,7 +168,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
                     data-testid={`note-style-spacing-${opt.id}`}
                     aria-pressed={appearance.lineSpacing === opt.id}
                     onClick={() => update({ lineSpacing: opt.id })}
-                    className={`min-h-[34px] min-w-0 px-1.5 rounded-lg text-[11px] font-semibold truncate transition-colors ${
+                    className={`w-full min-h-[36px] min-w-0 px-2 rounded-lg text-xs font-semibold overflow-hidden truncate transition-colors ${
                       appearance.lineSpacing === opt.id
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                         : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
@@ -182,11 +182,11 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
           </div>
 
           {/* Reading Width */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <span className="block text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">
               Reading Measure
             </span>
-            <div className="vade-segmented-track grid grid-cols-3 gap-0.5 !p-0.5">
+            <div className="vade-segmented-track grid grid-cols-3 gap-1">
               {NOTE_MEASURE_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
@@ -194,7 +194,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
                   data-testid={`note-style-measure-${opt.id}`}
                   aria-pressed={appearance.measure === opt.id}
                   onClick={() => update({ measure: opt.id })}
-                  className={`min-h-[34px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
+                  className={`w-full min-h-[36px] min-w-0 px-2 rounded-lg text-xs font-semibold overflow-hidden truncate transition-colors ${
                     appearance.measure === opt.id
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                       : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'

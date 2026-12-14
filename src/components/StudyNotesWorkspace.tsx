@@ -3563,12 +3563,16 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               <div
                 className={
                   isMobileNoteOpen
-                    ? 'shrink-0 pt-safe px-3 min-h-[52px] py-2 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md flex items-center justify-between gap-2'
+                    ? 'shrink-0 pt-safe px-3 py-2 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-2'
                     : 'flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
                 }
               >
                 {/* Left: Mobile Back + Quiet Scope / Desktop Placement */}
-                <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className={`flex items-center gap-1.5 min-w-0 ${
+                    isMobileNoteOpen ? 'order-1 shrink-0 mr-auto' : ''
+                  }`}
+                >
                   <button
                     type="button"
                     data-testid="study-note-back-to-list-btn"
@@ -3660,8 +3664,19 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   </div>
                 </div>
 
-                {/* Right: Outline, Find, Quick +Card, Listen, Mode Switch, & Overflow Menu (···) */}
-                <div className="flex items-center gap-1.5 shrink-0">
+                {/* Right utilities + Mode switcher + Overflow (two-row clean layout on <640px phones, inline on sm+) */}
+                <div
+                  className={
+                    isMobileNoteOpen
+                      ? 'contents sm:flex sm:items-center sm:gap-2 sm:shrink-0'
+                      : 'flex flex-wrap items-center gap-1.5 shrink-0'
+                  }
+                >
+                <div
+                  className={`flex items-center gap-2 sm:gap-1.5 shrink-0 ${
+                    isMobileNoteOpen ? 'order-2' : ''
+                  }`}
+                >
                   {noteOutline.length > 0 && (
                     <div ref={outlineMenuRef} className="relative">
                       <button
@@ -3816,12 +3831,17 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     <Palette className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="hidden xl:inline">Style</span>
                   </button>
+                </div>
 
                   {/* Universal Segmented Mode Switcher: Read | Split | Edit */}
                   <div
                     role="tablist"
                     aria-label="Note view mode"
-                    className="inline-grid grid-cols-3 vade-segmented-track gap-0.5 !p-0.5 shrink-0"
+                    className={`${
+                      isMobileNoteOpen
+                        ? 'order-4 sm:order-3 w-full sm:w-auto grid sm:inline-grid'
+                        : 'inline-grid'
+                    } grid-cols-3 vade-segmented-track gap-0.5 shrink-0`}
                   >
                     <button
                       type="button"
@@ -3829,7 +3849,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       aria-selected={effectiveNoteMode === 'read'}
                       data-testid="study-note-mode-read-btn"
                       onClick={handleDoneEditing}
-                      className={`min-h-[32px] px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap ${
+                      className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden ${
                         effectiveNoteMode === 'read'
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -3844,7 +3864,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       aria-selected={effectiveNoteMode === 'split'}
                       data-testid="study-note-mode-split-btn"
                       onClick={() => handleEnterEditMode('split')}
-                      className={`min-h-[32px] px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap ${
+                      className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden ${
                         effectiveNoteMode === 'split'
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -3859,7 +3879,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       aria-selected={effectiveNoteMode === 'edit'}
                       data-testid="study-note-mode-edit-btn"
                       onClick={() => handleEnterEditMode('edit')}
-                      className={`min-h-[32px] px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap ${
+                      className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden ${
                         effectiveNoteMode === 'edit'
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -3876,7 +3896,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     onClick={() => setShowOverflowSheet(true)}
                     aria-label="More note actions and options"
                     title="More note actions"
-                    className="vade-icon-btn"
+                    className={`vade-icon-btn ${isMobileNoteOpen ? 'order-3 sm:order-4' : ''}`}
                   >
                     <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                   </button>

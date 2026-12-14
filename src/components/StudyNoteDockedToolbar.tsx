@@ -147,13 +147,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
       }
     >
       <div className="relative">
-        {dockedOnMobile && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none lg:hidden eink:hidden eink-dark:hidden absolute right-0 top-0 bottom-0 w-7 z-10 bg-gradient-to-l from-white/95 dark:from-[#11161C]/95 to-transparent"
-          />
-        )}
-        <div className="flex flex-nowrap lg:flex-wrap items-center gap-1 px-2.5 pr-6 lg:pr-2.5 py-1.5 overflow-x-auto lg:overflow-visible overscroll-x-contain vade-no-scrollbar">
+        <div className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 lg:gap-1 px-2.5 py-1.5 overflow-x-auto lg:overflow-visible overscroll-x-contain vade-no-scrollbar">
           {/* Undo / Redo */}
           <button
             type="button"

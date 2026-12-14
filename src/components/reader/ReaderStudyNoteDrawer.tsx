@@ -460,7 +460,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
           </div>
 
           {/* Note Selector + Read | Split | Edit Switcher */}
-          <div className="px-4 pb-2.5 flex flex-wrap items-center gap-2">
+          <div className="px-4 pb-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
             <select
               aria-label="Active study note"
               data-testid="drawer-note-select"
@@ -470,7 +470,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                 onSelectNoteId(e.target.value);
                 setMode('read');
               }}
-              className="flex-1 min-w-[140px] min-h-[36px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+              className="w-full sm:flex-1 sm:min-w-[160px] min-h-[38px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
             >
               {sortedNotes.length === 0 ? (
                 <option value="">No study notes yet</option>
@@ -488,7 +488,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
               <div
                 role="tablist"
                 aria-label="Drawer note view mode"
-                className="vade-segmented-track inline-grid grid-cols-3 gap-0.5 !p-0.5 shrink-0"
+                className="vade-segmented-track w-full sm:w-auto grid sm:inline-grid grid-cols-3 gap-0.5 shrink-0"
               >
                 <button
                   type="button"
@@ -499,13 +499,13 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                     onSaveNoteImmediate(activeNote);
                     setMode('read');
                   }}
-                  className={`min-h-[32px] px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                  className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap overflow-hidden transition-colors ${
                     mode === 'read'
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                       : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
                   }`}
                 >
-                  <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Read</span>
                 </button>
                 <button
@@ -514,13 +514,13 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                   aria-selected={mode === 'split'}
                   data-testid="drawer-mode-split"
                   onClick={() => setMode('split')}
-                  className={`min-h-[32px] px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                  className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap overflow-hidden transition-colors ${
                     mode === 'split'
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                       : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
                   }`}
                 >
-                  <Columns2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <Columns2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Split</span>
                 </button>
                 <button
@@ -532,13 +532,13 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                     setMode('edit');
                     window.setTimeout(() => textareaRef.current?.focus(), 30);
                   }}
-                  className={`min-h-[32px] px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                  className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap overflow-hidden transition-colors ${
                     mode === 'edit'
                       ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                       : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
                   }`}
                 >
-                  <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Edit</span>
                 </button>
               </div>

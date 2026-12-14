@@ -844,7 +844,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
           <div
             role="tablist"
             aria-label="Editor view mode"
-            className="vade-segmented-track inline-grid grid-cols-3 gap-0.5 !p-0.5 shrink-0"
+            className="vade-segmented-track inline-flex items-center gap-0.5 shrink-0"
           >
             <button
               type="button"
@@ -852,7 +852,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               aria-selected={viewMode === 'edit'}
               data-testid={`${testIdPrefix}-mode-edit`}
               onClick={() => setViewMode('edit')}
-              className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] sm:min-h-[30px] px-2 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'edit'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white hover:text-[var(--vade-ink)]'
@@ -867,7 +867,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               aria-selected={viewMode === 'split'}
               data-testid={`${testIdPrefix}-mode-split`}
               onClick={() => setViewMode('split')}
-              className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] sm:min-h-[30px] px-2 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'split'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white hover:text-[var(--vade-ink)]'
@@ -882,7 +882,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               aria-selected={viewMode === 'rendered'}
               data-testid={`${testIdPrefix}-mode-rendered`}
               onClick={() => setViewMode('rendered')}
-              className={`min-h-[28px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] sm:min-h-[30px] px-2 sm:px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'rendered'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white hover:text-[var(--vade-ink)]'

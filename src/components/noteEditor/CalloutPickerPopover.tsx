@@ -206,11 +206,11 @@ export const CalloutPickerPopover: React.FC<CalloutPickerPopoverProps> = ({
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <span className="block text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">
                 Folding
               </span>
-              <div className="vade-segmented-track grid grid-cols-3 gap-0.5 !p-0.5">
+              <div className="vade-segmented-track grid grid-cols-3 gap-0.5">
                 {(
                   [
                     { id: 'static', label: 'Static' },
@@ -223,7 +223,7 @@ export const CalloutPickerPopover: React.FC<CalloutPickerPopoverProps> = ({
                     type="button"
                     onClick={() => setFold(opt.id)}
                     aria-pressed={fold === opt.id}
-                    className={`min-h-[34px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
+                    className={`w-full min-h-[34px] min-w-0 px-1.5 rounded-lg text-[11px] font-semibold overflow-hidden truncate transition-colors ${
                       fold === opt.id
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                         : 'text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white'
