@@ -2164,7 +2164,11 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
           topChromeOffsetPx && topChromeOffsetPx > 0
             ? ''
             : 'top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]'
-        } z-40 px-3 py-1 rounded-full bg-[#14191F]/90 eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`}
+        } z-40 px-3 py-1 rounded-full ${
+          paperMode === 'night'
+            ? 'bg-[#14191F]/92 text-white border border-[#2B3540]'
+            : 'bg-[var(--vade-surface-card)]/96 text-[var(--vade-ink)] border border-[var(--vade-border)]'
+        } eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white font-mono-num text-xs font-medium shadow-md backdrop-blur-md transition-opacity duration-100`}
       />
       <div className="w-fit min-w-full flex flex-col">
         {topSpacerHeight > 0 && (

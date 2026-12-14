@@ -3,16 +3,21 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   AlignJustify,
   BookOpen,
+  Check,
+  ChevronLeft,
   Copy,
   Eye,
-  FileText,
+  GripHorizontal,
   Layers,
   Library,
+  List,
   Loader2,
   Minus,
+  NotebookPen,
   Plus,
   Square,
   StickyNote,
+  Table2,
   Type,
   Underline as UnderlineIcon,
   Volume2,
@@ -68,6 +73,12 @@ import {
   type BionicReadingConfig,
   type WordPacerConfig,
 } from '../../lib/bionicReading';
+import {
+  applyMarkdownSnippetToValue,
+  type MarkdownInsertKind,
+} from '../MarkdownFormatToolbar';
+import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
+import { useFloatingWindowDrag } from '../../lib/floatingWindowDrag';
 import type { PacerCursorStore } from '../../lib/pacerCursorStore';
 
 const EMPTY_REFLOW_TOPICS: TopicSection[] = [];
@@ -80,6 +91,7 @@ export interface ReflowCreateAnnotationInput {
   color: HighlightColor;
   selectedText: string;
   rects: PdfRect[];
+  noteText?: string;
   openNoteEditor?: boolean;
 }
 
@@ -110,7 +122,12 @@ interface ReaderReflowViewProps {
   onCreateAnnotationFromReflow?: (input: ReflowCreateAnnotationInput) => void;
   onSelectAnnotation?: (ann: PdfAnnotation, options?: { autoEditNote?: boolean }) => void;
   onCreateCardFromText?: (pageNumber: number, selectedText: string) => void;
-  onSendToStudyNote?: (pageNumber: number, selectedText: string, rects: PdfRect[]) => void;
+  onSendToStudyNote?: (
+    pageNumber: number,
+    selectedText: string,
+    rects: PdfRect[],
+    draftNote?: string
+  ) => void;
   onCompareAcrossBooks?: (selectedText: string) => void;
   onListenSelection?: (selectedText: string, pageNumber: number) => void;
   isSpeakingSelection?: boolean;
@@ -1261,6 +1278,61 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     text: string;
     contextText?: string;
   } | null>(null);
+  const reflowSelectionBarRef = useRef<HTMLDivElement>(null);
+  const reflowNoteInputRef = useRef<HTMLTextAreaElement>(null);
+  const [showReflowNoteComposer, setShowReflowNoteComposer] = useState(false);
+  const [reflowNoteDraft, setReflowNoteDraft] = useState('');
+  const {
+    visualWidth,
+    visualHeight,
+    visualOffsetTop,
+    bottomInset,
+    isCompactLandscape,
+    isKeyboardOpen,
+  } = useKeyboardViewport();
+
+  const reflowTopClearance = isKeyboardOpen ? 8 : chromeVisible ? 62 : 12;
+  const reflowBottomClearance = isKeyboardOpen
+    ? 8
+    : wordPacer?.enabled
+    ? chromeVisible
+      ? 136
+      : 82
+    : chromeVisible
+    ? 72
+    : 16;
+
+  const {
+    manualCoords: reflowBarManualCoords,
+    isDragging: isReflowBarDragging,
+    handleDragPointerDown: handleReflowBarDragPointerDown,
+    resetPosition: resetReflowBarPosition,
+  } = useFloatingWindowDrag({
+    containerRef: reflowSelectionBarRef,
+    isOpen: Boolean(selectionPrompt && tool === 'read'),
+    resetKey: selectionPrompt ? `${selectionPrompt.pageNumber}:${selectionPrompt.text}` : '',
+    viewport: {
+      visualWidth,
+      visualHeight,
+      visualOffsetTop,
+      isKeyboardOpen,
+    },
+    margin: 8,
+    topClearance: reflowTopClearance,
+    bottomClearance: reflowBottomClearance,
+  });
+
+  useEffect(() => {
+    setShowReflowNoteComposer(false);
+    setReflowNoteDraft('');
+  }, [selectionPrompt?.pageNumber, selectionPrompt?.text]);
+
+  useEffect(() => {
+    if (showReflowNoteComposer) {
+      window.setTimeout(() => reflowNoteInputRef.current?.focus(), 20);
+    }
+  }, [showReflowNoteComposer, isCompactLandscape]);
+
   const [activeLightboxMedia, setActiveLightboxMedia] = useState<ActiveReflowLightboxMedia | null>(
     null
   );
@@ -1577,7 +1649,8 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       color: HighlightColor,
       text: string,
       contextText?: string,
-      openNoteEditor = false
+      openNoteEditor = false,
+      noteText?: string
     ) => {
       if (!onCreateAnnotationFromReflow) return;
       const entry = cacheRef.current.get(pageNum);
@@ -1590,6 +1663,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
         color,
         selectedText: text,
         rects,
+        noteText: noteText?.trim() || undefined,
         openNoteEditor,
       });
       clearCustomSelection();
@@ -2625,263 +2699,470 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
         </div>
       )}
 
-      {/* Floating Selection Annotation Bar (6 clinical colors · Underline · Note · Card · Copy; hides smoothly while dragging handles) */}
+      {/* Floating, Movable, Theme-Matched Selection & Unified Note Window */}
       {selectionPrompt &&
         tool === 'read' &&
-        (onCreateAnnotationFromReflow || onCreateCardFromText) && (
-          <div
-            data-testid="reflow-selection-bar"
-            data-dragging-hidden={isCustomDragging ? 'true' : 'false'}
-            onClick={(e) => e.stopPropagation()}
-            className={`fixed ${
-              pacerEnabled
-                ? chromeVisible
-                  ? 'bottom-[calc(132px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
-                  : 'bottom-[calc(78px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
-                : chromeVisible
-                ? 'bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
-                : 'bottom-[calc(16px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
-            } left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-16px)] flex flex-col gap-2 px-3 py-2.5 rounded-2xl border transition-[opacity,transform] duration-120 ease-out ${
-              isCustomDragging ? 'opacity-0 translate-y-1.5 pointer-events-none' : 'opacity-100 translate-y-0'
-            } ${
-              isEinkDark
-                ? 'bg-black text-white border-white'
-                : isEinkLight
-                ? 'bg-white text-black border-black'
-                : 'bg-[#14191F]/96 dark:bg-[#1C242E]/96 text-white border-slate-700/90 shadow-2xl backdrop-blur-md'
-            }`}
-          >
-            {/* Row 1: 1-Tap Highlight Color Swatches + Close */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
-                  <button
-                    key={col}
-                    type="button"
-                    data-testid={`reflow-select-color-${col}`}
-                    aria-label={`Highlight in ${HIGHLIGHT_STYLES[col].label}`}
-                    onClick={() => {
-                      onSelectHighlightColor(col);
-                      commitReflowAnnotation(
-                        selectionPrompt.pageNumber,
-                        'highlight',
-                        col,
-                        selectionPrompt.text,
-                        selectionPrompt.contextText,
-                        false
-                      );
-                    }}
-                    className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
-                      highlightColor === col
-                        ? isEinkLight
-                          ? 'ring-2 ring-black ring-offset-2 ring-offset-white scale-105'
-                          : isEinkDark
-                          ? 'ring-2 ring-white ring-offset-2 ring-offset-black scale-105'
-                          : 'ring-2 ring-white ring-offset-2 ring-offset-[#14191F] scale-105'
-                        : 'opacity-85 hover:opacity-100 hover:scale-105'
-                    }`}
-                  />
-                ))}
+        (onCreateAnnotationFromReflow || onCreateCardFromText || onSendToStudyNote) && (() => {
+          const useCompactLandscapeNote = showReflowNoteComposer && isCompactLandscape;
+          const secondaryBtnClass =
+            'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--vade-surface-subtle)] hover:bg-[var(--vade-surface-hover)] text-[var(--vade-ink)] border border-[var(--vade-border)] eink:bg-white eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors';
+          const activeBtnClass =
+            'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] border border-[var(--vade-accent-border)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors';
+          const primaryBtnClass =
+            'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg bg-[var(--vade-accent)] hover:bg-[var(--vade-accent-hover)] text-[var(--vade-on-accent)] border border-transparent eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors';
+          const subtleChipClass =
+            'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center justify-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-[var(--vade-surface-subtle)] hover:bg-[var(--vade-surface-hover)] text-[var(--vade-ink)] border border-[var(--vade-border)] eink:bg-white eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors';
+
+          const handleSaveReflowNote = (e?: React.FormEvent) => {
+            e?.preventDefault();
+            const cleaned = reflowNoteDraft.trim();
+            commitReflowAnnotation(
+              selectionPrompt.pageNumber,
+              'highlight',
+              highlightColor,
+              selectionPrompt.text,
+              selectionPrompt.contextText,
+              false,
+              cleaned || undefined
+            );
+            setShowReflowNoteComposer(false);
+            setReflowNoteDraft('');
+          };
+
+          const handleSendReflowDraftToStudyNote = () => {
+            if (!onSendToStudyNote) return;
+            const entry = cacheRef.current.get(selectionPrompt.pageNumber);
+            const rects = entry?.positioned
+              ? matchSelectedTextToPdfRects(
+                  entry.positioned,
+                  selectionPrompt.text,
+                  selectionPrompt.contextText
+                )
+              : [];
+            const cleaned = reflowNoteDraft.trim();
+            onSendToStudyNote(
+              selectionPrompt.pageNumber,
+              selectionPrompt.text,
+              rects,
+              cleaned || undefined
+            );
+            setShowReflowNoteComposer(false);
+            setReflowNoteDraft('');
+            clearCustomSelection();
+          };
+
+          const handleInsertReflowMarkdown = (kind: MarkdownInsertKind) => {
+            const el = reflowNoteInputRef.current;
+            const selStart = el ? (el.selectionStart ?? reflowNoteDraft.length) : reflowNoteDraft.length;
+            const selEnd = el ? (el.selectionEnd ?? reflowNoteDraft.length) : reflowNoteDraft.length;
+            const res = applyMarkdownSnippetToValue(reflowNoteDraft, kind, selStart, selEnd);
+            setReflowNoteDraft(res.nextValue);
+            window.setTimeout(() => {
+              const target = reflowNoteInputRef.current;
+              if (!target) return;
+              target.focus();
+              target.setSelectionRange(res.nextCursorStart, res.nextCursorEnd);
+            }, 15);
+          };
+
+          const positionStyle: React.CSSProperties | undefined = reflowBarManualCoords
+            ? { left: `${reflowBarManualCoords.left}px`, top: `${reflowBarManualCoords.top}px` }
+            : isKeyboardOpen
+            ? { bottom: `${bottomInset + 8}px`, left: '50%', transform: 'translateX(-50%)' }
+            : undefined;
+
+          const fallbackBottomClass = pacerEnabled
+            ? chromeVisible
+              ? 'bottom-[calc(132px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] left-1/2 -translate-x-1/2'
+              : 'bottom-[calc(78px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] left-1/2 -translate-x-1/2'
+            : chromeVisible
+            ? 'bottom-[calc(68px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] left-1/2 -translate-x-1/2'
+            : 'bottom-[calc(16px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] left-1/2 -translate-x-1/2';
+
+          return (
+            <div
+              ref={reflowSelectionBarRef}
+              data-testid="reflow-selection-bar"
+              data-floating-moved={reflowBarManualCoords ? 'true' : 'false'}
+              data-dragging-hidden={isCustomDragging ? 'true' : 'false'}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              style={positionStyle}
+              className={`fixed z-50 ${
+                useCompactLandscapeNote
+                  ? 'w-[min(640px,calc(100vw-16px))] px-3 py-2'
+                  : 'max-w-[calc(100vw-16px)] px-3 pt-1.5 pb-2.5'
+              } vade-vv-modal-max-h overflow-y-auto overscroll-contain flex flex-col gap-1.5 rounded-2xl bg-[var(--vade-surface-card)]/96 eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-xl eink:shadow-none eink-dark:shadow-none backdrop-blur-md vade-popover-in ${
+                isReflowBarDragging
+                  ? 'transition-none select-none'
+                  : 'transition-[opacity,transform] duration-120 ease-out'
+              } ${positionStyle ? '' : fallbackBottomClass} ${
+                isCustomDragging
+                  ? 'opacity-0 translate-y-1.5 pointer-events-none'
+                  : 'opacity-100 translate-y-0'
+              }`}
+            >
+              {/* Drag Handle + Header Row */}
+              <div
+                role="group"
+                aria-label="Drag to move floating selection window"
+                title="Drag to move window (double-tap to reset position)"
+                data-testid="reflow-selection-drag-handle"
+                onPointerDown={handleReflowBarDragPointerDown}
+                onDoubleClick={resetReflowBarPosition}
+                className="flex flex-col gap-1 cursor-grab active:cursor-grabbing touch-none select-none"
+              >
+                <div className="flex justify-center pt-0.5" aria-hidden="true">
+                  <span className="w-9 h-1 rounded-full bg-[var(--vade-border-strong)] eink:bg-black eink-dark:bg-white opacity-70" />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  {useCompactLandscapeNote ? (
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <GripHorizontal
+                        className="w-3.5 h-3.5 text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white shrink-0"
+                        aria-hidden="true"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowReflowNoteComposer(false)}
+                        aria-label="Back to selection actions"
+                        className={subtleChipClass}
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Actions</span>
+                      </button>
+                      <p className="text-[11px] text-[var(--vade-ink-muted)] eink:text-neutral-800 eink-dark:text-neutral-300 truncate min-w-0">
+                        {selectionPrompt.text}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <GripHorizontal
+                        className="w-3.5 h-3.5 text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white shrink-0 mr-0.5"
+                        aria-hidden="true"
+                      />
+                      {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
+                        <button
+                          key={col}
+                          type="button"
+                          data-testid={`reflow-select-color-${col}`}
+                          aria-label={`Highlight in ${HIGHLIGHT_STYLES[col].label}`}
+                          onClick={() => {
+                            onSelectHighlightColor(col);
+                            commitReflowAnnotation(
+                              selectionPrompt.pageNumber,
+                              'highlight',
+                              col,
+                              selectionPrompt.text,
+                              selectionPrompt.contextText,
+                              false
+                            );
+                          }}
+                          className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} border border-black/15 dark:border-white/20 eink:border-black/60 eink-dark:border-white/70 transition-transform ${
+                            highlightColor === col
+                              ? 'ring-2 ring-[var(--vade-ink)] ring-offset-2 ring-offset-[var(--vade-surface-card)] eink:ring-black eink:ring-offset-white eink-dark:ring-white eink-dark:ring-offset-black scale-105'
+                              : 'opacity-85 hover:opacity-100 hover:scale-105'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {useCompactLandscapeNote &&
+                      (Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
+                        <button
+                          key={col}
+                          type="button"
+                          data-testid={`reflow-select-color-${col}`}
+                          aria-label={`Select ${HIGHLIGHT_STYLES[col].label} highlight color`}
+                          onClick={() => onSelectHighlightColor(col)}
+                          className={`w-5 h-5 rounded-full ${HIGHLIGHT_STYLES[col].swatch} border border-black/15 dark:border-white/20 transition-transform ${
+                            highlightColor === col
+                              ? 'ring-2 ring-[var(--vade-ink)] ring-offset-1 ring-offset-[var(--vade-surface-card)] eink:ring-black eink:ring-offset-white eink-dark:ring-white eink-dark:ring-offset-black scale-110'
+                              : 'opacity-80 hover:opacity-100'
+                          }`}
+                        />
+                      ))}
+                    <button
+                      type="button"
+                      aria-label="Dismiss selection toolbar"
+                      onClick={clearCustomSelection}
+                      className="relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] hover:bg-[var(--vade-surface-hover)] eink:text-black eink:hover:bg-neutral-100 eink-dark:text-white eink-dark:hover:bg-neutral-900 shrink-0 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              <button
-                type="button"
-                aria-label="Dismiss selection toolbar"
-                onClick={clearCustomSelection}
-                className={`relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg shrink-0 ${
-                  isEinkDark
-                    ? 'text-white hover:bg-white/15'
-                    : isEinkLight
-                    ? 'text-black hover:bg-black/10'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+              {useCompactLandscapeNote ? (
+                <form onSubmit={handleSaveReflowNote} className="grid grid-cols-12 gap-2 items-stretch">
+                  <div className="col-span-7 min-w-0">
+                    <textarea
+                      ref={reflowNoteInputRef}
+                      {...PROSE_IME_PROPS}
+                      rows={2}
+                      value={reflowNoteDraft}
+                      onChange={(e) => setReflowNoteDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSaveReflowNote();
+                        }
+                      }}
+                      placeholder="Write note or clinical takeaway (Markdown supported)…"
+                      className="w-full h-full min-h-[64px] rounded-lg px-3 py-2 text-sm bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                    />
+                  </div>
+                  <div className="col-span-5 flex flex-col justify-between gap-1.5 min-w-0">
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        data-testid="reflow-note-insert-list"
+                        onClick={() => handleInsertReflowMarkdown('list')}
+                        aria-label="Insert bullet list in note"
+                        className={subtleChipClass}
+                      >
+                        <List className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>List</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="reflow-note-insert-table"
+                        onClick={() => handleInsertReflowMarkdown('table')}
+                        aria-label="Insert Markdown table in note"
+                        className={subtleChipClass}
+                      >
+                        <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>Table</span>
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {onSendToStudyNote && (
+                        <button
+                          type="button"
+                          data-testid="reflow-select-cite"
+                          aria-label="Send note and citation to Study Note"
+                          onClick={handleSendReflowDraftToStudyNote}
+                          className={`${subtleChipClass} flex-1 min-h-[36px]`}
+                        >
+                          <NotebookPen
+                            className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Study Note</span>
+                        </button>
+                      )}
+                      {onCreateAnnotationFromReflow && (
+                        <button
+                          type="submit"
+                          data-testid="reflow-save-note-btn"
+                          className={`${primaryBtnClass} flex-1 justify-center min-h-[36px]`}
+                        >
+                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Save Note</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  {/* Row 2: Unified Actions (Underline · Note · + Card · Compare · Listen · Copy) */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {onCreateAnnotationFromReflow && (
+                      <button
+                        type="button"
+                        data-testid="reflow-select-underline"
+                        onClick={() =>
+                          commitReflowAnnotation(
+                            selectionPrompt.pageNumber,
+                            'underline',
+                            highlightColor,
+                            selectionPrompt.text,
+                            selectionPrompt.contextText,
+                            false
+                          )
+                        }
+                        className={secondaryBtnClass}
+                      >
+                        <UnderlineIcon
+                          className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 eink:text-current eink-dark:text-current shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Underline</span>
+                      </button>
+                    )}
 
-            {/* Row 2: Underline · Note · Flashcard · Copy */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {onCreateAnnotationFromReflow && (
-                <button
-                  type="button"
-                  data-testid="reflow-select-underline"
-                  onClick={() =>
-                    commitReflowAnnotation(
-                      selectionPrompt.pageNumber,
-                      'underline',
-                      highlightColor,
-                      selectionPrompt.text,
-                      selectionPrompt.contextText,
-                      false
-                    )
-                  }
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
-                    isEinkDark
-                      ? 'border border-white text-white hover:bg-white hover:text-black'
-                      : isEinkLight
-                      ? 'border border-black text-black hover:bg-black hover:text-white'
-                      : 'bg-white/12 hover:bg-white/20 text-white'
-                  }`}
-                >
-                  <UnderlineIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Underline</span>
-                </button>
-              )}
+                    {(onCreateAnnotationFromReflow || onSendToStudyNote) && (
+                      <button
+                        type="button"
+                        data-testid="reflow-select-note"
+                        aria-expanded={showReflowNoteComposer}
+                        onClick={() => setShowReflowNoteComposer((open) => !open)}
+                        className={showReflowNoteComposer ? activeBtnClass : secondaryBtnClass}
+                      >
+                        <StickyNote
+                          className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>+ Note</span>
+                      </button>
+                    )}
 
-              {onCreateAnnotationFromReflow && (
-                <button
-                  type="button"
-                  data-testid="reflow-select-note"
-                  onClick={() =>
-                    commitReflowAnnotation(
-                      selectionPrompt.pageNumber,
-                      'highlight',
-                      highlightColor,
-                      selectionPrompt.text,
-                      selectionPrompt.contextText,
-                      true
-                    )
-                  }
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
-                    isEinkDark
-                      ? 'border border-white text-white hover:bg-white hover:text-black'
-                      : isEinkLight
-                      ? 'border border-black text-black hover:bg-black hover:text-white'
-                      : 'bg-white/12 hover:bg-white/20 text-white'
-                  }`}
-                >
-                  <StickyNote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Note</span>
-                </button>
-              )}
+                    {onCreateCardFromText && (
+                      <button
+                        type="button"
+                        data-testid="reflow-select-card"
+                        onClick={() => {
+                          onCreateCardFromText(selectionPrompt.pageNumber, selectionPrompt.text);
+                          clearCustomSelection();
+                        }}
+                        className={primaryBtnClass}
+                      >
+                        <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>+ Card</span>
+                      </button>
+                    )}
 
-              {onCreateCardFromText && (
-                <button
-                  type="button"
-                  data-testid="reflow-select-card"
-                  onClick={() => {
-                    onCreateCardFromText(selectionPrompt.pageNumber, selectionPrompt.text);
-                    clearCustomSelection();
-                  }}
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${
-                    isEinkDark
-                      ? 'bg-white text-black'
-                      : isEinkLight
-                      ? 'bg-black text-white'
-                      : 'bg-[var(--vade-pacer-night-accent,#4DA897)] text-[#0B0E11] hover:opacity-90'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>+ Card</span>
-                </button>
-              )}
+                    {onCompareAcrossBooks && (
+                      <button
+                        type="button"
+                        data-testid="reflow-select-compare"
+                        onClick={() => {
+                          onCompareAcrossBooks(selectionPrompt.text);
+                          clearCustomSelection();
+                        }}
+                        className={secondaryBtnClass}
+                      >
+                        <Library
+                          className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Compare</span>
+                      </button>
+                    )}
 
-              {onSendToStudyNote && (
-                <button
-                  type="button"
-                  data-testid="reflow-select-cite"
-                  onClick={() => {
-                    const entry = cacheRef.current.get(selectionPrompt.pageNumber);
-                    const rects = entry?.positioned
-                      ? matchSelectedTextToPdfRects(
-                          entry.positioned,
-                          selectionPrompt.text,
-                          selectionPrompt.contextText
-                        )
-                      : [];
-                    onSendToStudyNote(selectionPrompt.pageNumber, selectionPrompt.text, rects);
-                    clearCustomSelection();
-                  }}
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
-                    isEinkDark
-                      ? 'border border-white text-white hover:bg-white hover:text-black'
-                      : isEinkLight
-                      ? 'border border-black text-black hover:bg-black hover:text-white'
-                      : 'bg-white/12 hover:bg-white/20 text-white'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Cite</span>
-                </button>
-              )}
+                    {onListenSelection && (
+                      <button
+                        type="button"
+                        data-testid="reflow-select-listen"
+                        aria-label={isSpeakingSelection ? 'Stop reading selection aloud' : 'Read selection aloud'}
+                        aria-pressed={isSpeakingSelection}
+                        onClick={() => onListenSelection(selectionPrompt.text, selectionPrompt.pageNumber)}
+                        className={isSpeakingSelection ? activeBtnClass : secondaryBtnClass}
+                      >
+                        {isSpeakingSelection ? (
+                          <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Volume2
+                            className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{isSpeakingSelection ? 'Stop' : 'Listen'}</span>
+                      </button>
+                    )}
 
-              {onCompareAcrossBooks && (
-                <button
-                  type="button"
-                  data-testid="reflow-select-compare"
-                  onClick={() => {
-                    onCompareAcrossBooks(selectionPrompt.text);
-                    clearCustomSelection();
-                  }}
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
-                    isEinkDark
-                      ? 'border border-white text-white hover:bg-white hover:text-black'
-                      : isEinkLight
-                      ? 'border border-black text-black hover:bg-black hover:text-white'
-                      : 'bg-white/12 hover:bg-white/20 text-white'
-                  }`}
-                >
-                  <Library className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Compare</span>
-                </button>
-              )}
+                    <button
+                      type="button"
+                      aria-label="Copy selected text"
+                      onClick={() => {
+                        const textToCopy = selectionPrompt.text;
+                        clearCustomSelection();
+                        if (textToCopy) {
+                          void copyTextWithFallback(textToCopy).then((copied) => {
+                            if (copied) onCopyPassage?.(textToCopy);
+                          });
+                        }
+                      }}
+                      className="relative before:content-[''] before:absolute before:-inset-1 inline-flex items-center justify-center min-h-[34px] min-w-[34px] rounded-lg text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] hover:bg-[var(--vade-surface-hover)] border border-transparent eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black shrink-0 transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
 
-              {onListenSelection && (
-                <button
-                  type="button"
-                  data-testid="reflow-select-listen"
-                  aria-label={isSpeakingSelection ? 'Stop reading selection aloud' : 'Read selection aloud'}
-                  aria-pressed={isSpeakingSelection}
-                  onClick={() => onListenSelection(selectionPrompt.text, selectionPrompt.pageNumber)}
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${
-                    isSpeakingSelection
-                      ? isEinkDark
-                        ? 'bg-white text-black'
-                        : isEinkLight
-                        ? 'bg-black text-white'
-                        : 'bg-[var(--vade-pacer-night-accent,#4DA897)]/25 text-[var(--vade-pacer-night-accent,#7CD0BF)]'
-                      : isEinkDark
-                      ? 'border border-white text-white hover:bg-white hover:text-black'
-                      : isEinkLight
-                      ? 'border border-black text-black hover:bg-black hover:text-white'
-                      : 'bg-white/12 hover:bg-white/20 text-white'
-                  }`}
-                >
-                  {isSpeakingSelection ? (
-                    <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {/* Unified Inline Note Composer (Save on Highlight OR Send to Study Note) */}
+                  {showReflowNoteComposer && (
+                    <form
+                      onSubmit={handleSaveReflowNote}
+                      className="pt-1.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white/40 flex flex-col gap-1.5"
+                    >
+                      <textarea
+                        ref={reflowNoteInputRef}
+                        {...PROSE_IME_PROPS}
+                        rows={reflowNoteDraft.includes('\n') ? 3 : 2}
+                        value={reflowNoteDraft}
+                        onChange={(e) => setReflowNoteDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveReflowNote();
+                          }
+                        }}
+                        placeholder="Add note or takeaway (Markdown & | tables | supported)…"
+                        className="w-full min-w-[min(260px,100%)] rounded-lg px-2.5 py-2 text-xs bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <button
+                            type="button"
+                            data-testid="reflow-note-insert-list"
+                            onClick={() => handleInsertReflowMarkdown('list')}
+                            aria-label="Insert bullet list in note"
+                            className={subtleChipClass}
+                          >
+                            <List className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>List</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="reflow-note-insert-table"
+                            onClick={() => handleInsertReflowMarkdown('table')}
+                            aria-label="Insert Markdown table in note"
+                            className={subtleChipClass}
+                          >
+                            <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>Table</span>
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {onSendToStudyNote && (
+                            <button
+                              type="button"
+                              data-testid="reflow-select-cite"
+                              aria-label="Send selected passage and note draft to Study Note"
+                              onClick={handleSendReflowDraftToStudyNote}
+                              className={`${subtleChipClass} min-h-[34px]`}
+                            >
+                              <NotebookPen
+                                className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>Study Note</span>
+                            </button>
+                          )}
+                          {onCreateAnnotationFromReflow && (
+                            <button
+                              type="submit"
+                              data-testid="reflow-save-note-btn"
+                              className={primaryBtnClass}
+                            >
+                              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>Save Note</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </form>
                   )}
-                  <span>{isSpeakingSelection ? 'Stop' : 'Listen'}</span>
-                </button>
+                </>
               )}
-
-              <button
-                type="button"
-                aria-label="Copy selected text"
-                onClick={() => {
-                  const textToCopy = selectionPrompt.text;
-                  clearCustomSelection();
-                  if (textToCopy) {
-                    void copyTextWithFallback(textToCopy).then((copied) => {
-                      if (copied) onCopyPassage?.(textToCopy);
-                    });
-                  }
-                }}
-                className={`relative before:content-[''] before:absolute before:-inset-1 inline-flex items-center justify-center min-h-[34px] min-w-[34px] rounded-lg shrink-0 ${
-                  isEinkDark
-                    ? 'border border-white text-white hover:bg-white hover:text-black'
-                    : isEinkLight
-                    ? 'border border-black text-black hover:bg-black hover:text-white'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
       {/* Continuous EPUB-like single-column scroll stream */}
       <div

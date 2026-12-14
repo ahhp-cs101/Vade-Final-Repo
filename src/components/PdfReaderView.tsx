@@ -4808,6 +4808,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       color,
       selectedText,
       rects,
+      noteText,
       openNoteEditor,
     }: {
       pageNumber: number;
@@ -4815,8 +4816,10 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       color: HighlightColor;
       selectedText: string;
       rects: PdfAnnotation['rects'];
+      noteText?: string;
       openNoteEditor?: boolean;
     }) => {
+      const cleanedNote = noteText?.trim() || undefined;
       const newAnn: PdfAnnotation = {
         id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         bookId: book.id,
@@ -4825,6 +4828,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         color,
         rects,
         selectedText,
+        noteText: cleanedNote,
         createdAt: Date.now(),
         source: 'vade',
         syncedToPdf: false,
@@ -4837,7 +4841,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         setActiveAnnotNoteId(newAnn.id);
       } else {
         flashNotice(
-          kind === 'underline'
+          cleanedNote
+            ? `Saved clinical note on p. ${pg}`
+            : kind === 'underline'
             ? `Underlined passage on p. ${pg}`
             : `Highlighted passage on p. ${pg}`,
           { canUndo: true }
@@ -4864,7 +4870,12 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   );
 
   const handleSendToStudyNoteFromReflow = useCallback(
-    (targetPage: number, selectedText: string, rects: PdfAnnotation['rects']) => {
+    (
+      targetPage: number,
+      selectedText: string,
+      rects: PdfAnnotation['rects'],
+      draftNote?: string
+    ) => {
       if (!onSendToStudyNote) return;
       const targetTopic =
         findTopicForPage(book.topics, targetPage, activeTopicId) ??
@@ -4879,6 +4890,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         topicId: targetTopic?.id,
         topicTitle: targetTopic?.title,
         excerpt: selectedText || undefined,
+        initialPersonalComment: draftNote?.trim() || undefined,
+        initialHighlightColor: highlightColor,
         canSavePdfHighlight: capturedRects.length > 0,
         onAlsoSavePdfHighlight:
           capturedRects.length > 0
@@ -4912,6 +4925,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       book.topics,
       activeTopicId,
       currentTopic,
+      highlightColor,
       stopSelectionSpeech,
       onAddAnnotation,
     ]
@@ -5749,20 +5763,44 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             effectiveChromeVisible && measuredTopBarHeight !== null
               ? ''
               : 'top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]'
-          } z-40 px-3 py-1 rounded-full bg-[#14191F]/90 eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white text-white font-mono-num text-xs font-medium shadow-md transition-opacity duration-100`}
+          } z-40 px-3 py-1 rounded-full ${
+            nightPaper
+              ? 'bg-[#14191F]/92 text-white border border-[#2B3540]'
+              : 'bg-[var(--vade-surface-card)]/96 text-[var(--vade-ink)] border border-[var(--vade-border)]'
+          } eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white font-mono-num text-xs font-medium shadow-md backdrop-blur-md transition-opacity duration-100`}
         />
 
         {swipeHint && (
           <div
             aria-live="polite"
             data-testid="swipe-page-hint"
-            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-[#14191F]/92 text-white border border-[var(--vade-pacer-night-accent,#4DA897)]/45 eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${
+            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl ${
+              nightPaper
+                ? 'bg-[#14191F]/92 text-white border border-[var(--vade-pacer-night-accent,#4DA897)]/45'
+                : 'bg-[var(--vade-surface-card)]/96 text-[var(--vade-ink)] border border-[var(--vade-border)]'
+            } eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${
               swipeHint.direction === 'prev' ? 'left-3' : 'right-3'
             }`}
           >
-            {swipeHint.direction === 'prev' && <ChevronLeft className="w-4 h-4 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-black eink-dark:text-white" />}
+            {swipeHint.direction === 'prev' && (
+              <ChevronLeft
+                className={`w-4 h-4 ${
+                  nightPaper
+                    ? 'text-[var(--vade-pacer-night-accent,#7CD0BF)]'
+                    : 'text-[var(--vade-accent-text)]'
+                } eink:text-black eink-dark:text-white`}
+              />
+            )}
             <span>p. {swipeHint.targetPage}</span>
-            {swipeHint.direction === 'next' && <ChevronRight className="w-4 h-4 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-black eink-dark:text-white" />}
+            {swipeHint.direction === 'next' && (
+              <ChevronRight
+                className={`w-4 h-4 ${
+                  nightPaper
+                    ? 'text-[var(--vade-pacer-night-accent,#7CD0BF)]'
+                    : 'text-[var(--vade-accent-text)]'
+                } eink:text-black eink-dark:text-white`}
+              />
+            )}
           </div>
         )}
 
@@ -5809,7 +5847,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           onCreateCard={() => commitTextSelectionAnnotation('highlight', true)}
           onSendToStudyNote={
             onSendToStudyNote
-              ? () => {
+              ? (draftNote?: string) => {
                   const capturedDraft =
                     selectionDraft ?? (nativeAndroid ? null : readCurrentSelectionDraft());
                   if (!capturedDraft) return;
@@ -5832,6 +5870,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                     topicId: targetTopic?.id,
                     topicTitle: targetTopic?.title,
                     excerpt: capturedText || undefined,
+                    initialPersonalComment: draftNote?.trim() || undefined,
+                    initialHighlightColor: highlightColor,
                     canSavePdfHighlight: capturedRects.length > 0,
                     onAlsoSavePdfHighlight:
                       capturedRects.length > 0
@@ -5949,11 +5989,14 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             onCreateFlashcard={openCardModalFromHighlight}
             onSendToStudyNote={
               onSendToStudyNote
-                ? (ann, resolvedText) => {
+                ? (ann, resolvedText, draftNote) => {
                     const targetTopic =
                       findTopicForPage(book.topics, ann.pageNumber, activeTopicId) ??
                       currentTopic ??
                       undefined;
+                    const hasEditedDraft =
+                      draftNote !== undefined &&
+                      draftNote.trim() !== (ann.noteText?.trim() ?? '');
                     setActiveAnnotNoteId(null);
                     setAutoEditAnnotNote(false);
                     setReflowSelectedAnnot(null);
@@ -5965,6 +6008,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                       topicTitle: targetTopic?.title,
                       excerpt: resolvedText || undefined,
                       existingNoteText: ann.noteText,
+                      initialPersonalComment: hasEditedDraft ? draftNote.trim() : undefined,
+                      initialHighlightColor: ann.color,
                     });
                   }
                 : undefined
@@ -6342,7 +6387,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                   ? 'bg-white text-black border-[1.5px] border-black'
                   : nightPaper
                   ? 'bg-[#14191F]/95 text-slate-100 border border-[#2B3540] shadow-xl backdrop-blur-md'
-                  : 'bg-white/95 text-slate-900 border border-slate-200 shadow-xl backdrop-blur-md'
+                  : 'bg-[var(--vade-surface-card)]/96 text-[var(--vade-ink)] border border-[var(--vade-border)] shadow-xl backdrop-blur-md'
               }`}
             >
               <span className="min-w-0 truncate">
@@ -6361,7 +6406,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                       ? 'bg-black text-white border border-black'
                       : nightPaper
                       ? 'bg-[var(--vade-pacer-night-accent,#4DA897)] text-[#0B0E11] hover:opacity-90'
-                      : 'bg-[var(--vade-pacer-paper-accent,#1E4D45)] text-white hover:opacity-90'
+                      : 'bg-[var(--vade-accent)] text-[var(--vade-on-accent)] hover:bg-[var(--vade-accent-hover)]'
                   }`}
                 >
                   <SkipForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

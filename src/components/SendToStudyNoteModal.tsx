@@ -31,6 +31,8 @@ export interface SendToStudyNotePayload {
   topicTitle?: string;
   excerpt?: string;
   existingNoteText?: string;
+  initialPersonalComment?: string;
+  initialHighlightColor?: HighlightColor;
   /** Optional locally saved media asset (e.g. a WebP PDF snip) to embed into the Study Note. */
   mediaEmbed?: {
     mediaId: string;
@@ -124,9 +126,9 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
       : `${payload.bookTitle} (p. ${payload.pageNumber})`;
     setNewTitle(defaultTitle);
     setNewNotebookId(notebooks[0]?.id ?? '');
-    setPersonalComment('');
+    setPersonalComment(payload.initialPersonalComment?.trim() ?? '');
     setAlsoSaveHighlight(Boolean(payload.canSavePdfHighlight));
-    setHighlightColor('amber');
+    setHighlightColor(payload.initialHighlightColor ?? 'amber');
     setSubmitting(false);
   }, [open, payload]);
 

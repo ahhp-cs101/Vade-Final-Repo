@@ -4,6 +4,7 @@ import {
   Check,
   ChevronLeft,
   Copy,
+  GripHorizontal,
   Highlighter,
   Library,
   List,
@@ -23,6 +24,11 @@ import {
   type MarkdownInsertKind,
 } from '../MarkdownFormatToolbar';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../../lib/keyboardViewport';
+import {
+  computeAnchoredFloatingPosition,
+  useFloatingWindowDrag,
+  type FloatingCoords,
+} from '../../lib/floatingWindowDrag';
 
 interface ReaderSelectionActionBarProps {
   selectedText: string;
@@ -36,7 +42,7 @@ interface ReaderSelectionActionBarProps {
   onHighlight: (noteText?: string) => void;
   onUnderline: (noteText?: string) => void;
   onCreateCard: () => void;
-  onSendToStudyNote?: () => void;
+  onSendToStudyNote?: (draftNote?: string) => void;
   onCompare: () => void;
   onListen?: () => void;
   onAddSpeechRule?: () => void;
@@ -44,13 +50,22 @@ interface ReaderSelectionActionBarProps {
   onDismiss: () => void;
 }
 
-const VIEWPORT_MARGIN = 10;
-const ANCHOR_GAP = 12;
+const SECONDARY_BTN_CLASS =
+  'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--vade-surface-subtle)] hover:bg-[var(--vade-surface-hover)] text-[var(--vade-ink)] border border-[var(--vade-border)] eink:bg-white eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors';
+
+const ACTIVE_BTN_CLASS =
+  'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] border border-[var(--vade-accent-border)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors';
+
+const PRIMARY_BTN_CLASS =
+  'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg bg-[var(--vade-accent)] hover:bg-[var(--vade-accent-hover)] text-[var(--vade-on-accent)] border border-transparent eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors';
+
+const SUBTLE_CHIP_CLASS =
+  'relative before:content-[\'\'] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center justify-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-[var(--vade-surface-subtle)] hover:bg-[var(--vade-surface-hover)] text-[var(--vade-ink)] border border-[var(--vade-border)] eink:bg-white eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors';
 
 /**
- * Context-anchored floating selection popover with 6 color swatches, instant Highlight/Underline,
- * inline + Note capture (auto-switching to a keyboard-cleared Docked Note Bar in phone landscape),
- * + Card, Compare, Listen, + Rule, and Copy.
+ * Floating, movable, theme-matched selection & unified note window with 6 highlight swatches,
+ * instant Highlight/Underline, unified inline Note + Study Note capture, + Card, Compare,
+ * Listen, + Rule, and Copy.
  */
 export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> = ({
   selectedText,
@@ -75,7 +90,7 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const [showNoteComposer, setShowNoteComposer] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
-  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
+  const [anchoredCoords, setAnchoredCoords] = useState<FloatingCoords | null>(null);
   const {
     visualWidth,
     visualHeight,
@@ -85,7 +100,37 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     isKeyboardOpen,
   } = useKeyboardViewport();
 
-  const useLandscapeDockedNote = showNoteComposer && isCompactLandscape;
+  const useLandscapeCompactComposer = showNoteComposer && isCompactLandscape;
+  const topClearance = isKeyboardOpen ? 8 : chromeVisible ? 62 : 12;
+  const bottomClearance = isKeyboardOpen
+    ? 8
+    : wordPacerEnabled
+    ? chromeVisible
+      ? 136
+      : 82
+    : chromeVisible
+    ? 72
+    : 16;
+
+  const {
+    manualCoords,
+    isDragging,
+    handleDragPointerDown,
+    resetPosition,
+  } = useFloatingWindowDrag({
+    containerRef: barRef,
+    isOpen: Boolean(selectedText),
+    resetKey: selectedText,
+    viewport: {
+      visualWidth,
+      visualHeight,
+      visualOffsetTop,
+      isKeyboardOpen,
+    },
+    margin: 10,
+    topClearance,
+    bottomClearance,
+  });
 
   // Reset note composer whenever selected text changes
   useEffect(() => {
@@ -97,11 +142,11 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     if (showNoteComposer) {
       window.setTimeout(() => noteInputRef.current?.focus(), 20);
     }
-  }, [showNoteComposer, useLandscapeDockedNote]);
+  }, [showNoteComposer, useLandscapeCompactComposer]);
 
   useLayoutEffect(() => {
-    if (typeof window === 'undefined' || useLandscapeDockedNote) {
-      setCoords(null);
+    if (typeof window === 'undefined' || useLandscapeCompactComposer || manualCoords) {
+      setAnchoredCoords(null);
       return;
     }
     const vw = visualWidth || window.innerWidth;
@@ -109,52 +154,29 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     const vTop = visualOffsetTop || 0;
     const el = barRef.current;
     const barW = el ? el.offsetWidth : Math.min(vw - 20, 360);
-    const barH = el ? el.offsetHeight : showNoteComposer ? 176 : 92;
+    const barH = el ? el.offsetHeight : showNoteComposer ? 210 : 108;
 
-    if (
-      !anchorRect ||
-      anchorRect.width <= 0 ||
-      anchorRect.bottom < vTop ||
-      anchorRect.top > vTop + vh
-    ) {
-      setCoords(null);
-      return;
-    }
-
-    const centerX = anchorRect.left + anchorRect.width / 2;
-    const left = Math.max(
-      VIEWPORT_MARGIN,
-      Math.min(vw - barW - VIEWPORT_MARGIN, Math.round(centerX - barW / 2))
-    );
-
-    const aboveTop = anchorRect.top - barH - ANCHOR_GAP;
-    const belowTop = anchorRect.bottom + ANCHOR_GAP + 22; // extra clearance below teardrop handles
-    const topSafeMin = vTop + (isKeyboardOpen ? 8 : chromeVisible ? 62 : 16);
-    const bottomClearance = isKeyboardOpen
-      ? 10
-      : wordPacerEnabled
-      ? chromeVisible
-        ? 140
-        : 86
-      : chromeVisible
-      ? 76
-      : 20;
-    const bottomSafeMax = vTop + vh - barH - bottomClearance;
-
-    let top: number;
-    if (aboveTop >= topSafeMin) {
-      top = Math.round(aboveTop);
-    } else if (belowTop <= bottomSafeMax) {
-      top = Math.round(belowTop);
-    } else {
-      top = Math.max(topSafeMin, Math.min(bottomSafeMax, Math.round(aboveTop)));
-    }
-
-    setCoords({ left, top });
+    const next = computeAnchoredFloatingPosition({
+      anchorRect,
+      boxWidth: barW,
+      boxHeight: barH,
+      viewport: {
+        visualWidth: vw,
+        visualHeight: vh,
+        visualOffsetTop: vTop,
+      },
+      chromeVisible,
+      wordPacerEnabled,
+      isKeyboardOpen,
+      margin: 10,
+      anchorGap: 12,
+    });
+    setAnchoredCoords(next);
   }, [
     anchorRect,
     showNoteComposer,
-    useLandscapeDockedNote,
+    useLandscapeCompactComposer,
+    manualCoords,
     selectedText,
     chromeVisible,
     wordPacerEnabled,
@@ -168,6 +190,14 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     e?.preventDefault();
     const cleaned = noteDraft.trim();
     onHighlight(cleaned || undefined);
+    setShowNoteComposer(false);
+    setNoteDraft('');
+  };
+
+  const handleSendDraftToStudyNote = () => {
+    if (!onSendToStudyNote) return;
+    const cleaned = noteDraft.trim();
+    onSendToStudyNote(cleaned || undefined);
     setShowNoteComposer(false);
     setNoteDraft('');
   };
@@ -186,120 +216,16 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
     }, 15);
   };
 
-  // Docked Landscape Note Bar: full-width ergonomic bar anchored cleanly above the Android soft keyboard
-  if (useLandscapeDockedNote) {
-    const dockedBottom = isKeyboardOpen ? bottomInset + 6 : chromeVisible ? 64 : 10;
-    return (
-      <div
-        ref={barRef}
-        data-testid="landscape-docked-note-bar"
-        data-dragging-hidden={isSelectionDragging ? 'true' : 'false'}
-        aria-hidden={isSelectionDragging || undefined}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        style={{ bottom: `${dockedBottom}px` }}
-        className="fixed left-2 right-2 z-50 mx-auto max-w-4xl vade-vv-sheet-max-h overflow-y-auto overscroll-contain rounded-2xl bg-[#14191F]/97 dark:bg-[#1C242E]/97 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white shadow-2xl border border-slate-700/90 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white backdrop-blur-md px-3 py-2.5 space-y-2 vade-popover-in"
-      >
-        {/* Compact Header: Back + Passage Context + Color Swatches + Dismiss */}
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => setShowNoteComposer(false)}
-              aria-label="Back to selection actions"
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap shrink-0"
-            >
-              <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Actions</span>
-            </button>
-            <p className="text-[11px] text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300 truncate min-w-0">
-              {selectedText}
-            </p>
-          </div>
+  const activeCoords = manualCoords ?? anchoredCoords;
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
-              <button
-                key={col}
-                type="button"
-                aria-label={`Select ${HIGHLIGHT_STYLES[col].label} highlight color`}
-                onClick={() => onSelectColor(col)}
-                className={`w-5 h-5 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
-                  highlightColor === col
-                    ? 'ring-2 ring-white ring-offset-1 ring-offset-[#14191F] eink:ring-black eink:ring-offset-white eink-dark:ring-white eink-dark:ring-offset-black scale-110'
-                    : 'opacity-75 hover:opacity-100'
-                }`}
-              />
-            ))}
-            <button
-              type="button"
-              aria-label="Dismiss selection actions"
-              onClick={onDismiss}
-              className="relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Two-part horizontal editor row: textarea on left, Markdown chips + Save on right */}
-        <form onSubmit={handleSaveNoteHighlight} className="grid grid-cols-12 gap-2 items-stretch">
-          <div className="col-span-8 min-w-0">
-            <textarea
-              ref={noteInputRef}
-              {...PROSE_IME_PROPS}
-              rows={2}
-              value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                  e.preventDefault();
-                  handleSaveNoteHighlight();
-                }
-              }}
-              placeholder="Write clinical note (Gboard suggestions & Markdown supported)…"
-              className="w-full h-full min-h-[60px] rounded-lg px-3 py-2 text-sm bg-white/10 dark:bg-black/40 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/20 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-pacer-night-accent,#4DA897)]"
-            />
-          </div>
-          <div className="col-span-4 flex flex-col justify-between gap-1.5 min-w-0">
-            <div className="grid grid-cols-2 gap-1">
-              <button
-                type="button"
-                data-testid="selection-note-insert-list"
-                onClick={() => handleInsertMarkdown('list')}
-                aria-label="Insert bullet list in note"
-                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center justify-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
-              >
-                <List className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>List</span>
-              </button>
-              <button
-                type="button"
-                data-testid="selection-note-insert-table"
-                onClick={() => handleInsertMarkdown('table')}
-                aria-label="Insert Markdown table in note"
-                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center justify-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
-              >
-                <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>Table</span>
-              </button>
-            </div>
-            <button
-              type="submit"
-              data-testid="selection-save-note-btn"
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 w-full inline-flex items-center justify-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-[var(--vade-pacer-night-accent,#4DA897)] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold hover:opacity-90"
-            >
-              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Save Note</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    );
-  }
-
-  const positionStyle: React.CSSProperties | undefined = coords
-    ? { left: `${coords.left}px`, top: `${coords.top}px` }
+  const positionStyle: React.CSSProperties | undefined = activeCoords
+    ? { left: `${activeCoords.left}px`, top: `${activeCoords.top}px` }
+    : useLandscapeCompactComposer
+    ? {
+        bottom: `${isKeyboardOpen ? bottomInset + 6 : chromeVisible ? 64 : 10}px`,
+        left: '50%',
+        transform: 'translateX(-50%)',
+      }
     : isKeyboardOpen
     ? { bottom: `${bottomInset + 8}px`, left: '50%', transform: 'translateX(-50%)' }
     : undefined;
@@ -315,206 +241,136 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
   return (
     <div
       ref={barRef}
-      data-testid="text-selection-action-bar"
+      data-testid={useLandscapeCompactComposer ? 'landscape-docked-note-bar' : 'text-selection-action-bar'}
+      data-floating-moved={manualCoords ? 'true' : 'false'}
       data-dragging-hidden={isSelectionDragging ? 'true' : 'false'}
       aria-hidden={isSelectionDragging || undefined}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       style={positionStyle}
-      className={`fixed z-50 max-w-[calc(100vw-20px)] vade-vv-modal-max-h overflow-y-auto flex flex-col gap-1.5 px-2.5 py-2 rounded-2xl bg-[#14191F]/96 dark:bg-[#1C242E]/96 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white shadow-2xl border border-slate-700/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white backdrop-blur-md vade-popover-in transition-[opacity,transform] duration-150 ease-out ${
-        positionStyle ? '' : fallbackBottomClass
-      } ${
+      className={`fixed z-50 ${
+        useLandscapeCompactComposer
+          ? 'w-[min(640px,calc(100vw-16px))] px-3 py-2'
+          : 'max-w-[calc(100vw-20px)] px-2.5 pt-1.5 pb-2.5'
+      } vade-vv-modal-max-h overflow-y-auto overscroll-contain flex flex-col gap-1.5 rounded-2xl bg-[var(--vade-surface-card)]/96 eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white shadow-xl eink:shadow-none eink-dark:shadow-none border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white backdrop-blur-md vade-popover-in ${
+        isDragging ? 'transition-none select-none' : 'transition-[opacity,transform] duration-150 ease-out'
+      } ${positionStyle ? '' : fallbackBottomClass} ${
         isSelectionDragging
           ? 'opacity-0 translate-y-1.5 pointer-events-none'
           : 'opacity-100 translate-y-0'
       }`}
     >
-      {/* Row 1: 6 Clinical Swatches + Dismiss */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
-            <button
-              key={col}
-              type="button"
-              aria-label={`Select ${HIGHLIGHT_STYLES[col].label} highlight color`}
-              onClick={() => onSelectColor(col)}
-              className={`w-7 h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} transition-transform ${
-                highlightColor === col
-                  ? 'ring-2 ring-white ring-offset-2 ring-offset-[#14191F] eink:ring-black eink:ring-offset-white eink-dark:ring-white eink-dark:ring-offset-black scale-105'
-                  : 'opacity-80 hover:opacity-100'
-              }`}
-            />
-          ))}
+      {/* Drag Handle + Header Row */}
+      <div
+        role="group"
+        aria-label="Drag to move floating selection window"
+        title="Drag to move window (double-tap to re-anchor)"
+        data-testid="selection-window-drag-handle"
+        onPointerDown={handleDragPointerDown}
+        onDoubleClick={resetPosition}
+        className="flex flex-col gap-1 cursor-grab active:cursor-grabbing touch-none select-none"
+      >
+        <div className="flex justify-center pt-0.5" aria-hidden="true">
+          <span className="w-9 h-1 rounded-full bg-[var(--vade-border-strong)] eink:bg-black eink-dark:bg-white opacity-70" />
         </div>
-        <button
-          type="button"
-          aria-label="Dismiss selection actions"
-          onClick={onDismiss}
-          className="relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-300 eink:text-black eink-dark:text-white hover:bg-white/10 hover:text-white eink:hover:bg-neutral-100 eink:hover:text-black eink-dark:hover:bg-neutral-900 eink-dark:hover:text-white shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
 
-      {/* Row 2: Action Controls */}
-      <div className="flex items-center gap-1 flex-wrap">
-        <button
-          type="button"
-          onClick={() => onHighlight()}
-          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
-        >
-          <Highlighter
-            className="w-3.5 h-3.5 text-[#F5D142] eink:text-current eink-dark:text-current"
-            aria-hidden="true"
-          />
-          <span>Highlight</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onUnderline()}
-          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
-        >
-          <UnderlineIcon
-            className="w-3.5 h-3.5 text-[#7DD3FC] eink:text-current eink-dark:text-current"
-            aria-hidden="true"
-          />
-          <span>Underline</span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="selection-inline-note-btn"
-          aria-expanded={showNoteComposer}
-          onClick={() => setShowNoteComposer((open) => !open)}
-          className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-            showNoteComposer
-              ? 'bg-amber-400/25 text-amber-200 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
-              : 'bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black'
-          }`}
-        >
-          <StickyNote className="w-3.5 h-3.5 text-amber-300 eink:text-current eink-dark:text-current" aria-hidden="true" />
-          <span>+ Note</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onCreateCard}
-          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--vade-pacer-night-accent,#4DA897)] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black hover:opacity-90 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
-        >
-          <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>+ Card</span>
-        </button>
-
-        {onSendToStudyNote && (
-          <button
-            type="button"
-            data-testid="page-select-send-to-note"
-            aria-label="Send selected passage and citation to Study Note"
-            onClick={onSendToStudyNote}
-            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
-          >
-            <NotebookPen
-              className="w-3.5 h-3.5 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-current eink-dark:text-current"
-              aria-hidden="true"
-            />
-            <span>Study Note</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          data-testid="page-select-compare"
-          onClick={onCompare}
-          className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
-        >
-          <Library
-            className="w-3.5 h-3.5 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-current eink-dark:text-current"
-            aria-hidden="true"
-          />
-          <span>Compare</span>
-        </button>
-
-        {onListen && (
-          <button
-            type="button"
-            data-testid="page-select-listen"
-            aria-label={isSpeaking ? 'Stop reading selection aloud' : 'Read selection aloud'}
-            aria-pressed={isSpeaking}
-            onClick={onListen}
-            className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-              isSpeaking
-                ? 'bg-[var(--vade-pacer-night-accent,#4DA897)]/25 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
-                : 'bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black'
-            }`}
-          >
-            {isSpeaking ? (
-              <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <Volume2
-                className="w-3.5 h-3.5 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-current eink-dark:text-current shrink-0"
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          {useLandscapeCompactComposer ? (
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <GripHorizontal
+                className="w-3.5 h-3.5 text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white shrink-0"
                 aria-hidden="true"
               />
-            )}
-            <span>{isSpeaking ? 'Stop' : 'Listen'}</span>
-          </button>
-        )}
+              <button
+                type="button"
+                onClick={() => setShowNoteComposer(false)}
+                aria-label="Back to selection actions"
+                className={SUBTLE_CHIP_CLASS}
+              >
+                <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Actions</span>
+              </button>
+              <p className="text-[11px] text-[var(--vade-ink-muted)] eink:text-neutral-800 eink-dark:text-neutral-300 truncate min-w-0">
+                {selectedText}
+              </p>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <GripHorizontal
+                className="w-3.5 h-3.5 text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white shrink-0 mr-0.5"
+                aria-hidden="true"
+              />
+              {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
+                <button
+                  key={col}
+                  type="button"
+                  aria-label={`Select ${HIGHLIGHT_STYLES[col].label} highlight color`}
+                  onClick={() => onSelectColor(col)}
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full ${HIGHLIGHT_STYLES[col].swatch} border border-black/15 dark:border-white/20 eink:border-black/60 eink-dark:border-white/70 transition-transform ${
+                    highlightColor === col
+                      ? 'ring-2 ring-[var(--vade-ink)] ring-offset-2 ring-offset-[var(--vade-surface-card)] eink:ring-black eink:ring-offset-white eink-dark:ring-white eink-dark:ring-offset-black scale-105'
+                      : 'opacity-85 hover:opacity-100'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
 
-        {onAddSpeechRule && (
-          <button
-            type="button"
-            data-testid="page-select-add-rule"
-            aria-label="Add pronunciation reading rule for selected text"
-            onClick={onAddSpeechRule}
-            className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
-          >
-            <AudioLines
-              className="w-3.5 h-3.5 text-[var(--vade-pacer-night-accent,#7CD0BF)] eink:text-current eink-dark:text-current shrink-0"
-              aria-hidden="true"
-            />
-            <span>+ Rule</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          aria-label="Copy selected text"
-          onClick={onCopy}
-          className="relative before:content-[''] before:absolute before:-inset-1 inline-flex items-center justify-center min-h-[34px] min-w-[34px] rounded-lg text-slate-300 eink:border eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:border eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black hover:bg-white/10 hover:text-white shrink-0 transition-colors"
-        >
-          <Copy className="w-3.5 h-3.5" />
-        </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {useLandscapeCompactComposer &&
+              (Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((col) => (
+                <button
+                  key={col}
+                  type="button"
+                  aria-label={`Select ${HIGHLIGHT_STYLES[col].label} highlight color`}
+                  onClick={() => onSelectColor(col)}
+                  className={`w-5 h-5 rounded-full ${HIGHLIGHT_STYLES[col].swatch} border border-black/15 dark:border-white/20 transition-transform ${
+                    highlightColor === col
+                      ? 'ring-2 ring-[var(--vade-ink)] ring-offset-1 ring-offset-[var(--vade-surface-card)] eink:ring-black eink:ring-offset-white eink-dark:ring-white eink-dark:ring-offset-black scale-110'
+                      : 'opacity-80 hover:opacity-100'
+                  }`}
+                />
+              ))}
+            <button
+              type="button"
+              aria-label="Dismiss selection actions"
+              onClick={onDismiss}
+              className="relative before:content-[''] before:absolute before:-inset-1 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] hover:bg-[var(--vade-surface-hover)] eink:text-black eink:hover:bg-neutral-100 eink-dark:text-white eink-dark:hover:bg-neutral-900 shrink-0 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Inline Clinical Note Composer (Portrait & Desktop) */}
-      {showNoteComposer && (
-        <form
-          onSubmit={handleSaveNoteHighlight}
-          className="pt-1.5 border-t border-white/15 eink:border-black eink-dark:border-white/40 flex flex-col gap-1.5"
-        >
-          <textarea
-            ref={noteInputRef}
-            {...PROSE_IME_PROPS}
-            rows={noteDraft.includes('\n') ? 3 : 2}
-            value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault();
-                handleSaveNoteHighlight();
-              }
-            }}
-            placeholder="Add takeaway (Markdown & | tables | supported)…"
-            className="w-full min-w-[min(240px,100%)] rounded-lg px-2.5 py-2 text-xs bg-white/10 dark:bg-black/35 eink:bg-white eink-dark:bg-black text-white eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-500 eink-dark:placeholder:text-neutral-400 border border-white/15 eink:border-black eink-dark:border-white focus:outline-hidden focus:ring-1 focus:ring-[var(--vade-pacer-night-accent,#4DA897)]"
-          />
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 min-w-0">
+      {/* Landscape Compact Note Composer vs Standard Actions + Note */}
+      {useLandscapeCompactComposer ? (
+        <form onSubmit={handleSaveNoteHighlight} className="grid grid-cols-12 gap-2 items-stretch">
+          <div className="col-span-7 min-w-0">
+            <textarea
+              ref={noteInputRef}
+              {...PROSE_IME_PROPS}
+              rows={2}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSaveNoteHighlight();
+                }
+              }}
+              placeholder="Write note or clinical takeaway (Markdown supported)…"
+              className="w-full h-full min-h-[64px] rounded-lg px-3 py-2 text-sm bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+            />
+          </div>
+          <div className="col-span-5 flex flex-col justify-between gap-1.5 min-w-0">
+            <div className="grid grid-cols-2 gap-1">
               <button
                 type="button"
                 data-testid="selection-note-insert-list"
                 onClick={() => handleInsertMarkdown('list')}
                 aria-label="Insert bullet list in note"
-                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+                className={SUBTLE_CHIP_CLASS}
               >
                 <List className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>List</span>
@@ -524,22 +380,223 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 data-testid="selection-note-insert-table"
                 onClick={() => handleInsertMarkdown('table')}
                 aria-label="Insert Markdown table in note"
-                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[32px] px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white text-[11px] font-medium whitespace-nowrap"
+                className={SUBTLE_CHIP_CLASS}
               >
                 <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>Table</span>
               </button>
             </div>
-            <button
-              type="submit"
-              data-testid="selection-save-note-btn"
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-[var(--vade-pacer-night-accent,#4DA897)] eink:bg-black eink-dark:bg-white text-[#0B0E11] eink:text-white eink-dark:text-black text-xs font-semibold hover:opacity-90 shrink-0"
-            >
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Save Note</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              {onSendToStudyNote && (
+                <button
+                  type="button"
+                  data-testid="page-select-send-to-note"
+                  aria-label="Send note and citation to Study Note"
+                  onClick={handleSendDraftToStudyNote}
+                  className={`${SUBTLE_CHIP_CLASS} flex-1 min-h-[36px]`}
+                >
+                  <NotebookPen
+                    className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Study Note</span>
+                </button>
+              )}
+              <button
+                type="submit"
+                data-testid="selection-save-note-btn"
+                className={`${PRIMARY_BTN_CLASS} flex-1 justify-center min-h-[36px]`}
+              >
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Save Note</span>
+              </button>
+            </div>
           </div>
         </form>
+      ) : (
+        <>
+          {/* Row 2: Unified Action Controls (single Note button — no duplicate Study Note chip) */}
+          <div className="flex items-center gap-1 flex-wrap">
+            <button
+              type="button"
+              onClick={() => onHighlight()}
+              className={SECONDARY_BTN_CLASS}
+            >
+              <Highlighter
+                className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 eink:text-current eink-dark:text-current shrink-0"
+                aria-hidden="true"
+              />
+              <span>Highlight</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onUnderline()}
+              className={SECONDARY_BTN_CLASS}
+            >
+              <UnderlineIcon
+                className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 eink:text-current eink-dark:text-current shrink-0"
+                aria-hidden="true"
+              />
+              <span>Underline</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="selection-inline-note-btn"
+              aria-expanded={showNoteComposer}
+              onClick={() => setShowNoteComposer((open) => !open)}
+              className={showNoteComposer ? ACTIVE_BTN_CLASS : SECONDARY_BTN_CLASS}
+            >
+              <StickyNote
+                className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                aria-hidden="true"
+              />
+              <span>+ Note</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onCreateCard}
+              className={PRIMARY_BTN_CLASS}
+            >
+              <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>+ Card</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="page-select-compare"
+              onClick={onCompare}
+              className={SECONDARY_BTN_CLASS}
+            >
+              <Library
+                className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                aria-hidden="true"
+              />
+              <span>Compare</span>
+            </button>
+
+            {onListen && (
+              <button
+                type="button"
+                data-testid="page-select-listen"
+                aria-label={isSpeaking ? 'Stop reading selection aloud' : 'Read selection aloud'}
+                aria-pressed={isSpeaking}
+                onClick={onListen}
+                className={isSpeaking ? ACTIVE_BTN_CLASS : SECONDARY_BTN_CLASS}
+              >
+                {isSpeaking ? (
+                  <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Volume2
+                    className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{isSpeaking ? 'Stop' : 'Listen'}</span>
+              </button>
+            )}
+
+            {onAddSpeechRule && (
+              <button
+                type="button"
+                data-testid="page-select-add-rule"
+                aria-label="Add pronunciation reading rule for selected text"
+                onClick={onAddSpeechRule}
+                className={SECONDARY_BTN_CLASS}
+              >
+                <AudioLines
+                  className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                  aria-hidden="true"
+                />
+                <span>+ Rule</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              aria-label="Copy selected text"
+              onClick={onCopy}
+              className="relative before:content-[''] before:absolute before:-inset-1 inline-flex items-center justify-center min-h-[34px] min-w-[34px] rounded-lg text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] hover:bg-[var(--vade-surface-hover)] border border-transparent eink:border-black eink:text-black eink:hover:bg-black eink:hover:text-white eink-dark:border-white eink-dark:text-white eink-dark:hover:bg-white eink-dark:hover:text-black shrink-0 transition-colors"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Unified Floating Note Composer (Highlight Margin Note OR Study Note) */}
+          {showNoteComposer && (
+            <form
+              onSubmit={handleSaveNoteHighlight}
+              className="pt-1.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white/40 flex flex-col gap-1.5"
+            >
+              <textarea
+                ref={noteInputRef}
+                {...PROSE_IME_PROPS}
+                rows={noteDraft.includes('\n') ? 3 : 2}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    handleSaveNoteHighlight();
+                  }
+                }}
+                placeholder="Add note or takeaway (Markdown & | tables | supported)…"
+                className="w-full min-w-[min(260px,100%)] rounded-lg px-2.5 py-2 text-xs bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-[var(--vade-ink-muted)] eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1 min-w-0">
+                  <button
+                    type="button"
+                    data-testid="selection-note-insert-list"
+                    onClick={() => handleInsertMarkdown('list')}
+                    aria-label="Insert bullet list in note"
+                    className={SUBTLE_CHIP_CLASS}
+                  >
+                    <List className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>List</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="selection-note-insert-table"
+                    onClick={() => handleInsertMarkdown('table')}
+                    aria-label="Insert Markdown table in note"
+                    className={SUBTLE_CHIP_CLASS}
+                  >
+                    <Table2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Table</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onSendToStudyNote && (
+                    <button
+                      type="button"
+                      data-testid="page-select-send-to-note"
+                      aria-label="Send selected passage and note draft to Study Note"
+                      onClick={handleSendDraftToStudyNote}
+                      className={`${SUBTLE_CHIP_CLASS} min-h-[34px]`}
+                    >
+                      <NotebookPen
+                        className="w-3.5 h-3.5 text-[var(--vade-accent-text)] eink:text-current eink-dark:text-current shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Study Note</span>
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    data-testid="selection-save-note-btn"
+                    className={PRIMARY_BTN_CLASS}
+                  >
+                    <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Save Note</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+        </>
       )}
     </div>
   );
