@@ -67,6 +67,7 @@ import {
 import {
   applyTableDraftToText,
   detectMarkdownTableAtCursor,
+  updateNthMarkdownTableSizing,
   type DetectedMarkdownTable,
   type TableDraft,
 } from '../../lib/markdownTableBuilder';
@@ -605,6 +606,12 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
               const toggled = toggleMarkdownChecklistLine(value, lineIndex);
               if (toggled !== value) {
                 commitEditedText(toggled, cursorRange.start, cursorRange.end, 'toolbar');
+              }
+            }}
+            onResizeTable={(tableIdx, nextCols, nextRows) => {
+              const updated = updateNthMarkdownTableSizing(value, tableIdx, nextCols, nextRows);
+              if (updated !== value) {
+                commitEditedText(updated, cursorRange.start, cursorRange.end, 'toolbar');
               }
             }}
             onWikilinkClick={onWikilinkClick}

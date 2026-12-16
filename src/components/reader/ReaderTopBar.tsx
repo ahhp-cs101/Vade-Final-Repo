@@ -562,7 +562,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
               </div>
             ) : (
               <span className="font-medium text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white">
-                Drag a box over any diagram or table to snip &amp; place occlusion masks.
+                Drag a box over any figure, ECG, or algorithm to send to Study Note or Occlusion.
               </span>
             )}
             <button

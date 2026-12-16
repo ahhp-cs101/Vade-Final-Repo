@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, ListTree, NotebookPen, X } from 'lucide-react';
+import { ArrowLeftRight, Crop, ListTree, NotebookPen, X } from 'lucide-react';
 import type {
   ConfidenceLevel,
   ImageOcclusionMask,
@@ -783,6 +783,177 @@ export const ReaderSavePdfModal: React.FC<ReaderSavePdfModalProps> = ({
             Export .XFDF Sidecar (Instant sync for 400+ MB PDFs in Xodo/Adobe)
           </button>
         </div>
+      </div>
+    </div>
+  );
+};
+
+export interface ReaderSnipDestinationModalProps {
+  open: boolean;
+  bookTitle: string;
+  topicTitle?: string;
+  pageNumber: number;
+  snipDraft: ReaderSnipDraft | null;
+  noteText: string;
+  saving?: boolean;
+  onChangeNoteText: (value: string) => void;
+  onSendToStudyNote: () => void;
+  onChooseDifferentNote?: () => void;
+  onOpenOcclusionEditor: () => void;
+  onClose: () => void;
+}
+
+export const ReaderSnipDestinationModal: React.FC<ReaderSnipDestinationModalProps> = ({
+  open,
+  bookTitle,
+  topicTitle,
+  pageNumber,
+  snipDraft,
+  noteText,
+  saving = false,
+  onChangeNoteText,
+  onSendToStudyNote,
+  onChooseDifferentNote,
+  onOpenOcclusionEditor,
+  onClose,
+}) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
+  useScrollLock(Boolean(open && snipDraft));
+  useDialogFocus(Boolean(open && snipDraft), { containerRef: panelRef });
+
+  if (!open || !snipDraft) return null;
+
+  const kbLabel = Math.max(1, Math.round(snipDraft.sizeBytes / 1024));
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="snip-dest-title"
+      data-testid="reader-snip-destination-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose();
+      }}
+      style={
+        isKeyboardOpen && bottomInset > 0
+          ? { paddingBottom: `${bottomInset}px` }
+          : undefined
+      }
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in"
+    >
+      <div
+        ref={panelRef}
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full ${
+          isCompactLandscape
+            ? 'sm:max-w-2xl px-4 pt-3 pb-3 space-y-2.5'
+            : 'sm:max-w-md px-5 pt-5 pb-safe-sheet space-y-4'
+        } rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in`}
+      >
+        {!isCompactLandscape && (
+          <div className="sm:hidden flex justify-center -mt-2 pb-0.5 shrink-0" aria-hidden="true">
+            <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
+          </div>
+        )}
+
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id="snip-dest-title"
+              className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
+            >
+              Use Snipped Figure
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+              {bookTitle} · {topicTitle ?? `Page ${pageNumber}`} · p. {pageNumber} · {kbLabel} KB WebP
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={saving}
+            aria-label="Discard snipped crop"
+            onClick={onClose}
+            className="vade-icon-btn shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black p-2 flex items-center justify-center overflow-hidden">
+          <img
+            src={snipDraft.previewUrl}
+            alt={`Snipped region from page ${pageNumber}`}
+            referrerPolicy="no-referrer"
+            className={`${
+              isCompactLandscape ? 'max-h-[34dvh]' : 'max-h-[28dvh]'
+            } w-auto max-w-full rounded-lg object-contain`}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="snip-dest-caption"
+            className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white mb-1"
+          >
+            Optional label or clinical note
+          </label>
+          <input
+            id="snip-dest-caption"
+            type="text"
+            {...PROSE_IME_PROPS}
+            value={noteText}
+            onChange={(e) => onChangeNoteText(e.target.value)}
+            placeholder="e.g. Interscalene plexus Sonoanatomy or ACLS bradycardia algorithm…"
+            className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface)] eink:bg-white eink-dark:bg-black text-sm text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+          <button
+            type="button"
+            disabled={saving}
+            data-testid="snip-dest-study-note"
+            onClick={onSendToStudyNote}
+            className="vade-btn-primary w-full !min-h-[44px] text-xs whitespace-nowrap"
+          >
+            <NotebookPen className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{saving ? 'Inserting…' : 'Send to Study Note'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            data-testid="snip-dest-occlusion"
+            onClick={onOpenOcclusionEditor}
+            className="vade-btn-secondary w-full !min-h-[44px] text-xs whitespace-nowrap"
+          >
+            <Crop className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Image Occlusion Card</span>
+          </button>
+        </div>
+
+        {onChooseDifferentNote && (
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={saving}
+              data-testid="snip-dest-other-note"
+              onClick={onChooseDifferentNote}
+              className="vade-btn-ghost text-xs whitespace-nowrap"
+            >
+              Choose Different Note…
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+              className="vade-btn-ghost text-xs whitespace-nowrap"
+            >
+              Discard
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

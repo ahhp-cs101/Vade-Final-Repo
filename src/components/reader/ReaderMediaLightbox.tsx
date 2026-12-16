@@ -3,8 +3,10 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   BookOpen,
   Eye,
+  Layers,
   Loader2,
   Minus,
+  NotebookPen,
   Plus,
   RotateCcw,
   X,
@@ -35,6 +37,8 @@ interface ReaderMediaLightboxProps {
   onCacheFullPageUrl?: (pageNumber: number, dataUrl: string) => void;
   onClose: () => void;
   onOpenInPageView?: (pageNumber: number) => void;
+  onSendCropToStudyNote?: (imageUrl: string) => void;
+  onCreateOcclusionFromCrop?: (imageUrl: string) => void;
 }
 
 const MIN_ZOOM = 1;
@@ -49,6 +53,8 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
   onCacheFullPageUrl,
   onClose,
   onOpenInPageView,
+  onSendCropToStudyNote,
+  onCreateOcclusionFromCrop,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -504,10 +510,40 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2 ml-auto">
-          <span className="hidden md:inline text-[11px] opacity-65 whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+          <span className="hidden md:inline text-[11px] opacity-65 whitespace-nowrap mr-1">
             Double-tap to zoom · Drag to pan
           </span>
+          {media.mode === 'crop' && activeImageSrc && !imgFailed && onSendCropToStudyNote && (
+            <button
+              type="button"
+              data-testid="lightbox-send-to-note"
+              onClick={() => {
+                const src = activeImageSrc;
+                onClose();
+                onSendCropToStudyNote(src);
+              }}
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${subtleBtnClass}`}
+            >
+              <NotebookPen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>To Note</span>
+            </button>
+          )}
+          {media.mode === 'crop' && activeImageSrc && !imgFailed && onCreateOcclusionFromCrop && (
+            <button
+              type="button"
+              data-testid="lightbox-create-occlusion"
+              onClick={() => {
+                const src = activeImageSrc;
+                onClose();
+                onCreateOcclusionFromCrop(src);
+              }}
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${subtleBtnClass}`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Occlusion</span>
+            </button>
+          )}
           {onOpenInPageView && (
             <button
               type="button"

@@ -69,6 +69,7 @@ export interface ReaderStudyNoteDrawerProps {
   onOpenNoteInTab?: (noteId: string) => void;
   onFlashNotice?: (msg: string) => void;
   onClose: () => void;
+  openEditRequestNonce?: number;
 }
 
 export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React.memo(
@@ -92,6 +93,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
     onOpenNoteInTab,
     onFlashNotice,
     onClose,
+    openEditRequestNonce = 0,
   }) => {
     const { layoutWidth, bottomInset, isKeyboardOpen } = useKeyboardViewport();
     const isDesktopSplit = layoutWidth >= 1024;
@@ -156,6 +158,24 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
         setReadAppearanceOpen(false);
       }
     }, [open]);
+
+    const prevEditRequestNonceRef = useRef<number>(openEditRequestNonce);
+    useEffect(() => {
+      if (open && openEditRequestNonce > 0 && openEditRequestNonce !== prevEditRequestNonceRef.current) {
+        prevEditRequestNonceRef.current = openEditRequestNonce;
+        setMode(isDesktopSplit ? 'split' : 'edit');
+        window.setTimeout(() => {
+          const el = textareaRef.current;
+          if (el) {
+            el.focus();
+            el.setSelectionRange(el.value.length, el.value.length);
+            el.scrollTop = el.scrollHeight;
+          }
+        }, 60);
+      } else {
+        prevEditRequestNonceRef.current = openEditRequestNonce;
+      }
+    }, [open, openEditRequestNonce, isDesktopSplit]);
 
     useEffect(() => {
       if (!showTemplates) return;

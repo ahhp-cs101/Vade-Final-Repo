@@ -1,0 +1,305 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { extractReflowPageSlicesFromRange } from './reflowWordSelection';
+
+let dom: JSDOM;
+let React: typeof import('react');
+let createRoot: typeof import('react-dom/client').createRoot;
+let act: typeof import('react').act;
+let UnifiedMarkdownEditor: typeof import('../components/noteEditor/UnifiedMarkdownEditor').UnifiedMarkdownEditor;
+let StudyNoteTemplatesModal: typeof import('../components/notes/StudyNoteFocusReadModal').StudyNoteTemplatesModal;
+let MarkdownRichText: typeof import('../components/MarkdownRichText').MarkdownRichText;
+
+function installDomGlobals(instance: JSDOM) {
+  const g = globalThis as Record<string, unknown>;
+  g.IS_REACT_ACT_ENVIRONMENT = true;
+  g.window = instance.window;
+  g.document = instance.window.document;
+  g.HTMLElement = instance.window.HTMLElement;
+  g.HTMLDivElement = instance.window.HTMLDivElement;
+  g.HTMLSpanElement = instance.window.HTMLSpanElement;
+  g.HTMLTextAreaElement = instance.window.HTMLTextAreaElement;
+  g.HTMLInputElement = instance.window.HTMLInputElement;
+  g.Element = instance.window.Element;
+  g.Node = instance.window.Node;
+  g.Text = instance.window.Text;
+  g.Range = instance.window.Range;
+  g.Event = instance.window.Event;
+  g.MouseEvent = instance.window.MouseEvent;
+  g.KeyboardEvent = instance.window.KeyboardEvent;
+  g.DOMRect = instance.window.DOMRect;
+
+  if (!g.navigator) {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: instance.window.navigator,
+      configurable: true,
+    });
+  }
+
+  // Polyfill PointerEvent for JSDOM pointer-drag tests
+  class JsdomPointerEvent extends instance.window.MouseEvent {
+    pointerId: number;
+    pointerType: string;
+    isPrimary: boolean;
+    constructor(type: string, params: Record<string, unknown> = {}) {
+      super(type, params);
+      this.pointerId = Number(params.pointerId ?? 1);
+      this.pointerType = String(params.pointerType ?? 'mouse');
+      this.isPrimary = Boolean(params.isPrimary ?? true);
+    }
+  }
+  (instance.window as unknown as Record<string, unknown>).PointerEvent = JsdomPointerEvent;
+  g.PointerEvent = JsdomPointerEvent;
+
+  if (!instance.window.matchMedia) {
+    instance.window.matchMedia = (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList;
+  }
+  g.matchMedia = instance.window.matchMedia;
+
+  if (!g.ResizeObserver) {
+    g.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  if (!g.requestAnimationFrame) {
+    g.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0) as unknown as number;
+    g.cancelAnimationFrame = (id: number) => clearTimeout(id);
+  }
+}
+
+before(async () => {
+  dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
+    url: 'http://localhost:3000/',
+    pretendToBeVisual: true,
+  });
+  Object.defineProperty(dom.window, 'innerWidth', { value: 360, configurable: true, writable: true });
+  Object.defineProperty(dom.window, 'innerHeight', { value: 780, configurable: true, writable: true });
+  installDomGlobals(dom);
+
+  React = await import('react');
+  ({ act } = React);
+  ({ createRoot } = await import('react-dom/client'));
+  ({ UnifiedMarkdownEditor } = await import('../components/noteEditor/UnifiedMarkdownEditor'));
+  ({ StudyNoteTemplatesModal } = await import('../components/notes/StudyNoteFocusReadModal'));
+  ({ MarkdownRichText } = await import('../components/MarkdownRichText'));
+});
+
+after(() => {
+  dom?.window.close();
+});
+
+test('extractReflowPageSlicesFromRange splits cross-page selections, skips folio chrome, and joins hyphenated continuations', () => {
+  const container = document.createElement('div');
+  container.innerHTML = `
+    <section data-reflow-page="14">
+      <div data-reflow-folio="true">p. 14</div>
+      <p data-reflow-block-text="Positive pressure may cause systemic hypoten-">Positive pressure may cause <span id="start-span">systemic hypoten-</span></p>
+      <span data-reflow-stitched="true" data-reflow-join-hyphenated="true" data-reflow-page="15">
+        <span data-reflow-block-text="sion in patients with right ventricular failure." id="end-span">sion in patients with RV failure.</span>
+      </span>
+    </section>
+  `;
+  document.body.appendChild(container);
+
+  try {
+    const startText = container.querySelector('#start-span')!.firstChild as Text;
+    const endText = container.querySelector('#end-span')!.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(startText, 0);
+    range.setEnd(endText, 'sion in patients'.length);
+
+    const { slices, combinedText } = extractReflowPageSlicesFromRange(range, container, 14);
+    assert.equal(slices.length, 2);
+    assert.deepEqual(
+      slices.map((s) => ({ pageNumber: s.pageNumber, text: s.text, joinNoSpaceFromPrev: s.joinNoSpaceFromPrev })),
+      [
+        { pageNumber: 14, text: 'systemic hypoten-', joinNoSpaceFromPrev: false },
+        { pageNumber: 15, text: 'sion in patients', joinNoSpaceFromPrev: true },
+      ]
+    );
+    assert.equal(combinedText, 'systemic hypoten-sion in patients');
+  } finally {
+    container.remove();
+  }
+});
+
+test('Mounted UnifiedMarkdownEditor supports in-place table column/row pointer drag resizing and double-click auto-fit reset', async () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+
+  let latestMarkdown = [
+    '| Drug | Dose |',
+    '| :--- | ---: |',
+    '| Propofol | 2 mg/kg |',
+  ].join('\n');
+
+  const renderEditor = async (value: string) => {
+    await act(async () => {
+      root.render(
+        React.createElement(UnifiedMarkdownEditor, {
+          value,
+          onChange: (next) => {
+            latestMarkdown = next;
+          },
+          mode: 'split',
+          hideViewModeTabs: false,
+        })
+      );
+    });
+  };
+
+  try {
+    await renderEditor(latestMarkdown);
+
+    // Column drag handle exists with accessible separator semantics
+    const colHandle = host.querySelector('[data-testid="table-col-resize-0"]') as HTMLElement | null;
+    assert.ok(colHandle, 'expected column resize handle in split view rendered table');
+    assert.equal(colHandle.getAttribute('role'), 'separator');
+
+    // Drag column 0 right by +65px (default initial width fallback 120 -> 185)
+    await act(async () => {
+      colHandle.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 100, pointerType: 'mouse' })
+      );
+    });
+    await act(async () => {
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: 165, pointerType: 'mouse' })
+      );
+    });
+    await act(async () => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, clientX: 165, pointerType: 'mouse' })
+      );
+    });
+
+    assert.match(latestMarkdown, /^%%vade-table:\{"cols":\[185\]\}%%/);
+    await renderEditor(latestMarkdown);
+
+    // Drag header row bottom handle down by +28px (default initial height fallback 36 -> 64)
+    const rowHandle = host.querySelector('[data-testid="table-row-resize-0"]') as HTMLElement | null;
+    assert.ok(rowHandle, 'expected header row resize handle');
+
+    await act(async () => {
+      rowHandle.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 100, pointerType: 'mouse' })
+      );
+    });
+    await act(async () => {
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientY: 128, pointerType: 'mouse' })
+      );
+    });
+    await act(async () => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, clientY: 128, pointerType: 'mouse' })
+      );
+    });
+
+    assert.match(latestMarkdown, /^%%vade-table:\{"cols":\[185\],"rows":\[64\]\}%%/);
+    await renderEditor(latestMarkdown);
+
+    // Double-clicking handles resets each axis back to auto-fit and cleans metadata when all null
+    await act(async () => {
+      host.querySelector('[data-testid="table-col-resize-0"]')?.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true })
+      );
+    });
+    assert.match(latestMarkdown, /^%%vade-table:\{"rows":\[64\]\}%%/);
+    await renderEditor(latestMarkdown);
+
+    await act(async () => {
+      host.querySelector('[data-testid="table-row-resize-0"]')?.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true })
+      );
+    });
+    assert.equal(latestMarkdown.includes('%%vade-table:'), false);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    host.remove();
+  }
+});
+
+test('Mobile 360px layout preserves safe-area top inset on modals, clean wrap/overflow toolbars, and keyboard table resizing', async () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+
+  let editedTableMd = ['| A | B |', '| --- | --- |', '| 1 | 2 |'].join('\n');
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(UnifiedMarkdownEditor, {
+            value: editedTableMd,
+            onChange: (next) => {
+              editedTableMd = next;
+            },
+            density: 'compact',
+            mode: 'split',
+          }),
+          React.createElement(StudyNoteTemplatesModal, {
+            open: true,
+            onClose: () => {},
+            onSelectTemplate: () => {},
+          })
+        )
+      );
+    });
+
+    // Safe-area top clearance present on modal portal so header never overlaps Android status bar
+    const modalBackdrop = document.body.querySelector('[data-testid="study-note-templates-modal"]') as HTMLElement | null;
+    assert.ok(modalBackdrop, 'expected templates modal portal');
+    assert.match(modalBackdrop.className, /safe-area-inset-top/);
+
+    // Compact split editor wraps controls or uses horizontal scroll strip to prevent flex overlap on 360px phone viewport
+    const editorToolbarStrip = host.querySelector('[role="toolbar"] > div') as HTMLElement | null;
+    assert.ok(editorToolbarStrip, 'expected editor formatting toolbar strip');
+    assert.match(editorToolbarStrip.className, /overflow-x-auto|flex-wrap/);
+
+    // Keyboard ArrowRight on column resize separator increments column width by +16px
+    const colHandle = host.querySelector('[data-testid="table-col-resize-0"]') as HTMLElement | null;
+    assert.ok(colHandle);
+    await act(async () => {
+      colHandle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+      );
+    });
+    assert.match(editedTableMd, /%%vade-table:\{"cols":\[136\]\}%%/);
+
+    // MarkdownRichText renders Callout + Table inside one document without throwing
+    await act(async () => {
+      root.render(
+        React.createElement(MarkdownRichText, {
+          text: '> [!warning] Airway Check\n> Verify capnography.\n\n| Drug | Dose |\n| --- | --- |\n| Rocuronium | 1.2 mg/kg |',
+        })
+      );
+    });
+    assert.ok(host.textContent?.includes('Airway Check'));
+    assert.ok(host.textContent?.includes('Rocuronium'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    host.remove();
+  }
+});

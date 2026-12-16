@@ -64,19 +64,89 @@ jobs:
           fi
           chmod +x gradlew
 
-      - name: Cache Robolectric Maven runtime artifacts
+      - name: Cache Robolectric runtime artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-m2-robolectric-${{ hashFiles('android/app/build.gradle', 'android/app/src/test/**') }}
+          path: |
+            ~/.m2/repository
+            ~/.robolectric-cache
+          key: ${{ runner.os }}-robolectric-14-10818077-i6-${{ hashFiles('android/app/build.gradle', 'android/app/src/test/**') }}
           restore-keys: |
+            ${{ runner.os }}-robolectric-14-10818077-i6-
             ${{ runner.os }}-m2-robolectric-
+
+      - name: Pre-seed Robolectric SDK 34 instrumented runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROBO_VERSION="14-robolectric-10818077-i6"
+          JAR_NAME="android-all-instrumented-${ROBO_VERSION}.jar"
+          POM_NAME="android-all-instrumented-${ROBO_VERSION}.pom"
+          CACHE_DIR="${HOME}/.robolectric-cache"
+          M2_DIR="${HOME}/.m2/repository/org/robolectric/android-all-instrumented/${ROBO_VERSION}"
+          mkdir -p "$CACHE_DIR" "$M2_DIR"
+
+          CACHE_JAR="${CACHE_DIR}/${JAR_NAME}"
+          M2_JAR="${M2_DIR}/${JAR_NAME}"
+          M2_POM="${M2_DIR}/${POM_NAME}"
+
+          # Reuse existing valid jar from either ~/.robolectric-cache or ~/.m2/repository
+          if [ -s "$CACHE_JAR" ] && unzip -tq "$CACHE_JAR" >/dev/null 2>&1; then
+            echo "Verified cached Robolectric runtime jar in ${CACHE_JAR}"
+          elif [ -s "$M2_JAR" ] && unzip -tq "$M2_JAR" >/dev/null 2>&1; then
+            cp -f "$M2_JAR" "$CACHE_JAR"
+            echo "Copied verified Robolectric runtime jar from ${M2_JAR}"
+          else
+            rm -f "$CACHE_JAR" "$M2_JAR"
+            MIRRORS=(
+              "https://maven-central.storage-download.googleapis.com/maven2"
+              "https://maven-central-eu.storage-download.googleapis.com/maven2"
+              "https://repo.maven.apache.org/maven2"
+            )
+            DOWNLOADED="false"
+            for base in "${MIRRORS[@]}"; do
+              rel="org/robolectric/android-all-instrumented/${ROBO_VERSION}"
+              echo "Pre-fetching ${JAR_NAME} from ${base}..."
+              if curl -fsSL --retry 4 --retry-delay 5 --retry-all-errors \
+                "${base}/${rel}/${JAR_NAME}" -o "${CACHE_JAR}.tmp" \
+                && unzip -tq "${CACHE_JAR}.tmp" >/dev/null 2>&1; then
+                mv "${CACHE_JAR}.tmp" "$CACHE_JAR"
+                curl -fsSL --retry 3 --retry-delay 3 "${base}/${rel}/${POM_NAME}" -o "$M2_POM" || true
+                DOWNLOADED="true"
+                break
+              fi
+              rm -f "${CACHE_JAR}.tmp"
+              sleep 5
+            done
+            if [ "$DOWNLOADED" != "true" ]; then
+              echo "::warning::Pre-fetch of ${JAR_NAME} did not complete; will let Gradle attempt mirror resolution."
+            fi
+          fi
+
+          if [ -s "$CACHE_JAR" ] && [ ! -s "$M2_JAR" ]; then
+            cp -f "$CACHE_JAR" "$M2_JAR"
+          fi
 
       - name: Run Android JUnit / Robolectric unit tests
         working-directory: android
         shell: bash
         run: |
           set -o pipefail
+          ROBO_VERSION="14-robolectric-10818077-i6"
+          JAR_NAME="android-all-instrumented-${ROBO_VERSION}.jar"
+          CACHE_DIR="${HOME}/.robolectric-cache"
+          CACHE_JAR="${CACHE_DIR}/${JAR_NAME}"
+
+          if [ -s "$CACHE_JAR" ] && unzip -tq "$CACHE_JAR" >/dev/null 2>&1; then
+            echo "Running Robolectric unit tests offline from pre-seeded cache (${CACHE_DIR})..."
+            if ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace \
+              -Drobolectric.offline=true \
+              -Drobolectric.dependency.dir="${CACHE_DIR}"; then
+              exit 0
+            fi
+            echo "::warning::Offline Robolectric run exited non-zero; checking whether online mirror fallback is appropriate..."
+          fi
+
           REPOS=(
             "https://maven-central.storage-download.googleapis.com/maven2/"
             "https://maven-central-eu.storage-download.googleapis.com/maven2/"

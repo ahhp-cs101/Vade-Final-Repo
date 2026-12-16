@@ -241,3 +241,106 @@ export function applyTableDraftToText(
     nextCursorEnd: firstHeaderStart + firstHeaderLen,
   };
 }
+
+function stripQuotePrefix(line: string): { prefix: string; content: string } {
+  const m = line.match(/^((?:\s*>\s?)+)(.*)$/);
+  if (m) return { prefix: m[1], content: m[2] };
+  return { prefix: '', content: line };
+}
+
+function looksLikePipeTableRow(content: string): boolean {
+  const trimmed = content.trim();
+  if (!trimmed.includes('|')) return false;
+  if (/^\s*%%/.test(trimmed)) return false;
+  return splitPipeRowCells(trimmed) !== null;
+}
+
+/**
+ * Updates (inserts, replaces, or removes) the `%%vade-table:{...}%%` metadata line
+ * immediately preceding the Nth GFM pipe table (`targetTableIndex`, 0-based) in Markdown text.
+ */
+export function updateNthMarkdownTableSizing(
+  markdown: string,
+  targetTableIndex: number,
+  colWidths: (number | null)[],
+  rowHeights: (number | null)[]
+): string {
+  if (!markdown || targetTableIndex < 0) return markdown;
+  const usesCrlf = markdown.includes('\r\n');
+  const normalized = markdown.replace(/\r\n?/g, '\n');
+  const lines = normalized.split('\n');
+
+  let startLineIdx = 0;
+  // Skip YAML frontmatter if present at start
+  if (lines[0]?.replace(/^\uFEFF/, '') === '---') {
+    for (let i = 1; i < lines.length; i++) {
+      if (lines[i] === '---' || lines[i] === '...') {
+        startLineIdx = i + 1;
+        break;
+      }
+    }
+  }
+
+  let tableCount = 0;
+  let inFence = false;
+  let i = startLineIdx;
+
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const { prefix, content } = stripQuotePrefix(rawLine);
+    const trimmedContent = content.trim();
+
+    if (/^```/.test(trimmedContent)) {
+      inFence = !inFence;
+      i += 1;
+      continue;
+    }
+    if (inFence) {
+      i += 1;
+      continue;
+    }
+
+    if (i + 1 < lines.length && looksLikePipeTableRow(content)) {
+      const nextStripped = stripQuotePrefix(lines[i + 1]);
+      const delimAligns = parseTableDelimiterCells(nextStripped.content);
+      if (delimAligns && delimAligns.length > 0) {
+        if (tableCount === targetTableIndex) {
+          const commentText = serializeTableSizingComment(colWidths, rowHeights);
+          const formattedComment = commentText ? `${prefix}${commentText}` : null;
+
+          const prevIdx = i - 1;
+          const hasPrevSizing =
+            prevIdx >= startLineIdx &&
+            parseTableSizingCommentLine(stripQuotePrefix(lines[prevIdx]).content) !== null;
+
+          const nextLines = [...lines];
+          if (formattedComment) {
+            if (hasPrevSizing) {
+              nextLines[prevIdx] = formattedComment;
+            } else {
+              nextLines.splice(i, 0, formattedComment);
+            }
+          } else if (hasPrevSizing) {
+            nextLines.splice(prevIdx, 1);
+          }
+
+          return nextLines.join(usesCrlf ? '\r\n' : '\n');
+        }
+
+        tableCount += 1;
+        i += 2;
+        while (i < lines.length) {
+          const rowCheck = stripQuotePrefix(lines[i]);
+          if (!looksLikePipeTableRow(rowCheck.content)) break;
+          i += 1;
+        }
+        continue;
+      }
+    }
+
+    i += 1;
+  }
+
+  return markdown;
+}
+

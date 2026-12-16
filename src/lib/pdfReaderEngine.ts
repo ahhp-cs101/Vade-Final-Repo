@@ -3209,7 +3209,7 @@ export async function extractPdfPageReflowContent(
             );
             const w = rect.x2 - rect.x1;
             const h = rect.y2 - rect.y1;
-            const isRule = (w >= 40 && h <= 3.5) || (h >= 30 && w <= 3.5);
+            const isRule = (w >= 14 && h <= 3.5) || (h >= 30 && w <= 3.5);
             const validFill = isFilledOp && Boolean(fillHex) && !isNearWhiteHex(fillHex);
             if (isRule || (w >= 14 && h >= 10)) {
               vectorPrimitives.push({
@@ -3298,15 +3298,23 @@ export async function extractPdfPageReflowContent(
           pdfRect: region.rect,
           suppressText: region.suppressText,
           hasRasterPhoto: region.hasRasterPhoto,
+          isEquation: region.isEquation,
           caption:
             region.caption ||
-            (region.kind === 'table'
+            (region.isEquation
+              ? `Equation · p. ${pageNumber}`
+              : region.kind === 'table'
               ? `Table · p. ${pageNumber}`
               : `Figure · p. ${pageNumber}`),
         });
       });
     } else if (visualRegions.length > 0 && typeof document !== 'undefined') {
-      const desiredScale = shouldRenderFullPageFigure ? 1.45 : 1.85;
+      const hasEquationRegion = visualRegions.some((r) => r.isEquation);
+      const desiredScale = shouldRenderFullPageFigure
+        ? 1.45
+        : hasEquationRegion
+        ? 2.35
+        : 1.85;
       const safeScale = computeSafeCanvasDpr(baseViewport.width, baseViewport.height, desiredScale);
       const renderViewport = page.getViewport({ scale: safeScale });
       const offscreen = document.createElement('canvas');
@@ -3343,7 +3351,9 @@ export async function extractPdfPageReflowContent(
             const sy = Math.max(0, Math.floor(minY));
             const sw = Math.min(offscreen.width - sx, Math.ceil(maxX - minX));
             const sh = Math.min(offscreen.height - sy, Math.ceil(maxY - minY));
-            if (sw < 36 || sh < 32) continue;
+            const minW = region.isEquation ? 24 : 36;
+            const minH = region.isEquation ? 18 : 32;
+            if (sw < minW || sh < minH) continue;
 
             const crop = document.createElement('canvas');
             crop.width = sw;
@@ -3358,7 +3368,10 @@ export async function extractPdfPageReflowContent(
             cropCtx.fillRect(0, 0, sw, sh);
             cropCtx.drawImage(offscreen, sx, sy, sw, sh, 0, 0, sw, sh);
 
-            const dataUrl = crop.toDataURL('image/jpeg', region.kind === 'table' ? 0.91 : 0.88);
+            const dataUrl = crop.toDataURL(
+              'image/jpeg',
+              region.isEquation ? 0.94 : region.kind === 'table' ? 0.91 : 0.88
+            );
             crop.width = 0;
             crop.height = 0;
 
@@ -3378,9 +3391,12 @@ export async function extractPdfPageReflowContent(
               pdfRect: r,
               suppressText: region.suppressText,
               hasRasterPhoto: region.hasRasterPhoto,
+              isEquation: region.isEquation,
               caption:
                 region.caption ||
-                (region.kind === 'table'
+                (region.isEquation
+                  ? `Equation · p. ${pageNumber}`
+                  : region.kind === 'table'
                   ? `Table · p. ${pageNumber}`
                   : `Figure · p. ${pageNumber}`),
             });

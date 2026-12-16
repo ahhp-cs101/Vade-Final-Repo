@@ -11,11 +11,25 @@ import {
   withTimeout,
 } from './jobResilience';
 import {
+  EMPTY_ANNOTATION_HISTORY,
+  describeAnnotationHistoryStep,
+  popRedoAnnotationAction,
+  popUndoAnnotationAction,
+  pushAnnotationAction,
+} from './annotationHistory';
+import {
+  updateNthMarkdownTableSizing,
+} from './markdownTableBuilder';
+import {
   buildReflowBlocksFromPositionedPage,
+  canStitchCrossPageParagraphs,
   classifyAndMergeVisualRegions,
+  detectEquationRegionsFromSpans,
   detectTabularRegionsFromSpans,
   extractReflowPageWordTokens,
+  extractStructuredTableDataFromSpans,
   extractTextForPositionedRects,
+  joinCrossPageParagraphText,
   joinReflowLines,
   matchSelectedTextToPdfRects,
   normalizePdfTextLigatures,
@@ -821,3 +835,313 @@ test('buildReflowBlocksFromPositionedPage keeps smaller bold subheadings after b
   assert.equal(blocks[3]?.kind, 'paragraph');
   assert.match(blocks[3]?.text ?? '', /perioperative pulmonary hypertension require invasive/);
 });
+
+test('pdfReflowEngine converts borderless/drawn clinical tables into structured reflow tables with Word Glow parity and keeps raster figures intact', () => {
+  const pageWidth = 580;
+  const pageHeight = 760;
+
+  const tableSpans = [
+    // Table caption
+    { str: 'Table 4.2 Induction agents for rapid sequence intubation', x: 50, y: 690, width: 320, height: 10, fontSize: 10, fontName: 'Helvetica-Bold', isSans: true },
+    // Header row (3 aligned columns)
+    { str: 'Agent', x: 50, y: 668, width: 45, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'IV Dose (mg/kg)', x: 210, y: 668, width: 95, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Onset (s)', x: 390, y: 668, width: 60, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    // Row 1
+    { str: 'Propofol', x: 50, y: 648, width: 48, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '1.5–2.5', x: 210, y: 648, width: 42, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '30', x: 390, y: 648, width: 16, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    // Row 2
+    { str: 'Etomidate', x: 50, y: 628, width: 55, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '0.2–0.3', x: 210, y: 628, width: 42, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '45', x: 390, y: 628, width: 16, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    // Row 3
+    { str: 'Ketamine', x: 50, y: 608, width: 52, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '1.0–2.0', x: 210, y: 608, width: 42, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '60', x: 390, y: 608, width: 16, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    // Prose below table
+    { str: 'Preoxygenation with 100% oxygen preserves safe apnea time.', x: 50, y: 560, width: 310, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+  ];
+
+  const blocks = buildReflowBlocksFromPositionedPage({
+    pageNumber: 42,
+    pageWidth,
+    pageHeight,
+    spans: tableSpans,
+  });
+
+  const tableBlock = blocks.find((b) => b.kind === 'table');
+  assert.ok(tableBlock, 'expected tabular spans to auto-promote into a reflow table block');
+  assert.ok(tableBlock.tableData, 'expected structured tableData grid');
+  assert.equal(tableBlock.tableData.columnCount, 3);
+  assert.equal(tableBlock.tableData.hasHeaderRow, true);
+  assert.deepEqual(
+    tableBlock.tableData.headers.map((h) => h.text),
+    ['Agent', 'IV Dose (mg/kg)', 'Onset (s)']
+  );
+  assert.equal(tableBlock.tableData.rows.length, 3);
+  assert.equal(tableBlock.tableData.rows[0][0].text, 'Propofol');
+  assert.equal(tableBlock.tableData.rows[0][2].align, 'right');
+
+  // Word Glow token extraction includes native table header + cell words plus prose
+  const words = extractReflowPageWordTokens(blocks);
+  assert.equal(words.some((w) => w.text === 'Propofol'), true);
+  assert.equal(words.some((w) => w.text === 'Preoxygenation'), true);
+
+  // Direct structured extractor returns null when a photographic/diagram region has <2 tabular rows
+  const sparse = extractStructuredTableDataFromSpans(
+    [{ str: 'ECG lead II', x: 60, y: 300, width: 65, height: 9, fontSize: 9, fontName: 'Helvetica' }],
+    { x1: 40, y1: 240, x2: 320, y2: 360 }
+  );
+  assert.equal(sparse, null);
+});
+
+test('pdfReflowEngine preserves nested 1. -> a) -> bullet list hierarchy and structured Dose/SE/CI handbook rows', () => {
+  const blocks = buildReflowBlocksFromPositionedPage({
+    pageNumber: 88,
+    pageWidth: 500,
+    pageHeight: 720,
+    spans: [
+      // Level 0 numbered item
+      { str: '1. Perform airway assessment before induction.', x: 42, y: 640, width: 220, height: 10, fontSize: 10, fontName: 'Helvetica' },
+      // Level 1 lettered sub-item (indented +18pt)
+      { str: 'a) Inspect thyromental distance and cervical spine.', x: 60, y: 622, width: 235, height: 10, fontSize: 10, fontName: 'Helvetica' },
+      // Level 2 bullet sub-item (indented +36pt)
+      { str: '• Note Mallampati class and dentition.', x: 78, y: 604, width: 195, height: 10, fontSize: 10, fontName: 'Helvetica' },
+      // Structured clinical dosing rows
+      { str: 'Dose: 1–2 mg/kg IV slow bolus over 30 s.', x: 42, y: 576, width: 210, height: 10, fontSize: 10, fontName: 'Helvetica' },
+      { str: 'SE: Transient apnea, hypotension, injection pain.', x: 42, y: 558, width: 235, height: 10, fontSize: 10, fontName: 'Helvetica' },
+      { str: 'CI: Severe hypovolemia or egg-soy anaphylaxis.', x: 42, y: 540, width: 235, height: 10, fontSize: 10, fontName: 'Helvetica' },
+    ],
+  });
+
+  const listItems = blocks.filter((b) => b.kind === 'list-item' && !b.keyValueLabel);
+  assert.equal(listItems.length, 3);
+  assert.equal(listItems[0].listLevel, 0);
+  assert.equal(listItems[1].listLevel, 1);
+  assert.equal(listItems[2].listLevel, 2);
+
+  const kvRows = blocks.filter((b) => Boolean(b.keyValueLabel));
+  assert.deepEqual(
+    kvRows.map((b) => b.keyValueLabel),
+    ['Dose', 'SE', 'CI']
+  );
+  assert.match(kvRows[0].text, /Dose: 1–2 mg\/kg IV/);
+});
+
+test('canStitchCrossPageParagraphs & joinCrossPageParagraphText stitch split sentences with hyphen healing and guard boundaries', () => {
+  const pageA = buildReflowBlocksFromPositionedPage({
+    pageNumber: 14,
+    pageWidth: 520,
+    pageHeight: 740,
+    spans: [
+      { str: 'Positive pressure ventilation reduces venous', x: 48, y: 620, width: 230, height: 10, fontSize: 10, fontName: 'Helvetica' },
+      { str: 'return and may exacerbate systemic hypoten-', x: 48, y: 604, width: 225, height: 10, fontSize: 10, fontName: 'Helvetica' },
+    ],
+  });
+  const pageB = buildReflowBlocksFromPositionedPage({
+    pageNumber: 15,
+    pageWidth: 520,
+    pageHeight: 740,
+    spans: [
+      { str: 'sion in patients with right ventricular failure.', x: 48, y: 660, width: 230, height: 10, fontSize: 10, fontName: 'Helvetica' },
+    ],
+  });
+
+  const match = canStitchCrossPageParagraphs(pageA, pageB, false);
+  assert.ok(match);
+  assert.equal(match.joinHyphenated, true);
+  assert.equal(
+    joinCrossPageParagraphText(match.tailBlock.text, match.headBlock.text),
+    'Positive pressure ventilation reduces venous return and may exacerbate systemic hypotension in patients with right ventricular failure.'
+  );
+
+  // Never stitch across a topic boundary divider
+  assert.equal(canStitchCrossPageParagraphs(pageA, pageB, true), null);
+
+  // Never stitch when next page opens with a heading or complete-sentence start
+  const pageCHeading = buildReflowBlocksFromPositionedPage({
+    pageNumber: 16,
+    pageWidth: 520,
+    pageHeight: 740,
+    spans: [
+      { str: 'Management Overview', x: 48, y: 660, width: 150, height: 15, fontSize: 15, fontName: 'Helvetica-Bold' },
+    ],
+  });
+  assert.equal(canStitchCrossPageParagraphs(pageA, pageCHeading, false), null);
+});
+
+test('annotationHistory supports atomic add-batch undo/redo for cross-page selections', () => {
+  const annPage1 = {
+    id: 'cross-1-p1',
+    bookId: 'book-1',
+    pageNumber: 14,
+    kind: 'highlight' as const,
+    color: 'amber' as const,
+    rects: [{ x1: 48, y1: 600, x2: 260, y2: 612 }],
+    selectedText: 'systemic hypoten-',
+    syncedToPdf: false,
+    source: 'vade' as const,
+    createdAt: 1000,
+  };
+  const annPage2 = {
+    id: 'cross-1-p2',
+    bookId: 'book-1',
+    pageNumber: 15,
+    kind: 'highlight' as const,
+    color: 'amber' as const,
+    rects: [{ x1: 48, y1: 660, x2: 240, y2: 672 }],
+    selectedText: 'sion in patients',
+    syncedToPdf: false,
+    source: 'vade' as const,
+    createdAt: 1001,
+  };
+
+  const pushed = pushAnnotationAction(EMPTY_ANNOTATION_HISTORY, {
+    type: 'add-batch',
+    anns: [annPage1, annPage2],
+  });
+  assert.equal(pushed.undo.length, 1);
+
+  const undone = popUndoAnnotationAction(pushed);
+  assert.equal(undone.action?.type, 'add-batch');
+  assert.equal(undone.action.anns.length, 2);
+  assert.equal(describeAnnotationHistoryStep(undone.action, 'undo'), 'Undid cross-page highlight');
+
+  const redone = popRedoAnnotationAction(undone.next);
+  assert.equal(redone.action?.type, 'add-batch');
+  assert.equal(describeAnnotationHistoryStep(redone.action, 'redo'), 'Restored cross-page highlight');
+});
+
+test('extractStructuredTableDataFromSpans handles multi-row super-headers (colSpan/rowSpan) and grouped col-0 rowSpans', () => {
+  const spans = [
+    // Row 0: Super-header "Drug" (col 0) + "Hemodynamic Effect" (spanning cols 1 & 2)
+    { str: 'Drug', x: 50, y: 690, width: 32, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Hemodynamic Effect', x: 240, y: 690, width: 140, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    // Row 1: Sub-headers under "Hemodynamic Effect"
+    { str: 'SVR', x: 205, y: 672, width: 28, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Cardiac Output', x: 345, y: 672, width: 85, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    // Row 2 & 3: Propofol group (col 0 blank on row 3 => rowSpan 2)
+    { str: 'Propofol', x: 50, y: 650, width: 52, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '-25%', x: 205, y: 650, width: 32, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '10', x: 345, y: 650, width: 18, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '-30%', x: 205, y: 632, width: 32, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '15', x: 345, y: 632, width: 18, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    // Row 4: Etomidate
+    { str: 'Etomidate', x: 50, y: 614, width: 58, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '0%', x: 205, y: 614, width: 20, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+    { str: '0', x: 345, y: 614, width: 12, height: 9.5, fontSize: 9.5, fontName: 'Helvetica', isSans: true },
+  ];
+
+  const data = extractStructuredTableDataFromSpans(spans, { x1: 40, y1: 600, x2: 460, y2: 710 });
+  assert.ok(data, 'expected multi-header clinical table to parse');
+  assert.equal(data.hasHeaderRow, true);
+  assert.ok(data.headerRows && data.headerRows.length === 2, 'expected 2-row thead header group');
+  assert.equal(data.headerRows[0][0].rowSpan, 2);
+  assert.equal(data.headerRows[0][0].text, 'Drug');
+  assert.equal(data.headerRows[0][1].colSpan, 2);
+  assert.equal(data.headerRows[0][1].text, 'Hemodynamic Effect');
+  assert.deepEqual(
+    data.headerRows[1].map((c) => c.text),
+    ['SVR', 'Cardiac Output']
+  );
+
+  // Body col-0 grouped rowSpan for Propofol across rows 0 & 1 (row 1 skips occupied col 0 cleanly)
+  assert.equal(data.rows.length, 3);
+  assert.equal(data.rows[0][0].text, 'Propofol');
+  assert.equal(data.rows[0][0].rowSpan, 2);
+  assert.deepEqual(
+    data.rows[1].map((c) => c.text),
+    ['-30%', '15']
+  );
+});
+
+test('detectEquationRegionsFromSpans isolates fraction-bar and dense operator display equations while ignoring plain prose', () => {
+  const page = {
+    pageNumber: 77,
+    pageWidth: 595,
+    pageHeight: 842,
+    spans: [
+      { str: 'The alveolar gas equation relates inspired oxygen tension:', x: 54, y: 700, width: 290, height: 10, fontSize: 10, fontName: 'Times-Roman' },
+      // Multi-line fraction: PAO2 = PiO2 - PaCO2 / RQ
+      { str: 'PAO2 = PiO2 −', x: 165, y: 654, width: 80, height: 10, fontSize: 10, fontName: 'Times-Italic' },
+      { str: 'PaCO2', x: 256, y: 662, width: 38, height: 9.5, fontSize: 9.5, fontName: 'Times-Italic' },
+      { str: 'RQ', x: 266, y: 644, width: 20, height: 9.5, fontSize: 9.5, fontName: 'Times-Italic' },
+      { str: '(14-2)', x: 500, y: 654, width: 32, height: 9.5, fontSize: 9.5, fontName: 'Times-Roman' },
+      // Isolated dense Greek display equation without fraction bar
+      { str: 'ΔP = Q × (8ηL / πr⁴)', x: 185, y: 560, width: 150, height: 10, fontSize: 10, fontName: 'Times-Roman' },
+      // Plain body prose
+      { str: 'Hypoventilation raises alveolar carbon dioxide proportionally.', x: 54, y: 510, width: 300, height: 10, fontSize: 10, fontName: 'Times-Roman' },
+    ],
+  };
+
+  const detected = detectEquationRegionsFromSpans(
+    page,
+    [{ x1: 252, y1: 656, x2: 298, y2: 657, isRule: true }],
+    []
+  );
+  assert.equal(detected.length, 2);
+  assert.equal(detected[0].caption, 'Equation (14-2)');
+
+  // When wired as equation visual figures, Reflow keeps prose & renders inline equation figures without duplicating scrambled formula spans
+  const blocks = buildReflowBlocksFromPositionedPage(page, [
+    {
+      id: 'p77-eq-0',
+      pageNumber: 77,
+      kind: 'equation',
+      yFraction: (page.pageHeight - detected[0].rect.y2) / page.pageHeight,
+      width: 390,
+      height: 36,
+      dataUrl: 'data:image/jpeg;base64,AA==',
+      caption: detected[0].caption,
+      pdfRect: detected[0].rect,
+      suppressText: true,
+    },
+  ]);
+
+  const eqBlock = blocks.find((b) => b.figure?.id === 'p77-eq-0');
+  assert.ok(eqBlock);
+  assert.equal(eqBlock.figure?.kind, 'equation');
+  assert.equal(eqBlock.figure?.isEquation, true);
+  assert.equal(blocks.some((b) => b.kind === 'paragraph' && b.text.includes('PaCO2')), false);
+  assert.equal(blocks.some((b) => b.kind === 'paragraph' && b.text.includes('alveolar gas equation')), true);
+});
+
+test('updateNthMarkdownTableSizing updates target tables accurately, respects code fences & callouts, and cleans empty sizing metadata', () => {
+  const sample = [
+    '---',
+    'title: Clinical Pharm',
+    '---',
+    '',
+    '```markdown',
+    '| Code | Ignored |',
+    '| --- | --- |',
+    '| A | B |',
+    '```',
+    '',
+    '| Drug | Dose |',
+    '| :--- | ---: |',
+    '| Propofol | 2 mg/kg |',
+    '',
+    '> [!pearl]',
+    '> | Agent | MAC |',
+    '> | :--- | ---: |',
+    '> | Sevoflurane | 2.0% |',
+  ].join('\n');
+
+  // Update 2nd real table (index 1 inside callout quote) without touching fenced code block or table 0
+  const withSizing = updateNthMarkdownTableSizing(sample, 1, [220, 140], [44, 52]);
+  assert.match(withSizing, /> %%vade-table:\{"cols":\[220,140\],"rows":\[44,52\]\}%%\n> \| Agent \| MAC \|/);
+  assert.equal(withSizing.includes('%%vade-table:{"cols":[220,140],"rows":[44,52]}%%\n| Code'), false);
+
+  // Update existing sizing comment on table 1 cleanly (trailing nulls trimmed by serializeTableSizingComment)
+  const updatedAgain = updateNthMarkdownTableSizing(withSizing, 1, [260, null], [null, 60]);
+  assert.match(updatedAgain, /> %%vade-table:\{"cols":\[260\],"rows":\[null,60\]\}%%\n> \| Agent \| MAC \|/);
+
+  // Auto-fit reset removes %%vade-table:...%% line completely when all dimensions are null
+  const cleared = updateNthMarkdownTableSizing(updatedAgain, 1, [null, null], [null, null]);
+  assert.equal(cleared.includes('%%vade-table:'), false);
+  assert.equal(cleared, sample);
+});
+
+

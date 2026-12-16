@@ -195,3 +195,185 @@ export const REFLOW_CARET_PROBE_OFFSETS: ReadonlyArray<readonly [number, number]
   [0, -24],
   [0, 24],
 ];
+
+export interface ReflowPageSelectionSlice {
+  pageNumber: number;
+  text: string;
+  contextText?: string;
+  joinNoSpaceFromPrev?: boolean;
+}
+
+function getBoundaryCharOffsetInTextNode(
+  textNode: Text,
+  container: Node,
+  offset: number,
+  isStart: boolean
+): number {
+  if (container === textNode) {
+    return Math.max(0, Math.min(textNode.data.length, offset));
+  }
+  const cmp = container.compareDocumentPosition(textNode);
+  if (cmp & Node.DOCUMENT_POSITION_CONTAINS) {
+    return isStart ? 0 : textNode.data.length;
+  }
+  return isStart ? 0 : textNode.data.length;
+}
+
+/**
+ * Splits an active DOM Range inside Reflow Mode into ordered per-page text slices,
+ * skipping page folio chips / buttons / figures while preserving seamless stitched paragraphs.
+ */
+export function extractReflowPageSlicesFromRange(
+  range: Range,
+  rootContainer: HTMLElement,
+  fallbackPage: number
+): { slices: ReflowPageSelectionSlice[]; combinedText: string } {
+  if (range.collapsed || typeof document === 'undefined') {
+    return { slices: [], combinedText: '' };
+  }
+
+  const doc = rootContainer.ownerDocument || document;
+  const SHOW_TEXT = 4; // NodeFilter.SHOW_TEXT
+  const FILTER_ACCEPT = 1;
+  const FILTER_REJECT = 2;
+
+  const walker = doc.createTreeWalker(
+    rootContainer,
+    SHOW_TEXT,
+    {
+      acceptNode(node: Node): number {
+        const parent = node.parentElement;
+        if (!parent) return FILTER_REJECT;
+        if (
+          parent.closest(
+            'button, a, input, textarea, figure, [data-reflow-table-chrome], [data-reflow-folio], [data-reflow-selection-handle]'
+          )
+        ) {
+          return FILTER_REJECT;
+        }
+        try {
+          return range.intersectsNode(node) ? FILTER_ACCEPT : FILTER_REJECT;
+        } catch {
+          return FILTER_REJECT;
+        }
+      },
+    } as unknown as NodeFilter
+  );
+
+  const slices: ReflowPageSelectionSlice[] = [];
+  let node: Node | null = walker.nextNode();
+
+  while (node) {
+    const textNode = node as Text;
+    const raw = textNode.data;
+    if (raw) {
+      let sOff = 0;
+      let eOff = raw.length;
+      if (textNode === range.startContainer) {
+        sOff = getBoundaryCharOffsetInTextNode(textNode, range.startContainer, range.startOffset, true);
+      } else if (range.startContainer.nodeType !== Node.TEXT_NODE) {
+        // Check if textNode precedes the range start point inside an Element startContainer
+        try {
+          const cmpRange = doc.createRange();
+          cmpRange.setStart(textNode, raw.length);
+          cmpRange.collapse(true);
+          if (cmpRange.compareBoundaryPoints(Range.START_TO_START, range) < 0) {
+            node = walker.nextNode();
+            continue;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (textNode === range.endContainer) {
+        eOff = getBoundaryCharOffsetInTextNode(textNode, range.endContainer, range.endOffset, false);
+      } else if (range.endContainer.nodeType !== Node.TEXT_NODE) {
+        try {
+          const cmpRange = doc.createRange();
+          cmpRange.setStart(textNode, 0);
+          cmpRange.collapse(true);
+          if (cmpRange.compareBoundaryPoints(Range.START_TO_END, range) > 0) {
+            node = walker.nextNode();
+            continue;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const piece = raw.slice(Math.max(0, sOff), Math.max(0, eOff));
+      if (piece) {
+        const parentEl = textNode.parentElement;
+        let detectedPage = fallbackPage;
+        let contextText: string | undefined;
+        let joinNoSpace = false;
+        let walk: Node | null = parentEl;
+        while (walk && walk !== rootContainer) {
+          if (walk instanceof HTMLElement) {
+            if (!contextText && walk.dataset.reflowBlockText) {
+              contextText = walk.dataset.reflowBlockText;
+            }
+            if (walk.dataset.reflowJoinHyphenated === 'true') {
+              joinNoSpace = true;
+            }
+            if (walk.dataset.reflowPage) {
+              const p = Number(walk.dataset.reflowPage);
+              if (Number.isFinite(p)) detectedPage = p;
+              break;
+            }
+          }
+          walk = walk.parentNode;
+        }
+
+        const lastSlice = slices[slices.length - 1];
+        if (lastSlice && lastSlice.pageNumber === detectedPage) {
+          lastSlice.text += piece;
+          if (!lastSlice.contextText && contextText) {
+            lastSlice.contextText = contextText;
+          }
+        } else {
+          slices.push({
+            pageNumber: detectedPage,
+            text: piece,
+            contextText,
+            joinNoSpaceFromPrev: joinNoSpace && slices.length > 0,
+          });
+        }
+      }
+    }
+    node = walker.nextNode();
+  }
+
+  const cleanedSlices: ReflowPageSelectionSlice[] = [];
+  for (const s of slices) {
+    const norm = normalizeReflowSelectedText(s.text, 2000);
+    if (!norm) continue;
+    const prev = cleanedSlices[cleanedSlices.length - 1];
+    if (prev && prev.pageNumber === s.pageNumber) {
+      prev.text = normalizeReflowSelectedText(`${prev.text} ${norm}`, 2000);
+    } else {
+      cleanedSlices.push({
+        pageNumber: s.pageNumber,
+        text: norm,
+        contextText: s.contextText,
+        joinNoSpaceFromPrev: s.joinNoSpaceFromPrev,
+      });
+    }
+  }
+
+  let combinedText = '';
+  for (const s of cleanedSlices) {
+    if (!combinedText) {
+      combinedText = s.text;
+    } else if (s.joinNoSpaceFromPrev) {
+      combinedText += s.text;
+    } else {
+      combinedText += ` ${s.text}`;
+    }
+  }
+
+  return {
+    slices: cleanedSlices,
+    combinedText: normalizeReflowSelectedText(combinedText, 1200),
+  };
+}

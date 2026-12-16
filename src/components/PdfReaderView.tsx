@@ -106,7 +106,7 @@ import {
   buildOcclusionStudyCards,
   type OcclusionCardMode,
 } from '../lib/imageOcclusion';
-import { canvasToWebpBlob } from '../lib/cardImageCodec';
+import { canvasToWebpBlob, imageUrlToWebpDraft } from '../lib/cardImageCodec';
 import {
   buildStraightLineHighlightBox,
   type ColumnSnapState,
@@ -155,11 +155,18 @@ import { ReaderSpeechRuleModal } from './reader/ReaderSpeechRuleModal';
 import type { SendToStudyNotePayload } from './SendToStudyNoteModal';
 import { ReaderStudyNoteDrawer } from './reader/ReaderStudyNoteDrawer';
 import type { StudyNoteMediaMeta } from '../types/vade';
+import { formatNoteMediaMarkdown } from '../lib/noteMedia';
 import { loadOrGetNoteMediaUrl } from '../lib/noteMediaCache';
+import {
+  createVaultEntityId,
+  formatTextbookCitationMarkdown,
+  mergeTagsWithInlineContent,
+} from '../lib/studyNotesVault';
 import {
   ReaderCardComposerModal,
   ReaderCompleteSectionModal,
   ReaderSavePdfModal,
+  ReaderSnipDestinationModal,
   ReaderTocPanel,
   type ReaderSnipDraft,
 } from './reader/ReaderOverlays';
@@ -201,24 +208,16 @@ import {
   type SpeechPreferences,
   type WordGlowDockMode,
 } from '../lib/speechPreferences';
-import {
-  buildPageSpeechChunks,
-  type SpeechSentenceChunk,
-} from '../lib/clinicalSpeechNormalizer';
-import {
-  openAndroidTtsSettings,
-  speakClinicalPassage,
-  startHybridSpeechSession,
-  stopAllActiveVadeSpeech,
-  type SpeechEngineSource,
-  type SpeechPlaybackStatus,
-  type SpeechSessionHandle,
-  type SpeechUnavailableInfo,
-} from '../lib/hybridSpeechEngine';
+import type { SpeechPlaybackStatus } from '../lib/hybridSpeechEngine';
+import { useReaderSpeechController } from '../hooks/useReaderSpeechController';
 import {
   extractPdfPageReflowContent,
+  renderPdfPageRegionDataUrl,
 } from '../lib/pdfReaderEngine';
-import { extractReflowPageWordTokens } from '../lib/pdfReflowEngine';
+import {
+  extractReflowPageWordTokens,
+  type ReflowPdfRect,
+} from '../lib/pdfReflowEngine';
 
 export interface CrossBookReturnEntry {
   bookId: string;
@@ -520,62 +519,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         : { ...wordPacer, chunkSize: effectiveWordPacerChunkSize },
     [wordPacer, effectiveWordPacerChunkSize]
   );
-  const [speechActiveSource, setSpeechActiveSource] = useState<SpeechEngineSource | null>(null);
-  const [isSpeakingSelection, setIsSpeakingSelection] = useState<boolean>(false);
-  const [showSpeechRuleModal, setShowSpeechRuleModal] = useState<boolean>(false);
-  const [speechRuleInitialTerm, setSpeechRuleInitialTerm] = useState<string>('');
-  const speechSessionRef = useRef<SpeechSessionHandle | null>(null);
-  const speechSessionChunksRef = useRef<SpeechSentenceChunk[]>([]);
-  const speechSessionChunkIdxRef = useRef<number>(0);
-  const speechSessionPageRef = useRef<number>(initialPage);
-  const speechRunNonceRef = useRef<number>(0);
-  const selectionSpeechSessionRef = useRef<SpeechSessionHandle | null>(null);
-  const speechFallbackNotifiedRef = useRef<boolean>(false);
-
   const bookAbbreviationsRef = useRef(book.abbreviations);
   bookAbbreviationsRef.current = book.abbreviations;
-
-  const selectionSpeechNonceRef = useRef<number>(0);
-  const lastAppliedSpeechNotationRef = useRef<{
-    expandClinicalNotation: boolean;
-    customJson: string;
-    bookAbbrJson: string;
-  }>({
-    expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
-    customJson: JSON.stringify(effectiveSpeechPrefs.customPronunciations),
-    bookAbbrJson: JSON.stringify(book.abbreviations ?? []),
-  });
-
-  const stopDockSpeech = useCallback(() => {
-    speechRunNonceRef.current += 1;
-    if (speechSessionRef.current) {
-      speechSessionRef.current.stop();
-      speechSessionRef.current = null;
-    }
-    speechSessionChunksRef.current = [];
-    speechSessionChunkIdxRef.current = 0;
-    setSpeechStatus('idle');
-    setSpeechActiveSource(null);
-  }, []);
-
-  const stopSelectionSpeech = useCallback(() => {
-    selectionSpeechNonceRef.current += 1;
-    if (selectionSpeechSessionRef.current) {
-      selectionSpeechSessionRef.current.stop();
-      selectionSpeechSessionRef.current = null;
-    }
-    setIsSpeakingSelection(false);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      speechRunNonceRef.current += 1;
-      selectionSpeechNonceRef.current += 1;
-      stopAllActiveVadeSpeech();
-      speechSessionRef.current = null;
-      selectionSpeechSessionRef.current = null;
-    };
-  }, [book.id]);
 
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const erasedIdsInDragRef = useRef<Set<string>>(new Set());
@@ -797,11 +742,20 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const [showBookmarksDrawer, setShowBookmarksDrawer] = useState(false);
   const [showStudyNoteDrawer, setShowStudyNoteDrawer] = useState(false);
   const [activeDrawerNoteId, setActiveDrawerNoteId] = useState<string | null>(null);
+  const [drawerEditRequestNonce, setDrawerEditRequestNonce] = useState(0);
   const [twoPageSpread, setTwoPageSpread] = useState(false);
   const [showCardModal, setShowCardModal] = useState(false);
   const [cardFront, setCardFront] = useState('');
   const [cardBack, setCardBack] = useState('');
   const [snipDraft, setSnipDraft] = useState<SnipDraft | null>(null);
+  const [snipTargetPage, setSnipTargetPage] = useState<number | null>(null);
+  const [snipDestination, setSnipDestination] = useState<{
+    draft: SnipDraft;
+    pageNumber: number;
+    caption?: string;
+    noteText: string;
+  } | null>(null);
+  const [snipDestSaving, setSnipDestSaving] = useState(false);
   const [occlusionMasks, setOcclusionMasks] = useState<ImageOcclusionMask[]>([]);
   const [occlusionCardMode, setOcclusionCardMode] = useState<OcclusionCardMode>('all_in_one');
   const [cardSaving, setCardSaving] = useState(false);
@@ -909,11 +863,16 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
   const snipPreviewUrlRef = useRef<string | null>(null);
   snipPreviewUrlRef.current = snipDraft?.previewUrl ?? null;
+  const snipDestPreviewUrlRef = useRef<string | null>(null);
+  snipDestPreviewUrlRef.current = snipDestination?.draft.previewUrl ?? null;
 
   useEffect(() => {
     return () => {
       if (snipPreviewUrlRef.current) {
         URL.revokeObjectURL(snipPreviewUrlRef.current);
+      }
+      if (snipDestPreviewUrlRef.current) {
+        URL.revokeObjectURL(snipDestPreviewUrlRef.current);
       }
     };
   }, []);
@@ -925,8 +884,18 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       }
       return null;
     });
+    setSnipTargetPage(null);
     setOcclusionMasks([]);
     setOcclusionCardMode('all_in_one');
+  }, []);
+
+  const clearSnipDestination = useCallback((revokePreview = true) => {
+    setSnipDestination((prev) => {
+      if (revokePreview && prev?.draft.previewUrl) {
+        URL.revokeObjectURL(prev.draft.previewUrl);
+      }
+      return null;
+    });
   }, []);
 
   const currentTopic: TopicSection | undefined = useMemo(
@@ -1129,6 +1098,19 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
         } else {
           onAddAnnotation(action.ann);
+        }
+      } else if (action.type === 'add-batch') {
+        const ids = new Set(action.anns.map((a) => a.id));
+        if (direction === 'undo') {
+          for (const ann of action.anns) {
+            onDeleteAnnotation(ann.id);
+          }
+          setActiveAnnotNoteId((prev) => (prev && ids.has(prev) ? null : prev));
+          setReflowSelectedAnnot((prev) => (prev && ids.has(prev.id) ? null : prev));
+        } else {
+          for (const ann of action.anns) {
+            onAddAnnotation(ann);
+          }
         }
       } else if (action.type === 'delete') {
         if (direction === 'undo') {
@@ -1820,485 +1802,53 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     [pdfDoc, book.id, activeTopicId]
   );
 
-  const startSpeechFromPage = useCallback(
-    async (
-      requestedPage: number,
-      targetWordIndex = 0,
-      preferLastChunk = false
-    ) => {
-      const runNonce = ++speechRunNonceRef.current;
-      stopSelectionSpeech();
-      setPacerIsPlaying(false);
-      if (speechSessionRef.current) {
-        speechSessionRef.current.stop();
-        speechSessionRef.current = null;
-      }
-
-      const maxPages = Math.max(1, totalPagesRef.current);
-      let scanPg = Math.max(1, Math.min(maxPages, requestedPage));
-      const prefs = speechPrefsRef.current;
-      let resolvedWords: ReadonlyArray<{ text: string }> = [];
-
-      // Resolve readable body words, auto-skipping scanned image pages when auto-advance is on
-      while (scanPg >= 1 && scanPg <= maxPages) {
-        if (speechRunNonceRef.current !== runNonce) return;
-        const words = await extractReadableWordsForPage(scanPg);
-        if (speechRunNonceRef.current !== runNonce) return;
-        if (findFirstReadableWordIndex(words) !== null) {
-          resolvedWords = words;
-          break;
-        }
-        if (!prefs.autoAdvancePages || scanPg >= maxPages) {
-          setSpeechStatus('idle');
-          flashNotice(
-            scanPg >= maxPages
-              ? 'Reached end of book'
-              : `No selectable text on page ${scanPg}`
-          );
-          return;
-        }
-        scanPg += 1;
-      }
-
-      if (scanPg !== requestedPage) {
-        flashNotice(`Skipped scanned page → p. ${scanPg}`);
-      }
-
-      const chunks = buildPageSpeechChunks(scanPg, resolvedWords, {
-        expandClinicalNotation: prefs.expandClinicalNotation,
-        customRules: prefs.customPronunciations,
-        bookAbbreviations: bookAbbreviationsRef.current,
-      });
-
-      if (chunks.length === 0) {
-        setSpeechStatus('idle');
-        flashNotice(`No readable text on page ${scanPg}`);
-        return;
-      }
-
-      let startChunkIdx = 0;
-      if (preferLastChunk) {
-        startChunkIdx = chunks.length - 1;
-      } else if (targetWordIndex > 0) {
-        const matchedIdx = chunks.findIndex((c) => c.endWordIndex >= targetWordIndex);
-        startChunkIdx = matchedIdx >= 0 ? matchedIdx : 0;
-      }
-
-      if (scanPg !== pageNumberRef.current) {
-        setPageNumber(scanPg);
-      }
-      pacerPendingTargetRef.current = null;
-      const startWord = chunks[startChunkIdx].startWordIndex;
-      syncPacerCursor(scanPg, startWord, true);
-
-      speechSessionPageRef.current = scanPg;
-      speechSessionChunksRef.current = chunks;
-      speechSessionChunkIdxRef.current = startChunkIdx;
-      speechFallbackNotifiedRef.current = false;
-
-      const pageTopic = findTopicForPage(bookTopicsRef.current, scanPg, activeTopicId)?.title;
-      const session = startHybridSpeechSession({
-        chunks,
-        startChunkIndex: startChunkIdx,
-        prefs,
-        bookAbbreviations: bookAbbreviationsRef.current,
-        mediaContext: {
-          title: bookTitleRef.current || book.title,
-          subtitle: pageTopic ? `${pageTopic} · p. ${scanPg}` : `Page ${scanPg} of ${maxPages}`,
-        },
-        callbacks: {
-          onStatusChange: (snap) => {
-            if (speechRunNonceRef.current !== runNonce) return;
-            setSpeechStatus(snap.status);
-            setSpeechActiveSource(snap.source);
-            speechSessionChunkIdxRef.current = snap.chunkIndex;
-            if (snap.fallbackNotice && !speechFallbackNotifiedRef.current) {
-              speechFallbackNotifiedRef.current = true;
-              flashNotice(snap.fallbackNotice);
-            }
-          },
-          onWordChange: (chunkPg, wordIdx) => {
-            if (speechRunNonceRef.current !== runNonce) return;
-            syncPacerCursor(chunkPg, wordIdx, false);
-          },
-          onChunkStart: (chunk) => {
-            if (speechRunNonceRef.current !== runNonce) return;
-            speechSessionChunkIdxRef.current = chunk.chunkIndex;
-          },
-          onSpeechUnavailable: (info: SpeechUnavailableInfo) => {
-            if (speechRunNonceRef.current !== runNonce) return;
-            speechSessionRef.current = null;
-            setSpeechStatus('idle');
-            setSpeechActiveSource(null);
-            flashNotice(
-              info.message,
-              info.platform === 'android'
-                ? {
-                    actionLabel: 'TTS Settings',
-                    onAction: () => {
-                      void openAndroidTtsSettings();
-                    },
-                  }
-                : undefined
-            );
-          },
-          onSequenceComplete: () => {
-            if (speechRunNonceRef.current !== runNonce) return;
-            speechSessionRef.current = null;
-            if (speechPrefsRef.current.autoAdvancePages && scanPg < maxPages) {
-              void startSpeechFromPage(scanPg + 1, 0, false);
-            } else {
-              setSpeechStatus('idle');
-              if (scanPg >= maxPages) {
-                flashNotice('Finished reading book aloud');
-              }
-            }
-          },
-          onRequestPrevTrack: () => {
-            if (scanPg > 1) {
-              void startSpeechFromPage(scanPg - 1, 0, true);
-            }
-          },
-          onRequestNextTrack: () => {
-            if (scanPg < maxPages) {
-              void startSpeechFromPage(scanPg + 1, 0, false);
-            }
-          },
-        },
-      });
-
-      if (speechRunNonceRef.current !== runNonce) {
-        session.stop();
-        return;
-      }
-      speechSessionRef.current = session;
-    },
-    [
-      activeTopicId,
-      book.title,
-      extractReadableWordsForPage,
-      flashNotice,
-      stopSelectionSpeech,
-      syncPacerCursor,
-    ]
-  );
-
-  const handleToggleSpeechPlay = useCallback(() => {
-    if (!wordPacer.enabled) return;
-    if (speechStatus === 'playing' || speechStatus === 'loading') {
-      speechSessionRef.current?.pause();
-      return;
-    }
-    if (speechStatus === 'paused' && speechSessionRef.current) {
-      speechSessionRef.current.resume();
-      return;
-    }
-    const snap = pacerCursorStore.getSnapshot();
-    const anchorPg = Math.max(1, Math.min(totalPagesRef.current, snap.activePage || pageNumberRef.current));
-    void startSpeechFromPage(anchorPg, snap.wordIndex ?? 0, false);
-  }, [wordPacer.enabled, speechStatus, pacerCursorStore, startSpeechFromPage]);
-
-  const handleSpeechStepSentence = useCallback(
-    (direction: 1 | -1) => {
-      if (!wordPacer.enabled) return;
-      const chunks = speechSessionChunksRef.current;
-      const curChunkIdx = speechSessionChunkIdxRef.current;
-      if (speechSessionRef.current && chunks.length > 0) {
-        const targetIdx = curChunkIdx + direction;
-        if (targetIdx >= 0 && targetIdx < chunks.length) {
-          speechSessionRef.current.jumpToChunk(targetIdx);
-          return;
-        }
-        const curPg = speechSessionPageRef.current;
-        if (direction === 1 && curPg < totalPagesRef.current) {
-          void startSpeechFromPage(curPg + 1, 0, false);
-          return;
-        }
-        if (direction === -1 && curPg > 1) {
-          void startSpeechFromPage(curPg - 1, 0, true);
-          return;
-        }
-        flashNotice(direction === 1 ? 'Reached end of book' : 'At start of book');
-        return;
-      }
-
-      // If idle, start reading from adjacent page or current cursor
-      const snap = pacerCursorStore.getSnapshot();
-      const curPg = snap.activePage || pageNumberRef.current;
-      if (direction === -1 && curPg > 1) {
-        void startSpeechFromPage(curPg - 1, 0, true);
-      } else if (direction === 1 && curPg < totalPagesRef.current) {
-        void startSpeechFromPage(curPg + 1, 0, false);
-      } else {
-        void startSpeechFromPage(curPg, snap.wordIndex ?? 0, false);
-      }
-    },
-    [wordPacer.enabled, flashNotice, pacerCursorStore, startSpeechFromPage]
-  );
-
-  const handleSpeechStepWord = useCallback(
-    (direction: 1 | -1) => {
-      if (!wordPacer.enabled) return;
-      const maxPages = Math.max(1, totalPagesRef.current);
-      const snap = pacerCursorStore.getSnapshot();
-      const activeSessionPg = speechSessionRef.current ? speechSessionPageRef.current : 0;
-      const curPg = Math.max(
-        1,
-        Math.min(maxPages, activeSessionPg || snap.activePage || pageNumberRef.current)
-      );
-      const words = pacerPageWordsRef.current.get(curPg) ?? [];
-
-      const nextWordIdx =
-        words.length > 0
-          ? snap.wordIndex !== null
-            ? findNextReadableWordIndex(words, snap.wordIndex, direction, 1)
-            : direction === 1
-            ? findFirstReadableWordIndex(words)
-            : findLastReadableChunkStartIndex(words, 1)
-          : null;
-
-      if (nextWordIdx !== null) {
-        const visibleInView = effectiveTwoPageSpreadRef.current
-          ? curPg === spreadPairRef.current.leftPage ||
-            curPg === spreadPairRef.current.rightPage
-          : curPg === pageNumberRef.current;
-        if (!visibleInView) {
-          setPageNumber(curPg);
-        }
-        syncPacerCursor(curPg, nextWordIdx, true);
-
-        if (speechSessionRef.current) {
-          const jumped = speechSessionRef.current.jumpToWord(nextWordIdx);
-          if (!jumped && speechStatusRef.current !== 'paused') {
-            void startSpeechFromPage(curPg, nextWordIdx, false);
-          }
-        }
-        return;
-      }
-
-      const isActivePlaying =
-        speechStatusRef.current === 'playing' || speechStatusRef.current === 'loading';
-
-      if (direction === 1) {
-        if (curPg >= maxPages) {
-          flashNotice('Reached end of book');
-          return;
-        }
-        const nextPage = curPg + 1;
-        if (isActivePlaying) {
-          void startSpeechFromPage(nextPage, 0, false);
-          return;
-        }
-        stopDockSpeech();
-        if (nextPage !== pageNumberRef.current) {
-          setPageNumber(nextPage);
-        }
-        const nextWords = pacerPageWordsRef.current.get(nextPage);
-        if (nextWords) {
-          syncPacerCursor(nextPage, findFirstReadableWordIndex(nextWords), true);
-        } else {
-          pacerPendingTargetRef.current = { page: nextPage, edge: 'first' };
-          syncPacerCursor(nextPage, null, true);
-        }
-      } else {
-        if (curPg <= 1) {
-          flashNotice('At start of book');
-          return;
-        }
-        const prevPage = curPg - 1;
-        if (isActivePlaying) {
-          void (async () => {
-            const prevWords =
-              pacerPageWordsRef.current.get(prevPage) ??
-              (await extractReadableWordsForPage(prevPage));
-            const lastIdx = prevWords ? findLastReadableChunkStartIndex(prevWords, 1) : null;
-            void startSpeechFromPage(prevPage, lastIdx ?? 0, lastIdx === null);
-          })();
-          return;
-        }
-        stopDockSpeech();
-        if (prevPage !== pageNumberRef.current) {
-          setPageNumber(prevPage);
-        }
-        const prevWords = pacerPageWordsRef.current.get(prevPage);
-        if (prevWords) {
-          syncPacerCursor(prevPage, findLastReadableChunkStartIndex(prevWords, 1), true);
-        } else {
-          pacerPendingTargetRef.current = { page: prevPage, edge: 'last' };
-          syncPacerCursor(prevPage, null, true);
-        }
-      }
-    },
-    [
-      wordPacer.enabled,
-      pacerCursorStore,
-      syncPacerCursor,
-      startSpeechFromPage,
-      stopDockSpeech,
-      extractReadableWordsForPage,
-      flashNotice,
-    ]
-  );
-
-  const handleChangeDockMode = useCallback(
-    (nextMode: WordGlowDockMode) => {
-      if (nextMode === 'speech') {
-        setPacerIsPlaying(false);
-      } else {
-        stopDockSpeech();
-      }
-      updateSpeechPrefs((prev) => ({ ...prev, dockMode: nextMode }));
-    },
-    [stopDockSpeech, updateSpeechPrefs]
-  );
-
-  const handleListenSelection = useCallback(
-    (text: string, pgNumber: number) => {
-      const cleaned = text.trim();
-      if (!cleaned) return;
-      if (isSpeakingSelection) {
-        stopSelectionSpeech();
-        return;
-      }
-      setPacerIsPlaying(false);
-      stopDockSpeech();
-      const selNonce = ++selectionSpeechNonceRef.current;
-      setIsSpeakingSelection(true);
-      selectionSpeechSessionRef.current = speakClinicalPassage({
-        text: cleaned,
-        pageNumber: pgNumber,
-        prefs: speechPrefsRef.current,
-        bookAbbreviations: bookAbbreviationsRef.current,
-        mediaContext: {
-          title: bookTitleRef.current || book.title,
-          subtitle: `Selected passage · p. ${pgNumber}`,
-        },
-        onSpeechUnavailable: (info: SpeechUnavailableInfo) => {
-          if (selectionSpeechNonceRef.current !== selNonce) return;
-          selectionSpeechSessionRef.current = null;
-          setIsSpeakingSelection(false);
-          flashNotice(
-            info.message,
-            info.platform === 'android'
-              ? {
-                  actionLabel: 'TTS Settings',
-                  onAction: () => {
-                    void openAndroidTtsSettings();
-                  },
-                }
-              : undefined
-          );
-        },
-        onComplete: () => {
-          if (selectionSpeechNonceRef.current !== selNonce) return;
-          selectionSpeechSessionRef.current = null;
-          setIsSpeakingSelection(false);
-        },
-      });
-    },
-    [book.title, flashNotice, isSpeakingSelection, stopDockSpeech, stopSelectionSpeech]
-  );
-
-  // Live-update active speech sessions and rebuild page chunks cleanly when notation/custom dictionary/book abbreviations change
-  useEffect(() => {
-    const curCustomJson = JSON.stringify(effectiveSpeechPrefs.customPronunciations);
-    const curBookAbbrJson = JSON.stringify(book.abbreviations ?? []);
-    const notationChanged =
-      lastAppliedSpeechNotationRef.current.expandClinicalNotation !==
-        effectiveSpeechPrefs.expandClinicalNotation ||
-      lastAppliedSpeechNotationRef.current.customJson !== curCustomJson ||
-      lastAppliedSpeechNotationRef.current.bookAbbrJson !== curBookAbbrJson;
-    lastAppliedSpeechNotationRef.current = {
-      expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
-      customJson: curCustomJson,
-      bookAbbrJson: curBookAbbrJson,
-    };
-
-    if (
-      notationChanged &&
-      speechSessionRef.current &&
-      (speechStatusRef.current === 'playing' || speechStatusRef.current === 'loading')
-    ) {
-      const snap = pacerCursorStore.getSnapshot();
-      const curPg = speechSessionPageRef.current || snap.activePage || pageNumberRef.current;
-      void startSpeechFromPage(curPg, snap.wordIndex ?? 0, false);
-    } else {
-      speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, book.abbreviations);
-    }
-    selectionSpeechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, book.abbreviations);
-  }, [book.abbreviations, effectiveSpeechPrefs, pacerCursorStore, startSpeechFromPage]);
-
-  const handleOpenSpeechRuleComposer = useCallback(
-    (explicitTerm?: string) => {
-      let seed = (explicitTerm ?? '').replace(/\s+/g, ' ').trim();
-      if (!seed) {
-        const snap = pacerCursorStore.getSnapshot();
-        const words = pacerPageWordsRef.current.get(snap.activePage);
-        if (words && snap.wordIndex !== null && words[snap.wordIndex]) {
-          seed = words[snap.wordIndex].text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-        }
-      }
-      setSpeechRuleInitialTerm(seed.slice(0, 80));
-      setShowSpeechRuleModal(true);
-      keepChromeAwake();
-    },
-    [keepChromeAwake, pacerCursorStore]
-  );
-
-  const handleSaveSpeechRule = useCallback(
-    (rule: Omit<import('../lib/speechPreferences').CustomPronunciationRule, 'id'>) => {
-      const id = `pron_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-      updateSpeechPrefs((prev) => ({
-        ...prev,
-        customPronunciations: [
-          { id, ...rule },
-          ...prev.customPronunciations.filter(
-            (r) =>
-              !(
-                (rule.matchCase ? r.pattern : r.pattern.toLowerCase()) ===
-                  (rule.matchCase ? rule.pattern : rule.pattern.toLowerCase()) &&
-                r.wholeWord === rule.wholeWord
-              )
-          ),
-        ],
-      }));
-      flashNotice(`Saved reading rule: ${rule.pattern}`);
-    },
-    [flashNotice, updateSpeechPrefs]
-  );
-
-  const handleDeleteSpeechRule = useCallback(
-    (ruleId: string) => {
-      updateSpeechPrefs((prev) => ({
-        ...prev,
-        customPronunciations: prev.customPronunciations.filter((r) => r.id !== ruleId),
-      }));
-    },
-    [updateSpeechPrefs]
-  );
-
-  const handlePacerSelectWord = useCallback(
-    (targetPage: number, wordIndex: number) => {
-      pacerPendingTargetRef.current = null;
-      const words = pacerPageWordsRef.current.get(targetPage);
-      let resolvedIdx = wordIndex;
-      if (words && words.length > 0) {
-        const range = resolveReadableWordRange(words, wordIndex, 1);
-        resolvedIdx = range[0] ?? wordIndex;
-      }
-      syncPacerCursor(targetPage, resolvedIdx);
-      if (targetPage !== pageNumberRef.current) {
-        setPageNumber(targetPage);
-      }
-      if (
-        speechPrefsRef.current.dockMode === 'speech' &&
-        (speechSessionRef.current !== null || speechStatus === 'playing' || speechStatus === 'loading' || speechStatus === 'paused')
-      ) {
-        void startSpeechFromPage(targetPage, resolvedIdx, false);
-      }
-    },
-    [syncPacerCursor, speechStatus, startSpeechFromPage]
-  );
+  const {
+    speechActiveSource,
+    isSpeakingSelection,
+    showSpeechRuleModal,
+    setShowSpeechRuleModal,
+    speechRuleInitialTerm,
+    stopDockSpeech,
+    stopSelectionSpeech,
+    startSpeechFromPage,
+    handleToggleSpeechPlay,
+    handleSpeechStepSentence,
+    handleSpeechStepWord,
+    handleChangeDockMode,
+    handleListenSelection,
+    handleOpenSpeechRuleComposer,
+    handleSaveSpeechRule,
+    handleDeleteSpeechRule,
+    handlePacerSelectWord,
+  } = useReaderSpeechController({
+    bookId: book.id,
+    bookTitle: book.title,
+    bookAbbreviations: book.abbreviations,
+    activeTopicId,
+    wordPacer,
+    effectiveSpeechPrefs,
+    updateSpeechPrefs,
+    speechPrefsRef,
+    speechStatus,
+    setSpeechStatus,
+    speechStatusRef,
+    totalPagesRef,
+    pageNumberRef,
+    bookTitleRef,
+    bookTopicsRef,
+    bookAbbreviationsRef,
+    effectiveTwoPageSpreadRef,
+    spreadPairRef,
+    pacerPageWordsRef,
+    pacerPendingTargetRef,
+    pacerCursorStore,
+    setPageNumber,
+    setPacerIsPlaying,
+    syncPacerCursor,
+    extractReadableWordsForPage,
+    flashNotice,
+    keepChromeAwake,
+  });
 
   const stepPacer = useCallback(
     (direction: 1 | -1) => {
@@ -4267,28 +3817,284 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         );
         void canvasToWebpBlob(cropCanvas, 0.85).then(({ blob, mimeType }) => {
           const previewUrl = URL.createObjectURL(blob);
-          clearSnipDraft();
-          setSnipDraft({
-            blob,
-            previewUrl,
-            mimeType,
-            sizeBytes: blob.size,
-          });
-          setCardFront(
-            currentTopic
-              ? `Recall the key labels/steps in ${currentTopic.title} (p. ${pageNumber})`
-              : `Clinical figure from ${book.title} (p. ${pageNumber})`
+          handleSnipCommitted(
+            {
+              blob,
+              previewUrl,
+              mimeType,
+              sizeBytes: blob.size,
+            },
+            primaryDisplayPage
           );
-          setCardBack('');
-          setCardError('');
-          setShowCardModal(true);
-          setTool('read');
         });
       }
     }
   };
 
   // Annotation undo/redo is managed uniformly via annotHistory + handleUndoAnnotation / handleRedoAnnotation
+
+  const openSnipDraftInOcclusionEditor = useCallback(
+    (draft: SnipDraft, targetPage: number, caption?: string, noteText?: string) => {
+      const targetTopic = findTopicForPage(book.topics, targetPage, activeTopicId);
+      clearSnipDraft();
+      setSnipDraft(draft);
+      setSnipTargetPage(targetPage);
+      setCardFront(
+        caption?.trim()
+          ? `${caption.trim()} — identify key structures/steps (p. ${targetPage})`
+          : targetTopic
+          ? `Recall the key labels/steps in ${targetTopic.title} (p. ${targetPage})`
+          : `Clinical figure from ${book.title} (p. ${targetPage})`
+      );
+      setCardBack(noteText?.trim() ?? '');
+      setCardError('');
+      setShowCardModal(true);
+    },
+    [activeTopicId, book.title, book.topics, clearSnipDraft]
+  );
+
+  const handleSnipCommitted = useCallback(
+    (draft: SnipDraft, targetPage: number, caption?: string) => {
+      clearSnipDestination(true);
+      setSnipDestination({
+        draft,
+        pageNumber: targetPage,
+        caption,
+        noteText: caption?.trim() ?? '',
+      });
+      setTool('read');
+      keepChromeAwake();
+    },
+    [clearSnipDestination, keepChromeAwake]
+  );
+
+  const saveSnipDraftToMediaAsset = useCallback(
+    async (draft: SnipDraft, targetPage: number, caption?: string) => {
+      if (!onSaveNoteMediaAsset) {
+        throw new Error('Note media storage is unavailable.');
+      }
+      const targetTopic = findTopicForPage(book.topics, targetPage, activeTopicId);
+      const rawStem = (caption?.trim() || targetTopic?.title || book.title || 'pdf-snip')
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 36);
+      const ext =
+        draft.mimeType === 'image/png'
+          ? 'png'
+          : draft.mimeType === 'image/jpeg'
+          ? 'jpg'
+          : 'webp';
+      const fileName = `${rawStem || 'pdf-snip'}-p${targetPage}.${ext}`;
+      return onSaveNoteMediaAsset(draft.blob, {
+        fileName,
+        mimeType: draft.mimeType || 'image/webp',
+      });
+    },
+    [activeTopicId, book.title, book.topics, onSaveNoteMediaAsset]
+  );
+
+  const insertSnipDraftIntoFloatingStudyNote = useCallback(
+    async (params: {
+      draft: SnipDraft;
+      targetPage: number;
+      caption?: string;
+      noteText?: string;
+      revokeDraftUrl?: boolean;
+    }): Promise<boolean> => {
+      if (!onSaveNoteMediaAsset) return false;
+      const { draft, targetPage, caption, noteText, revokeDraftUrl = true } = params;
+      const targetTopic = findTopicForPage(book.topics, targetPage, activeTopicId);
+      const savedMeta = await saveSnipDraftToMediaAsset(draft, targetPage, caption);
+      const cleanNote = noteText?.replace(/\r\n?/g, '\n').trim() ?? '';
+      const cleanCaption =
+        caption?.trim() ||
+        (cleanNote ? cleanNote.split('\n')[0].slice(0, 60) : `${book.title} (p. ${targetPage})`);
+
+      const canInsertFloating = Boolean(
+        onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote
+      );
+
+      if (canInsertFloating && onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote) {
+        const existingActive = activeDrawerNoteId
+          ? studyNotes.find((n) => n.id === activeDrawerNoteId)
+          : undefined;
+        const rankedFallback = [...studyNotes].sort((a, b) => {
+          const aHasBook = a.bookCitations.some((c) => c.bookId === book.id) ? 1 : 0;
+          const bHasBook = b.bookCitations.some((c) => c.bookId === book.id) ? 1 : 0;
+          if (aHasBook !== bHasBook) return bHasBook - aHasBook;
+          return b.updatedAt - a.updatedAt;
+        })[0];
+        const targetNote = existingActive ?? rankedFallback ?? onOpenOrCreateDailyStudyNote();
+
+        const mediaMarkdown = formatNoteMediaMarkdown({
+          mediaId: savedMeta.id,
+          fileName: savedMeta.fileName,
+          caption: cleanCaption,
+          kind: savedMeta.kind,
+          pageNumber: targetPage,
+        });
+        const citationRecord = {
+          id: createVaultEntityId('cit'),
+          bookId: book.id,
+          bookTitle: book.title,
+          pageNumber: targetPage,
+          topicId: targetTopic?.id,
+          topicTitle: targetTopic?.title,
+        };
+        const citationMarkdown = formatTextbookCitationMarkdown(citationRecord);
+        const blockLines = [mediaMarkdown];
+        if (cleanNote && cleanNote !== cleanCaption) {
+          blockLines.push(`> ${cleanNote.replace(/\r?\n/g, '\n> ')}`);
+        }
+        blockLines.push(citationMarkdown);
+        const block = blockLines.join('\n');
+
+        const alreadyCited = targetNote.bookCitations.some(
+          (c) => c.bookId === book.id && c.pageNumber === targetPage
+        );
+        const nextCitations = alreadyCited
+          ? targetNote.bookCitations
+          : [...targetNote.bookCitations, citationRecord];
+
+        const nextContent = targetNote.content.trim()
+          ? `${targetNote.content.trimEnd()}\n\n${block}`
+          : block;
+
+        const updatedNote: StudyNote = {
+          ...targetNote,
+          content: nextContent,
+          bookCitations: nextCitations,
+          tags: mergeTagsWithInlineContent(targetNote.tags, nextContent),
+          updatedAt: Date.now(),
+        };
+
+        onSaveStudyNoteImmediate(updatedNote);
+        setActiveDrawerNoteId(updatedNote.id);
+        setDrawerEditRequestNonce((n) => n + 1);
+        setShowStudyNoteDrawer(true);
+        if (revokeDraftUrl && draft.previewUrl) {
+          URL.revokeObjectURL(draft.previewUrl);
+        }
+        flashNotice(`Added figure from p. ${targetPage} to "${updatedNote.title}"`, {
+          actionLabel: onOpenStudyNote ? 'Open Tab' : undefined,
+          onAction: onOpenStudyNote ? () => onOpenStudyNote(updatedNote.id) : undefined,
+        });
+        return true;
+      }
+
+      if (onSendToStudyNote) {
+        const previewUrl = await loadOrGetNoteMediaUrl(savedMeta.id);
+        if (revokeDraftUrl && draft.previewUrl) {
+          URL.revokeObjectURL(draft.previewUrl);
+        }
+        onSendToStudyNote({
+          bookId: book.id,
+          bookTitle: book.title,
+          pageNumber: targetPage,
+          topicId: targetTopic?.id,
+          topicTitle: targetTopic?.title,
+          existingNoteText: cleanNote || undefined,
+          mediaEmbed: {
+            mediaId: savedMeta.id,
+            fileName: savedMeta.fileName,
+            kind: savedMeta.kind,
+            caption: cleanCaption,
+            previewUrl,
+          },
+        });
+        return true;
+      }
+
+      return false;
+    },
+    [
+      activeDrawerNoteId,
+      activeTopicId,
+      book.id,
+      book.title,
+      book.topics,
+      flashNotice,
+      onOpenOrCreateDailyStudyNote,
+      onOpenStudyNote,
+      onSaveNoteMediaAsset,
+      onSaveStudyNoteImmediate,
+      onSendToStudyNote,
+      saveSnipDraftToMediaAsset,
+      studyNotes,
+    ]
+  );
+
+  const resolveCropToSnipDraft = useCallback(
+    async (crop: {
+      imageUrl: string;
+      pageNumber: number;
+      caption?: string;
+      kind: 'figure' | 'table';
+      pdfRect?: ReflowPdfRect;
+    }): Promise<SnipDraft> => {
+      if (crop.pdfRect && pdfDoc) {
+        try {
+          const rendered = await renderPdfPageRegionDataUrl(pdfDoc, crop.pageNumber, {
+            pdfRect: crop.pdfRect,
+            desiredScale: 2.5,
+          });
+          return await imageUrlToWebpDraft(rendered.dataUrl, 0.85);
+        } catch {
+          // Fall back cleanly to the already-rendered preview URL
+        }
+      }
+      return imageUrlToWebpDraft(crop.imageUrl, 0.85);
+    },
+    [pdfDoc]
+  );
+
+  const handleSendReflowCropToStudyNote = useCallback(
+    (crop: {
+      imageUrl: string;
+      pageNumber: number;
+      caption?: string;
+      kind: 'figure' | 'table';
+      pdfRect?: ReflowPdfRect;
+    }) => {
+      void (async () => {
+        try {
+          const draft = await resolveCropToSnipDraft(crop);
+          const inserted = await insertSnipDraftIntoFloatingStudyNote({
+            draft,
+            targetPage: crop.pageNumber,
+            caption: crop.caption,
+          });
+          if (!inserted && draft.previewUrl) {
+            URL.revokeObjectURL(draft.previewUrl);
+            flashNotice('Study Note storage is unavailable for image crops.');
+          }
+        } catch {
+          flashNotice('Could not capture figure crop. Please try again.');
+        }
+      })();
+    },
+    [flashNotice, insertSnipDraftIntoFloatingStudyNote, resolveCropToSnipDraft]
+  );
+
+  const handleCreateOcclusionFromReflowCrop = useCallback(
+    (crop: {
+      imageUrl: string;
+      pageNumber: number;
+      caption?: string;
+      kind: 'figure' | 'table';
+      pdfRect?: ReflowPdfRect;
+    }) => {
+      void (async () => {
+        try {
+          const draft = await resolveCropToSnipDraft(crop);
+          openSnipDraftInOcclusionEditor(draft, crop.pageNumber, crop.caption);
+        } catch {
+          flashNotice('Could not open figure in Image Occlusion editor.');
+        }
+      })();
+    },
+    [flashNotice, openSnipDraftInOcclusionEditor, resolveCropToSnipDraft]
+  );
 
   const handleSaveCard = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -4302,6 +4108,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       return;
     }
 
+    const effectivePage = snipDraft && snipTargetPage !== null ? snipTargetPage : pageNumber;
+    const effectiveTopic = findTopicForPage(book.topics, effectivePage, activeTopicId);
+
     setCardSaving(true);
     try {
       let imageBlobId: string | undefined;
@@ -4314,9 +4123,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         baseDraft: {
           bookId: book.id,
           bookTitle: book.title,
-          topicId: currentTopic?.id ?? `${book.id}_p${pageNumber}`,
-          topicTitle: currentTopic?.title ?? `Page ${pageNumber}`,
-          pageNumber,
+          topicId: effectiveTopic?.id ?? `${book.id}_p${effectivePage}`,
+          topicTitle: effectiveTopic?.title ?? `Page ${effectivePage}`,
+          pageNumber: effectivePage,
           front: cardFront.trim(),
           back: cardBack.trim(),
           imageBlobId,
@@ -4351,44 +4160,24 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
   const handleSaveSnipToNote = async () => {
     const draft = snipDraft;
-    if (!draft || !onSendToStudyNote || !onSaveNoteMediaAsset) return;
+    if (!draft || !onSaveNoteMediaAsset) return;
+    const effectivePage = snipTargetPage ?? pageNumber;
     setCardSaving(true);
     try {
-      const targetTopic = currentTopic ?? findTopicForPage(book.topics, pageNumber, activeTopicId);
-      const rawStem = (targetTopic?.title || book.title || 'pdf-snip')
-        .replace(/[^a-zA-Z0-9_-]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 36);
-      const ext = draft.mimeType === 'image/png' ? 'png' : draft.mimeType === 'image/jpeg' ? 'jpg' : 'webp';
-      const fileName = `${rawStem || 'pdf-snip'}-p${pageNumber}.${ext}`;
-      const savedMeta = await onSaveNoteMediaAsset(draft.blob, {
-        fileName,
-        mimeType: draft.mimeType || 'image/webp',
+      const inserted = await insertSnipDraftIntoFloatingStudyNote({
+        draft,
+        targetPage: effectivePage,
+        noteText: cardBack.trim() || undefined,
+        revokeDraftUrl: false,
       });
-      const previewUrl = await loadOrGetNoteMediaUrl(savedMeta.id);
-      const caption = `${book.title} (p. ${pageNumber})`;
-      const noteText = cardBack.trim() || undefined;
-
-      setShowCardModal(false);
-      setCardFront('');
-      setCardBack('');
-      clearSnipDraft();
-
-      onSendToStudyNote({
-        bookId: book.id,
-        bookTitle: book.title,
-        pageNumber,
-        topicId: targetTopic?.id,
-        topicTitle: targetTopic?.title,
-        existingNoteText: noteText,
-        mediaEmbed: {
-          mediaId: savedMeta.id,
-          fileName: savedMeta.fileName,
-          kind: savedMeta.kind,
-          caption,
-          previewUrl,
-        },
-      });
+      if (inserted) {
+        setShowCardModal(false);
+        setCardFront('');
+        setCardBack('');
+        clearSnipDraft();
+      } else {
+        setCardError('Could not save snipped image to Study Notes. Please try again.');
+      }
     } catch {
       setCardError('Could not save snipped image to Study Notes. Please try again.');
     } finally {
@@ -4810,6 +4599,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       rects,
       noteText,
       openNoteEditor,
+      segments,
     }: {
       pageNumber: number;
       kind: 'highlight' | 'underline';
@@ -4818,10 +4608,49 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       rects: PdfAnnotation['rects'];
       noteText?: string;
       openNoteEditor?: boolean;
+      segments?: Array<{ pageNumber: number; selectedText: string; rects: PdfAnnotation['rects'] }>;
     }) => {
       const cleanedNote = noteText?.trim() || undefined;
+      const now = Date.now();
+      if (segments && segments.length > 1) {
+        const pairedAnns: PdfAnnotation[] = segments.map((seg, idx) => ({
+          id: `ann_${now}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          bookId: book.id,
+          pageNumber: seg.pageNumber,
+          kind,
+          color,
+          rects: seg.rects,
+          selectedText: seg.selectedText,
+          noteText: idx === 0 ? cleanedNote : undefined,
+          createdAt: now + idx,
+          source: 'vade',
+          syncedToPdf: false,
+        }));
+        for (const ann of pairedAnns) {
+          onAddAnnotation(ann);
+        }
+        setAnnotHistory((prev) => pushAnnotationAction(prev, { type: 'add-batch', anns: pairedAnns }));
+        const firstPage = pairedAnns[0].pageNumber;
+        const lastPage = pairedAnns[pairedAnns.length - 1].pageNumber;
+        if (openNoteEditor) {
+          setReflowSelectedAnnot(pairedAnns[0]);
+          setAutoEditAnnotNote(true);
+          setActiveAnnotNoteId(pairedAnns[0].id);
+        } else {
+          flashNotice(
+            cleanedNote
+              ? `Saved note across pp. ${firstPage}–${lastPage}`
+              : kind === 'underline'
+              ? `Underlined passage across pp. ${firstPage}–${lastPage}`
+              : `Highlighted passage across pp. ${firstPage}–${lastPage}`,
+            { canUndo: true }
+          );
+        }
+        return;
+      }
+
       const newAnn: PdfAnnotation = {
-        id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `ann_${now}_${Math.random().toString(36).slice(2, 6)}`,
         bookId: book.id,
         pageNumber: pg,
         kind,
@@ -4829,7 +4658,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         rects,
         selectedText,
         noteText: cleanedNote,
-        createdAt: Date.now(),
+        createdAt: now,
         source: 'vade',
         syncedToPdf: false,
       };
@@ -5306,6 +5135,10 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               onListenSelection={handleListenSelection}
               isSpeakingSelection={isSpeakingSelection}
               onCopyPassage={handleCopyPassageNotice}
+              onSendCropToStudyNote={
+                onSaveNoteMediaAsset ? handleSendReflowCropToStudyNote : undefined
+              }
+              onCreateOcclusionFromCrop={handleCreateOcclusionFromReflowCrop}
             />
           </div>
         ) : !loadError && scrollMode === 'vertical' && pdfDoc ? (
@@ -5378,6 +5211,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               onPacerSelectWord={handlePacerSelectWord}
               onSelectionCommit={handleExternalPageSelectionCommit}
               onSwipeAnnotationCommit={handleSwipeAnnotationCommit}
+              onSnipCommit={handleSnipCommitted}
               onSelectionDraggingChange={handleSelectionDraggingChange}
             />
           </div>
@@ -6217,7 +6051,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             if (reflowMode && nextTool !== 'highlight' && nextTool !== 'underline') {
               setReflowMode(false);
             }
-            if (scrollMode === 'vertical' && (nextTool === 'pen' || nextTool === 'snip')) {
+            if (scrollMode === 'vertical' && nextTool === 'pen') {
               setScrollMode('horizontal');
             }
           }
@@ -6518,15 +6352,113 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             onOpenNoteInTab={onOpenStudyNote}
             onFlashNotice={flashNotice}
             onClose={() => setShowStudyNoteDrawer(false)}
+            openEditRequestNonce={drawerEditRequestNonce}
           />
         )}
+
+      {/* Snip Destination Chooser: Floating Study Note vs. Image Occlusion Editor */}
+      <ReaderSnipDestinationModal
+        open={Boolean(snipDestination)}
+        bookTitle={book.title}
+        topicTitle={
+          snipDestination
+            ? findTopicForPage(book.topics, snipDestination.pageNumber, activeTopicId)?.title
+            : undefined
+        }
+        pageNumber={snipDestination?.pageNumber ?? pageNumber}
+        snipDraft={snipDestination?.draft ?? null}
+        noteText={snipDestination?.noteText ?? ''}
+        saving={snipDestSaving}
+        onChangeNoteText={(nextText) =>
+          setSnipDestination((prev) => (prev ? { ...prev, noteText: nextText } : null))
+        }
+        onSendToStudyNote={() => {
+          if (!snipDestination) return;
+          void (async () => {
+            setSnipDestSaving(true);
+            try {
+              const inserted = await insertSnipDraftIntoFloatingStudyNote({
+                draft: snipDestination.draft,
+                targetPage: snipDestination.pageNumber,
+                caption: snipDestination.caption,
+                noteText: snipDestination.noteText,
+              });
+              if (inserted) {
+                clearSnipDestination(false);
+              } else {
+                flashNotice('Study Note storage is unavailable.');
+              }
+            } catch {
+              flashNotice('Could not insert figure crop into Study Notes.');
+            } finally {
+              setSnipDestSaving(false);
+            }
+          })();
+        }}
+        onChooseDifferentNote={
+          onSendToStudyNote && onSaveNoteMediaAsset
+            ? () => {
+                if (!snipDestination) return;
+                void (async () => {
+                  setSnipDestSaving(true);
+                  try {
+                    const targetPage = snipDestination.pageNumber;
+                    const savedMeta = await saveSnipDraftToMediaAsset(
+                      snipDestination.draft,
+                      targetPage,
+                      snipDestination.caption
+                    );
+                    const previewUrl = await loadOrGetNoteMediaUrl(savedMeta.id);
+                    const targetTopic = findTopicForPage(
+                      book.topics,
+                      targetPage,
+                      activeTopicId
+                    );
+                    const noteText = snipDestination.noteText.trim() || undefined;
+                    clearSnipDestination(true);
+                    onSendToStudyNote({
+                      bookId: book.id,
+                      bookTitle: book.title,
+                      pageNumber: targetPage,
+                      topicId: targetTopic?.id,
+                      topicTitle: targetTopic?.title,
+                      existingNoteText: noteText,
+                      mediaEmbed: {
+                        mediaId: savedMeta.id,
+                        fileName: savedMeta.fileName,
+                        kind: savedMeta.kind,
+                        caption: snipDestination.caption ?? `${book.title} (p. ${targetPage})`,
+                        previewUrl,
+                      },
+                    });
+                  } catch {
+                    flashNotice('Could not save snipped image to Study Notes.');
+                  } finally {
+                    setSnipDestSaving(false);
+                  }
+                })();
+              }
+            : undefined
+        }
+        onOpenOcclusionEditor={() => {
+          if (!snipDestination) return;
+          const { draft, pageNumber: destPage, caption, noteText } = snipDestination;
+          clearSnipDestination(false);
+          openSnipDraftInOcclusionEditor(draft, destPage, caption, noteText);
+        }}
+        onClose={() => clearSnipDestination(true)}
+      />
 
       {/* Create Card / Snipped Diagram Pearl: Modal on Phones, Docked Right Split-Pane on Tablets */}
       <ReaderCardComposerModal
         open={showCardModal}
         bookTitle={book.title}
-        currentTopicTitle={currentTopic?.title}
-        pageNumber={pageNumber}
+        currentTopicTitle={
+          (snipDraft && snipTargetPage !== null
+            ? findTopicForPage(book.topics, snipTargetPage, activeTopicId)?.title
+            : undefined) ?? currentTopic?.title
+        }
+        pageNumber={snipDraft && snipTargetPage !== null ? snipTargetPage : pageNumber}
         snipDraft={snipDraft}
         occlusionMasks={occlusionMasks}
         onChangeOcclusionMasks={setOcclusionMasks}
@@ -6540,7 +6472,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         onClearCardError={() => setCardError('')}
         cardSaving={cardSaving}
         onSaveSnipToNote={
-          onSendToStudyNote && onSaveNoteMediaAsset
+          onSaveNoteMediaAsset &&
+          (onSendToStudyNote || (onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote))
             ? () => {
                 void handleSaveSnipToNote();
               }

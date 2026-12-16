@@ -58,3 +58,35 @@ export function dataUrlToBlob(dataUrl: string): Blob {
   }
   return new Blob([bytes], { type: mimeType });
 }
+
+export async function imageUrlToWebpDraft(
+  imageUrl: string,
+  quality: number = 0.85
+): Promise<{ blob: Blob; mimeType: string; sizeBytes: number; previewUrl: string }> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Unable to load cropped image'));
+    el.src = imageUrl;
+  });
+
+  const width = Math.max(1, img.naturalWidth || img.width);
+  const height = Math.max(1, img.naturalHeight || img.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas 2D context unavailable');
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+  const { blob, mimeType } = await canvasToWebpBlob(canvas, quality);
+  const previewUrl = URL.createObjectURL(blob);
+  return {
+    blob,
+    mimeType,
+    sizeBytes: blob.size,
+    previewUrl,
+  };
+}
+

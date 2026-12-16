@@ -2,6 +2,7 @@ import type { PdfAnnotation } from '../types/vade';
 
 export type AnnotationHistoryAction =
   | { type: 'add'; ann: PdfAnnotation }
+  | { type: 'add-batch'; anns: PdfAnnotation[] }
   | { type: 'delete'; ann: PdfAnnotation }
   | { type: 'update'; before: PdfAnnotation; after: PdfAnnotation };
 
@@ -94,6 +95,11 @@ export function describeAnnotationHistoryStep(
 ): string {
   if (action.type === 'add') {
     const noun = getKindNoun(action.ann);
+    return direction === 'undo' ? `Undid ${noun}` : `Restored ${noun}`;
+  }
+  if (action.type === 'add-batch') {
+    const first = action.anns[0];
+    const noun = first ? `cross-page ${getKindNoun(first)}` : 'cross-page annotation';
     return direction === 'undo' ? `Undid ${noun}` : `Restored ${noun}`;
   }
   if (action.type === 'delete') {

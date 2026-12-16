@@ -105,6 +105,7 @@ export type MarkdownBlock =
   | { type: 'list'; ordered: boolean; start: number; items: MarkdownListItem[] }
   | {
       type: 'table';
+      tableIndex?: number;
       alignments: TableAlign[];
       headers: InlineNode[][];
       rows: InlineNode[][][];
@@ -1387,9 +1388,10 @@ export function parseInlineMarkdown(
 
 function parseBodyBlocksInternal(
   bodyText: string,
-  options: { parseCloze: boolean; lineOffset: number }
+  options: { parseCloze: boolean; lineOffset: number; tableCounter?: { next: number } }
 ): { blocks: MarkdownBlock[]; footnotes: MarkdownFootnoteDef[] } {
   const { parseCloze, lineOffset } = options;
+  const tableCounter = options.tableCounter ?? { next: 0 };
 
   const tableSizingByStartLine = new Map<number, TableSizingMetadata>();
   if (bodyText.includes('%%vade-table:')) {
@@ -1501,6 +1503,7 @@ function parseBodyBlocksInternal(
       const parsedFn = parseBodyBlocksInternal(defLines.join('\n'), {
         parseCloze,
         lineOffset: lineOffset + idx,
+        tableCounter,
       });
       footnotes.push({
         id: fnId,
@@ -1558,8 +1561,10 @@ function parseBodyBlocksInternal(
           : undefined;
         const hasColWidths = Boolean(normColWidths?.some((w) => w !== null));
         const hasRowHeights = Boolean(normRowHeights?.some((h) => h !== null));
+        const tableIndex = tableCounter.next++;
         blocks.push({
           type: 'table',
+          tableIndex,
           alignments: normAlignments,
           headers,
           rows,
@@ -1598,6 +1603,7 @@ function parseBodyBlocksInternal(
         const innerParsed = parseBodyBlocksInternal(innerLines.join('\n'), {
           parseCloze,
           lineOffset: lineOffset + startQuoteIdx + 1,
+          tableCounter,
         });
         blocks.push({
           type: 'callout',
@@ -1610,6 +1616,7 @@ function parseBodyBlocksInternal(
         const innerParsed = parseBodyBlocksInternal(quoteLines.join('\n'), {
           parseCloze,
           lineOffset: lineOffset + startQuoteIdx,
+          tableCounter,
         });
         blocks.push({
           type: 'blockquote',
@@ -1748,6 +1755,7 @@ export function parseMarkdownDocument(
   const { blocks, footnotes } = parseBodyBlocksInternal(body, {
     parseCloze,
     lineOffset,
+    tableCounter: { next: 0 },
   });
   return { frontmatter, blocks, footnotes };
 }

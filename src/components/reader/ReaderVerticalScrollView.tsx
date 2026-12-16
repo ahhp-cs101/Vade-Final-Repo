@@ -63,6 +63,8 @@ import {
   ReaderSelectionOverlay,
   type ReaderSelectionOverlayHandle,
 } from './ReaderSelectionOverlay';
+import { canvasToWebpBlob } from '../../lib/cardImageCodec';
+import type { ReaderSnipDraft } from './ReaderOverlays';
 import type { ReaderTool } from './highlightPalette';
 import { ReaderTopicDivider } from './ReaderTopicDivider';
 
@@ -114,6 +116,7 @@ interface ReaderVerticalScrollViewProps {
     kind: 'highlight' | 'underline',
     draft: { text: string; rects: PdfRect[]; pageNumber: number }
   ) => void;
+  onSnipCommit?: (draft: ReaderSnipDraft, pageNumber: number) => void;
   onSelectionDraggingChange?: (dragging: boolean) => void;
 }
 
@@ -163,6 +166,7 @@ interface VerticalPageTileProps {
     kind: 'highlight' | 'underline',
     draft: { text: string; rects: PdfRect[]; pageNumber: number }
   ) => void;
+  onSnipCommit?: (draft: ReaderSnipDraft, pageNumber: number) => void;
   onSelectionDraggingChange?: (dragging: boolean) => void;
   onSuppressContainerTap: (ms?: number) => void;
   onPreviewPendingChange: (pageNumber: number, pending: boolean) => void;
@@ -244,6 +248,7 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
     onRequestEnsureWordVisible,
     onSelectionCommit,
     onSwipeAnnotationCommit,
+    onSnipCommit,
     onSelectionDraggingChange,
     onSuppressContainerTap,
     onPreviewPendingChange,
@@ -251,6 +256,7 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
     const tileRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const swipeOverlayRef = useRef<HTMLDivElement>(null);
+    const snipOverlayRef = useRef<HTMLDivElement>(null);
     const selectionOverlayRef = useRef<ReaderSelectionOverlayHandle | null>(null);
     const [viewport, setViewport] = useState<PageViewportMetrics | null>(null);
     const viewportRef = useRef<PageViewportMetrics | null>(null);
@@ -261,6 +267,12 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
     const [textVersion, setTextVersion] = useState<number>(0);
     const [bitmapRevision, setBitmapRevision] = useState<number>(0);
     const [pacerWords, setPacerWords] = useState<IndexedPdfWord[]>([]);
+    const [snipBox, setSnipBox] = useState<{
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    } | null>(null);
 
     const renderedCrispKeyRef = useRef<string | null>(null);
     const hasPaintedBitmapRef = useRef<boolean>(false);
@@ -286,6 +298,8 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       clientY: number;
     } | null>(null);
     const activeSwipePointerRef = useRef<number | null>(null);
+    const snipPointerRef = useRef<number | null>(null);
+    const snipOriginRef = useRef<{ x: number; y: number } | null>(null);
     const nativeAndroid = useMemo(() => isNativeAndroid(), []);
 
     const isEinkLight = paperMode === 'eink';
@@ -293,6 +307,7 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
     const isEinkReader = isEinkLight || isEinkDark;
     const nightPaper = paperMode === 'night';
     const isSwipeTool = tool === 'highlight' || tool === 'underline';
+    const isSnipTool = tool === 'snip';
 
     const cancelPendingLongPress = useCallback(() => {
       if (longPressTimerRef.current !== null) {
@@ -731,6 +746,28 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       };
     }, [isSwipeTool]);
 
+    useEffect(() => {
+      const overlay = snipOverlayRef.current;
+      if (!overlay || !isSnipTool) return;
+      const preventTouch = (e: TouchEvent) => {
+        if (e.touches.length === 1) e.preventDefault();
+      };
+      overlay.addEventListener('touchstart', preventTouch, { passive: false });
+      overlay.addEventListener('touchmove', preventTouch, { passive: false });
+      return () => {
+        overlay.removeEventListener('touchstart', preventTouch);
+        overlay.removeEventListener('touchmove', preventTouch);
+      };
+    }, [isSnipTool]);
+
+    useEffect(() => {
+      if (!isSnipTool) {
+        snipPointerRef.current = null;
+        snipOriginRef.current = null;
+        setSnipBox(null);
+      }
+    }, [isSnipTool]);
+
     const handleSelectionCommit = useCallback(
       (draft: { text: string; rects: PdfRect[]; anchorRect?: DOMRect } | null) => {
         onSelectionCommit?.(draft ? { ...draft, pageNumber } : null);
@@ -1031,6 +1068,105 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
       onSuppressContainerTap(450);
     };
 
+    const getTileLocalPoint = (e: React.PointerEvent<HTMLDivElement>) => {
+      const rect = tileRef.current?.getBoundingClientRect();
+      if (!rect) return { x: 0, y: 0 };
+      return {
+        x: Math.max(0, Math.min(rect.width, e.clientX - rect.left)),
+        y: Math.max(0, Math.min(rect.height, e.clientY - rect.top)),
+      };
+    };
+
+    const handleSnipPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isSnipTool || !displayViewport) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const pt = getTileLocalPoint(e);
+      snipPointerRef.current = e.pointerId;
+      snipOriginRef.current = pt;
+      setSnipBox({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    };
+
+    const handleSnipPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+      if (snipPointerRef.current !== e.pointerId || !snipOriginRef.current) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const pt = getTileLocalPoint(e);
+      setSnipBox({
+        x1: snipOriginRef.current.x,
+        y1: snipOriginRef.current.y,
+        x2: pt.x,
+        y2: pt.y,
+      });
+    };
+
+    const handleSnipPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+      if (snipPointerRef.current !== e.pointerId) return;
+      e.stopPropagation();
+      snipPointerRef.current = null;
+      snipOriginRef.current = null;
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+
+      const box = snipBox;
+      setSnipBox(null);
+      onSuppressContainerTap(450);
+      if (!box || !displayViewport || !canvasRef.current || !onSnipCommit) return;
+
+      const left = Math.min(box.x1, box.x2);
+      const right = Math.max(box.x1, box.x2);
+      const top = Math.min(box.y1, box.y2);
+      const bottom = Math.max(box.y1, box.y2);
+      const w = right - left;
+      const h = bottom - top;
+      if (w < 14 || h < 8) return;
+
+      const srcCanvas = canvasRef.current;
+      const dprX = srcCanvas.width / Math.max(1, displayViewport.width);
+      const dprY = srcCanvas.height / Math.max(1, displayViewport.height);
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = Math.max(1, Math.round(w * dprX));
+      cropCanvas.height = Math.max(1, Math.round(h * dprY));
+      const cctx = cropCanvas.getContext('2d');
+      if (!cctx) return;
+
+      cctx.drawImage(
+        srcCanvas,
+        left * dprX,
+        top * dprY,
+        w * dprX,
+        h * dprY,
+        0,
+        0,
+        cropCanvas.width,
+        cropCanvas.height
+      );
+
+      void canvasToWebpBlob(cropCanvas, 0.85).then(({ blob, mimeType }) => {
+        const previewUrl = URL.createObjectURL(blob);
+        onSnipCommit(
+          {
+            blob,
+            previewUrl,
+            mimeType,
+            sizeBytes: blob.size,
+          },
+          pageNumber
+        );
+      });
+    };
+
     const paperFilterClass = isEinkDark
       ? 'vade-pdf-eink-dark-paper'
       : isEinkLight
@@ -1149,6 +1285,31 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
             className="absolute inset-0 z-20 cursor-crosshair touch-none"
           />
         )}
+        {isSnipTool && displayViewport && (
+          <div
+            ref={snipOverlayRef}
+            data-testid={`pdf-vertical-snip-overlay-${pageNumber}`}
+            onPointerDown={handleSnipPointerDown}
+            onPointerMove={handleSnipPointerMove}
+            onPointerUp={handleSnipPointerEnd}
+            onPointerCancel={handleSnipPointerEnd}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-20 cursor-crosshair touch-none"
+          >
+            {snipBox && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute border-2 border-dashed border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-black eink-dark:border-white rounded-md"
+                style={{
+                  left: `${Math.min(snipBox.x1, snipBox.x2)}px`,
+                  top: `${Math.min(snipBox.y1, snipBox.y2)}px`,
+                  width: `${Math.abs(snipBox.x2 - snipBox.x1)}px`,
+                  height: `${Math.abs(snipBox.y2 - snipBox.y1)}px`,
+                }}
+              />
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -1203,6 +1364,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
   onPacerSelectWord,
   onSelectionCommit,
   onSwipeAnnotationCommit,
+  onSnipCommit,
   onSelectionDraggingChange,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -2229,6 +2391,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
                     onRequestEnsureWordVisible={ensureWordRectVisible}
                     onSelectionCommit={onSelectionCommit}
                     onSwipeAnnotationCommit={onSwipeAnnotationCommit}
+                    onSnipCommit={onSnipCommit}
                     onSelectionDraggingChange={handleTileDraggingChange}
                     onSuppressContainerTap={suppressContainerTap}
                     onPreviewPendingChange={handlePreviewPendingChange}
