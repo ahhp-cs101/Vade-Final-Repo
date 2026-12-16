@@ -27,6 +27,7 @@ import {
   detectEquationRegionsFromSpans,
   detectTabularRegionsFromSpans,
   extractReflowPageWordTokens,
+  extractShadedBoxesFromVectors,
   extractStructuredTableDataFromSpans,
   extractTextForPositionedRects,
   joinCrossPageParagraphText,
@@ -1143,5 +1144,121 @@ test('updateNthMarkdownTableSizing updates target tables accurately, respects co
   assert.equal(cleared.includes('%%vade-table:'), false);
   assert.equal(cleared, sample);
 });
+
+test('pdfReflowEngine handles pharmacology callout boxes, clinical = definitions, vector bullet dots, trailing-space hyphens, and inline badges cleanly', () => {
+  const pageWidth = 595;
+  const pageHeight = 842;
+
+  const spans = [
+    // Bulleted MAO & COMT lines with trailing-space & Unicode hyphen line breaks (bullet dots drawn as vectors)
+    { str: 'MAO', x: 58, y: 600, width: 24, height: 10, fontSize: 10, fontName: 'Helvetica-Bold', isSans: true },
+    { str: ' (monoamine oxidase) — sits on the mitochon- ', x: 82, y: 600, width: 245, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    { str: 'dria of the nerve ending and metabolizes NE.', x: 58, y: 586, width: 220, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+
+    { str: 'COMT', x: 58, y: 570, width: 30, height: 10, fontSize: 10, fontName: 'Helvetica-Bold', isSans: true },
+    { str: ' (catechol-O-methyl trans\u2010', x: 88, y: 570, width: 130, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    { str: 'ferase) — metabolizes NE in the synaptic space.', x: 58, y: 556, width: 225, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+
+    // Stroked CLINICAL callout box with centered top pill badge & adjacent right-side raster photo
+    { str: 'CLINICAL', x: 266, y: 525, width: 52, height: 9, fontSize: 9, fontName: 'Helvetica-Bold', isSans: true, colorHex: '#8C3B3B' },
+    { str: 'Depression = decreased NA and/or serotonin at the synapse. Tricyclic', x: 52, y: 506, width: 350, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    { str: 'antidepressants block neuronal uptake; MAO inhibitors block', x: 52, y: 492, width: 320, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    { str: 'metabolism. Both lead to accumulation of NA and serotonin in the synapse.', x: 52, y: 478, width: 310, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    { str: 'Parkinsonism = deficiency of dopamine in the ni-', x: 52, y: 458, width: 260, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    { str: 'grostriatal pathway. Inhibiting MAO-B (selegiline) accumulates dopamine.', x: 52, y: 444, width: 340, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+
+    // Subsequent bullet list where MECHANISM sits inside a small inline shaded pill on the same row
+    { str: 'What it is', x: 58, y: 390, width: 45, height: 10, fontSize: 10, fontName: 'Helvetica-Bold', isSans: true },
+    { str: ' — an old antihypertensive.', x: 103, y: 390, width: 135, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+    { str: 'MECHANISM', x: 60, y: 374, width: 56, height: 8.5, fontSize: 8.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: ' Reserpine blocks the entry of NE into vesicles.', x: 120, y: 374, width: 210, height: 10, fontSize: 10, fontName: 'Helvetica', isSans: true },
+  ];
+
+  const vectorPrimitives = [
+    // Short horizontal border rule near CLINICAL box top edge (must NOT trigger equation fraction detection)
+    { x1: 44, y1: 527, x2: 258, y2: 528.2, isRule: true },
+    // CLINICAL outer stroked rounded frame + top pill badge
+    { x1: 44, y1: 432, x2: 550, y2: 528, isStroked: true, strokeHex: '#C9A7A7' },
+    { x1: 260, y1: 521, x2: 324, y2: 536, isFilled: true, fillHex: '#F9ECEC', isStroked: true, strokeHex: '#C9A7A7' },
+    // Small inline pill around MECHANISM word (must NOT turn entire bullet line into heading-banner)
+    { x1: 58, y1: 371, x2: 118, y2: 384, isFilled: true, fillHex: '#E6F4F1' },
+  ];
+
+  const rasterRects = [
+    // Right-hand inset illustration inside CLINICAL box bounds
+    { x1: 425, y1: 442, x2: 538, y2: 520 },
+  ];
+
+  const bulletDots = [
+    { x1: 46, y1: 601, x2: 50, y2: 605, fillHex: '#0D9488' },
+    { x1: 46, y1: 571, x2: 50, y2: 575, fillHex: '#0D9488' },
+    { x1: 46, y1: 391, x2: 50, y2: 395, fillHex: '#0D9488' },
+    { x1: 46, y1: 375, x2: 50, y2: 379, fillHex: '#0D9488' },
+  ];
+
+  const page = { pageNumber: 63, pageWidth, pageHeight, spans };
+
+  // 1. Neither "Depression =" nor "Parkinsonism =" nor the box rule triggers a false equation region
+  const equations = detectEquationRegionsFromSpans(page, vectorPrimitives, []);
+  assert.equal(equations.length, 0, 'clinical prose with "=" and box borders must not trigger false equation crops');
+
+  // 2. Callout box unifies CLINICAL top pill and never promotes inline MECHANISM pill to heading-banner
+  const shadedBoxes = extractShadedBoxesFromVectors({ page, vectorPrimitives });
+  assert.equal(shadedBoxes.length, 1);
+  assert.equal(shadedBoxes[0].kind, 'callout-box');
+
+  // 3. Visual region detector keeps only the right-side raster photo (no equation or giant vector diagram over CLINICAL)
+  const visuals = classifyAndMergeVisualRegions({ page, rasterRects, vectorPrimitives });
+  assert.equal(visuals.length, 1);
+  assert.equal(visuals[0].hasRasterPhoto, true);
+  assert.equal(visuals[0].isEquation, undefined);
+
+  const companionFig: ReflowFigureInput = {
+    id: 'p63-fig-0',
+    pageNumber: 63,
+    kind: 'figure',
+    yFraction: (pageHeight - visuals[0].rect.y2) / pageHeight,
+    width: 113,
+    height: 78,
+    dataUrl: 'data:image/jpeg;base64,AA==',
+    pdfRect: visuals[0].rect,
+    suppressText: false,
+    hasRasterPhoto: true,
+  };
+
+  const blocks = buildReflowBlocksFromPositionedPage(page, [companionFig], {
+    shadedBoxes,
+    bulletDots,
+  });
+
+  // 4. Vector bullet dots create separate list-items (MAO & COMT do NOT merge into one paragraph)
+  const maoBullet = blocks.find((b) => b.kind === 'list-item' && b.text.includes('MAO (monoamine oxidase)'));
+  const comtBullet = blocks.find((b) => b.kind === 'list-item' && b.text.includes('COMT (catechol-O-methyl'));
+  const mechBullet = blocks.find((b) => b.kind === 'list-item' && b.text.includes('MECHANISM'));
+  assert.ok(maoBullet, 'expected MAO bullet as distinct list-item');
+  assert.ok(comtBullet, 'expected COMT bullet as distinct list-item');
+  assert.ok(mechBullet, 'expected MECHANISM bullet as distinct list-item (not swallowed as heading-banner)');
+  assert.equal(maoBullet.listMarker, '•');
+  assert.equal(comtBullet.listMarker, '•');
+
+  // 5. Hyphenated words repair cleanly in both block.text and block.runs
+  assert.ok(maoBullet.text.includes('mitochondria'), `expected healed "mitochondria", got: ${maoBullet.text}`);
+  assert.equal(maoBullet.runs?.map((r) => r.text).join('').includes('mitochondria'), true);
+  assert.ok(comtBullet.text.includes('transferase'), `expected healed "transferase", got: ${comtBullet.text}`);
+  assert.equal(comtBullet.runs?.map((r) => r.text).join('').includes('transferase'), true);
+
+  // 6. CLINICAL box stays a single contiguous calloutGroupId NOT split mid-card by the companion figure
+  const calloutGroupBlocks = blocks.filter((b) => Boolean(b.calloutGroupId));
+  assert.equal(calloutGroupBlocks.length, 3, 'expected CLINICAL kicker + Depression + Parkinsonism inside one callout group');
+  assert.equal(new Set(calloutGroupBlocks.map((b) => b.calloutGroupId)).size, 1);
+  assert.ok(calloutGroupBlocks[2].text.includes('nigrostriatal'), 'expected healed "nigrostriatal" inside callout');
+
+  const firstCalloutIdx = blocks.findIndex((b) => Boolean(b.calloutGroupId));
+  const lastCalloutIdx = blocks.map((b) => Boolean(b.calloutGroupId)).lastIndexOf(true);
+  const figIdx = blocks.findIndex((b) => b.kind === 'figure');
+  assert.equal(lastCalloutIdx - firstCalloutIdx, 2, 'callout blocks must remain contiguous');
+  assert.ok(figIdx > lastCalloutIdx, 'companion inset photo must follow the contiguous callout card instead of splitting it');
+});
+
 
 

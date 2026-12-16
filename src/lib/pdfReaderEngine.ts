@@ -2930,6 +2930,14 @@ function isNearWhiteHex(hex?: string): boolean {
   return r >= 246 && g >= 246 && b >= 246;
 }
 
+function isBoxPureWhiteHex(hex?: string): boolean {
+  if (!hex || hex.length !== 7) return false;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return r >= 253 && g >= 253 && b >= 253;
+}
+
 /**
  * Fast text-first Reflow pass (<15ms): extracts positioned text blocks & embedded highlights
  * immediately without waiting for offscreen 1.85x visual diagram/table canvas crops.
@@ -3062,13 +3070,15 @@ export async function extractPdfPageReflowContent(
   }
 
   let shadedBoxes: ReturnType<typeof extractShadedBoxesFromVectors> = [];
+  const bulletDots: Array<ReflowPdfRect & { fillHex?: string }> = [];
 
   try {
     const ops = await page.getOperatorList();
     const OPS = pdfjsLib.OPS;
-    const stateStack: Array<{ ctm: number[]; fillHex?: string }> = [];
+    const stateStack: Array<{ ctm: number[]; fillHex?: string; strokeHex?: string }> = [];
     let ctm: number[] = [1, 0, 0, 1, 0, 0];
     let fillHex: string | undefined = '#000000';
+    let strokeHex: string | undefined = '#000000';
     let textMatrix: number[] = [1, 0, 0, 1, 0, 0];
     let textLeading = 0;
 
@@ -3083,20 +3093,22 @@ export async function extractPdfPageReflowContent(
       const fn = ops.fnArray[i];
       const args = ops.argsArray[i];
       if (fn === OPS.save) {
-        stateStack.push({ ctm: [...ctm], fillHex });
+        stateStack.push({ ctm: [...ctm], fillHex, strokeHex });
       } else if (fn === OPS.restore) {
         const prev = stateStack.pop();
         if (prev) {
           ctm = prev.ctm;
           fillHex = prev.fillHex;
+          strokeHex = prev.strokeHex;
         } else {
           ctm = [1, 0, 0, 1, 0, 0];
           fillHex = '#000000';
+          strokeHex = '#000000';
         }
       } else if (fn === OPS.transform && Array.isArray(args) && args.length >= 6) {
         ctm = multiplyPdfMatrices(ctm, args as number[]);
       } else if (fn === OPS.paintFormXObjectBegin) {
-        stateStack.push({ ctm: [...ctm], fillHex });
+        stateStack.push({ ctm: [...ctm], fillHex, strokeHex });
         if (Array.isArray(args?.[0]) && args[0].length >= 6) {
           ctm = multiplyPdfMatrices(ctm, args[0] as number[]);
         }
@@ -3105,6 +3117,7 @@ export async function extractPdfPageReflowContent(
         if (prev) {
           ctm = prev.ctm;
           fillHex = prev.fillHex;
+          strokeHex = prev.strokeHex;
         } else {
           ctm = [1, 0, 0, 1, 0, 0];
         }
@@ -3127,6 +3140,25 @@ export async function extractPdfPageReflowContent(
         }
       } else if (fn === OPS.setFillTransparent) {
         fillHex = undefined;
+      } else if (fn === OPS.setStrokeRGBColor && Array.isArray(args)) {
+        strokeHex = normalizeOperatorColorToHex(args.length === 1 ? args[0] : args) ?? strokeHex;
+      } else if (fn === OPS.setStrokeGray && Array.isArray(args) && typeof args[0] === 'number') {
+        const g = Math.max(0, Math.min(255, Math.round(args[0] <= 1 ? args[0] * 255 : args[0])));
+        const h = g.toString(16).padStart(2, '0').toUpperCase();
+        strokeHex = `#${h}${h}${h}`;
+      } else if (fn === OPS.setStrokeCMYKColor && Array.isArray(args) && args.length >= 4) {
+        const c = Number(args[0]);
+        const m = Number(args[1]);
+        const y = Number(args[2]);
+        const k = Number(args[3]);
+        if ([c, m, y, k].every(Number.isFinite)) {
+          const r = Math.round(255 * (1 - c) * (1 - k));
+          const g = Math.round(255 * (1 - m) * (1 - k));
+          const b = Math.round(255 * (1 - y) * (1 - k));
+          strokeHex = normalizeOperatorColorToHex([r, g, b]) ?? strokeHex;
+        }
+      } else if (fn === OPS.setStrokeTransparent) {
+        strokeHex = undefined;
       } else if (fn === OPS.beginText) {
         textMatrix = [1, 0, 0, 1, 0, 0];
       } else if (fn === OPS.setTextMatrix && Array.isArray(args) && args.length >= 6) {
@@ -3185,6 +3217,13 @@ export async function extractPdfPageReflowContent(
           paintOp === OPS.eoFillStroke ||
           paintOp === OPS.closeFillStroke ||
           paintOp === OPS.closeEOFillStroke;
+        const isStrokedOp =
+          paintOp === OPS.stroke ||
+          paintOp === OPS.closeStroke ||
+          paintOp === OPS.fillStroke ||
+          paintOp === OPS.eoFillStroke ||
+          paintOp === OPS.closeFillStroke ||
+          paintOp === OPS.closeEOFillStroke;
 
         const minMax = args[2];
         if (minMax && typeof minMax.length === 'number' && minMax.length >= 4) {
@@ -3210,13 +3249,34 @@ export async function extractPdfPageReflowContent(
             const w = rect.x2 - rect.x1;
             const h = rect.y2 - rect.y1;
             const isRule = (w >= 14 && h <= 3.5) || (h >= 30 && w <= 3.5);
-            const validFill = isFilledOp && Boolean(fillHex) && !isNearWhiteHex(fillHex);
+            const isBulletDot =
+              isFilledOp &&
+              w >= 2.0 &&
+              w <= 10.5 &&
+              h >= 2.0 &&
+              h <= 10.5 &&
+              Math.abs(w - h) <= 3.5 &&
+              Boolean(fillHex) &&
+              !isNearWhiteHex(fillHex);
+            if (isBulletDot) {
+              bulletDots.push({ ...rect, fillHex });
+            }
+            const validFill = isFilledOp && Boolean(fillHex) && !isBoxPureWhiteHex(fillHex);
+            const validStroke =
+              !isRule &&
+              isStrokedOp &&
+              w >= 40 &&
+              h >= 12 &&
+              Boolean(strokeHex) &&
+              !isNearWhiteHex(strokeHex);
             if (isRule || (w >= 14 && h >= 10)) {
               vectorPrimitives.push({
                 ...rect,
                 isRule,
                 isFilled: validFill || undefined,
                 fillHex: validFill ? fillHex : undefined,
+                isStroked: validStroke || undefined,
+                strokeHex: validStroke ? strokeHex : undefined,
               });
             }
           }
@@ -3420,6 +3480,7 @@ export async function extractPdfPageReflowContent(
   const blocks = buildReflowBlocksFromPositionedPage(positioned, figures, {
     ...options,
     shadedBoxes,
+    bulletDots,
   });
   return {
     pageNumber,

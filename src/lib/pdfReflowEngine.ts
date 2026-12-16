@@ -11,6 +11,7 @@ export interface ReflowExtractionOptions {
   bookTitle?: string;
   topicTitle?: string;
   shadedBoxes?: ReflowShadedBox[];
+  bulletDots?: Array<ReflowPdfRect & { fillHex?: string }>;
 }
 
 /** Positioned text span extracted from a PDF page (origin bottom-left in PDF points). */
@@ -56,6 +57,12 @@ export interface ReflowVectorPrimitive extends ReflowPdfRect {
   isFilled?: boolean;
   /** Normalized #RRGGBB fill color if filled */
   fillHex?: string;
+  /** True when the path is painted with a visible stroke border */
+  isStroked?: boolean;
+  /** Normalized #RRGGBB stroke color if stroked */
+  strokeHex?: string;
+  /** True for small filled circle/square bullet markers */
+  isBulletDot?: boolean;
 }
 
 export interface ReflowInlineSpan {
@@ -199,11 +206,11 @@ const FIGURE_CAPTION_RE =
   /^\s*(?:figure|fig\.?|algorithm|diagram|flowchart|chart|scheme|ecg|graph)\s+\d*(?:[.-]\d+)?(?:[a-z])?(?:[:.\s\-–—]|$)/i;
 const DOTTED_LEADER_RE = /^[.\u00B7\u2022…_\-–—\s'`,:;]{6,}$/;
 const BULLET_OR_LIST_MARKER_RE =
-  /^([•●▪▸◦\-–—]|\(\d{1,2}\)|\d{1,2}[.)]|\([a-zA-Z]\)|[a-z][.)]|[A-Z]\)|[A-Z]\.(?!\S))\s+(\S.*)$/;
+  /^([•●▪▸◦❖■◆\-–—]|\(\d{1,2}\)|\d{1,2}[.)]|\([a-zA-Z]\)|[a-z][.)]|[A-Z]\)|[A-Z]\.(?!\S))\s+(\S.*)$/;
 
 /**
- * Expands Unicode typographic ligatures (ff, fi, fl, ffi, ffl, st) and non-breaking spaces
- * commonly emitted by Cambridge, Elsevier, and LaTeX medical PDFs.
+ * Expands Unicode typographic ligatures (ff, fi, fl, ffi, ffl, st), PDF PUA bullet glyphs,
+ * Unicode hyphens (\u2010, \u2011), and non-breaking spaces commonly emitted by medical PDFs.
  */
 export function normalizePdfTextLigatures(raw: string): string {
   if (!raw) return '';
@@ -215,6 +222,11 @@ export function normalizePdfTextLigatures(raw: string): string {
     .replace(/\uFB04/g, 'ffl')
     .replace(/\uFB05/g, 'st')
     .replace(/\uFB06/g, 'st')
+    .replace(/[\uF0B7\u25CF\u2219]/g, '•')
+    .replace(/\uF0A7/g, '▪')
+    .replace(/[\uF0D8\u2023]/g, '▸')
+    .replace(/\u25E6/g, '◦')
+    .replace(/[\u2010\u2011]/g, '-')
     .replace(/\u00A0/g, ' ')
     .replace(/\u00AD/g, '');
 }
@@ -332,6 +344,17 @@ function spanCenterInRect(sp: PositionedSpan, rect: ReflowPdfRect, margin = 2): 
     cx <= rect.x2 + margin &&
     cy >= rect.y1 - margin &&
     cy <= rect.y2 + margin
+  );
+}
+
+function rectCenterInRect(inner: ReflowPdfRect, outer: ReflowPdfRect, margin = 2): boolean {
+  const cx = (inner.x1 + inner.x2) * 0.5;
+  const cy = (inner.y1 + inner.y2) * 0.5;
+  return (
+    cx >= outer.x1 - margin &&
+    cx <= outer.x2 + margin &&
+    cy >= outer.y1 - margin &&
+    cy <= outer.y2 + margin
   );
 }
 
@@ -1395,10 +1418,10 @@ export function extractShadedBoxesFromVectors(input: {
 
   const pageArea = Math.max(1, pageWidth * pageHeight);
   const rows = groupSpansIntoRows(filterOuterEdgeVerticalChrome(spans, pageWidth));
-  const out: ReflowShadedBox[] = [];
+  const candidates: ReflowShadedBox[] = [];
 
   for (const prim of vectorPrimitives) {
-    if (prim.isRule || !prim.isFilled) continue;
+    if (prim.isRule || prim.isBulletDot || (!prim.isFilled && !prim.isStroked)) continue;
     const rect = clampRect(prim, pageWidth, pageHeight);
     const w = rect.x2 - rect.x1;
     const h = rect.y2 - rect.y1;
@@ -1419,27 +1442,72 @@ export function extractShadedBoxesFromVectors(input: {
     if (insideRows.length === 0) continue;
 
     const avgCells = insideRows.reduce((s, r) => s + r.cells.length, 0) / insideRows.length;
-    if (insideRows.length === 1 && h <= 34 && insideRows[0].text.length <= 85 && avgCells <= 1.5) {
-      out.push({
+    const rowWidth = Math.max(1, insideRows[0].xMax - insideRows[0].xMin);
+    const boxCoversFullBannerRow = w >= rowWidth * 0.6;
+    const accentHex = prim.fillHex || prim.strokeHex;
+
+    if (
+      insideRows.length === 1 &&
+      h <= 34 &&
+      insideRows[0].text.length <= 85 &&
+      avgCells <= 1.5 &&
+      boxCoversFullBannerRow &&
+      (prim.isFilled || (prim.isStroked && w >= 60))
+    ) {
+      candidates.push({
         ...rect,
         kind: 'heading-banner',
-        fillHex: prim.fillHex,
+        fillHex: accentHex,
       });
     } else if (
-      insideRows.length >= 1 &&
+      insideRows.length >= (prim.isFilled ? 1 : 2) &&
       h >= 34 &&
-      avgCells <= 1.5 &&
+      w >= (prim.isFilled ? 44 : 110) &&
+      avgCells <= 1.55 &&
       !insideRows.some((r) => TABLE_CAPTION_RE.test(r.text) || FIGURE_CAPTION_RE.test(r.text))
     ) {
-      out.push({
+      candidates.push({
         ...rect,
         kind: 'callout-box',
-        fillHex: prim.fillHex,
+        fillHex: accentHex,
       });
     }
   }
 
-  return out;
+  // Fold small top-border kicker pills (e.g. centered "CLINICAL" badge straddling a callout frame) into the outer callout-box
+  const calloutBoxes = candidates.filter((b) => b.kind === 'callout-box');
+  const consumedBannerIndices = new Set<number>();
+  for (let i = 0; i < candidates.length; i++) {
+    const banner = candidates[i];
+    if (banner.kind !== 'heading-banner') continue;
+    const bw = banner.x2 - banner.x1;
+    const bh = banner.y2 - banner.y1;
+    const bcx = (banner.x1 + banner.x2) * 0.5;
+    if (bh > 26 || bw > pageWidth * 0.45) continue;
+
+    const hostCallout = calloutBoxes.find(
+      (cb) =>
+        bcx >= cb.x1 - 8 &&
+        bcx <= cb.x2 + 8 &&
+        banner.y1 >= cb.y2 - 24 &&
+        banner.y1 <= cb.y2 + 8 &&
+        banner.y2 >= cb.y2 - 8
+    );
+    if (hostCallout) {
+      hostCallout.y2 = Math.max(hostCallout.y2, banner.y2);
+      if (!hostCallout.fillHex && banner.fillHex) {
+        hostCallout.fillHex = banner.fillHex;
+      }
+      consumedBannerIndices.add(i);
+    }
+  }
+
+  // Return callout-boxes first so findMatchingShadedBox resolves nested callout kickers to their calloutGroupId
+  const mergedOut = candidates.filter((_, idx) => !consumedBannerIndices.has(idx));
+  return [
+    ...mergedOut.filter((b) => b.kind === 'callout-box'),
+    ...mergedOut.filter((b) => b.kind === 'heading-banner'),
+  ];
 }
 
 /**
@@ -1460,13 +1528,16 @@ export function classifyAndMergeVisualRegions(input: {
   const cleanSpans = filterOuterEdgeVerticalChrome(spans, pageWidth);
   const rows = groupSpansIntoRows(cleanSpans);
   const layout = detectMultiColumnLayout(cleanSpans, pageWidth, pageHeight);
+  const shadedBoxes = extractShadedBoxesFromVectors({ page, vectorPrimitives });
 
-  // 1. Filter out edge rules, tiny fraction rules (saved for equation detector), margin tabs, and heading banners
+  // 1. Filter out edge rules, tiny fraction rules (saved for equation detector), bullet dots, margin tabs, and heading banners
   const usableVectors = vectorPrimitives
+    .filter((v) => !v.isBulletDot)
     .map((v) => ({
       ...clampRect(v, pageWidth, pageHeight),
       isRule: v.isRule,
       isFilled: v.isFilled,
+      isStroked: v.isStroked,
     }))
     .filter((v) => {
       const w = v.x2 - v.x1;
@@ -1485,7 +1556,7 @@ export function classifyAndMergeVisualRegions(input: {
       }
       if (w < 8 && h < 8) return false;
 
-      // Single-row shaded heading banner (e.g., "Risk", "Overview", "Diagnosis") -> keep as styled heading!
+      // Single-row shaded heading banner or inline word pill (e.g., "Risk", "CLINICAL", "MECHANISM")
       if (!v.isRule && h <= 34) {
         const inside = rows.filter(
           (r) =>
@@ -1609,6 +1680,25 @@ export function classifyAndMergeVisualRegions(input: {
       insideRows.some((r) => FIGURE_CAPTION_RE.test(r.text)) ||
       Boolean(nearFigCap && FIGURE_CAPTION_RE.test(nearFigCap));
 
+    // Protect prose callout-box frames (e.g., stroked CLINICAL box) from becoming vector diagram/table crops
+    const matchesProseCalloutBox = shadedBoxes.some(
+      (sb) =>
+        sb.kind === 'callout-box' &&
+        rectsOverlapOrNear(sb, rect, 6) &&
+        Math.abs(sb.x2 - sb.x1 - w) <= 24 &&
+        Math.abs(sb.y2 - sb.y1 - h) <= 30
+    );
+    if (
+      matchesProseCalloutBox &&
+      !hasTableLabel &&
+      !hasFigureLabel &&
+      multiColRows < 2 &&
+      shapeCount <= 3 &&
+      ruleCount <= 2
+    ) {
+      continue;
+    }
+
     // Reject false vector table when the region is simply multi-column textbook prose with shaded headings/rules
     const isProseFalsePositive =
       !hasTableLabel &&
@@ -1717,7 +1807,7 @@ export function classifyAndMergeVisualRegions(input: {
     .slice(0, 10);
 }
 
-const EQUATION_OP_RE = /[=≈≠≤≥±×÷∑∫√→⇌∂∆∇]/;
+const STRICT_MATH_OP_RE = /[≈≠≤≥±×÷∑∫√→⇌∂∆∇]/;
 const GREEK_MATH_RE = /[ΔαβγδεθλμνπρστφχψωΣΠΩ]/;
 const EQ_NUMBER_RE = /(?:\(\d+(?:[.\-]\d+)?\)|\[(?:Eq\.?|Equation)\s*\d+(?:[.\-]\d+)?\])$/i;
 
@@ -1748,58 +1838,107 @@ export function detectEquationRegionsFromSpans(
   if (bodySpans.length === 0) return [];
 
   const regions: Array<{ rect: ReflowPdfRect; caption?: string }> = [];
+  const containerBoxes = vectorPrimitives.filter(
+    (v) =>
+      !v.isRule &&
+      !v.isBulletDot &&
+      (v.isFilled || v.isStroked) &&
+      v.x2 - v.x1 >= 40 &&
+      v.y2 - v.y1 >= 14
+  );
 
   // 1. Vector fraction bar detection: short horizontal rule with numerator above & denominator below
   const fractionBars = vectorPrimitives.filter((v) => {
     const w = v.x2 - v.x1;
     const h = v.y2 - v.y1;
-    const yFrac = 1 - ((v.y1 + v.y2) * 0.5) / pageHeight;
-    return (
-      v.isRule &&
-      h <= 3.5 &&
-      w >= 14 &&
-      w <= pageWidth * 0.44 &&
-      yFrac >= 0.06 &&
-      yFrac <= 0.94 &&
-      !excludedRects.some((ex) => rectsOverlapOrNear(ex, v, 4))
+    const midY = (v.y1 + v.y2) * 0.5;
+    const yFrac = 1 - midY / pageHeight;
+    if (
+      !v.isRule ||
+      h > 3.5 ||
+      w < 14 ||
+      w > pageWidth * 0.44 ||
+      yFrac < 0.06 ||
+      yFrac > 0.94 ||
+      excludedRects.some((ex) => rectsOverlapOrNear(ex, v, 4))
+    ) {
+      return false;
+    }
+    // Reject rules hugging top/bottom borders of callout boxes or pill badges (e.g. CLINICAL box border)
+    const hugsBoxEdge = containerBoxes.some(
+      (box) =>
+        v.x2 >= box.x1 - 8 &&
+        v.x1 <= box.x2 + 8 &&
+        (Math.abs(midY - box.y2) <= 8 || Math.abs(midY - box.y1) <= 8)
     );
+    return !hugsBoxEdge;
   });
 
   for (const bar of fractionBars) {
     const barMidY = (bar.y1 + bar.y2) * 0.5;
     const numerSpans = bodySpans.filter((sp) => {
-      const spRight = sp.x + getEffectiveSpanWidth(sp);
+      const spW = getEffectiveSpanWidth(sp);
+      const spCenterX = sp.x + spW * 0.5;
       return (
-        sp.y > barMidY - 1 &&
+        sp.y >= barMidY + 0.5 &&
         sp.y <= barMidY + 24 &&
-        spRight >= bar.x1 - 8 &&
-        sp.x <= bar.x2 + 8
+        spCenterX >= bar.x1 - 4 &&
+        spCenterX <= bar.x2 + 4
       );
     });
     const denomSpans = bodySpans.filter((sp) => {
-      const spRight = sp.x + getEffectiveSpanWidth(sp);
+      const spW = getEffectiveSpanWidth(sp);
+      const spCenterX = sp.x + spW * 0.5;
       return (
-        sp.y < barMidY + 1 &&
+        sp.y <= barMidY - 0.5 &&
         sp.y >= barMidY - 24 &&
-        spRight >= bar.x1 - 8 &&
-        sp.x <= bar.x2 + 8
+        spCenterX >= bar.x1 - 4 &&
+        spCenterX <= bar.x2 + 4
       );
     });
     if (numerSpans.length === 0 || denomSpans.length === 0) continue;
+
+    // A genuine stacked fraction has compact numerator & denominator bounded horizontally near the bar (never full-width prose lines)
+    const numerXMin = Math.min(...numerSpans.map((s) => s.x));
+    const numerXMax = Math.max(...numerSpans.map((s) => s.x + getEffectiveSpanWidth(s)));
+    const denomXMin = Math.min(...denomSpans.map((s) => s.x));
+    const denomXMax = Math.max(...denomSpans.map((s) => s.x + getEffectiveSpanWidth(s)));
+    if (
+      numerXMin < bar.x1 - 24 ||
+      numerXMax > bar.x2 + 28 ||
+      denomXMin < bar.x1 - 24 ||
+      denomXMax > bar.x2 + 28
+    ) {
+      continue;
+    }
+
+    const numerText = numerSpans.map((s) => normalizePdfTextLigatures(s.str).trim()).join(' ').trim();
+    const denomText = denomSpans.map((s) => normalizePdfTextLigatures(s.str).trim()).join(' ').trim();
+    if (
+      numerText.length > 48 ||
+      denomText.length > 48 ||
+      /[.;!?]/.test(numerText) ||
+      /[.;!?]/.test(denomText)
+    ) {
+      continue;
+    }
+    const numerWords = numerText.split(/\s+/).filter((w) => /^[a-z]{4,}$/i.test(w)).length;
+    const denomWords = denomText.split(/\s+/).filter((w) => /^[a-z]{4,}$/i.test(w)).length;
+    if (numerWords > 3 || denomWords > 3) continue;
 
     // Collect full equation band (LHS variable / equals sign / RHS terms aligned vertically with fraction band)
     const minBandY = Math.min(...denomSpans.map((s) => s.y)) - 6;
     const maxBandY = Math.max(...numerSpans.map((s) => s.y + Math.max(8, s.fontSize))) + 6;
     const bandSpans = bodySpans.filter((sp) => {
       if (sp.y < minBandY || sp.y > maxBandY) return false;
-      // Do not bleed across full column gutter if distant prose sits horizontally separated
       const spRight = sp.x + getEffectiveSpanWidth(sp);
       return spRight >= bar.x1 - pageWidth * 0.42 && sp.x <= bar.x2 + pageWidth * 0.42;
     });
     const bandText = bandSpans.map((s) => normalizePdfTextLigatures(s.str).trim()).join(' ');
     if (BULLET_OR_LIST_MARKER_RE.test(bandText)) continue;
-    const wordSeq = bandText.split(/\s+/).filter((w) => /^[a-z]{4,}$/i.test(w));
-    if (wordSeq.length > 8 && !EQUATION_OP_RE.test(bandText)) continue;
+    if (/[.;!?]\s+[A-Z]/.test(bandText)) continue;
+    const wordSeq = bandText.split(/\s+/).filter((w) => /^[a-z]{4,}[.,;:]?$/i.test(w));
+    if (wordSeq.length > 8 || (wordSeq.length > 6 && !STRICT_MATH_OP_RE.test(bandText))) continue;
 
     const eqRect = clampRect(
       {
@@ -1828,12 +1967,17 @@ export function detectEquationRegionsFromSpans(
     const text = row.text.trim();
     if (!text || text.length > 96 || BULLET_OR_LIST_MARKER_RE.test(text)) continue;
     if (/^[A-Za-z\s]{2,20}:\s+\S/.test(text)) continue; // Key-value clinical line
+    if (/[.;!?]\s+[A-Z]/.test(text)) continue; // Multi-sentence prose
 
-    // Count math signals vs plain English sentence prose
+    // Count math signals vs plain English sentence prose ("Term = clinical definition")
     const opMatches = (text.match(/[=≈≠≤≥±×÷∑∫√→⇌+\-*/]/g) ?? []).length;
     const hasEquals = /[=≈≠≤≥⇌]/.test(text);
-    const hasGreekOrSpecial = EQUATION_OP_RE.test(text) || GREEK_MATH_RE.test(text);
+    const hasStrictMath = STRICT_MATH_OP_RE.test(text) || GREEK_MATH_RE.test(text);
+    const hasArithmeticOp = /[+*/×÷∑∫√]/.test(text);
     const plainWordCount = text.split(/\s+/).filter((w) => /^[a-z]{4,}[.,;:]?$/i.test(w)).length;
+    if (/^[A-Z][a-z]{3,}(?:\s+[A-Za-z-]+){0,2}\s*[=≈]\s*[a-z]/.test(text) && plainWordCount >= 3) {
+      continue;
+    }
     const hasEqNum = EQ_NUMBER_RE.test(text);
 
     // Check if adjacent row stacks tightly with overlapping X (e.g. numerator / denominator without vector line)
@@ -1845,7 +1989,7 @@ export function detectEquationRegionsFromSpans(
 
     const qualifiesDisplayFormula =
       hasEquals &&
-      hasGreekOrSpecial &&
+      (hasStrictMath || hasArithmeticOp) &&
       opMatches >= 2 &&
       plainWordCount <= 5 &&
       (hasEqNum || isVerticallyIsolated || (row.xMax - row.xMin <= pageWidth * 0.68 && /[\[\]()/]/.test(text)));
@@ -1909,6 +2053,9 @@ export function detectEquationRegionsFromSpans(
   return merged;
 }
 
+const TRAILING_HYPHEN_WORD_RE = /[a-z\u00DF-\u00FF]{2,}[-\u2010\u2011]\s*$/;
+const CONTINUATION_LOWER_RE = /^[a-z\u00DF-\u00FF]/;
+
 /**
  * Joins wrapped lines into flowing prose while repairing end-of-line hyphenation
  * (e.g. "hyper-\ntension" -> "hypertension", preserving explicit compound words like "beta-blocker").
@@ -1922,8 +2069,8 @@ export function joinReflowLines(lines: string[]): string {
       out = line;
       continue;
     }
-    if (/[a-z]{2,}-$/.test(out) && /^[a-z]/.test(line)) {
-      out = `${out.slice(0, -1)}${line}`;
+    if (TRAILING_HYPHEN_WORD_RE.test(out) && CONTINUATION_LOWER_RE.test(line)) {
+      out = `${out.replace(/[-\u2010\u2011]\s*$/, '')}${line}`;
     } else {
       out = `${out} ${line}`;
     }
@@ -1934,18 +2081,32 @@ export function joinReflowLines(lines: string[]): string {
 function mergeLineRuns(lines: ReflowLine[]): ReflowInlineSpan[] {
   const allRuns: ReflowInlineSpan[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    const lineRuns = lines[i].runs.map((r) => ({ ...r }));
+    while (lineRuns.length > 0 && !lineRuns[0].text.trim()) {
+      lineRuns.shift();
+    }
+    if (lineRuns.length === 0) continue;
+
     if (i > 0 && allRuns.length > 0) {
+      while (allRuns.length > 0 && !allRuns[allRuns.length - 1].text.trim()) {
+        allRuns.pop();
+      }
       const prevRun = allRuns[allRuns.length - 1];
-      const nextText = line.runs[0]?.text ?? '';
-      if (/[a-z]{2,}-$/.test(prevRun.text) && /^[a-z]/.test(nextText.trimStart())) {
-        prevRun.text = prevRun.text.slice(0, -1);
+      const nextFirstRun = lineRuns[0];
+      if (
+        prevRun &&
+        nextFirstRun &&
+        TRAILING_HYPHEN_WORD_RE.test(prevRun.text) &&
+        CONTINUATION_LOWER_RE.test(nextFirstRun.text.trimStart())
+      ) {
+        prevRun.text = prevRun.text.replace(/[-\u2010\u2011]\s*$/, '');
+        nextFirstRun.text = nextFirstRun.text.trimStart();
       } else {
         allRuns.push({ text: ' ' });
       }
     }
-    for (const r of line.runs) {
-      allRuns.push({ ...r });
+    for (const r of lineRuns) {
+      allRuns.push(r);
     }
   }
   return normalizeInlineRuns(allRuns);
@@ -2169,6 +2330,14 @@ function buildLinesFromSpans(
 
     if (DOTTED_LEADER_RE.test(trimmed)) {
       continue;
+    }
+
+    while (runs.length > 0 && !runs[runs.length - 1].text.trim()) {
+      runs.pop();
+    }
+    if (runs.length > 0) {
+      runs[0].text = runs[0].text.replace(/^\s+/, '');
+      runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/, '');
     }
 
     const xLeft = Math.min(...group.map((g) => g.x));
@@ -2492,12 +2661,22 @@ function findMatchingShadedBox(
   if (!shadedBoxes || shadedBoxes.length === 0 || pageHeight <= 0) return undefined;
   const cx = (line.xLeft + line.xRight) * 0.5;
   const cy = line.yPdf;
-  return shadedBoxes.find(
-    (box) =>
-      cx >= box.x1 - 4 &&
-      cx <= box.x2 + 4 &&
-      cy >= box.y1 - 4 &&
-      cy <= box.y2 + 6
+  return (
+    shadedBoxes.find(
+      (box) =>
+        box.kind === 'callout-box' &&
+        cx >= box.x1 - 4 &&
+        cx <= box.x2 + 4 &&
+        cy >= box.y1 - 4 &&
+        cy <= box.y2 + 8
+    ) ??
+    shadedBoxes.find(
+      (box) =>
+        cx >= box.x1 - 4 &&
+        cx <= box.x2 + 4 &&
+        cy >= box.y1 - 4 &&
+        cy <= box.y2 + 6
+    )
   );
 }
 
@@ -2650,6 +2829,43 @@ export function buildReflowBlocksFromPositionedPage(
   shadedBoxes.forEach((box, idx) => {
     shadedBoxGroupIds.set(box, `p${pageNumber}-callout-${idx}`);
   });
+
+  // Restore vector bullet dots (tiny filled circles/squares aligned left of non-suppressed lines)
+  const bulletDots = (options?.bulletDots ?? []).filter((dot) => {
+    if (suppressedRects.some((r) => rectCenterInRect(dot, r, 4))) return false;
+    return true;
+  });
+  if (bulletDots.length > 0 && orderedLines.length > 0) {
+    for (const dot of bulletDots) {
+      const dotMidY = (dot.y1 + dot.y2) * 0.5;
+      let bestLineIdx = -1;
+      let bestScore = Infinity;
+      for (let li = 0; li < orderedLines.length; li++) {
+        const line = orderedLines[li];
+        const dx = line.xLeft - dot.x2;
+        if (dx < -2.5 || dx > 26) continue;
+        const dy = Math.abs(dotMidY - (line.yPdf + line.fontSize * 0.35));
+        if (dy > Math.max(6, line.fontSize * 0.72)) continue;
+        if (isBulletOrNumberedList(line.text)) continue;
+        const matchedBox = findMatchingShadedBox(line, pageHeight, shadedBoxes);
+        if (matchedBox?.kind === 'heading-banner') continue;
+        const score = dy * 2 + Math.max(0, dx) * 0.25;
+        if (score < bestScore) {
+          bestScore = score;
+          bestLineIdx = li;
+        }
+      }
+      if (bestLineIdx !== -1) {
+        const target = orderedLines[bestLineIdx];
+        const dotColor = dot.fillHex && !isNeutralBodyColor(dot.fillHex) ? dot.fillHex : undefined;
+        target.text = `• ${target.text}`;
+        target.runs = normalizeInlineRuns([
+          { text: '• ', sans: true, ...(dotColor ? { colorHex: dotColor } : undefined) },
+          ...target.runs,
+        ]);
+      }
+    }
+  }
 
   const classifyHeadingLine = (
     idx: number
@@ -3163,6 +3379,19 @@ export function buildReflowBlocksFromPositionedPage(
 
   // Column-aware interleaving: pair each figure with text in its matching column (when multi-column)
   // before falling back to natural vertical reading order.
+  const figHostCalloutGroupIds = new Map<ReflowBlock, string>();
+  for (const fb of figureBlocks) {
+    const fRect = fb.figure?.pdfRect;
+    if (!fRect) continue;
+    const hostBox = shadedBoxes.find(
+      (sb) => sb.kind === 'callout-box' && rectCenterInRect(fRect, sb, 4)
+    );
+    if (hostBox) {
+      const gid = shadedBoxGroupIds.get(hostBox);
+      if (gid) figHostCalloutGroupIds.set(fb, gid);
+    }
+  }
+
   const remainingFigs = [...figureBlocks].sort((a, b) => {
     const colA = a.columnIndex ?? -1;
     const colB = b.columnIndex ?? -1;
@@ -3171,22 +3400,37 @@ export function buildReflowBlocksFromPositionedPage(
   });
 
   const combined: ReflowBlock[] = [];
+  const seenCalloutGroupIds = new Set<string>();
+  let lastCalloutGroupId: string | undefined;
   for (const tb of textBlocks) {
     const tbCol = tb.columnIndex ?? -1;
-    while (remainingFigs.length > 0) {
-      const nextFig = remainingFigs[0];
-      const figCol = nextFig.columnIndex ?? -1;
-      const sameColAndBefore =
-        (figCol === -1 || tbCol === -1 || figCol === tbCol) &&
-        nextFig.yFraction <= tb.yFraction;
-      const earlierCol = figCol !== -1 && tbCol !== -1 && figCol < tbCol;
-      if (sameColAndBefore || earlierCol) {
-        combined.push(remainingFigs.shift()!);
-      } else {
-        break;
+    // Keep multi-paragraph callout cards contiguous: never flush an inset figure before or mid-callout
+    const continuingCalloutGroup = Boolean(
+      tb.calloutGroupId && tb.calloutGroupId === lastCalloutGroupId
+    );
+    if (!continuingCalloutGroup) {
+      while (remainingFigs.length > 0) {
+        const nextFig = remainingFigs[0];
+        const hostGroupId = figHostCalloutGroupIds.get(nextFig);
+        if (hostGroupId && tb.calloutGroupId === hostGroupId) {
+          break;
+        }
+        const figCol = nextFig.columnIndex ?? -1;
+        const hostCalloutCompleted = Boolean(hostGroupId && seenCalloutGroupIds.has(hostGroupId));
+        const sameColAndBefore =
+          (figCol === -1 || tbCol === -1 || figCol === tbCol) &&
+          (nextFig.yFraction <= tb.yFraction || hostCalloutCompleted);
+        const earlierCol = figCol !== -1 && tbCol !== -1 && figCol < tbCol;
+        if (sameColAndBefore || earlierCol) {
+          combined.push(remainingFigs.shift()!);
+        } else {
+          break;
+        }
       }
     }
     combined.push(tb);
+    if (tb.calloutGroupId) seenCalloutGroupIds.add(tb.calloutGroupId);
+    lastCalloutGroupId = tb.calloutGroupId;
   }
   while (remainingFigs.length > 0) {
     combined.push(remainingFigs.shift()!);

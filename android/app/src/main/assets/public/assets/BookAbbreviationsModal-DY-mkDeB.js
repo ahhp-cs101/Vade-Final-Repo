@@ -1,7 +1,7 @@
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
 import { B as Plus, M as ScanText, f as Trash2, k as Search, mn as Check, r as X, wn as AudioLines } from "./ui-vendor-Bm-vUtlk.js";
-import { A as inferAbbreviationMatchCase, M as parseAbbreviationPageRangeInput, c as extractBookAbbreviationsOffline, j as mergeBookAbbreviationEntries, k as createBookAbbreviationId } from "./pdfReaderEngine-Bk5jga6D.js";
+import { A as inferAbbreviationMatchCase, M as parseAbbreviationPageRangeInput, c as extractBookAbbreviationsOffline, j as mergeBookAbbreviationEntries, k as createBookAbbreviationId } from "./pdfReaderEngine-DmjRRBC4.js";
 import { r as useScrollLock, t as useBackHandler } from "./backNavigation-ClvomH0w.js";
 import { t as useDialogFocus } from "./focusManagement-BWsW1hTO.js";
 import { n as useKeyboardViewport, t as PROSE_IME_PROPS } from "./keyboardViewport-P65RSyUK.js";

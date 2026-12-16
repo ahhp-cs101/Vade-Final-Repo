@@ -6,8 +6,8 @@ import { n as computeReviewArchiveCounts, r as filterReviewArchiveCards } from "
 import { t as useBackHandler } from "./backNavigation-ClvomH0w.js";
 import { o as resolveReviewShortcutAction, r as isEditableEventTarget } from "./ergonomicsPreferences-DzUkjaSL.js";
 import { A as getCardImageBlob } from "./vadeStorage-DCEVdsW2.js";
-import { D as MarkdownRichText } from "./NoteStyledCanvas-CMYA1ccw.js";
-import { t as UnifiedMarkdownEditor } from "./UnifiedMarkdownEditor-BntEUo6X.js";
+import { D as MarkdownRichText } from "./NoteStyledCanvas-B8_eX0LM.js";
+import { t as UnifiedMarkdownEditor } from "./UnifiedMarkdownEditor-CY3kfrOQ.js";
 import { a as isClozeCardText } from "./smartClozeEngine-C2xESI6J.js";
 import { b as saveTextFileWithAndroidSafFallback } from "./nativeSafBridge-Bu-O9h3X.js";
 import { n as useKeyboardViewport } from "./keyboardViewport-P65RSyUK.js";

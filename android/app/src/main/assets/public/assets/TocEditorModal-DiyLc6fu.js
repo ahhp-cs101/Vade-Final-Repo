@@ -1,7 +1,7 @@
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
 import { B as Plus, Ht as Eye, M as ScanText, O as ShieldCheck, Tn as ArrowUp, Ut as EyeOff, a as WandSparkles, dn as ChevronRight, f as Trash2, fn as ChevronLeft, jn as ArrowDown, lt as ListTree, mn as Check, nn as ClipboardPaste, r as X } from "./ui-vendor-Bm-vUtlk.js";
-import { D as buildTopicsFromParsedToc, E as buildTopicTreeFromDraftRows, O as parsePlainTextToc, a as deepScanPdfStructure, i as deepScanOpenPdfStructure, o as detectOpenPdfPageOffsetQuick, s as detectPdfPageOffsetQuick } from "./pdfReaderEngine-Bk5jga6D.js";
+import { D as buildTopicsFromParsedToc, E as buildTopicTreeFromDraftRows, O as parsePlainTextToc, a as deepScanPdfStructure, i as deepScanOpenPdfStructure, o as detectOpenPdfPageOffsetQuick, s as detectPdfPageOffsetQuick } from "./pdfReaderEngine-DmjRRBC4.js";
 import { f as isActiveStudyTopic, y as mergeRefreshedOutlineTopics } from "./topicEngine-DOO-oYna.js";
 import { r as useScrollLock, t as useBackHandler } from "./backNavigation-ClvomH0w.js";
 import { t as useDialogFocus } from "./focusManagement-BWsW1hTO.js";

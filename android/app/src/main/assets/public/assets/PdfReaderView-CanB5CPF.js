@@ -1,9 +1,9 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/TocEditorModal-GQp6UQKi.js","assets/rolldown-runtime-C78Zp_UF.js","assets/react-vendor-CWbqSnoh.js","assets/ui-vendor-Bm-vUtlk.js","assets/pdfReaderEngine-Bk5jga6D.js","assets/pdfjs-vendor-Dv4_JyYU.js","assets/mupdf-vendor-Cqf34nDm.js","assets/topicEngine-DOO-oYna.js","assets/nativeSafBridge-Bu-O9h3X.js","assets/bookMetadata-CndXFhVS.js","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/searchIndexEngine-Trvq3N8d.js","assets/vadeStorage-DCEVdsW2.js","assets/markdownEngine-2-irQ3tz.js","assets/pdfZoom-BGYPI_us.js","assets/bionicReading-BHPj6982.js","assets/backNavigation-ClvomH0w.js","assets/focusManagement-BWsW1hTO.js","assets/keyboardViewport-P65RSyUK.js","assets/pdfAnnotationWriter-Ddsk3zA5.js","assets/pdf-lib-vendor-QvzjcN0s.js","assets/annotationGeometry-awbS-uSb.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/TocEditorModal-DiyLc6fu.js","assets/rolldown-runtime-C78Zp_UF.js","assets/react-vendor-CWbqSnoh.js","assets/ui-vendor-Bm-vUtlk.js","assets/pdfReaderEngine-DmjRRBC4.js","assets/pdfjs-vendor-Dv4_JyYU.js","assets/mupdf-vendor-Cqf34nDm.js","assets/topicEngine-DOO-oYna.js","assets/nativeSafBridge-Bu-O9h3X.js","assets/bookMetadata-CndXFhVS.js","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/searchIndexEngine-Trvq3N8d.js","assets/vadeStorage-DCEVdsW2.js","assets/markdownEngine-2-irQ3tz.js","assets/pdfZoom-BGYPI_us.js","assets/bionicReading-BHPj6982.js","assets/backNavigation-ClvomH0w.js","assets/focusManagement-BWsW1hTO.js","assets/keyboardViewport-P65RSyUK.js","assets/pdfAnnotationWriter-Ddsk3zA5.js","assets/pdf-lib-vendor-QvzjcN0s.js","assets/annotationGeometry-awbS-uSb.js"])))=>i.map(i=>d[i]);
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, r as require_react_dom, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
 import { $ as Moon, A as SearchCheck, An as ArrowLeftRight, At as GripHorizontal, B as Plus, Bt as FilePlus2, Ct as Highlighter, Dn as ArrowUpDown, En as ArrowUpRight, F as RotateCw, Ft as FolderPlus, G as Pencil, Gt as Eraser, Ht as Eye, I as RotateCcw, It as FolderOpen, K as PenTool, L as RefreshCw, Mt as Folder, N as ScanLine, Q as MousePointerClick, Qt as Contrast, R as Redo2, S as Square, T as SkipForward, Ut as EyeOff, Vt as FileDown, W as Pill, Xt as CornerDownRight, Y as Palette, Yt as Crop, Z as NotebookPen, Zt as Copy, _ as Table2, _n as Bookmark, _t as Library, at as Lock, bn as BookOpen, c as Undo2, ct as List, d as TriangleAlert, dn as ChevronRight, en as Columns2, et as Minus, f as Trash2, fn as ChevronLeft, gn as CalendarDays, it as Maximize2, j as Scan, jt as Gauge, k as Search, kn as ArrowLeft, kt as Hand, l as Underline, lt as ListTree, m as TextAlignJustify, mn as Check, n as ZoomIn, o as Volume2, on as CircleCheck, ot as LockOpen, p as TextAlignStart, pn as ChevronDown, r as X, rn as Circle, rt as MessageSquarePlus, st as LoaderCircle, t as ZoomOut, tt as Minimize2, u as Type, v as Sun, vn as BookmarkPlus, w as SlidersHorizontal, wn as AudioLines, x as StickyNote, yt as Layers, zt as FileText } from "./ui-vendor-Bm-vUtlk.js";
 import { a as getEinkHighlightStyle, i as getDefaultReaderPaperMode, l as mapHardwareKeyToPageAction, n as evaluateEinkTapZone } from "./displayTheme-BmZcSScx.js";
-import { C as matchSelectedTextToPdfRects, F as projectPdfLinkRectToViewport, I as pushJumpHistory, L as resolveNamedAction, N as pdfTopYToFraction, P as popJumpHistory, S as extractTextForPositionedRects, T as classifyPageMarginChromeLines, _ as readPageInternalLinks, b as canStitchCrossPageParagraphs, d as findHeadingYFraction, g as readEmbeddedPdfAnnotations, h as persistPassivePageIndex, l as extractPdfPageReflowContent, m as openPdfDocumentFromSafUri, p as openPdfDocumentFromBlob, u as extractPdfPageReflowTextContent, v as renderPdfPageRegionDataUrl, w as segmentRunsWithAnnotations, x as extractReflowPageWordTokens } from "./pdfReaderEngine-Bk5jga6D.js";
+import { C as matchSelectedTextToPdfRects, F as projectPdfLinkRectToViewport, I as pushJumpHistory, L as resolveNamedAction, N as pdfTopYToFraction, P as popJumpHistory, S as extractTextForPositionedRects, T as classifyPageMarginChromeLines, _ as readPageInternalLinks, b as canStitchCrossPageParagraphs, d as findHeadingYFraction, g as readEmbeddedPdfAnnotations, h as persistPassivePageIndex, l as extractPdfPageReflowContent, m as openPdfDocumentFromSafUri, p as openPdfDocumentFromBlob, u as extractPdfPageReflowTextContent, v as renderPdfPageRegionDataUrl, w as segmentRunsWithAnnotations, x as extractReflowPageWordTokens } from "./pdfReaderEngine-DmjRRBC4.js";
 import { At as resolveNoteLinkGraph, I as getPdfBlob, N as getIndexedPagesForBook, Ot as mergeTagsWithInlineContent, Q as savePageTextEntries, Tt as formatTextbookCitationMarkdown, et as savePdfBlob, kt as normalizeNoteTitleKey, q as saveCardImageBlob, vt as createVaultEntityId } from "./vadeStorage-DCEVdsW2.js";
 import { C as setNativeSystemBarsVisible, H as formatNoteMediaMarkdown, S as setNativePdfReaderActive, g as readFullPdfBytesFromNativeSaf, k as writePdfBytesInPlaceToNativeSaf, o as isNativeAndroid, w as setReaderOrientation } from "./nativeSafBridge-Bu-O9h3X.js";
 import { t as copyTextWithFallback } from "./clipboard-ZbRLLtnZ.js";
@@ -16,9 +16,9 @@ import { i as imageUrlToWebpDraft, n as canvasToWebpBlob } from "./cardImageCode
 import { a as computeVisibleBookmarkRows, i as buildBookmarkTreeIndex, l as removeBookmark, n as addOrUpdateBookmark, o as findBookmarkForPage, r as applyBookmarksToBook, s as getBookmarkAncestorIds, t as BOOKMARK_CATEGORY_META } from "./readerBookmarks-C0lBJw07.js";
 import { a as matchesPageTextQuery, i as detectReferenceOrIndexPage, s as normalizeSearchQuery, t as buildCleanIndexedPageTextFromSpans, u as sharedPageTextLruCache } from "./searchIndexEngine-Trvq3N8d.js";
 import { a as sharedPdfDocumentPool, i as triggerNativePdfPrerender, n as getPdfEnginePreference, o as buildCrossTextbookLookup, r as renderNativePdfPageToCanvas, s as extractClinicalLookupKeywords } from "./pdfEngineAdapter-CxjrTmvV.js";
-import { t as UnifiedMarkdownEditor } from "./UnifiedMarkdownEditor-BntEUo6X.js";
+import { t as UnifiedMarkdownEditor } from "./UnifiedMarkdownEditor-CY3kfrOQ.js";
 import { n as useKeyboardViewport, t as PROSE_IME_PROPS } from "./keyboardViewport-P65RSyUK.js";
-import { D as MarkdownRichText, c as applyTemplateToNoteContent, n as NoteAppearancePopover, o as CLINICAL_NOTE_TEMPLATES, t as NoteStyledCanvas } from "./NoteStyledCanvas-CMYA1ccw.js";
+import { D as MarkdownRichText, c as applyTemplateToNoteContent, n as NoteAppearancePopover, o as CLINICAL_NOTE_TEMPLATES, t as NoteStyledCanvas } from "./NoteStyledCanvas-B8_eX0LM.js";
 import { d as loadWorkspaceNoteAppearance, m as saveWorkspaceNoteAppearance, p as resolveEffectiveNoteAppearance } from "./noteAppearance-B46F5IEj.js";
 import { t as useDialogFocus } from "./focusManagement-BWsW1hTO.js";
 import { _ as resolveReadableWordRange, a as computePacerChunkDwellMs, b as splitTextIntoWordTokens, c as findLastReadableChunkStartIndex, d as findNextSentenceStartWordIndex, f as getPdfBionicThemeSpec, g as loadWordPacerConfig, h as loadBionicConfig, i as computeBionicSplit, l as findLastSentenceStartWordIndex, n as buildPdfBionicSvgRectPath, o as computePdfWordsBionicGeometry, p as getWordGlowThemeSpec, r as clampPacerWpm, s as findFirstReadableWordIndex, t as BIONIC_STRENGTH_LABELS, u as findNextReadableWordIndex, v as saveBionicConfig, y as saveWordPacerConfig } from "./bionicReading-BHPj6982.js";
@@ -8086,6 +8086,8 @@ var ReflowPageSection = import_react.memo(({ pageNumber: p, totalPages, entry, p
 				const isEquation = Boolean(fig.isEquation && !isTable);
 				const visualLabel = fig.caption || (isEquation ? `Equation · Page ${p}` : isTable ? `Table · Page ${p}` : `Figure · Page ${p}`);
 				const applyNightInvert = isNight && !fig.hasRasterPhoto;
+				const pdfFigWidthPt = fig.pdfRect ? fig.pdfRect.x2 - fig.pdfRect.x1 : fig.width;
+				const isCompactInsetPhoto = Boolean(fig.hasRasterPhoto) && !isTable && !isEquation && pdfFigWidthPt > 0 && pdfFigWidthPt < 190 && fig.width < 340;
 				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("figure", {
 					"data-reflow-block-id": block.id,
 					"data-testid": `reflow-visual-${block.id}`,
@@ -8113,7 +8115,12 @@ var ReflowPageSection = import_react.memo(({ pageNumber: p, totalPages, entry, p
 							alt: visualLabel,
 							referrerPolicy: "no-referrer",
 							loading: "lazy",
-							className: `mx-auto max-w-full h-auto rounded-lg block ${isEquation ? "max-h-[180px] object-contain" : ""} ${isEinkDark ? "vade-pdf-eink-dark-paper" : isEinkLight ? "vade-pdf-eink-paper" : applyNightInvert ? "vade-pdf-night-paper" : ""}`
+							style: isCompactInsetPhoto ? {
+								maxWidth: "min(100%, 200px)",
+								maxHeight: "240px",
+								width: "auto"
+							} : void 0,
+							className: `mx-auto max-w-full h-auto rounded-lg block ${isEquation ? "max-h-[180px] object-contain" : isCompactInsetPhoto ? "object-contain" : ""} ${isEinkDark ? "vade-pdf-eink-dark-paper" : isEinkLight ? "vade-pdf-eink-paper" : applyNightInvert ? "vade-pdf-night-paper" : ""}`
 						})
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("figcaption", {
 						className: `px-3 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs ${isEinkDark ? "border-white/30 text-white" : isEinkLight ? "border-black/20 text-black" : isNight ? "border-[#252E38] text-slate-300" : "border-slate-100 text-slate-600"}`,
@@ -8271,9 +8278,9 @@ var ReflowPageSection = import_react.memo(({ pageNumber: p, totalPages, entry, p
 					"data-reflow-block-id": blk.id,
 					style: groupColor.bannerBg || groupColor.bannerBorder ? {
 						...groupColor.bannerBg ? { backgroundColor: groupColor.bannerBg } : void 0,
-						...groupColor.bannerBorder ? { borderLeftColor: groupColor.bannerBorder } : void 0
+						...groupColor.bannerBorder ? { borderColor: groupColor.bannerBorder } : void 0
 					} : void 0,
-					className: `mt-4 mb-1 rounded-xl border border-l-4 p-3.5 text-[0.94em] break-words ${isEinkDark ? "border-white bg-black" : isEinkLight ? "border-black bg-white" : isNight ? "border-[#334150] bg-[#182029]" : "vade-reflow-callout-paper"}`,
+					className: `mt-4 mb-1 rounded-xl border p-3.5 text-[0.94em] break-words ${isEinkDark ? "border-white bg-black" : isEinkLight ? "border-black bg-white" : isNight ? "border-[#334150] bg-[#182029]" : "vade-reflow-callout-paper"}`,
 					children: groupBlocks.map((gb, gIdx) => renderSingleBlock(gb, gIdx > 0 ? groupBlocks[gIdx - 1].kind : void 0, true))
 				}, groupId));
 				bIdx = j;
@@ -14838,7 +14845,7 @@ function useReaderSpeechController({ bookId, bookTitle, bookAbbreviations, activ
 	};
 }
 // src/components/PdfReaderView.tsx
-var TocEditorModal = (0, import_react.lazy)(() => __vitePreload(() => import("./TocEditorModal-GQp6UQKi.js").then((m) => ({ default: m.TocEditorModal })), __vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18])));
+var TocEditorModal = (0, import_react.lazy)(() => __vitePreload(() => import("./TocEditorModal-DiyLc6fu.js").then((m) => ({ default: m.TocEditorModal })), __vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18])));
 var PdfReaderView = ({ book, initialPage, initialReflowMode = false, initialScrollTop, initialZoom, activeTopicId, targetYFraction, targetPassageLabel, annotations, topicCards, allBooks, allAnnotations, allCards, indexedPagesByBook, openTabs, crossBookReturnEntry, displayTheme, readerHandedness = "right", onChangeDisplayTheme, onBack, onSwitchTab, onAddTab, onCloseTab, onPageChange, onAddAnnotation, onUpdateAnnotation, onDeleteAnnotation, onMarkAnnotationsSynced, onUpdateBook, onRelinkPdf, onAddCard, onAddCards, onCompleteTopic, onToggleTopicComplete, onMarkTopicUnread, onExcludeTopic, onOpenGlobalSearch, speechPreferences: speechPrefsProp, onChangeSpeechPreferences, onCrossBookJump, onReturnToOriginBook, onRequestLoadIndexedPages, onOpenIndexSettings, onOpenBookAbbreviations, onGetPdfSource, onPassivePageIndexed, onJobError, onSendToStudyNote, onSaveNoteMediaAsset, studyNotes = [], studyNotebooks = [], studyNoteFolders = [], noteMediaMeta = [], onSaveStudyNoteImmediate, onScheduleStudyNoteAutosave, onOpenOrCreateDailyStudyNote, onOpenStudyNote }) => {
 	const [pageNumber, setPageNumber] = (0, import_react.useState)(initialPage);
 	const [zoom, setZoom] = (0, import_react.useState)(() => typeof initialZoom === "number" && Number.isFinite(initialZoom) ? clampPdfZoom(initialZoom) : 1);

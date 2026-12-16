@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-QeshFsU3.js","assets/pdfReaderEngine-Bk5jga6D.js","assets/pdfjs-vendor-Dv4_JyYU.js","assets/mupdf-vendor-Cqf34nDm.js","assets/rolldown-runtime-C78Zp_UF.js","assets/topicEngine-DOO-oYna.js","assets/nativeSafBridge-Bu-O9h3X.js","assets/bookMetadata-CndXFhVS.js","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/searchIndexEngine-Trvq3N8d.js","assets/vadeStorage-DCEVdsW2.js","assets/markdownEngine-2-irQ3tz.js","assets/pdfZoom-BGYPI_us.js","assets/bionicReading-BHPj6982.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/pdfReaderEngine-CIYgPUrY.js","assets/pdfReaderEngine-DmjRRBC4.js","assets/pdfjs-vendor-Dv4_JyYU.js","assets/mupdf-vendor-Cqf34nDm.js","assets/rolldown-runtime-C78Zp_UF.js","assets/topicEngine-DOO-oYna.js","assets/nativeSafBridge-Bu-O9h3X.js","assets/bookMetadata-CndXFhVS.js","assets/pdfCoordinateTransform-Bvs0MCFC.js","assets/searchIndexEngine-Trvq3N8d.js","assets/vadeStorage-DCEVdsW2.js","assets/markdownEngine-2-irQ3tz.js","assets/pdfZoom-BGYPI_us.js","assets/bionicReading-BHPj6982.js"])))=>i.map(i=>d[i]);
 import { n as __toESM } from "./rolldown-runtime-C78Zp_UF.js";
 import { i as require_react, t as require_jsx_runtime } from "./react-vendor-CWbqSnoh.js";
 import { Ct as Highlighter, On as ArrowRight, Z as NotebookPen, bn as BookOpen, k as Search, r as X, yt as Layers, zt as FileText } from "./ui-vendor-Bm-vUtlk.js";
@@ -163,7 +163,7 @@ var GlobalSearchModal = ({ open, books, annotations, cards, studyNotes = [], stu
 				return await getPdfBlob(book.id) ?? null;
 			});
 			const { searchPdfBookTextPages } = await __vitePreload(async () => {
-				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-QeshFsU3.js");
+				const { searchPdfBookTextPages } = await import("./pdfReaderEngine-CIYgPUrY.js");
 				return { searchPdfBookTextPages };
 			}, __vite__mapDeps([0,1,2,3,4,5,6,7,8,9,10,11,12,13]));
 			if (controller.signal.aborted || !active) return;

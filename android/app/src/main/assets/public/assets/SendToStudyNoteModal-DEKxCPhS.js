@@ -6,7 +6,7 @@ import { H as formatNoteMediaMarkdown } from "./nativeSafBridge-Bu-O9h3X.js";
 import { r as useScrollLock, t as useBackHandler } from "./backNavigation-ClvomH0w.js";
 import { t as useDialogFocus } from "./focusManagement-BWsW1hTO.js";
 import { n as useKeyboardViewport } from "./keyboardViewport-P65RSyUK.js";
-import { t as UnifiedMarkdownEditor } from "./UnifiedMarkdownEditor-BntEUo6X.js";
+import { t as UnifiedMarkdownEditor } from "./UnifiedMarkdownEditor-CY3kfrOQ.js";
 // src/components/SendToStudyNoteModal.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();

@@ -832,6 +832,14 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               ? `Table · Page ${p}`
               : `Figure · Page ${p}`);
           const applyNightInvert = isNight && !fig.hasRasterPhoto;
+          const pdfFigWidthPt = fig.pdfRect ? fig.pdfRect.x2 - fig.pdfRect.x1 : fig.width;
+          const isCompactInsetPhoto =
+            Boolean(fig.hasRasterPhoto) &&
+            !isTable &&
+            !isEquation &&
+            pdfFigWidthPt > 0 &&
+            pdfFigWidthPt < 190 &&
+            fig.width < 340;
 
           return (
             <figure
@@ -876,8 +884,17 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   alt={visualLabel}
                   referrerPolicy="no-referrer"
                   loading="lazy"
+                  style={
+                    isCompactInsetPhoto
+                      ? { maxWidth: 'min(100%, 200px)', maxHeight: '240px', width: 'auto' }
+                      : undefined
+                  }
                   className={`mx-auto max-w-full h-auto rounded-lg block ${
-                    isEquation ? 'max-h-[180px] object-contain' : ''
+                    isEquation
+                      ? 'max-h-[180px] object-contain'
+                      : isCompactInsetPhoto
+                      ? 'object-contain'
+                      : ''
                   } ${
                     isEinkDark
                       ? 'vade-pdf-eink-dark-paper'
@@ -1109,12 +1126,12 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   ? {
                       ...(groupColor.bannerBg ? { backgroundColor: groupColor.bannerBg } : undefined),
                       ...(groupColor.bannerBorder
-                        ? { borderLeftColor: groupColor.bannerBorder }
+                        ? { borderColor: groupColor.bannerBorder }
                         : undefined),
                     }
                   : undefined
               }
-              className={`mt-4 mb-1 rounded-xl border border-l-4 p-3.5 text-[0.94em] break-words ${
+              className={`mt-4 mb-1 rounded-xl border p-3.5 text-[0.94em] break-words ${
                 isEinkDark
                   ? 'border-white bg-black'
                   : isEinkLight

@@ -6,7 +6,7 @@ import { P as getNoteMediaBlob } from "./vadeStorage-DCEVdsW2.js";
 import { _ as latexToSpokenText, d as serializeTableSizingComment, g as formatLatexDisplayFallback, i as clampTableRowHeight, l as parseTableSizingCommentLine, n as OBSIDIAN_CALLOUT_TEMPLATE, o as parseInlineMarkdown, r as clampTableColWidth, s as parseMarkdownDocument, t as MARKDOWN_TABLE_TEMPLATE } from "./markdownEngine-2-irQ3tz.js";
 import { B as formatCompactByteSize, F as classifyNoteMediaFile, V as formatMediaKindLabel, q as resolveAttachmentTarget, v as saveBinaryFileWithAndroidSafFallback, z as extractTargetPathAndPage } from "./nativeSafBridge-Bu-O9h3X.js";
 import { r as useScrollLock, t as useBackHandler } from "./backNavigation-ClvomH0w.js";
-import { p as openPdfDocumentFromBlob } from "./pdfReaderEngine-Bk5jga6D.js";
+import { p as openPdfDocumentFromBlob } from "./pdfReaderEngine-DmjRRBC4.js";
 import { i as loadOrGetNoteMediaUrl, r as getCachedNoteMediaUrl } from "./noteMediaCache-CUdjrzKu.js";
 import { B as __vitePreload } from "./mupdf-vendor-Cqf34nDm.js";
 import { a as NOTE_FONT_OPTIONS, c as NOTE_SPACING_OPTIONS, i as NOTE_CARD_STYLE_OPTIONS, l as buildCalloutMarkdown, n as DEFAULT_NOTE_APPEARANCE, o as NOTE_MEASURE_OPTIONS, r as NOTE_ACCENT_TONES, s as NOTE_SIZE_OPTIONS, t as CALLOUT_VISUAL_PRESETS, u as getNoteStyledCanvasPresentation } from "./noteAppearance-B46F5IEj.js";
