@@ -330,3 +330,37 @@ test('splitWordGrouping and resolveSentenceWordRange keep whole words unified an
   assert.deepEqual(resolveSentenceWordRange(tokens, 8), [7, 8, 9]);
 });
 
+
+test('splitWordGrouping and resolveSentenceWordRange keep whole words unified and track sentence context cleanly', () => {
+  const tokens = [
+    { text: 'See', isBodyContent: true, blockId: 'b1' }, // 0
+    { text: 'Fig.', isBodyContent: true, blockId: 'b1' }, // 1 (dotted abbrev stays in same sentence)
+    { text: '3.2', isBodyContent: true, blockId: 'b1' }, // 2
+    { text: 'during', isBodyContent: true, blockId: 'b1' }, // 3
+    { text: 'adminis-', isBodyContent: true, blockId: 'b1' }, // 4
+    { text: 'tration', isBodyContent: true, blockId: 'b1' }, // 5
+    { text: 'now.', isBodyContent: true, blockId: 'b1' }, // 6
+    { text: 'Monitor', isBodyContent: true, blockId: 'b2' }, // 7
+    { text: 'hyper', isBodyContent: true, blockId: 'b2', joinedWithNext: true }, // 8
+    { text: 'tension.', isBodyContent: true, blockId: 'b2' }, // 9
+  ];
+
+  // 1-word mode groups both halves whether indexed at head (4) or tail (5)
+  assert.deepEqual(resolveReadableWordRange(tokens, 4, 1), [4, 5]);
+  assert.deepEqual(resolveReadableWordRange(tokens, 5, 1), [4, 5]);
+  // Styled split run (joinedWithNext) also highlights as 1 logical word
+  assert.deepEqual(resolveReadableWordRange(tokens, 8, 1), [8, 9]);
+  assert.deepEqual(resolveReadableWordRange(tokens, 9, 1), [8, 9]);
+  // 2-word mode treats unified word as 1 word and includes next logical word
+  assert.deepEqual(resolveReadableWordRange(tokens, 3, 2), [3, 4, 5]);
+
+  // Stepping forward/backward skips smoothly across whole logical words
+  assert.equal(findNextReadableWordIndex(tokens, 4, 1, 1), 6);
+  assert.equal(findNextReadableWordIndex(tokens, 6, -1, 1), 4);
+  assert.equal(findNextReadableWordIndex(tokens, 9, -1, 1), 7);
+
+  // Sentence track stays inside blockId and ignores Fig. dot
+  assert.deepEqual(resolveSentenceWordRange(tokens, 4), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(resolveSentenceWordRange(tokens, 8), [7, 8, 9]);
+});
+
