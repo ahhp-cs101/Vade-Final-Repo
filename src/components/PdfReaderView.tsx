@@ -197,6 +197,7 @@ import {
   type BionicReadingConfig,
   type BionicStrength,
   type PacerChunkSize,
+  type PacerWordTokenLike,
   type WordPacerConfig,
 } from '../lib/bionicReading';
 import { createPacerCursorStore } from '../lib/pacerCursorStore';
@@ -207,6 +208,7 @@ import {
   saveSpeechPreferences,
   type SpeechPreferences,
   type WordGlowDockMode,
+  type WordHighlightStyle,
 } from '../lib/speechPreferences';
 import type { SpeechPlaybackStatus } from '../lib/hybridSpeechEngine';
 import { useReaderSpeechController } from '../hooks/useReaderSpeechController';
@@ -467,7 +469,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const pacerActivePageRef = useRef<number>(pacerActivePage);
   pacerActivePageRef.current = pacerActivePage;
   const pacerCursorStore = useMemo(() => createPacerCursorStore(initialPage), []);
-  const pacerPageWordsRef = useRef<Map<number, ReadonlyArray<{ text: string }>>>(new Map());
+  const pacerPageWordsRef = useRef<Map<number, ReadonlyArray<PacerWordTokenLike>>>(new Map());
   const pacerPendingTargetRef = useRef<{ page: number; edge: 'first' | 'last' } | null>(null);
   const [pacerWordsVersion, setPacerWordsVersion] = useState<number>(0);
   const lastHorizontalFocusNonceRef = useRef<number>(0);
@@ -1532,7 +1534,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   ]);
 
   const handlePacerPageWordsChange = useCallback(
-    (pg: number, words: ReadonlyArray<{ text: string }>) => {
+    (pg: number, words: ReadonlyArray<PacerWordTokenLike>) => {
       const prev = pacerPageWordsRef.current.get(pg);
       if (prev === words) return;
       pacerPageWordsRef.current.set(pg, words);
@@ -1755,7 +1757,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   ]);
 
   const extractReadableWordsForPage = useCallback(
-    async (targetPg: number): Promise<ReadonlyArray<{ text: string }>> => {
+    async (targetPg: number): Promise<ReadonlyArray<PacerWordTokenLike>> => {
       const cached = pacerPageWordsRef.current.get(targetPg);
       if (cached) return cached;
       if (!pdfDoc) return [];
@@ -1812,6 +1814,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     stopSelectionSpeech,
     startSpeechFromPage,
     handleToggleSpeechPlay,
+    handleSpeechRewindSeconds,
     handleSpeechStepSentence,
     handleSpeechStepWord,
     handleChangeDockMode,
@@ -5114,6 +5117,17 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               highlightColor={highlightColor}
               bionicReading={bionicReading}
               wordPacer={effectiveSurfaceWordPacer}
+              wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+              sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
+              spotlightActive={Boolean(
+                effectiveSurfaceWordPacer.enabled &&
+                  effectiveSpeechPrefs.spotlightMode &&
+                  (effectiveSpeechPrefs.dockMode === 'pacer'
+                    ? pacerIsPlaying
+                    : speechStatus === 'playing' ||
+                      speechStatus === 'paused' ||
+                      speechStatus === 'loading')
+              )}
               pacerActivePage={pacerActivePage}
               pacerCursorStore={pacerCursorStore}
               chromeVisible={effectiveChromeVisible}
@@ -5197,6 +5211,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               bionicReading={bionicReading}
               pacerEnabled={wordPacer.enabled}
               pacerChunkSize={effectiveWordPacerChunkSize}
+              wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+              sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
               pacerActivePage={pacerActivePage}
               pacerCursorStore={pacerCursorStore}
               topChromeOffsetPx={effectiveChromeVisible ? measuredTopBarHeight : 0}
@@ -5469,6 +5485,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                   pageNumber={primaryDisplayPage}
                   enabled={wordPacer.enabled}
                   chunkSize={effectiveWordPacerChunkSize}
+                  highlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+                  sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
                   paperMode={paperMode}
                 />
               )}
@@ -5565,6 +5583,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               bionicReading={bionicReading}
               pacerEnabled={wordPacer.enabled}
               pacerChunkSize={effectiveWordPacerChunkSize}
+              wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+              sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
               pacerCursorStore={pacerCursorStore}
               onSelectAnnotation={handleToggleSelectAnnotationById}
               onActivatePdfLink={handleActivatePdfLink}
@@ -6030,6 +6050,16 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           }));
           keepChromeAwake();
         }}
+        wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+        sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
+        onChangeWordHighlightStyle={(style: WordHighlightStyle) => {
+          updateSpeechPrefs((prev) => ({ ...prev, wordHighlightStyle: style }));
+          keepChromeAwake();
+        }}
+        onToggleSentenceTrack={() => {
+          updateSpeechPrefs((prev) => ({ ...prev, sentenceTrack: !prev.sentenceTrack }));
+          keepChromeAwake();
+        }}
         onSelectPaperMode={(mode) => {
           handleSelectPaperMode(mode);
           setShowOverflowMenu(false);
@@ -6268,6 +6298,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           speechActiveSource={speechActiveSource}
           onChangeDockMode={handleChangeDockMode}
           onToggleSpeechPlay={handleToggleSpeechPlay}
+          onSpeechRewind={() => handleSpeechRewindSeconds(10)}
           onSpeechStepPrevWord={() => handleSpeechStepWord(-1)}
           onSpeechStepNextWord={() => handleSpeechStepWord(1)}
           onSpeechStepPrevSentence={() => handleSpeechStepSentence(-1)}

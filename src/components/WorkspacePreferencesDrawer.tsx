@@ -36,14 +36,25 @@ import {
   formatSpeechRate,
   MAX_SPEECH_RATE,
   MIN_SPEECH_RATE,
+  NEURAL_VOICE_OPTIONS,
   SPEECH_PITCH_OPTIONS,
   SPEECH_RATE_FINE_STEP,
   SPEECH_RATE_OPTIONS,
   loadSpeechPreferences,
   saveSpeechPreferences,
   type CustomPronunciationRule,
+  type NeuralTtsVoice,
   type SpeechPreferences,
+  type SpeechTableFigureMode,
+  type SpeechVoiceProvider,
+  type WordHighlightStyle,
 } from '../lib/speechPreferences';
+import {
+  checkNeuralTtsServerConfigured,
+  clearNeuralAudioCache,
+  getNeuralAudioCacheStats,
+  type NeuralAudioCacheStats,
+} from '../lib/neuralTtsClient';
 import { normalizeClinicalTextForSpeech } from '../lib/clinicalSpeechNormalizer';
 import {
   getDeviceSpeechCapabilities,
@@ -109,6 +120,9 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   const [loadingSpeechCaps, setLoadingSpeechCaps] = useState(false);
   const [systemTtsNote, setSystemTtsNote] = useState<string | null>(null);
   const [speechPreviewError, setSpeechPreviewError] = useState<string | null>(null);
+  const [neuralConfigured, setNeuralConfigured] = useState<boolean | null>(null);
+  const [audioCacheStats, setAudioCacheStats] = useState<NeuralAudioCacheStats | null>(null);
+  const [clearingAudioCache, setClearingAudioCache] = useState(false);
   const [newRulePattern, setNewRulePattern] = useState('');
   const [newRuleSpoken, setNewRuleSpoken] = useState('');
   const [newRuleMatchCase, setNewRuleMatchCase] = useState(true);
@@ -139,6 +153,15 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
     }
   };
 
+  const refreshNeuralVoiceStatus = async (forceRefresh = false) => {
+    const [configured, stats] = await Promise.all([
+      checkNeuralTtsServerConfigured(forceRefresh),
+      getNeuralAudioCacheStats(),
+    ]);
+    setNeuralConfigured(configured);
+    setAudioCacheStats(stats);
+  };
+
   useEffect(() => {
     if (!open) return;
     setSpeechPreviewError(null);
@@ -154,6 +177,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
       }));
     }
     void refreshDeviceSpeechCapabilities();
+    void refreshNeuralVoiceStatus(false);
     const unsub = subscribeDeviceVoicesChanged(() => {
       void refreshDeviceSpeechCapabilities();
     });
@@ -656,6 +680,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       if (previewNonceRef.current !== runNonce) return;
                       previewSessionRef.current = null;
                       setIsPreviewingVoice(false);
+                      void getNeuralAudioCacheStats().then(setAudioCacheStats);
                     },
                   });
                 }}
@@ -713,60 +738,217 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </div>
             )}
 
-            {/* Delegate Speech Engine & Voice selection to OS System TTS Settings */}
-            <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+            {/* Voice Source Selector: Offline On-Device vs Studio Neural */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
+                <span className="font-medium">Voice Engine</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                  {activeSpeechPrefs.voiceProvider === 'neural'
+                    ? 'Studio Neural + Offline Memory'
+                    : 'Offline Device Engine'}
+                </span>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Speech voice source"
+                data-testid="speech-voice-provider-selector"
+                className="vade-segmented-track grid grid-cols-2 gap-1"
+              >
+                {(
+                  [
+                    { id: 'device' as SpeechVoiceProvider, label: 'On-Device (Offline)' },
+                    { id: 'neural' as SpeechVoiceProvider, label: 'Studio Neural' },
+                  ] as const
+                ).map((opt) => {
+                  const active = activeSpeechPrefs.voiceProvider === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-testid={`speech-provider-${opt.id}`}
+                      onClick={() =>
+                        updateSpeechPrefs((prev) => ({
+                          ...prev,
+                          voiceProvider: opt.id,
+                        }))
+                      }
+                      className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {activeSpeechPrefs.voiceProvider === 'neural' ? (
+              <div
+                data-testid="neural-voice-panel"
+                className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-3"
+              >
+                <div className="space-y-1.5">
                   <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                    System Speech Engine &amp; Voice
+                    Neural Narrator Voice
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-relaxed">
-                    Choose your preferred TTS engine and voice pack in your device&apos;s system settings.
-                    {speechCaps && !loadingSpeechCaps && speechCaps.activeLocale
-                      ? ` Active locale: ${speechCaps.activeLocale}.`
-                      : ''}
+                  <div
+                    role="radiogroup"
+                    aria-label="Neural narrator voice persona"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-1.5"
+                  >
+                    {NEURAL_VOICE_OPTIONS.map((voiceOpt) => {
+                      const selected = activeSpeechPrefs.neuralVoice === voiceOpt.id;
+                      return (
+                        <button
+                          key={voiceOpt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          data-testid={`neural-voice-${voiceOpt.id}`}
+                          onClick={() =>
+                            updateSpeechPrefs((prev) => ({
+                              ...prev,
+                              neuralVoice: voiceOpt.id as NeuralTtsVoice,
+                            }))
+                          }
+                          className={`min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors ${
+                            selected
+                              ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-tint)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
+                              : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black hover:bg-[var(--vade-surface-hover)]'
+                          }`}
+                        >
+                          <span
+                            className={`block text-xs font-semibold ${
+                              selected
+                                ? 'text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
+                                : 'text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white'
+                            }`}
+                          >
+                            {voiceOpt.label}
+                          </span>
+                          <span
+                            className={`block text-[11px] leading-snug ${
+                              selected
+                                ? 'text-[var(--vade-accent-text)]/85 eink:text-white/90 eink-dark:text-black/80'
+                                : 'text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300'
+                            }`}
+                          >
+                            {voiceOpt.tone}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {neuralConfigured === false && (
+                  <p
+                    role="status"
+                    data-testid="neural-voice-offline-note"
+                    className="rounded-lg border border-amber-300 dark:border-amber-700/70 eink:border-black eink-dark:border-white bg-amber-50/70 dark:bg-amber-950/30 eink:bg-white eink-dark:bg-black px-3 py-2 text-[11px] text-amber-950 dark:text-amber-100 eink:text-black eink-dark:text-white leading-relaxed"
+                  >
+                    Studio Neural synthesis requires an active server connection. Cached paragraphs replay offline; uncached text automatically uses your On-Device voice.
                   </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--vade-border-subtle)] eink:border-black/25 eink-dark:border-white/25">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white">
+                      Paragraph Audio Memory
+                    </p>
+                    <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                      {audioCacheStats
+                        ? `${audioCacheStats.count} cached ${
+                            audioCacheStats.count === 1 ? 'clip' : 'clips'
+                          } · ${
+                            audioCacheStats.totalBytes >= 1024 * 1024
+                              ? `${(audioCacheStats.totalBytes / (1024 * 1024)).toFixed(1)} MB`
+                              : `${Math.round(audioCacheStats.totalBytes / 1024)} KB`
+                          }`
+                        : 'Checking cached clips…'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="clear-neural-audio-cache-btn"
+                    disabled={clearingAudioCache || !audioCacheStats || audioCacheStats.count === 0}
+                    onClick={async () => {
+                      setClearingAudioCache(true);
+                      try {
+                        await clearNeuralAudioCache();
+                        const nextStats = await getNeuralAudioCacheStats();
+                        setAudioCacheStats(nextStats);
+                      } finally {
+                        setClearingAudioCache(false);
+                      }
+                    }}
+                    className="vade-btn-secondary !min-h-[32px] !px-3 !py-1 text-[11px] font-semibold disabled:opacity-45"
+                  >
+                    {clearingAudioCache ? 'Clearing…' : 'Clear Audio Cache'}
+                  </button>
                 </div>
               </div>
+            ) : (
+              /* Delegate Speech Engine & Voice selection to OS System TTS Settings */
+              <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                      System Speech Engine &amp; Voice
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-relaxed">
+                      Choose your preferred TTS engine and voice pack in your device&apos;s system settings.
+                      {speechCaps && !loadingSpeechCaps && speechCaps.activeLocale
+                        ? ` Active locale: ${speechCaps.activeLocale}.`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
 
-              <button
-                type="button"
-                data-testid="open-system-tts-settings-btn"
-                onClick={async () => {
-                  setSpeechPreviewError(null);
-                  setSystemTtsNote(null);
-                  if (
-                    activeSpeechPrefs.voiceId !== null ||
-                    activeSpeechPrefs.androidEnginePackage !== null
-                  ) {
-                    updateSpeechPrefs((prev) => ({
-                      ...prev,
-                      voiceId: null,
-                      androidEnginePackage: null,
-                    }));
-                  }
-                  const opened = await openAndroidTtsSettings();
-                  if (!opened) {
-                    setSystemTtsNote(
-                      'This browser cannot open OS settings directly. Choose your default voice in your device Accessibility or Text-to-Speech settings.'
-                    );
-                  }
-                }}
-                className="vade-btn-secondary w-full !min-h-[38px] text-xs font-semibold text-[var(--vade-accent-text)]"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Open System TTS Settings</span>
-              </button>
-
-              {systemTtsNote && (
-                <p
-                  role="status"
-                  className="text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 leading-relaxed"
+                <button
+                  type="button"
+                  data-testid="open-system-tts-settings-btn"
+                  onClick={async () => {
+                    setSpeechPreviewError(null);
+                    setSystemTtsNote(null);
+                    if (
+                      activeSpeechPrefs.voiceId !== null ||
+                      activeSpeechPrefs.androidEnginePackage !== null
+                    ) {
+                      updateSpeechPrefs((prev) => ({
+                        ...prev,
+                        voiceId: null,
+                        androidEnginePackage: null,
+                      }));
+                    }
+                    const opened = await openAndroidTtsSettings();
+                    if (!opened) {
+                      setSystemTtsNote(
+                        'This browser cannot open OS settings directly. Choose your default voice in your device Accessibility or Text-to-Speech settings.'
+                      );
+                    }
+                  }}
+                  className="vade-btn-secondary w-full !min-h-[38px] text-xs font-semibold text-[var(--vade-accent-text)]"
                 >
-                  {systemTtsNote}
-                </p>
-              )}
-            </div>
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Open System TTS Settings</span>
+                </button>
+
+                {systemTtsNote && (
+                  <p
+                    role="status"
+                    className="text-[11px] text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 leading-relaxed"
+                  >
+                    {systemTtsNote}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Playback Speed */}
             <div className="space-y-1.5">
@@ -868,10 +1050,134 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </div>
             </div>
 
+            {/* Tables & Figures Handling */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
+                <span className="font-medium">Tables &amp; Figures in Read Aloud</span>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="How read aloud handles tables and figures"
+                data-testid="speech-table-figure-mode-selector"
+                className="vade-segmented-track grid grid-cols-3 gap-1"
+              >
+                {(
+                  [
+                    { id: 'summary' as SpeechTableFigureMode, label: 'Summary Cue' },
+                    { id: 'skip' as SpeechTableFigureMode, label: 'Skip' },
+                    { id: 'read' as SpeechTableFigureMode, label: 'Read All' },
+                  ] as const
+                ).map((modeOpt) => {
+                  const active = activeSpeechPrefs.tableFigureMode === modeOpt.id;
+                  return (
+                    <button
+                      key={modeOpt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-testid={`speech-table-mode-${modeOpt.id}`}
+                      onClick={() =>
+                        updateSpeechPrefs((prev) => ({
+                          ...prev,
+                          tableFigureMode: modeOpt.id,
+                        }))
+                      }
+                      className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                        active
+                          ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {modeOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                {activeSpeechPrefs.tableFigureMode === 'summary'
+                  ? 'Announces table titles and continues seamlessly with the main prose.'
+                  : activeSpeechPrefs.tableFigureMode === 'skip'
+                  ? 'Skips dense comparison tables and figure captions during hands-free listening.'
+                  : 'Reads every cell and figure caption sequentially.'}
+              </p>
+            </div>
+
+            {/* Word Highlight Style */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
+                <span className="font-medium">Word Highlight Style (Follow &amp; Listen)</span>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Follow and Listen word highlight style"
+                data-testid="speech-highlight-style-selector"
+                className="vade-segmented-track grid grid-cols-3 gap-1"
+              >
+                {(
+                  [
+                    { id: 'pill' as WordHighlightStyle, label: 'Soft Pill' },
+                    { id: 'underline' as WordHighlightStyle, label: 'Underline' },
+                    { id: 'contrast' as WordHighlightStyle, label: 'High Contrast' },
+                  ] as const
+                ).map((styleOpt) => {
+                  const active = activeSpeechPrefs.wordHighlightStyle === styleOpt.id;
+                  return (
+                    <button
+                      key={styleOpt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-testid={`speech-highlight-style-${styleOpt.id}`}
+                      onClick={() =>
+                        updateSpeechPrefs((prev) => ({
+                          ...prev,
+                          wordHighlightStyle: styleOpt.id,
+                        }))
+                      }
+                      className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                        active
+                          ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {styleOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                {activeSpeechPrefs.wordHighlightStyle === 'pill'
+                  ? 'Smooth gliding translucent marker pill without fuzzy halo blur.'
+                  : activeSpeechPrefs.wordHighlightStyle === 'underline'
+                  ? 'Crisp gliding accent bar beneath the active word — leaves textbook highlights unobstructed.'
+                  : 'Solid high-contrast badge designed for bright daylight and E-Ink screens.'}
+              </p>
+            </div>
+
             {/* Behavior Toggles */}
             <div className="space-y-2">
               {(
                 [
+                  {
+                    key: 'cleanNarration' as const,
+                    label: 'Clean narration (skip citations & refs)',
+                    sub: 'Keeps [14], (Smith et al., 2021), & (see Fig. X) visible while skipping them aloud',
+                  },
+                  {
+                    key: 'naturalPauses' as const,
+                    label: 'Natural section & heading cadence',
+                    sub: 'Adds breath pauses after paragraphs, callouts, lists & subtle lift on headings',
+                  },
+                  {
+                    key: 'sentenceTrack' as const,
+                    label: 'Dual-layer sentence track',
+                    sub: 'Shows a soft ribbon across the active sentence in PDF and Reflow views',
+                  },
+                  {
+                    key: 'spotlightMode' as const,
+                    label: 'Visual spotlight (dim inactive blocks)',
+                    sub: 'Softly fades surrounding paragraphs while Follow & Listen highlights the active sentence',
+                  },
                   {
                     key: 'expandClinicalNotation' as const,
                     label: 'Expand clinical abbreviations & dosing',

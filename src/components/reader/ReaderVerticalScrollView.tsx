@@ -46,6 +46,7 @@ import type {
   BionicReadingConfig,
   PacerChunkSize,
 } from '../../lib/bionicReading';
+import type { WordHighlightStyle } from '../../lib/speechPreferences';
 import type { PacerCursorStore } from '../../lib/pacerCursorStore';
 import { isNativeAndroid } from '../../lib/nativeSafBridge';
 import { sharedPdfDocumentPool } from '../../lib/pdfDocumentPool';
@@ -95,6 +96,8 @@ interface ReaderVerticalScrollViewProps {
   bionicReading?: BionicReadingConfig;
   pacerEnabled?: boolean;
   pacerChunkSize?: PacerChunkSize;
+  wordHighlightStyle?: WordHighlightStyle;
+  sentenceTrack?: boolean;
   pacerActivePage?: number | null;
   pacerActiveWordIndex?: number | null;
   pacerFocusNonce?: number;
@@ -146,6 +149,8 @@ interface VerticalPageTileProps {
   bionicReading?: BionicReadingConfig;
   pacerEnabled: boolean;
   pacerChunkSize: PacerChunkSize;
+  wordHighlightStyle: WordHighlightStyle;
+  sentenceTrack: boolean;
   pacerActiveWordIndex: number | null;
   pacerFocusNonce: number;
   pacerCursorStore?: PacerCursorStore;
@@ -238,6 +243,8 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
     bionicReading,
     pacerEnabled,
     pacerChunkSize,
+    wordHighlightStyle,
+    sentenceTrack,
     pacerActiveWordIndex,
     pacerFocusNonce,
     pacerCursorStore,
@@ -1255,6 +1262,8 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
             enabled={pacerEnabled}
             chunkSize={pacerChunkSize}
             paperMode={paperMode}
+            highlightStyle={wordHighlightStyle}
+            sentenceTrack={sentenceTrack}
           />
         )}
         {displayViewport && (
@@ -1348,6 +1357,8 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
   bionicReading,
   pacerEnabled = false,
   pacerChunkSize = 1,
+  wordHighlightStyle = 'pill',
+  sentenceTrack = true,
   pacerActivePage = null,
   pacerActiveWordIndex = null,
   pacerFocusNonce = 0,
@@ -2381,6 +2392,8 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
                     bionicReading={bionicReading}
                     pacerEnabled={pacerEnabled}
                     pacerChunkSize={pacerChunkSize}
+                    wordHighlightStyle={wordHighlightStyle}
+                    sentenceTrack={sentenceTrack}
                     pacerActiveWordIndex={pacerActivePage === p ? pacerActiveWordIndex : null}
                     pacerFocusNonce={pacerFocusNonce}
                     pacerCursorStore={pacerCursorStore}

@@ -1,4 +1,5 @@
 import type { ReaderPaperMode } from '../types/vade';
+import type { WordHighlightStyle } from './speechPreferences';
 
 export type BionicStrength = 'subtle' | 'balanced' | 'strong';
 export type PacerChunkSize = 1 | 2 | 3;
@@ -36,9 +37,14 @@ export interface TextWordToken {
 }
 
 export interface WordGlowThemeSpec {
+  style: WordHighlightStyle;
   fillRgba: string;
   strokeColor: string;
   strokeWidthPx: number;
+  underlineColor: string;
+  underlineHeightPx: number;
+  sentenceFillRgba: string;
+  blendMode: 'multiply' | 'screen' | 'normal';
   shadowCss: string;
   isEink: boolean;
 }
@@ -304,9 +310,23 @@ export function splitTextIntoWordTokens(text: string): TextWordToken[] {
   });
 }
 
+export type SpeechWordBlockKind =
+  | 'heading'
+  | 'paragraph'
+  | 'list-item'
+  | 'callout'
+  | 'table'
+  | 'figure';
+
 export interface PacerWordTokenLike {
   text: string;
   isBodyContent?: boolean;
+  blockId?: string;
+  blockKind?: SpeechWordBlockKind;
+  calloutGroupId?: string;
+  visualLabel?: string;
+  /** True when this token touches the next token without whitespace (e.g. split styled/annotated sub-word spans). */
+  joinedWithNext?: boolean;
 }
 
 /**
@@ -330,9 +350,29 @@ export function findFirstReadableWordIndex(
 }
 
 /**
- * Resolves up to `chunkSize` readable body words starting at `startIndex`.
- * If `startIndex` explicitly targets a filtered margin word via manual tap override,
- * returns `[safeStart]` so the user sees immediate visual glow feedback there.
+ * True when `left` and `right` are adjacent halves of a single logical word
+ * (either styled/annotated split runs or a line-broken hyphenated wrap like `adminis-` + `tration`).
+ */
+export function isSplitWordContinuation(
+  left: PacerWordTokenLike | undefined,
+  right: PacerWordTokenLike | undefined
+): boolean {
+  if (!left || !right) return false;
+  if (!isPacerBodyWord(left) || !isPacerBodyWord(right)) return false;
+  if (left.blockId && right.blockId && left.blockId !== right.blockId) return false;
+  if (left.joinedWithNext) return true;
+  const leftTrim = left.text.trim();
+  const rightTrim = right.text.trim();
+  return (
+    /[A-Za-z\u00DF-\u00FF]*[a-z\u00DF-\u00FF]{2,}[-\u00AD\u2010\u2011]$/.test(leftTrim) &&
+    /^[a-z\u00DF-\u00FF]/.test(rightTrim)
+  );
+}
+
+/**
+ * Resolves up to `chunkSize` logical readable body words starting at `startIndex`,
+ * keeping hyphen-wrapped or split-run word halves (`adminis-` + `tration`, `**adminis**tration`)
+ * grouped together so they always highlight as one unified word.
  */
 export function resolveReadableWordRange(
   tokens: ReadonlyArray<PacerWordTokenLike>,
@@ -344,11 +384,26 @@ export function resolveReadableWordRange(
   if (tokens[safeStart].isBodyContent === false && isReadableWordToken(tokens[safeStart].text)) {
     return [safeStart];
   }
+  let anchor = safeStart;
+  while (anchor > 0 && isSplitWordContinuation(tokens[anchor - 1], tokens[anchor])) {
+    anchor -= 1;
+  }
   const out: number[] = [];
-  for (let i = safeStart; i < tokens.length && out.length < chunkSize; i++) {
-    if (isPacerBodyWord(tokens[i])) {
-      out.push(i);
+  let logicalCount = 0;
+  let i = anchor;
+  while (i < tokens.length && logicalCount < chunkSize) {
+    if (!isPacerBodyWord(tokens[i])) {
+      i += 1;
+      continue;
     }
+    out.push(i);
+    logicalCount += 1;
+    let cur = i;
+    while (cur + 1 < tokens.length && isSplitWordContinuation(tokens[cur], tokens[cur + 1])) {
+      cur += 1;
+      out.push(cur);
+    }
+    i = cur + 1;
   }
   return out;
 }
@@ -383,16 +438,28 @@ export function findNextReadableWordIndex(
     return null;
   }
 
-  // Backward step: collect up to `chunkSize` readable body words strictly before `currentStartIndex`
-  const clampedStart = Math.min(tokens.length, Math.max(0, currentStartIndex));
-  const collected: number[] = [];
-  for (let i = clampedStart - 1; i >= 0 && collected.length < chunkSize; i--) {
-    if (isPacerBodyWord(tokens[i])) {
-      collected.push(i);
-    }
+  // Backward step: collect up to `chunkSize` logical body words strictly before current word head
+  let head = Math.min(tokens.length, Math.max(0, currentStartIndex));
+  while (head > 0 && head < tokens.length && isSplitWordContinuation(tokens[head - 1], tokens[head])) {
+    head -= 1;
   }
-  if (collected.length === 0) return null;
-  return collected[collected.length - 1];
+  let earliest = -1;
+  let collected = 0;
+  let i = head - 1;
+  while (i >= 0 && collected < chunkSize) {
+    if (!isPacerBodyWord(tokens[i])) {
+      i -= 1;
+      continue;
+    }
+    let wordHead = i;
+    while (wordHead > 0 && isSplitWordContinuation(tokens[wordHead - 1], tokens[wordHead])) {
+      wordHead -= 1;
+    }
+    earliest = wordHead;
+    collected += 1;
+    i = wordHead - 1;
+  }
+  return earliest >= 0 ? earliest : null;
 }
 
 /**
@@ -404,14 +471,76 @@ export function findLastReadableChunkStartIndex(
   chunkSize: PacerChunkSize
 ): number | null {
   if (tokens.length === 0) return null;
-  const collected: number[] = [];
-  for (let i = tokens.length - 1; i >= 0 && collected.length < chunkSize; i--) {
+  return findNextReadableWordIndex(tokens, tokens.length, -1, chunkSize);
+}
+
+const PACER_ABBREV_DOT_RE =
+  /^(?:fig|figs|tab|eq|sec|ch|pp|p|no|nos|vol|ed|eds|approx|ref|refs|e\.g|i\.e|vs|etc|al|dr|mr|mrs|ms|prof|st|jr|sr|q\.d|b\.i\.d|t\.i\.d|q\.i\.d|p\.r\.n|q\.h|a\.m|p\.m)\.$/i;
+
+function isPacerSentenceTerminal(
+  token: PacerWordTokenLike,
+  prevToken?: PacerWordTokenLike
+): boolean {
+  const trimmed = token.text.trim();
+  if (!SENTENCE_END_RE.test(trimmed)) return false;
+  if (PACER_ABBREV_DOT_RE.test(trimmed)) return false;
+  if (/^[A-Z]\.$/.test(trimmed)) return false;
+  if (/^al\.$/i.test(trimmed) && prevToken && /^et$/i.test(prevToken.text.trim())) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Resolves all readable body word indices belonging to the active sentence around
+ * `activeWordIndex` so the Dual-Layer Sentence Track can render a soft context ribbon.
+ */
+export function resolveSentenceWordRange(
+  tokens: ReadonlyArray<PacerWordTokenLike>,
+  activeWordIndex: number | null
+): number[] {
+  if (tokens.length === 0 || activeWordIndex === null) return [];
+  const safeIdx = Math.max(0, Math.min(tokens.length - 1, Math.round(activeWordIndex)));
+  const anchorTok = tokens[safeIdx];
+  if (!anchorTok || !isPacerBodyWord(anchorTok)) return [];
+
+  const anchorBlockId = anchorTok.blockId;
+
+  let start = safeIdx;
+  for (let i = safeIdx - 1; i >= 0; i--) {
+    const t = tokens[i];
+    if (!isPacerBodyWord(t)) continue;
+    if (anchorBlockId && t.blockId && t.blockId !== anchorBlockId) break;
+    const prev = i > 0 ? tokens[i - 1] : undefined;
+    if (isPacerSentenceTerminal(t, prev)) break;
+    start = i;
+    if (safeIdx - start >= 36) break;
+  }
+
+  let end = safeIdx;
+  for (let i = safeIdx; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (!isPacerBodyWord(t)) continue;
+    if (anchorBlockId && t.blockId && t.blockId !== anchorBlockId) break;
+    end = i;
+    const prev = i > 0 ? tokens[i - 1] : undefined;
+    if (isPacerSentenceTerminal(t, prev)) {
+      // Keep any trailing split continuation before breaking
+      while (end + 1 < tokens.length && isSplitWordContinuation(tokens[end], tokens[end + 1])) {
+        end += 1;
+      }
+      break;
+    }
+    if (end - start >= 55) break;
+  }
+
+  const indices: number[] = [];
+  for (let i = start; i <= end; i++) {
     if (isPacerBodyWord(tokens[i])) {
-      collected.push(i);
+      indices.push(i);
     }
   }
-  if (collected.length === 0) return null;
-  return collected[collected.length - 1];
+  return indices;
 }
 
 function collectSentenceStartIndices(tokens: ReadonlyArray<PacerWordTokenLike>): number[] {
@@ -423,7 +552,8 @@ function collectSentenceStartIndices(tokens: ReadonlyArray<PacerWordTokenLike>):
       starts.push(i);
       expectStart = false;
     }
-    if (SENTENCE_END_RE.test(tokens[i].text.trim())) {
+    const prev = i > 0 ? tokens[i - 1] : undefined;
+    if (isPacerSentenceTerminal(tokens[i], prev)) {
       expectStart = true;
     }
   }
@@ -517,45 +647,195 @@ export function computePacerChunkDwellMs(
 }
 
 /**
- * Returns theme-accurate Word Glow visual styling across Daylight, Night Call,
- * E-Ink Light, and E-Ink Dark (high-contrast border frame with zero blur on E-Ink).
+ * Returns theme-accurate active tracking visual specs across Daylight, Night Call,
+ * E-Ink Light, and E-Ink Dark for the 3 selectable Follow & Listen highlight styles:
+ * - `pill`: calm borderless soft marker tint (thin crisp outline on E-Ink)
+ * - `underline`: unobtrusive gliding rounded bar below the word
+ * - `contrast`: high-contrast focus badge
  */
-export function getWordGlowThemeSpec(paperMode: ReaderPaperMode): WordGlowThemeSpec {
+export function getWordGlowThemeSpec(
+  paperMode: ReaderPaperMode,
+  highlightStyle: WordHighlightStyle = 'pill'
+): WordGlowThemeSpec {
+  const isEink = paperMode === 'eink' || paperMode === 'eink-dark';
+  const sentenceFillRgba =
+    paperMode === 'eink'
+      ? 'rgba(0, 0, 0, 0.055)'
+      : paperMode === 'eink-dark'
+      ? 'rgba(255, 255, 255, 0.085)'
+      : paperMode === 'night'
+      ? 'rgba(94, 234, 212, 0.07)'
+      : 'rgba(13, 148, 136, 0.068)';
+
   if (paperMode === 'eink') {
+    if (highlightStyle === 'underline') {
+      return {
+        style: highlightStyle,
+        fillRgba: 'transparent',
+        strokeColor: '#000000',
+        strokeWidthPx: 0,
+        underlineColor: '#000000',
+        underlineHeightPx: 3,
+        sentenceFillRgba,
+        blendMode: 'normal',
+        shadowCss: 'none',
+        isEink: true,
+      };
+    }
+    if (highlightStyle === 'contrast') {
+      return {
+        style: highlightStyle,
+        fillRgba: 'rgba(0, 0, 0, 0.16)',
+        strokeColor: '#000000',
+        strokeWidthPx: 2,
+        underlineColor: '#000000',
+        underlineHeightPx: 3,
+        sentenceFillRgba,
+        blendMode: 'normal',
+        shadowCss: 'none',
+        isEink: true,
+      };
+    }
     return {
+      style: 'pill',
       fillRgba: 'rgba(0, 0, 0, 0.12)',
       strokeColor: '#000000',
-      strokeWidthPx: 2,
+      strokeWidthPx: 1.5,
+      underlineColor: '#000000',
+      underlineHeightPx: 3,
+      sentenceFillRgba,
+      blendMode: 'normal',
       shadowCss: 'none',
       isEink: true,
     };
   }
+
   if (paperMode === 'eink-dark') {
+    if (highlightStyle === 'underline') {
+      return {
+        style: highlightStyle,
+        fillRgba: 'transparent',
+        strokeColor: '#FFFFFF',
+        strokeWidthPx: 0,
+        underlineColor: '#FFFFFF',
+        underlineHeightPx: 3,
+        sentenceFillRgba,
+        blendMode: 'normal',
+        shadowCss: 'none',
+        isEink: true,
+      };
+    }
+    if (highlightStyle === 'contrast') {
+      return {
+        style: highlightStyle,
+        fillRgba: 'rgba(255, 255, 255, 0.24)',
+        strokeColor: '#FFFFFF',
+        strokeWidthPx: 2,
+        underlineColor: '#FFFFFF',
+        underlineHeightPx: 3,
+        sentenceFillRgba,
+        blendMode: 'normal',
+        shadowCss: 'none',
+        isEink: true,
+      };
+    }
     return {
+      style: 'pill',
       fillRgba: 'rgba(255, 255, 255, 0.20)',
       strokeColor: '#FFFFFF',
-      strokeWidthPx: 2,
+      strokeWidthPx: 1.5,
+      underlineColor: '#FFFFFF',
+      underlineHeightPx: 3,
+      sentenceFillRgba,
+      blendMode: 'normal',
       shadowCss: 'none',
       isEink: true,
     };
   }
+
   if (paperMode === 'night') {
+    if (highlightStyle === 'underline') {
+      return {
+        style: highlightStyle,
+        fillRgba: 'transparent',
+        strokeColor: '#5EEAD4',
+        strokeWidthPx: 0,
+        underlineColor: '#5EEAD4',
+        underlineHeightPx: 3,
+        sentenceFillRgba,
+        blendMode: 'normal',
+        shadowCss: 'none',
+        isEink: false,
+      };
+    }
+    if (highlightStyle === 'contrast') {
+      return {
+        style: highlightStyle,
+        fillRgba: 'rgba(94, 234, 212, 0.28)',
+        strokeColor: '#5EEAD4',
+        strokeWidthPx: 1.75,
+        underlineColor: '#5EEAD4',
+        underlineHeightPx: 3,
+        sentenceFillRgba,
+        blendMode: 'screen',
+        shadowCss: 'none',
+        isEink: false,
+      };
+    }
     return {
-      fillRgba: 'rgba(102, 191, 175, 0.28)',
-      strokeColor: 'rgba(124, 208, 191, 0.85)',
-      strokeWidthPx: 1.5,
-      shadowCss:
-        'drop-shadow(0 0 8px rgba(102, 191, 175, 0.72)) drop-shadow(0 0 3px rgba(124, 208, 191, 0.5))',
+      style: 'pill',
+      fillRgba: 'rgba(94, 234, 212, 0.20)',
+      strokeColor: 'transparent',
+      strokeWidthPx: 0,
+      underlineColor: '#5EEAD4',
+      underlineHeightPx: 3,
+      sentenceFillRgba,
+      blendMode: 'screen',
+      shadowCss: 'none',
       isEink: false,
     };
   }
+
+  // Daylight ('paper')
+  if (highlightStyle === 'underline') {
+    return {
+      style: highlightStyle,
+      fillRgba: 'transparent',
+      strokeColor: '#0F766E',
+      strokeWidthPx: 0,
+      underlineColor: '#0F766E',
+      underlineHeightPx: 3,
+      sentenceFillRgba,
+      blendMode: 'normal',
+      shadowCss: 'none',
+      isEink,
+    };
+  }
+  if (highlightStyle === 'contrast') {
+    return {
+      style: highlightStyle,
+      fillRgba: 'rgba(15, 118, 110, 0.24)',
+      strokeColor: '#0F766E',
+      strokeWidthPx: 1.75,
+      underlineColor: '#0F766E',
+      underlineHeightPx: 3,
+      sentenceFillRgba,
+      blendMode: 'multiply',
+      shadowCss: 'none',
+      isEink,
+    };
+  }
   return {
-    fillRgba: 'rgba(77, 168, 151, 0.24)',
-    strokeColor: 'rgba(30, 77, 69, 0.72)',
-    strokeWidthPx: 1.4,
-    shadowCss:
-      'drop-shadow(0 0 7px rgba(77, 168, 151, 0.62)) drop-shadow(0 0 2px rgba(30, 77, 69, 0.35))',
-    isEink: false,
+    style: 'pill',
+    fillRgba: 'rgba(13, 148, 136, 0.18)',
+    strokeColor: 'transparent',
+    strokeWidthPx: 0,
+    underlineColor: '#0F766E',
+    underlineHeightPx: 3,
+    sentenceFillRgba,
+    blendMode: 'multiply',
+    shadowCss: 'none',
+    isEink,
   };
 }
 

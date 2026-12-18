@@ -29,10 +29,15 @@ import {
   nativeTtsStop,
   subscribeNativeTtsEvents,
 } from './nativeTtsBridge';
-import type { SpeechPreferences } from './speechPreferences';
+import {
+  clampSpeechPitch,
+  clampSpeechRate,
+  type SpeechPreferences,
+} from './speechPreferences';
+import { fetchOrLoadNeuralTtsWav, prefetchNeuralTtsClip } from './neuralTtsClient';
 import { stripMarkdownForSpeech } from './markdownEngine';
 
-export type SpeechEngineSource = 'device';
+export type SpeechEngineSource = 'device' | 'neural';
 export type SpeechPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused';
 
 export interface SpeechMediaContext {
@@ -424,6 +429,7 @@ export interface SpeechLookaheadCache {
 export function createSpeechNormalizationCache(
   getOptions: () => {
     expandClinicalNotation: boolean;
+    cleanNarration?: boolean;
     customRules: SpeechPreferences['customPronunciations'];
     bookAbbreviations: ReadonlyArray<BookAbbreviationEntry>;
   },
@@ -455,6 +461,7 @@ export function createSpeechNormalizationCache(
     const normalized =
       normalizeClinicalTextForSpeech(chunk.displayText, {
         expandClinicalNotation: opts.expandClinicalNotation,
+        cleanNarration: opts.cleanNarration,
         customRules: opts.customRules,
         bookAbbreviations: opts.bookAbbreviations,
       }) || chunk.spokenText;
@@ -508,6 +515,8 @@ function updateBrowserMediaSession(
     onPause?: () => void;
     onPrev?: () => void;
     onNext?: () => void;
+    onSeekBackward?: () => void;
+    onSeekForward?: () => void;
     onStop?: () => void;
   }
 ): void {
@@ -526,6 +535,8 @@ function updateBrowserMediaSession(
     ms.setActionHandler('pause', handlers?.onPause ?? null);
     ms.setActionHandler('previoustrack', handlers?.onPrev ?? null);
     ms.setActionHandler('nexttrack', handlers?.onNext ?? null);
+    ms.setActionHandler('seekbackward', handlers?.onSeekBackward ?? null);
+    ms.setActionHandler('seekforward', handlers?.onSeekForward ?? null);
     ms.setActionHandler('stop', handlers?.onStop ?? null);
   } catch {
     // Ignore unsupported browser MediaSession action handlers
@@ -538,6 +549,7 @@ export interface SpeechSessionHandle {
   stop: () => void;
   jumpToChunk: (chunkIndex: number) => void;
   jumpToWord: (wordIndex: number) => boolean;
+  rewindSeconds: (seconds?: number) => void;
   updatePreferences: (
     nextPrefs: SpeechPreferences,
     nextBookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>
@@ -576,6 +588,9 @@ export function startHybridSpeechSession(params: {
   let loopGeneration = 0;
   let progressIntervalId: number | null = null;
   let activeChunkAbort: (() => void) | null = null;
+  let activePauseAbort: (() => void) | null = null;
+  let activeAudioEl: HTMLAudioElement | null = null;
+  let activeChunkStartedAtMs = 0;
   let nativeSessionStarted = false;
   let nativeUnsub: (() => void) | null = null;
   let lastWordIdx: number | null = null;
@@ -583,12 +598,25 @@ export function startHybridSpeechSession(params: {
   let pendingSliceWordIdx: number | null = null;
   let observedDeviceRateScale = 1.0;
   let notationDirty = false;
+  let sessionForceDevice = false;
+  let neuralFallbackNotice: string | undefined = undefined;
+
+  const resolveEffectiveSource = (): SpeechEngineSource =>
+    !sessionForceDevice && currentPrefs.voiceProvider === 'neural' ? 'neural' : 'device';
+
+  const getChunkSpokenText = (chunk: SpeechSentenceChunk): string => {
+    if (chunk.blockKind === 'table' || chunk.blockKind === 'figure') {
+      return chunk.spokenText;
+    }
+    return normalizationCache.getOrNormalize(chunk);
+  };
 
   const sessionOwnerId = ++activeSessionIdCounter;
   activeGlobalOwnerId = sessionOwnerId;
 
   const normalizationCache = createSpeechNormalizationCache(() => ({
     expandClinicalNotation: currentPrefs.expandClinicalNotation,
+    cleanNarration: currentPrefs.cleanNarration,
     customRules: currentPrefs.customPronunciations,
     bookAbbreviations: currentBookAbbreviations,
   }));
@@ -647,10 +675,24 @@ export function startHybridSpeechSession(params: {
       window.clearInterval(progressIntervalId);
       progressIntervalId = null;
     }
+    if (activePauseAbort) {
+      const pauseFn = activePauseAbort;
+      activePauseAbort = null;
+      pauseFn();
+    }
     if (activeChunkAbort) {
       const fn = activeChunkAbort;
       activeChunkAbort = null;
       fn();
+    }
+    if (activeAudioEl) {
+      try {
+        activeAudioEl.pause();
+        activeAudioEl.src = '';
+      } catch {
+        // Ignore
+      }
+      activeAudioEl = null;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
@@ -712,6 +754,14 @@ export function startHybridSpeechSession(params: {
             callbacks.onRequestNextTrack?.();
           }
         },
+        onSeekBackward: () => rewindSeconds(10),
+        onSeekForward: () => {
+          if (currentIdx + 1 < chunks.length) {
+            jumpToChunk(currentIdx + 1);
+          } else {
+            callbacks.onRequestNextTrack?.();
+          }
+        },
         onStop: () => destroySession(),
       }
     );
@@ -747,7 +797,11 @@ export function startHybridSpeechSession(params: {
     chunk: SpeechSentenceChunk,
     sessionRunToken: { cancelled: boolean }
   ): Promise<'completed' | 'cancelled' | 'unavailable'> => {
-    const textToSpeak = normalizationCache.getOrNormalize(chunk);
+    const textToSpeak = getChunkSpokenText(chunk);
+    const effectivePitch =
+      currentPrefs.naturalPauses && chunk.isHeading
+        ? clampSpeechPitch(currentPrefs.pitch + 0.05)
+        : currentPrefs.pitch;
     const baseDurationAtCurrentRate = estimateUtteranceDurationMs(
       textToSpeak,
       currentPrefs.rate,
@@ -758,6 +812,7 @@ export function startHybridSpeechSession(params: {
       currentPrefs.rate,
       observedDeviceRateScale
     );
+    activeChunkStartedAtMs = Date.now();
 
     const recordCompletedDuration = (startedAtMs: number) => {
       if (startedAtMs <= 0 || sessionRunToken.cancelled) return;
@@ -877,7 +932,7 @@ export function startHybridSpeechSession(params: {
           utteranceId: uttId,
           text: textToSpeak,
           rate: currentPrefs.rate,
-          pitch: currentPrefs.pitch,
+          pitch: effectivePitch,
           voiceId: currentPrefs.voiceId,
           enginePackage: currentPrefs.androidEnginePackage,
           title: currentMedia.title,
@@ -920,7 +975,7 @@ export function startHybridSpeechSession(params: {
 
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       utterance.rate = currentPrefs.rate;
-      utterance.pitch = currentPrefs.pitch;
+      utterance.pitch = effectivePitch;
 
       try {
         const availableVoices = window.speechSynthesis.getVoices?.() ?? [];
@@ -1055,6 +1110,183 @@ export function startHybridSpeechSession(params: {
     });
   };
 
+  const playNeuralVoiceChunk = async (
+    chunk: SpeechSentenceChunk,
+    sessionRunToken: { cancelled: boolean }
+  ): Promise<'completed' | 'cancelled' | 'fallback_device'> => {
+    if (typeof Audio === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
+      return 'fallback_device';
+    }
+    const textToSpeak = getChunkSpokenText(chunk);
+    const abortController = new AbortController();
+    let settled = false;
+    let objectUrl: string | null = null;
+    let localAudio: HTMLAudioElement | null = null;
+
+    const cleanupAudio = () => {
+      if (progressIntervalId !== null && typeof window !== 'undefined') {
+        window.clearInterval(progressIntervalId);
+        progressIntervalId = null;
+      }
+      if (localAudio) {
+        try {
+          localAudio.onended = null;
+          localAudio.onerror = null;
+          localAudio.pause();
+          localAudio.src = '';
+        } catch {
+          // Ignore
+        }
+        if (activeAudioEl === localAudio) {
+          activeAudioEl = null;
+        }
+        localAudio = null;
+      }
+      if (objectUrl) {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch {
+          // Ignore
+        }
+        objectUrl = null;
+      }
+    };
+
+    activeChunkAbort = () => {
+      settled = true;
+      sessionRunToken.cancelled = true;
+      abortController.abort();
+      cleanupAudio();
+    };
+
+    emitStatus('loading', 'neural', chunk.startWordIndex, neuralFallbackNotice);
+
+    let clip;
+    try {
+      clip = await fetchOrLoadNeuralTtsWav({
+        text: textToSpeak,
+        voice: currentPrefs.neuralVoice,
+        isHeading: chunk.isHeading === true,
+        signal: abortController.signal,
+      });
+    } catch {
+      if (settled || sessionRunToken.cancelled || destroyed) {
+        cleanupAudio();
+        return 'cancelled';
+      }
+      cleanupAudio();
+      return 'fallback_device';
+    }
+
+    if (settled || sessionRunToken.cancelled || destroyed) {
+      cleanupAudio();
+      return 'cancelled';
+    }
+
+    return new Promise((resolve) => {
+      const finish = (res: 'completed' | 'cancelled' | 'fallback_device') => {
+        if (settled) return;
+        settled = true;
+        cleanupAudio();
+        resolve(res);
+      };
+
+      activeChunkAbort = () => {
+        sessionRunToken.cancelled = true;
+        abortController.abort();
+        finish('cancelled');
+      };
+
+      try {
+        objectUrl = URL.createObjectURL(clip.blob);
+        const audio = new Audio(objectUrl);
+        localAudio = audio;
+        activeAudioEl = audio;
+        audio.playbackRate = clampSpeechRate(currentPrefs.rate);
+        if ('preservesPitch' in audio) {
+          (audio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
+        }
+
+        const estMs = estimateUtteranceDurationMs(textToSpeak, currentPrefs.rate, 1.0);
+        activeChunkStartedAtMs = Date.now();
+        emitStatus('playing', 'neural', lastWordIdx ?? chunk.startWordIndex, neuralFallbackNotice);
+
+        const syncAudioWords = () => {
+          if (settled || sessionRunToken.cancelled || !localAudio) return;
+          const dur = Number.isFinite(localAudio.duration) && localAudio.duration > 0
+            ? localAudio.duration
+            : estMs / 1000;
+          const ratio = Math.max(0, Math.min(0.99, localAudio.currentTime / Math.max(0.15, dur)));
+          const wordIdx = resolveChunkWordIndexAtProgress(chunk, ratio);
+          if (wordIdx !== lastWordIdx) {
+            lastWordIdx = wordIdx;
+            callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
+            emitStatus('playing', 'neural', wordIdx, neuralFallbackNotice);
+          }
+        };
+
+        if (typeof window !== 'undefined') {
+          progressIntervalId = window.setInterval(syncAudioWords, 60);
+        }
+
+        audio.onended = () => {
+          if (!settled && !sessionRunToken.cancelled) {
+            lastWordIdx = chunk.endWordIndex;
+            callbacks.onWordChange?.(chunk.pageNumber, chunk.endWordIndex);
+            finish('completed');
+          } else {
+            finish('cancelled');
+          }
+        };
+
+        audio.onerror = () => {
+          finish(sessionRunToken.cancelled ? 'cancelled' : 'fallback_device');
+        };
+
+        const playResult = audio.play();
+        if (playResult && typeof playResult.catch === 'function') {
+          playResult.catch(() => {
+            finish(sessionRunToken.cancelled ? 'cancelled' : 'fallback_device');
+          });
+        }
+      } catch {
+        finish('fallback_device');
+      }
+    });
+  };
+
+  const waitNaturalBreathPause = (pauseMs: number | undefined, generation: number): Promise<void> => {
+    if (!currentPrefs.naturalPauses || !pauseMs || pauseMs <= 0) {
+      return Promise.resolve();
+    }
+    const scaledMs = Math.min(
+      520,
+      Math.max(90, Math.round(pauseMs / Math.max(0.75, Math.min(1.5, currentPrefs.rate))))
+    );
+    return new Promise((resolve) => {
+      let timerId: number | null = null;
+      const done = () => {
+        if (timerId !== null && typeof window !== 'undefined') {
+          window.clearTimeout(timerId);
+          timerId = null;
+        }
+        if (activePauseAbort === done) {
+          activePauseAbort = null;
+        }
+        resolve();
+      };
+      activePauseAbort = done;
+      if (typeof window !== 'undefined') {
+        timerId = window.setTimeout(done, scaledMs);
+      } else {
+        setTimeout(done, scaledMs);
+      }
+      if (destroyed || paused || generation !== loopGeneration) {
+        done();
+      }
+    });
+  };
+
   const runChunkLoop = async () => {
     const myGeneration = ++loopGeneration;
     while (!destroyed && !paused && myGeneration === loopGeneration && currentIdx < chunks.length) {
@@ -1065,12 +1297,16 @@ export function startHybridSpeechSession(params: {
         sliceFromWord !== null
           ? sliceSpeechChunkFromWord(baseChunk, sliceFromWord, {
               expandClinicalNotation: currentPrefs.expandClinicalNotation,
+              cleanNarration: currentPrefs.cleanNarration,
               customRules: currentPrefs.customPronunciations,
               bookAbbreviations: currentBookAbbreviations,
             }) ?? baseChunk
           : baseChunk;
       const effectiveChunk =
-        notationDirty && slicedOrBase.displayText
+        notationDirty &&
+        slicedOrBase.displayText &&
+        slicedOrBase.blockKind !== 'table' &&
+        slicedOrBase.blockKind !== 'figure'
           ? {
               ...slicedOrBase,
               spokenText: normalizationCache.getOrNormalize(slicedOrBase),
@@ -1079,25 +1315,60 @@ export function startHybridSpeechSession(params: {
 
       const runToken = { cancelled: false };
       const prevIdx = currentIdx;
+      let activeSource = resolveEffectiveSource();
 
       syncMediaTransport(true);
       lastWordIdx = effectiveChunk.startWordIndex;
-      callbacks.onChunkStart?.(effectiveChunk, 'device');
+      callbacks.onChunkStart?.(effectiveChunk, activeSource);
       callbacks.onWordChange?.(effectiveChunk.pageNumber, effectiveChunk.startWordIndex);
-      emitStatus('playing', 'device', effectiveChunk.startWordIndex);
+      emitStatus('playing', activeSource, effectiveChunk.startWordIndex, neuralFallbackNotice);
       emitGlobalPlaybackSnapshot('playing');
 
-      // Pre-normalize the next sentence chunk 1 step ahead off the critical utterance start path
-      const nextChunkForLookahead = chunks[prevIdx + 1];
-      if (nextChunkForLookahead) {
+      // Pre-normalize & pre-cache up to 2 upcoming chunks off the critical playback start path
+      const nextChunk1 = chunks[prevIdx + 1];
+      const nextChunk2 = chunks[prevIdx + 2];
+      if (nextChunk1 || nextChunk2) {
         queueMicrotask(() => {
-          if (!destroyed && myGeneration === loopGeneration) {
-            normalizationCache.prefetch(nextChunkForLookahead);
+          if (destroyed || myGeneration !== loopGeneration) return;
+          if (nextChunk1) normalizationCache.prefetch(nextChunk1);
+          if (nextChunk2) normalizationCache.prefetch(nextChunk2);
+          if (resolveEffectiveSource() === 'neural') {
+            if (nextChunk1) {
+              prefetchNeuralTtsClip({
+                text: getChunkSpokenText(nextChunk1),
+                voice: currentPrefs.neuralVoice,
+                isHeading: nextChunk1.isHeading === true,
+              });
+            }
+            if (nextChunk2) {
+              prefetchNeuralTtsClip({
+                text: getChunkSpokenText(nextChunk2),
+                voice: currentPrefs.neuralVoice,
+                isHeading: nextChunk2.isHeading === true,
+              });
+            }
           }
         });
       }
 
-      const outcome = await playDeviceVoiceChunk(effectiveChunk, runToken);
+      let outcome: 'completed' | 'cancelled' | 'unavailable';
+      if (activeSource === 'neural') {
+        const neuralOutcome = await playNeuralVoiceChunk(effectiveChunk, runToken);
+        if (neuralOutcome === 'fallback_device' && !destroyed && !paused && myGeneration === loopGeneration) {
+          sessionForceDevice = true;
+          neuralFallbackNotice = 'Neural voice offline — using on-device voice';
+          activeSource = 'device';
+          callbacks.onChunkStart?.(effectiveChunk, 'device');
+          emitStatus('playing', 'device', lastWordIdx ?? effectiveChunk.startWordIndex, neuralFallbackNotice);
+          outcome = await playDeviceVoiceChunk(effectiveChunk, runToken);
+        } else if (neuralOutcome === 'fallback_device') {
+          outcome = 'cancelled';
+        } else {
+          outcome = neuralOutcome;
+        }
+      } else {
+        outcome = await playDeviceVoiceChunk(effectiveChunk, runToken);
+      }
 
       if (outcome === 'unavailable') {
         destroySession();
@@ -1107,7 +1378,15 @@ export function startHybridSpeechSession(params: {
       if (destroyed || paused || myGeneration !== loopGeneration || outcome === 'cancelled') {
         break;
       }
+
       if (currentIdx === prevIdx) {
+        const hasNextOnPage = currentIdx + 1 < chunks.length;
+        if (hasNextOnPage) {
+          await waitNaturalBreathPause(effectiveChunk.pauseAfterMs, myGeneration);
+          if (destroyed || paused || myGeneration !== loopGeneration) {
+            break;
+          }
+        }
         currentIdx += 1;
       }
     }
@@ -1148,7 +1427,7 @@ export function startHybridSpeechSession(params: {
     pausedWordIdx = lastWordIdx;
     cleanupCurrentPlayback();
     syncMediaTransport(false);
-    emitStatus('paused', 'device', lastWordIdx);
+    emitStatus('paused', resolveEffectiveSource(), lastWordIdx, neuralFallbackNotice);
     emitGlobalPlaybackSnapshot('paused');
   };
 
@@ -1186,13 +1465,14 @@ export function startHybridSpeechSession(params: {
     const targetChunk = chunks[targetChunkIdx];
     currentIdx = targetChunkIdx;
     lastWordIdx = targetWordIndex;
+    const activeSrc = resolveEffectiveSource();
 
     if (paused) {
       pausedWordIdx = targetWordIndex;
       pendingSliceWordIdx = targetWordIndex;
-      callbacks.onChunkStart?.(targetChunk, 'device');
+      callbacks.onChunkStart?.(targetChunk, activeSrc);
       callbacks.onWordChange?.(targetChunk.pageNumber, targetWordIndex);
-      emitStatus('paused', 'device', targetWordIndex);
+      emitStatus('paused', activeSrc, targetWordIndex, neuralFallbackNotice);
       return true;
     }
 
@@ -1201,6 +1481,74 @@ export function startHybridSpeechSession(params: {
     cleanupCurrentPlayback();
     void runChunkLoop();
     return true;
+  };
+
+  const rewindSeconds = (seconds = 10) => {
+    if (destroyed || chunks.length === 0) return;
+    const safeSec = Math.max(2, Math.min(60, Number.isFinite(seconds) ? seconds : 10));
+
+    // If neural audio is actively loaded and we can scrub directly inside the active clip:
+    if (activeAudioEl && !paused) {
+      const rate = Math.max(0.5, currentPrefs.rate);
+      const mediaDelta = safeSec * rate;
+      if (activeAudioEl.currentTime > mediaDelta + 0.35) {
+        activeAudioEl.currentTime = Math.max(0, activeAudioEl.currentTime - mediaDelta);
+        const dur =
+          Number.isFinite(activeAudioEl.duration) && activeAudioEl.duration > 0
+            ? activeAudioEl.duration
+            : 1;
+        const ratio = Math.max(0, Math.min(0.99, activeAudioEl.currentTime / dur));
+        const chunk = chunks[currentIdx];
+        if (chunk) {
+          const wordIdx = resolveChunkWordIndexAtProgress(chunk, ratio);
+          lastWordIdx = wordIdx;
+          callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
+          emitStatus('playing', 'neural', wordIdx, neuralFallbackNotice);
+        }
+        return;
+      }
+    }
+
+    const activeElapsedMs =
+      activeChunkStartedAtMs > 0 ? Math.max(0, Date.now() - activeChunkStartedAtMs) : 0;
+
+    // If rewinding within a very long active device chunk (>12s into current chunk), scrub back within chunk
+    if (activeElapsedMs > safeSec * 1000 + 1800 && chunks[currentIdx]) {
+      const curChunk = chunks[currentIdx];
+      const curEstMs = estimateUtteranceDurationMs(
+        getChunkSpokenText(curChunk),
+        currentPrefs.rate,
+        observedDeviceRateScale
+      );
+      const targetRatio = Math.max(
+        0,
+        Math.min(0.9, (activeElapsedMs - safeSec * 1000) / Math.max(1000, curEstMs))
+      );
+      const wordIdx = resolveChunkWordIndexAtProgress(curChunk, targetRatio);
+      jumpToWord(wordIdx);
+      return;
+    }
+
+    // If already right at the start of chunk 0 and a previous-page handler exists, hop back a page
+    if (currentIdx === 0 && activeElapsedMs < 1400 && callbacks.onRequestPrevTrack) {
+      callbacks.onRequestPrevTrack();
+      return;
+    }
+
+    let remainingBackMs = Math.max(0, safeSec * 1000 - activeElapsedMs);
+    let targetIdx = currentIdx;
+    while (targetIdx > 0 && remainingBackMs > 0) {
+      targetIdx -= 1;
+      const candidate = chunks[targetIdx];
+      const candidateMs =
+        estimateUtteranceDurationMs(
+          getChunkSpokenText(candidate),
+          currentPrefs.rate,
+          observedDeviceRateScale
+        ) + (currentPrefs.naturalPauses ? candidate.pauseAfterMs ?? 0 : 0);
+      remainingBackMs -= candidateMs;
+    }
+    jumpToChunk(targetIdx);
   };
 
   const updatePreferences = (
@@ -1213,12 +1561,21 @@ export function startHybridSpeechSession(params: {
     const pitchChanged = Math.abs(nextPrefs.pitch - prevPrefs.pitch) > 0.001;
     const voiceChanged = nextPrefs.voiceId !== prevPrefs.voiceId;
     const engineChanged = nextPrefs.androidEnginePackage !== prevPrefs.androidEnginePackage;
+    const providerChanged =
+      nextPrefs.voiceProvider !== prevPrefs.voiceProvider ||
+      nextPrefs.neuralVoice !== prevPrefs.neuralVoice;
     const notationChanged =
       nextPrefs.expandClinicalNotation !== prevPrefs.expandClinicalNotation ||
+      nextPrefs.cleanNarration !== prevPrefs.cleanNarration ||
       JSON.stringify(nextPrefs.customPronunciations) !==
         JSON.stringify(prevPrefs.customPronunciations) ||
       (nextBookAbbreviations !== undefined &&
         JSON.stringify(resolvedBookAbbrs) !== JSON.stringify(currentBookAbbreviations));
+
+    if (providerChanged) {
+      sessionForceDevice = false;
+      neuralFallbackNotice = undefined;
+    }
 
     if (notationChanged) {
       notationDirty = true;
@@ -1230,10 +1587,31 @@ export function startHybridSpeechSession(params: {
       currentBookAbbreviations = nextBookAbbreviations;
     }
 
+    // Fast path: live speed change while HTMLAudioElement is playing neural WAV requires zero restart
+    if (
+      activeAudioEl &&
+      !destroyed &&
+      !paused &&
+      rateChanged &&
+      !pitchChanged &&
+      !voiceChanged &&
+      !engineChanged &&
+      !providerChanged &&
+      !notationChanged
+    ) {
+      activeAudioEl.playbackRate = clampSpeechRate(nextPrefs.rate);
+      return;
+    }
+
     const shouldRestartChunk =
       !destroyed &&
       !paused &&
-      (rateChanged || pitchChanged || voiceChanged || engineChanged || notationChanged);
+      (rateChanged ||
+        pitchChanged ||
+        voiceChanged ||
+        engineChanged ||
+        providerChanged ||
+        notationChanged);
 
     if (shouldRestartChunk) {
       const resumeWord = lastWordIdx ?? chunks[currentIdx]?.startWordIndex ?? null;
@@ -1266,6 +1644,7 @@ export function startHybridSpeechSession(params: {
     stop: destroySession,
     jumpToChunk,
     jumpToWord,
+    rewindSeconds,
     updatePreferences,
     updateMediaContext,
   };
@@ -1409,6 +1788,7 @@ export function speakClinicalPassage(params: {
       stop: () => {},
       jumpToChunk: () => {},
       jumpToWord: () => false,
+      rewindSeconds: () => {},
       updatePreferences: () => {},
       updateMediaContext: () => {},
     };

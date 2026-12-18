@@ -20,7 +20,11 @@ import type {
   StudyNoteMediaMeta,
   StudyNotebook,
 } from '../../types/vade';
-import type { BionicReadingConfig, WordPacerConfig } from '../../lib/bionicReading';
+import type {
+  BionicReadingConfig,
+  PacerWordTokenLike,
+  WordPacerConfig,
+} from '../../lib/bionicReading';
 import type { PacerCursorStore } from '../../lib/pacerCursorStore';
 import type { ReadingRulerConfig } from '../../lib/readingRuler';
 import type { SpeechEngineSource, SpeechPlaybackStatus } from '../../lib/hybridSpeechEngine';
@@ -83,6 +87,7 @@ interface StudyNoteFocusReadModalProps {
   noteSpeechSource: SpeechEngineSource | null;
   onChangeNoteDockMode: (nextMode: WordGlowDockMode) => void;
   onToggleNoteSpeechPlay: () => void;
+  onNoteSpeechRewind?: () => void;
   onNoteSpeechStepWord: (dir: 1 | -1) => void;
   onNoteSpeechStepSentence: (dir: 1 | -1) => void;
   onUpdateNoteSpeechPrefs: (updater: (prev: SpeechPreferences) => SpeechPreferences) => void;
@@ -92,7 +97,7 @@ interface StudyNoteFocusReadModalProps {
   onAdjustNotePacerWpm: (delta: number) => void;
   onCycleNotePacerChunkSize: () => void;
   onCloseNoteDock: () => void;
-  onNotePacerWordsChange: (words: ReadonlyArray<{ text: string }>) => void;
+  onNotePacerWordsChange: (words: ReadonlyArray<PacerWordTokenLike>) => void;
   onNoteSelectWord: (wordIndex: number) => void;
   onRelinkMissingMedia?: (missingTarget: string, file: File) => Promise<void> | void;
   onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
@@ -150,6 +155,7 @@ export const StudyNoteFocusReadModal: React.FC<StudyNoteFocusReadModalProps> = (
   noteSpeechSource,
   onChangeNoteDockMode,
   onToggleNoteSpeechPlay,
+  onNoteSpeechRewind,
   onNoteSpeechStepWord,
   onNoteSpeechStepSentence,
   onUpdateNoteSpeechPrefs,
@@ -399,9 +405,21 @@ export const StudyNoteFocusReadModal: React.FC<StudyNoteFocusReadModalProps> = (
                   bionicConfig={bionicConfig}
                   resolveEmbedNote={resolveEmbedNote}
                   wordPacerEnabled={isNoteDockActive && open}
+                  spotlightActive={Boolean(
+                    isNoteDockActive &&
+                      open &&
+                      localSpeechPrefs.spotlightMode &&
+                      (localSpeechPrefs.dockMode === 'pacer'
+                        ? pacerIsPlaying
+                        : noteSpeechStatus === 'playing' ||
+                          noteSpeechStatus === 'paused' ||
+                          noteSpeechStatus === 'loading')
+                  )}
                   pacerPageNumber={1}
                   pacerCursorStore={pacerCursorStore}
                   pacerChunkSize={pacerConfig.chunkSize}
+                  wordHighlightStyle={localSpeechPrefs.wordHighlightStyle}
+                  sentenceTrack={localSpeechPrefs.sentenceTrack}
                   isEinkMode={displayTheme === 'eink' || displayTheme === 'eink-dark'}
                   onPacerWordsChange={open ? onNotePacerWordsChange : undefined}
                   onPacerSelectWord={onNoteSelectWord}
@@ -481,6 +499,7 @@ export const StudyNoteFocusReadModal: React.FC<StudyNoteFocusReadModalProps> = (
           speechActiveSource={noteSpeechSource}
           onChangeDockMode={onChangeNoteDockMode}
           onToggleSpeechPlay={onToggleNoteSpeechPlay}
+          onSpeechRewind={onNoteSpeechRewind}
           onSpeechStepPrevWord={() => onNoteSpeechStepWord(-1)}
           onSpeechStepNextWord={() => onNoteSpeechStepWord(1)}
           onSpeechStepPrevSentence={() => onNoteSpeechStepSentence(-1)}

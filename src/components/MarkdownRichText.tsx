@@ -30,13 +30,16 @@ import { latexToSpokenText } from '../lib/mathSpeech';
 import {
   computeBionicSplit,
   resolveReadableWordRange,
+  resolveSentenceWordRange,
   splitTextIntoWordTokens,
   type BionicReadingConfig,
   type PacerChunkSize,
   type PacerWordTokenLike,
 } from '../lib/bionicReading';
+import { createGlidingHighlightController } from '../lib/glidingHighlightOverlay';
+import type { WordHighlightStyle } from '../lib/speechPreferences';
 import type { PacerCursorStore } from '../lib/pacerCursorStore';
-import type { DisplayTheme, StudyNoteMediaMeta } from '../types/vade';
+import type { DisplayTheme, ReaderPaperMode, StudyNoteMediaMeta } from '../types/vade';
 import { MathJaxFormula } from './MathJaxFormula';
 import { NoteMediaRenderer } from './NoteMediaRenderer';
 import { NoteMediaLightbox, type ActiveNoteMediaLightbox } from './NoteMediaLightbox';
@@ -67,6 +70,7 @@ interface MarkdownInlineCallbacks {
     pageNumber: number;
     words: PacerWordTokenLike[];
     onSelectWord?: (wordIndex: number) => void;
+    lastEndedWithLetterOrHyphen?: boolean;
   };
   footnoteIndexMap?: Map<string, number>;
   inlineFootnotes?: InlineNode[][];
@@ -123,6 +127,8 @@ interface MarkdownRichTextProps {
   pacerPageNumber?: number;
   pacerCursorStore?: PacerCursorStore;
   pacerChunkSize?: PacerChunkSize;
+  wordHighlightStyle?: WordHighlightStyle;
+  sentenceTrack?: boolean;
   isEinkMode?: boolean;
   displayTheme?: DisplayTheme;
   noteMediaList?: ReadonlyArray<StudyNoteMediaMeta>;
@@ -133,6 +139,7 @@ interface MarkdownRichTextProps {
   onImportMediaPdfToLibrary?: (media: StudyNoteMediaMeta) => Promise<void> | void;
   onPacerWordsChange?: (words: ReadonlyArray<PacerWordTokenLike>) => void;
   onPacerSelectWord?: (wordIndex: number) => void;
+  spotlightActive?: boolean;
   highlightQuery?: string;
   activeHighlightIndex?: number;
 }
@@ -187,12 +194,22 @@ function renderWordTokensForRun(
   return tokens.map((tok, idx) => {
     const tokKey = `${keyPrefix}-t-${idx}`;
     if (tok.isSpace) {
+      if (tracker) tracker.lastEndedWithLetterOrHyphen = false;
       return <React.Fragment key={tokKey}>{tok.text}</React.Fragment>;
     }
 
     if (tracker?.enabled) {
+      if (
+        idx === 0 &&
+        tracker.lastEndedWithLetterOrHyphen &&
+        tracker.words.length > 0 &&
+        /^[A-Za-z\u00DF-\u00FF]/.test(tok.text)
+      ) {
+        tracker.words[tracker.words.length - 1].joinedWithNext = true;
+      }
       const wordIdx = tracker.words.length;
       tracker.words.push({ text: tok.text, isBodyContent: tok.isReadable });
+      tracker.lastEndedWithLetterOrHyphen = /[A-Za-z\u00DF-\u00FF-]$/.test(tok.text);
       const canClickWord = allowWordClick && tok.isReadable && Boolean(tracker.onSelectWord);
       return (
         <span
@@ -332,6 +349,7 @@ function renderInlineNodes(
           </React.Fragment>
         );
       case 'break':
+        if (tracker) tracker.lastEndedWithLetterOrHyphen = false;
         return <br key={key} />;
       case 'strong':
         return (
@@ -1796,6 +1814,8 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     pacerPageNumber = 1,
     pacerCursorStore,
     pacerChunkSize = 1,
+    wordHighlightStyle = 'pill',
+    sentenceTrack = true,
     isEinkMode = false,
     displayTheme,
     noteMediaList,
@@ -1806,6 +1826,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
     onImportMediaPdfToLibrary,
     onPacerWordsChange,
     onPacerSelectWord,
+    spotlightActive = false,
     highlightQuery,
     activeHighlightIndex,
   }) => {
@@ -1858,11 +1879,13 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         pageNumber: pacerPageNumber,
         words: [] as PacerWordTokenLike[],
         onSelectWord: onPacerSelectWord,
+        lastEndedWithLetterOrHyphen: false,
       }),
       [wordPacerEnabled, pacerPageNumber, onPacerSelectWord]
     );
     // Reset array cleanly before each render pass
     wordTracker.words = [];
+    wordTracker.lastEndedWithLetterOrHyphen = false;
 
     const trimmedHighlightQuery = (highlightQuery ?? '').trim();
     const searchTracker = useMemo(
@@ -2030,15 +2053,44 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
       }
     }, [wordPacerEnabled, wordsSignature, onPacerWordsChange]);
 
-    // Zero-rerender imperative DOM Word Glow sync subscribed to pacerCursorStore
+    const resolvedPaperMode: ReaderPaperMode =
+      displayTheme === 'eink'
+        ? 'eink'
+        : displayTheme === 'eink-dark'
+        ? 'eink-dark'
+        : displayTheme === 'dark'
+        ? 'night'
+        : isEinkMode
+        ? 'eink'
+        : 'paper';
+
+    const glidingHighlightRef = useRef<ReturnType<typeof createGlidingHighlightController> | null>(
+      null
+    );
+
+    useEffect(() => {
+      return () => {
+        glidingHighlightRef.current?.destroy();
+        glidingHighlightRef.current = null;
+      };
+    }, []);
+
+    // Zero-rerender imperative DOM Word Tracking + Gliding Track sync subscribed to pacerCursorStore
     useEffect(() => {
       const root = containerRef.current;
       if (!root) return;
+      if (!glidingHighlightRef.current) {
+        glidingHighlightRef.current = createGlidingHighlightController();
+      }
 
       const clearAll = () => {
         root.querySelectorAll('[data-pacer-active="true"]').forEach((el) => {
           el.removeAttribute('data-pacer-active');
         });
+        root.querySelectorAll('[data-speech-spotlight-focus="true"]').forEach((el) => {
+          el.removeAttribute('data-speech-spotlight-focus');
+        });
+        glidingHighlightRef.current?.clear();
       };
 
       if (!wordPacerEnabled || !pacerCursorStore) {
@@ -2049,10 +2101,17 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
 
       let lastFocusNonce = -1;
 
-      const syncHighlight = () => {
-        clearAll();
+      const syncHighlight = (allowScroll = true) => {
+        root.querySelectorAll('[data-pacer-active="true"]').forEach((el) => {
+          el.removeAttribute('data-pacer-active');
+        });
+        root.querySelectorAll('[data-speech-spotlight-focus="true"]').forEach((el) => {
+          el.removeAttribute('data-speech-spotlight-focus');
+        });
+
         const snap = pacerCursorStore.getSnapshot();
         if (snap.activePage !== pacerPageNumber || snap.wordIndex === null) {
+          glidingHighlightRef.current?.clear();
           lastAutoExpandedWordRef.current = null;
           return;
         }
@@ -2077,21 +2136,58 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
           snap.wordIndex,
           pacerChunkSize
         );
-        let firstEl: HTMLElement | null = null;
+        const activeElements: HTMLElement[] = [];
         for (const wIdx of activeIndices) {
           const matches = root.querySelectorAll(`[data-pacer-word-idx="${wIdx}"]`);
           for (let mIdx = 0; mIdx < matches.length; mIdx++) {
             const el = matches[mIdx];
             el.setAttribute('data-pacer-active', 'true');
-            if (firstEl === null && el instanceof HTMLElement) {
-              firstEl = el;
+            if (el instanceof HTMLElement) {
+              activeElements.push(el);
             }
           }
         }
-        const activeTargetEl: HTMLElement | null = firstEl;
+
+        const sentenceElements: HTMLElement[] = [];
+        if (sentenceTrack && activeElements.length > 0) {
+          const sentenceIndices = resolveSentenceWordRange(
+            pacerWordsRef.current,
+            snap.wordIndex
+          );
+          for (const wIdx of sentenceIndices) {
+            const matches = root.querySelectorAll(`[data-pacer-word-idx="${wIdx}"]`);
+            for (let mIdx = 0; mIdx < matches.length; mIdx++) {
+              const el = matches[mIdx];
+              if (el instanceof HTMLElement) {
+                sentenceElements.push(el);
+              }
+            }
+          }
+        }
+
+        glidingHighlightRef.current?.sync({
+          hostEl: root,
+          activeElements,
+          sentenceElements,
+          paperMode: resolvedPaperMode,
+          highlightStyle: wordHighlightStyle,
+          sentenceTrack,
+        });
+
+        const activeTargetEl: HTMLElement | null = activeElements[0] ?? null;
+        if (spotlightActive && activeTargetEl) {
+          let blockChild: HTMLElement | null = activeTargetEl;
+          while (blockChild && blockChild.parentElement !== root) {
+            blockChild = blockChild.parentElement;
+          }
+          if (blockChild) {
+            blockChild.setAttribute('data-speech-spotlight-focus', 'true');
+          }
+        }
         const isHiddenAncestor =
           activeTargetEl !== null && activeTargetEl.closest('.hidden') !== null;
         const shouldScroll =
+          allowScroll &&
           !isHiddenAncestor &&
           (snap.focusNonce !== lastFocusNonce ||
             (activeTargetEl !== null &&
@@ -2107,13 +2203,29 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         }
       };
 
-      syncHighlight();
-      return pacerCursorStore.subscribe(syncHighlight);
+      const handleCursorTick = () => syncHighlight(true);
+      handleCursorTick();
+      const unsub = pacerCursorStore.subscribe(handleCursorTick);
+
+      let ro: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver(() => syncHighlight(false));
+        ro.observe(root);
+      }
+
+      return () => {
+        unsub();
+        ro?.disconnect();
+      };
     }, [
       wordPacerEnabled,
       pacerCursorStore,
       pacerPageNumber,
       pacerChunkSize,
+      wordHighlightStyle,
+      sentenceTrack,
+      resolvedPaperMode,
+      spotlightActive,
       isEinkMode,
       wordsSignature,
       calloutExpandedOverrides,
@@ -2134,7 +2246,11 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
       <div
         ref={containerRef}
         data-testid={testId}
-        className={`min-w-0 ${spacingClass} ${className}`.trim()}
+        data-paper-mode={resolvedPaperMode}
+        data-pacer-highlight-style={wordHighlightStyle}
+        data-md-spotlight="true"
+        data-speech-spotlight={spotlightActive && wordPacerEnabled ? 'true' : undefined}
+        className={`relative min-w-0 ${spacingClass} ${className}`.trim()}
       >
         {showProps && frontmatter && (
           <ObsidianFrontmatterCard frontmatter={frontmatter} onTagClick={onTagClick} />

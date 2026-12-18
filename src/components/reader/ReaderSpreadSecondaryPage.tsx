@@ -14,6 +14,7 @@ import {
   type PageWordSpatialIndex,
 } from '../../lib/pdfWordSelection';
 import type { BionicReadingConfig, PacerChunkSize } from '../../lib/bionicReading';
+import type { WordHighlightStyle } from '../../lib/speechPreferences';
 import type { PacerCursorStore } from '../../lib/pacerCursorStore';
 import { isNativeAndroid } from '../../lib/nativeSafBridge';
 import { ReaderAnnotationLayer, type PageViewportMetrics } from './ReaderAnnotationLayer';
@@ -47,6 +48,8 @@ interface ReaderSpreadSecondaryPageProps {
   bionicReading?: BionicReadingConfig;
   pacerEnabled?: boolean;
   pacerChunkSize?: PacerChunkSize;
+  wordHighlightStyle?: WordHighlightStyle;
+  sentenceTrack?: boolean;
   pacerActiveWordIndex?: number | null;
   pacerCursorStore?: PacerCursorStore;
   onSelectAnnotation: (annotationId: string) => void;
@@ -92,6 +95,8 @@ export const ReaderSpreadSecondaryPage: React.FC<ReaderSpreadSecondaryPageProps>
     bionicReading,
     pacerEnabled = false,
     pacerChunkSize = 1,
+    wordHighlightStyle = 'pill',
+    sentenceTrack = true,
     pacerActiveWordIndex = null,
     pacerCursorStore,
     onSelectAnnotation,
@@ -641,6 +646,8 @@ export const ReaderSpreadSecondaryPage: React.FC<ReaderSpreadSecondaryPageProps>
             pageNumber={pageNumber}
             enabled={pacerEnabled}
             chunkSize={pacerChunkSize}
+            highlightStyle={wordHighlightStyle}
+            sentenceTrack={sentenceTrack}
             paperMode={
               isDarkEink
                 ? 'eink-dark'

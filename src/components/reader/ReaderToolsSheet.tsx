@@ -61,6 +61,7 @@ import {
 } from '../../lib/bionicReading';
 import { formatZoomPercent, MAX_PDF_ZOOM, MIN_PDF_ZOOM } from '../../lib/pdfZoom';
 import { useScrollLock } from '../../lib/scrollLock';
+import type { WordHighlightStyle } from '../../lib/speechPreferences';
 import { HIGHLIGHT_STYLES, type ReaderTool } from './highlightPalette';
 
 interface ReaderToolsSheetProps {
@@ -112,6 +113,10 @@ interface ReaderToolsSheetProps {
   onChangePacerWpm: (wpm: number) => void;
   onChangePacerChunkSize: (chunkSize: PacerChunkSize) => void;
   onTogglePacerPunctuationPauses: () => void;
+  wordHighlightStyle?: WordHighlightStyle;
+  sentenceTrack?: boolean;
+  onChangeWordHighlightStyle?: (style: WordHighlightStyle) => void;
+  onToggleSentenceTrack?: () => void;
   onSelectPaperMode: (mode: ReaderPaperMode) => void;
   onToggleEinkTapZones: () => void;
   onTriggerEinkRefresh: () => void;
@@ -175,6 +180,10 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
   onChangePacerWpm,
   onChangePacerChunkSize,
   onTogglePacerPunctuationPauses,
+  wordHighlightStyle = 'pill',
+  sentenceTrack = true,
+  onChangeWordHighlightStyle,
+  onToggleSentenceTrack,
   onSelectPaperMode,
   onToggleEinkTapZones,
   onTriggerEinkRefresh,
@@ -749,6 +758,67 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                     {wordPacer.punctuationPauses ? 'On' : 'Off'}
                   </button>
                 </div>
+
+                {onChangeWordHighlightStyle && (
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
+                      Highlight Style
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-label="Follow and Listen word highlight style"
+                      className="grid grid-cols-3 gap-1"
+                    >
+                      {(
+                        [
+                          { id: 'pill' as WordHighlightStyle, label: 'Soft Pill' },
+                          { id: 'underline' as WordHighlightStyle, label: 'Underline' },
+                          { id: 'contrast' as WordHighlightStyle, label: 'Contrast' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = wordHighlightStyle === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            data-testid={`tools-pacer-style-${opt.id}`}
+                            onClick={() => onChangeWordHighlightStyle(opt.id)}
+                            className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap ${
+                              active
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-tint)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
+                                : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {onToggleSentenceTrack && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
+                      Sentence Track Band
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={sentenceTrack}
+                      data-testid="tools-pacer-sentence-track-toggle"
+                      onClick={onToggleSentenceTrack}
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap ${
+                        sentenceTrack
+ ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-tint)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white font-semibold'
+                          : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
+                      }`}
+                    >
+                      {sentenceTrack ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>

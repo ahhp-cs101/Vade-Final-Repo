@@ -13,6 +13,7 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   SkipForward,
   Volume2,
   X,
@@ -61,6 +62,7 @@ interface ReaderWordPacerDockProps {
   onSpeechStepNextWord: () => void;
   onSpeechStepPrevSentence: () => void;
   onSpeechStepNextSentence: () => void;
+  onSpeechRewind?: () => void;
   onSetSpeechRate: (rate: number) => void;
   onOpenRuleComposer?: () => void;
   onTogglePlay: () => void;
@@ -99,6 +101,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
   onSpeechStepNextWord,
   onSpeechStepPrevSentence,
   onSpeechStepNextSentence,
+  onSpeechRewind,
   onSetSpeechRate,
   onOpenRuleComposer,
   onTogglePlay,
@@ -506,7 +509,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepPrevSentence();
               }}
               disabled={atBookStart}
-              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[28px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronsLeft className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -522,7 +525,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepPrev();
               }}
               disabled={atBookStart}
-              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[28px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -586,7 +589,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepNext();
               }}
               disabled={atBookEnd}
-              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[28px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -604,7 +607,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 else onStepNextSentence();
               }}
               disabled={atBookEnd}
-              className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
+              className={`h-9 min-h-[36px] min-w-[28px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${ghostBtnClass}`}
             >
               <ChevronsRight className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -614,6 +617,26 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
 
           {isSpeechMode ? (
             <>
+              {onSpeechRewind && (
+                <button
+                  type="button"
+                  data-testid="speech-rewind-10s-btn"
+                  aria-label="Rewind 10 seconds"
+                  title="Zone-out rewind (−10s)"
+                  disabled={atBookStart}
+                  onClick={() => {
+                    closeMenus();
+                    onSpeechRewind();
+                  }}
+                  className={`h-9 min-h-[36px] min-w-[34px] sm:min-w-[40px] px-1.5 flex flex-col items-center justify-center rounded-lg transition-colors disabled:opacity-35 whitespace-nowrap shrink-0 ${subtleBtnClass}`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5 leading-none" aria-hidden="true" />
+                  <span className="font-mono-num text-[9px] font-bold leading-none mt-0.5">
+                    -10s
+                  </span>
+                </button>
+              )}
+
               {/* Playback Speed Trigger (opens vertical fine speed menu) */}
               <button
                 ref={speedBtnRef}
@@ -623,7 +646,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                 aria-expanded={openMenu === 'speed'}
                 aria-label={`Playback speed ${formattedRate}. Tap for speed menu`}
                 onClick={() => setOpenMenu((prev) => (prev === 'speed' ? 'none' : 'speed'))}
-                className={`h-9 min-h-[36px] min-w-[44px] px-3 py-1.5 flex items-center justify-center gap-1 rounded-lg font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`h-9 min-h-[36px] min-w-[42px] px-2 sm:px-3 py-1.5 flex items-center justify-center gap-0.5 sm:gap-1 rounded-lg font-mono-num tabular-nums text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   openMenu === 'speed' ? `border ${triggerOpenClass}` : subtleBtnClass
                 }`}
               >
@@ -646,7 +669,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                     closeMenus();
                     onOpenRuleComposer();
                   }}
-                  className={`h-9 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
+                  className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center rounded-lg transition-colors whitespace-nowrap shrink-0 ${subtleBtnClass}`}
                 >
                   <AudioLines className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>

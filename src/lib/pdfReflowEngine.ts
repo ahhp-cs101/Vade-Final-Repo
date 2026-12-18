@@ -228,7 +228,7 @@ export function normalizePdfTextLigatures(raw: string): string {
     .replace(/\u25E6/g, '◦')
     .replace(/[\u2010\u2011]/g, '-')
     .replace(/\u00A0/g, ' ')
-    .replace(/\u00AD/g, '');
+    .replace(/[\u00AD\u200B\u200C\u200D\uFEFF]/g, '');
 }
 
 function getEffectiveSpanWidth(sp: PositionedSpan, textLen?: number): number {
@@ -3854,16 +3854,61 @@ export function joinCrossPageParagraphText(tailText: string, headText: string): 
  */
 export function extractReflowPageWordTokens(
   blocks: ReadonlyArray<ReflowBlock>
-): Array<{ text: string }> {
-  const words: Array<{ text: string }> = [];
-  const pushRuns = (runs: ReadonlyArray<ReflowInlineSpan>) => {
-    for (const run of runs) {
-      if (!run.text) continue;
+): Array<{
+  text: string;
+  blockId?: string;
+  blockKind?: ReflowBlock['kind'];
+  calloutGroupId?: string;
+  visualLabel?: string;
+  joinedWithNext?: boolean;
+}> {
+  const words: Array<{
+    text: string;
+    blockId?: string;
+    blockKind?: ReflowBlock['kind'];
+    calloutGroupId?: string;
+    visualLabel?: string;
+    joinedWithNext?: boolean;
+  }> = [];
+  const pushRuns = (
+    runs: ReadonlyArray<ReflowInlineSpan>,
+    meta: {
+      blockId?: string;
+      blockKind?: ReflowBlock['kind'];
+      calloutGroupId?: string;
+      visualLabel?: string;
+    }
+  ) => {
+    const nonEmptyRuns = runs.filter((r) => Boolean(r.text));
+    for (let rIdx = 0; rIdx < nonEmptyRuns.length; rIdx++) {
+      const run = nonEmptyRuns[rIdx];
+      const nextRun = nonEmptyRuns[rIdx + 1];
+      const startWordIdx = words.length;
       const tokens = splitTextIntoWordTokens(run.text);
       for (const tok of tokens) {
         if (!tok.isSpace) {
-          words.push({ text: tok.text });
+          words.push({
+            text: tok.text,
+            ...(meta.blockId ? { blockId: meta.blockId } : undefined),
+            ...(meta.blockKind ? { blockKind: meta.blockKind } : undefined),
+            ...(meta.calloutGroupId ? { calloutGroupId: meta.calloutGroupId } : undefined),
+            ...(meta.visualLabel ? { visualLabel: meta.visualLabel } : undefined),
+          });
         }
+      }
+      if (
+        nextRun &&
+        words.length > startWordIdx &&
+        !run.sup &&
+        !nextRun.sup &&
+        !run.sub &&
+        !nextRun.sub &&
+        !/\s$/.test(run.text) &&
+        !/^\s/.test(nextRun.text) &&
+        /[A-Za-z\u00DF-\u00FF-]$/.test(run.text) &&
+        /^[A-Za-z\u00DF-\u00FF]/.test(nextRun.text)
+      ) {
+        words[words.length - 1].joinedWithNext = true;
       }
     }
   };
@@ -3872,6 +3917,14 @@ export function extractReflowPageWordTokens(
     if (block.kind === 'figure') {
       continue;
     }
+    const visualLabel =
+      block.tableData?.caption || block.figure?.caption || undefined;
+    const meta = {
+      blockId: block.id,
+      blockKind: block.kind,
+      calloutGroupId: block.calloutGroupId,
+      visualLabel,
+    };
     if (block.kind === 'table') {
       if (block.tableData) {
         if (block.tableData.hasHeaderRow) {
@@ -3882,7 +3935,8 @@ export function extractReflowPageWordTokens(
           for (const hRow of hdrRows) {
             for (const hCell of hRow) {
               pushRuns(
-                hCell.runs.length > 0 ? hCell.runs : [{ text: hCell.text }]
+                hCell.runs.length > 0 ? hCell.runs : [{ text: hCell.text }],
+                meta
               );
             }
           }
@@ -3890,7 +3944,8 @@ export function extractReflowPageWordTokens(
         for (const row of block.tableData.rows) {
           for (const cell of row) {
             pushRuns(
-              cell.runs.length > 0 ? cell.runs : [{ text: cell.text }]
+              cell.runs.length > 0 ? cell.runs : [{ text: cell.text }],
+              meta
             );
           }
         }
@@ -3899,7 +3954,7 @@ export function extractReflowPageWordTokens(
     }
     const runs =
       block.runs && block.runs.length > 0 ? block.runs : [{ text: block.text }];
-    pushRuns(runs);
+    pushRuns(runs, meta);
   }
   return words;
 }

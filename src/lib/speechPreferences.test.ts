@@ -39,7 +39,14 @@ test('speechPreferences clamps rates & pitch, steps cleanly, and deduplicates me
 
   const sanitized = sanitizeSpeechPreferences({
     engineMode: 'offline-only', // legacy key safely ignored
-    neuralVoice: 'Kore', // legacy key safely ignored
+    voiceProvider: 'neural',
+    neuralVoice: 'Puck',
+    cleanNarration: false,
+    naturalPauses: false,
+    tableFigureMode: 'skip',
+    spotlightMode: false,
+    wordHighlightStyle: 'underline',
+    sentenceTrack: false,
     voiceId: 'en-gb-x-gbb-local',
     androidEnginePackage: 'com.google.android.tts',
     rate: 1.5,
@@ -52,6 +59,14 @@ test('speechPreferences clamps rates & pitch, steps cleanly, and deduplicates me
   });
   assert.equal(sanitized.voiceId, 'en-gb-x-gbb-local');
   assert.equal(sanitized.androidEnginePackage, 'com.google.android.tts');
+  assert.equal(sanitized.voiceProvider, 'neural');
+  assert.equal(sanitized.neuralVoice, 'Puck');
+  assert.equal(sanitized.cleanNarration, false);
+  assert.equal(sanitized.naturalPauses, false);
+  assert.equal(sanitized.tableFigureMode, 'skip');
+  assert.equal(sanitized.spotlightMode, false);
+  assert.equal(sanitized.wordHighlightStyle, 'underline');
+  assert.equal(sanitized.sentenceTrack, false);
   assert.equal(sanitized.rate, 1.5);
   assert.equal(sanitized.pitch, 1.25);
   assert.equal(sanitized.dockMode, 'speech');
@@ -60,10 +75,22 @@ test('speechPreferences clamps rates & pitch, steps cleanly, and deduplicates me
   const sanitizedEmpty = sanitizeSpeechPreferences({
     voiceId: '   ',
     androidEnginePackage: '',
+    voiceProvider: 'unknown',
+    neuralVoice: 'NonExistentVoice',
+    tableFigureMode: 'invalid',
+    wordHighlightStyle: 'neon',
     pitch: Number.NaN,
   });
   assert.equal(sanitizedEmpty.voiceId, null);
   assert.equal(sanitizedEmpty.androidEnginePackage, null);
+  assert.equal(sanitizedEmpty.voiceProvider, 'device');
+  assert.equal(sanitizedEmpty.neuralVoice, 'Kore');
+  assert.equal(sanitizedEmpty.cleanNarration, true);
+  assert.equal(sanitizedEmpty.naturalPauses, true);
+  assert.equal(sanitizedEmpty.tableFigureMode, 'summary');
+  assert.equal(sanitizedEmpty.spotlightMode, true);
+  assert.equal(sanitizedEmpty.wordHighlightStyle, 'pill');
+  assert.equal(sanitizedEmpty.sentenceTrack, true);
   assert.equal(sanitizedEmpty.pitch, 1.0);
 
   const merged = mergeCustomPronunciationLists(

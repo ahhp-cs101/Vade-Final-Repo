@@ -24,6 +24,7 @@ import {
   MAX_PACER_WPM,
   MIN_PACER_WPM,
   resolveReadableWordRange,
+  resolveSentenceWordRange,
   sanitizeBionicConfig,
   sanitizeWordPacerConfig,
   saveBionicConfig,
@@ -182,24 +183,40 @@ test('bionicReading & wordPacer: clamps WPM, sanitizes configs, and round-trips 
   });
 });
 
-test('wordGlowThemeSpec: uses luminous halo on Daylight/Night and blur-free high-contrast frames on E-Ink', () => {
-  const paper = getWordGlowThemeSpec('paper');
-  const night = getWordGlowThemeSpec('night');
-  const eink = getWordGlowThemeSpec('eink');
-  const einkDark = getWordGlowThemeSpec('eink-dark');
+test('wordGlowThemeSpec: supports calm pill, underline, and high-contrast styles across all 4 themes with zero fuzzy blur', () => {
+  const paperPill = getWordGlowThemeSpec('paper', 'pill');
+  const paperUnderline = getWordGlowThemeSpec('paper', 'underline');
+  const paperContrast = getWordGlowThemeSpec('paper', 'contrast');
+  const nightPill = getWordGlowThemeSpec('night', 'pill');
+  const einkPill = getWordGlowThemeSpec('eink', 'pill');
+  const einkDarkContrast = getWordGlowThemeSpec('eink-dark', 'contrast');
 
-  assert.equal(paper.isEink, false);
-  assert.ok(paper.shadowCss.includes('drop-shadow'));
-  assert.equal(night.isEink, false);
-  assert.ok(night.shadowCss.includes('drop-shadow'));
+  assert.equal(paperPill.isEink, false);
+  assert.equal(paperPill.style, 'pill');
+  assert.equal(paperPill.strokeWidthPx, 0);
+  assert.equal(paperPill.blendMode, 'multiply');
+  assert.equal(paperPill.shadowCss, 'none');
+  assert.ok(paperPill.sentenceFillRgba.includes('rgba'));
 
-  assert.equal(eink.isEink, true);
-  assert.equal(eink.strokeColor, '#000000');
-  assert.equal(eink.shadowCss, 'none');
+  assert.equal(paperUnderline.style, 'underline');
+  assert.equal(paperUnderline.fillRgba, 'transparent');
+  assert.equal(paperUnderline.underlineHeightPx, 3);
 
-  assert.equal(einkDark.isEink, true);
-  assert.equal(einkDark.strokeColor, '#FFFFFF');
-  assert.equal(einkDark.shadowCss, 'none');
+  assert.equal(paperContrast.style, 'contrast');
+  assert.ok(paperContrast.strokeWidthPx > 1);
+
+  assert.equal(nightPill.isEink, false);
+  assert.equal(nightPill.blendMode, 'screen');
+  assert.equal(nightPill.shadowCss, 'none');
+
+  assert.equal(einkPill.isEink, true);
+  assert.equal(einkPill.strokeColor, '#000000');
+  assert.equal(einkPill.blendMode, 'normal');
+  assert.equal(einkPill.shadowCss, 'none');
+
+  assert.equal(einkDarkContrast.isEink, true);
+  assert.equal(einkDarkContrast.strokeColor, '#FFFFFF');
+  assert.equal(einkDarkContrast.shadowCss, 'none');
 });
 
 test('pdfBionicGeometry: computes ordered stem/suffix rects, compound splits, and Word Glow suffix exemptions', () => {
@@ -279,3 +296,37 @@ test('sentenceSkipHelpers: jumps whole sentences forward and backward across bod
   assert.equal(findNextSentenceStartWordIndex(tokens, 3, -1), 1);
   assert.equal(findNextSentenceStartWordIndex(tokens, 1, -1), null);
 });
+
+test('splitWordGrouping and resolveSentenceWordRange keep whole words unified and track sentence context cleanly', () => {
+  const tokens = [
+    { text: 'See', isBodyContent: true, blockId: 'b1' }, // 0
+    { text: 'Fig.', isBodyContent: true, blockId: 'b1' }, // 1 (dotted abbrev stays in same sentence)
+    { text: '3.2', isBodyContent: true, blockId: 'b1' }, // 2
+    { text: 'during', isBodyContent: true, blockId: 'b1' }, // 3
+    { text: 'adminis-', isBodyContent: true, blockId: 'b1' }, // 4
+    { text: 'tration', isBodyContent: true, blockId: 'b1' }, // 5
+    { text: 'now.', isBodyContent: true, blockId: 'b1' }, // 6
+    { text: 'Monitor', isBodyContent: true, blockId: 'b2' }, // 7
+    { text: 'hyper', isBodyContent: true, blockId: 'b2', joinedWithNext: true }, // 8
+    { text: 'tension.', isBodyContent: true, blockId: 'b2' }, // 9
+  ];
+
+  // 1-word mode groups both halves whether indexed at head (4) or tail (5)
+  assert.deepEqual(resolveReadableWordRange(tokens, 4, 1), [4, 5]);
+  assert.deepEqual(resolveReadableWordRange(tokens, 5, 1), [4, 5]);
+  // Styled split run (joinedWithNext) also highlights as 1 logical word
+  assert.deepEqual(resolveReadableWordRange(tokens, 8, 1), [8, 9]);
+  assert.deepEqual(resolveReadableWordRange(tokens, 9, 1), [8, 9]);
+  // 2-word mode treats unified word as 1 word and includes next logical word
+  assert.deepEqual(resolveReadableWordRange(tokens, 3, 2), [3, 4, 5]);
+
+  // Stepping forward/backward skips smoothly across whole logical words
+  assert.equal(findNextReadableWordIndex(tokens, 4, 1, 1), 6);
+  assert.equal(findNextReadableWordIndex(tokens, 6, -1, 1), 4);
+  assert.equal(findNextReadableWordIndex(tokens, 9, -1, 1), 7);
+
+  // Sentence track stays inside blockId and ignores Fig. dot
+  assert.deepEqual(resolveSentenceWordRange(tokens, 4), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(resolveSentenceWordRange(tokens, 8), [7, 8, 9]);
+});
+

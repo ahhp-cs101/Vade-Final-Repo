@@ -365,3 +365,337 @@ test('subscribeGlobalSpeechState broadcasts playing, paused, skip, and stop tran
     }
   }
 });
+
+test('startHybridSpeechSession applies heading pitch lift, supports rewindSeconds(10), and registers MediaSession seekbackward', async () => {
+  const utterances: Array<{ text: string; pitch: number; rate: number }> = [];
+  const actionHandlers = new Map<string, (details?: { seekOffset?: number }) => void>();
+
+  class MockUtterance {
+    text: string;
+    rate = 1;
+    pitch = 1;
+    lang = '';
+    voice: WebVoiceLike | null = null;
+    onstart: (() => void) | null = null;
+    onboundary: ((ev: { name?: string; charIndex: number }) => void) | null = null;
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  const prevUtt = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+  const prevNav = (globalThis as Record<string, unknown>).navigator;
+
+  const mockWindow = {
+    setInterval: globalThis.setInterval.bind(globalThis),
+    clearInterval: globalThis.clearInterval.bind(globalThis),
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    location: { origin: 'https://localhost' },
+    speechSynthesis: {
+      speaking: false,
+      pending: false,
+      getVoices: () => [],
+      speak: (utt: MockUtterance) => {
+        utterances.push({ text: utt.text, pitch: utt.pitch, rate: utt.rate });
+        queueMicrotask(() => utt.onstart?.());
+      },
+      cancel: () => {},
+    },
+  };
+
+  Object.defineProperty(globalThis, 'window', { value: mockWindow, configurable: true });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+    value: MockUtterance,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'navigator', {
+    value: {
+      onLine: false,
+      language: 'en-US',
+      mediaSession: {
+        metadata: null,
+        playbackState: 'none',
+        setActionHandler: (action: string, handler: ((d?: { seekOffset?: number }) => void) | null) => {
+          if (handler) actionHandlers.set(action, handler);
+          else actionHandlers.delete(action);
+        },
+      },
+    },
+    configurable: true,
+  });
+  if (!(globalThis as Record<string, unknown>).MediaMetadata) {
+    Object.defineProperty(globalThis, 'MediaMetadata', {
+      value: class MediaMetadata {
+        init: Record<string, unknown>;
+        constructor(init: Record<string, unknown>) {
+          this.init = init;
+        }
+      },
+      configurable: true,
+    });
+  }
+
+  try {
+    const tokens = [
+      { text: 'Shock', isBodyContent: true, blockId: 'h1', blockKind: 'heading' as const },
+      { text: 'Management', isBodyContent: true, blockId: 'h1', blockKind: 'heading' as const },
+      { text: 'Administer', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+      { text: 'balanced', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+      { text: 'crystalloids', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+      { text: 'early.', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+    ];
+    const chunks = buildPageSpeechChunks(1, tokens, { naturalPauses: true });
+    assert.equal(chunks.length, 2);
+
+    const session = startHybridSpeechSession({
+      chunks,
+      startChunkIndex: 0,
+      prefs: {
+        ...DEFAULT_SPEECH_PREFERENCES,
+        naturalPauses: true,
+        pitch: 1.0,
+      },
+    });
+
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(utterances[0].text, 'Shock Management');
+    assert.equal(Math.round(utterances[0].pitch * 100) / 100, 1.05);
+    assert.equal(typeof actionHandlers.get('seekbackward'), 'function');
+
+    // Jump to chunk 1, then trigger rewindSeconds(10) -> walks back to chunk 0
+    session.jumpToChunk(1);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.match(utterances[1].text, /Administer balanced crystalloids early/);
+    assert.equal(utterances[1].pitch, 1.0);
+
+    session.rewindSeconds(10);
+    await new Promise((r) => setTimeout(r, 35));
+    assert.equal(utterances[utterances.length - 1].text, 'Shock Management');
+
+    session.stop();
+  } finally {
+    stopAllActiveVadeSpeech();
+    if (prevWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
+    }
+    if (prevUtt === undefined) {
+      delete (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+    } else {
+      Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+        value: prevUtt,
+        configurable: true,
+      });
+    }
+    if (prevNav !== undefined) {
+      Object.defineProperty(globalThis, 'navigator', { value: prevNav, configurable: true });
+    }
+  }
+});
+
+test('startHybridSpeechSession uses Neural TTS with Audio Memory caching and falls back to Device TTS when server returns 503', async () => {
+  let fetchCount = 0;
+  let shouldFailServer = false;
+  const deviceTexts: string[] = [];
+  const fallbackNotices: string[] = [];
+
+  class MockAudio {
+    src = '';
+    playbackRate = 1;
+    preservesPitch = true;
+    currentTime = 0;
+    duration = 1.2;
+    paused = true;
+    onloadedmetadata: (() => void) | null = null;
+    onplay: (() => void) | null = null;
+    onended: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    pause() {
+      this.paused = true;
+    }
+    play() {
+      this.paused = false;
+      queueMicrotask(() => {
+        this.onloadedmetadata?.();
+        this.onplay?.();
+        setTimeout(() => {
+          if (!this.paused) this.onended?.();
+        }, 12);
+      });
+      return Promise.resolve();
+    }
+  }
+
+  class MockUtterance {
+    text: string;
+    rate = 1;
+    pitch = 1;
+    lang = '';
+    voice: WebVoiceLike | null = null;
+    onstart: (() => void) | null = null;
+    onboundary: ((ev: { name?: string; charIndex: number }) => void) | null = null;
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  const prevUtt = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+  const prevNav = (globalThis as Record<string, unknown>).navigator;
+  const prevAudio = (globalThis as Record<string, unknown>).Audio;
+  const prevFetch = (globalThis as Record<string, unknown>).fetch;
+  const prevCreateUrl = URL.createObjectURL;
+  const prevRevokeUrl = URL.revokeObjectURL;
+
+  const sampleWavBase64 = Buffer.from('RIFFtestWAVpayload').toString('base64');
+
+  Object.defineProperty(globalThis, 'window', {
+    value: {
+      setInterval: globalThis.setInterval.bind(globalThis),
+      clearInterval: globalThis.clearInterval.bind(globalThis),
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      location: { origin: 'https://localhost' },
+      speechSynthesis: {
+        speaking: false,
+        pending: false,
+        getVoices: () => [],
+        speak: (utt: MockUtterance) => {
+          deviceTexts.push(utt.text);
+          queueMicrotask(() => {
+            utt.onstart?.();
+            utt.onend?.();
+          });
+        },
+        cancel: () => {},
+      },
+    },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+    value: MockUtterance,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'Audio', { value: MockAudio, configurable: true });
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: true, language: 'en-US' },
+    configurable: true,
+  });
+  URL.createObjectURL = () => 'blob:mock-tts-wav';
+  URL.revokeObjectURL = () => {};
+  Object.defineProperty(globalThis, 'fetch', {
+    value: async () => {
+      fetchCount += 1;
+      if (shouldFailServer) {
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ error: 'Offline test' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ audioBase64: sampleWavBase64, mimeType: 'audio/wav' }),
+      };
+    },
+    configurable: true,
+  });
+
+  try {
+    const chunks = buildPageSpeechChunks(1, [
+      { text: 'Unique', isBodyContent: true },
+      { text: 'neural', isBodyContent: true },
+      { text: 'test', isBodyContent: true },
+      { text: 'phrase.', isBodyContent: true },
+    ]);
+
+    const sources: Array<string | null> = [];
+    const s1 = startHybridSpeechSession({
+      chunks,
+      prefs: {
+        ...DEFAULT_SPEECH_PREFERENCES,
+        voiceProvider: 'neural',
+        neuralVoice: 'Kore',
+        naturalPauses: false,
+      },
+      callbacks: {
+        onStatusChange: (snap) => {
+          sources.push(snap.source);
+        },
+      },
+    });
+    await new Promise((r) => setTimeout(r, 45));
+    assert.equal(fetchCount, 1);
+    assert.ok(sources.includes('neural'));
+    s1.stop();
+
+    // Repeat identical phrase -> served from Audio Memory cache without a second fetch
+    const s2 = startHybridSpeechSession({
+      chunks,
+      prefs: {
+        ...DEFAULT_SPEECH_PREFERENCES,
+        voiceProvider: 'neural',
+        neuralVoice: 'Kore',
+        naturalPauses: false,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 45));
+    assert.equal(fetchCount, 1);
+    s2.stop();
+
+    // Uncached phrase when server fails -> seamless Device TTS fallback
+    shouldFailServer = true;
+    const uncached = buildPageSpeechChunks(2, [
+      { text: 'Fallback', isBodyContent: true },
+      { text: 'clinical', isBodyContent: true },
+      { text: 'sentence.', isBodyContent: true },
+    ]);
+    const s3 = startHybridSpeechSession({
+      chunks: uncached,
+      prefs: {
+        ...DEFAULT_SPEECH_PREFERENCES,
+        voiceProvider: 'neural',
+        neuralVoice: 'Kore',
+        naturalPauses: false,
+      },
+      callbacks: {
+        onStatusChange: (snap) => {
+          if (snap.fallbackNotice) fallbackNotices.push(snap.fallbackNotice);
+        },
+      },
+    });
+    await new Promise((r) => setTimeout(r, 45));
+    assert.ok(deviceTexts.some((t) => t.includes('Fallback clinical sentence')));
+    assert.ok(fallbackNotices.some((n) => n.toLowerCase().includes('on-device')));
+    s3.stop();
+  } finally {
+    stopAllActiveVadeSpeech();
+    URL.createObjectURL = prevCreateUrl;
+    URL.revokeObjectURL = prevRevokeUrl;
+    Object.defineProperty(globalThis, 'fetch', { value: prevFetch, configurable: true });
+    if (prevAudio === undefined) delete (globalThis as Record<string, unknown>).Audio;
+    else Object.defineProperty(globalThis, 'Audio', { value: prevAudio, configurable: true });
+    if (prevWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+    else Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
+    if (prevUtt === undefined) {
+      delete (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+    } else {
+      Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+        value: prevUtt,
+        configurable: true,
+      });
+    }
+    if (prevNav !== undefined) {
+      Object.defineProperty(globalThis, 'navigator', { value: prevNav, configurable: true });
+    }
+  }
+});
+

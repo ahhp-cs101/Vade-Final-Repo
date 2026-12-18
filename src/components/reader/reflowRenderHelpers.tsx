@@ -13,12 +13,27 @@ import {
   computeBionicSplit,
   splitTextIntoWordTokens,
   type BionicReadingConfig,
+  type SpeechWordBlockKind,
 } from '../../lib/bionicReading';
 import { HIGHLIGHT_STYLES } from './highlightPalette';
 
+export interface ReflowWordBlockMeta {
+  blockId?: string;
+  blockKind?: SpeechWordBlockKind;
+  calloutGroupId?: string;
+  visualLabel?: string;
+}
+
 export interface ReflowPageWordTracker {
   pageNumber: number;
-  words: Array<{ text: string }>;
+  words: Array<{
+    text: string;
+    blockId?: string;
+    blockKind?: SpeechWordBlockKind;
+    calloutGroupId?: string;
+    visualLabel?: string;
+    joinedWithNext?: boolean;
+  }>;
 }
 
 export interface ReflowSearchTracker {
@@ -213,7 +228,8 @@ export function renderStyledLeaf(
   pacerEnabled: boolean,
   wordTracker: ReflowPageWordTracker | undefined,
   searchTracker: ReflowSearchTracker | undefined,
-  suppressInlineColor = false
+  suppressInlineColor = false,
+  wordBlockMeta?: ReflowWordBlockMeta
 ): React.ReactNode {
   const { bold, italic, sup, sub, sans, colorHex } = seg;
   const adaptedColor =
@@ -274,7 +290,15 @@ export function renderStyledLeaf(
       let wordIdx: number | undefined;
       if (pacerEnabled && wordTracker) {
         wordIdx = wordTracker.words.length;
-        wordTracker.words.push({ text: tok.text });
+        wordTracker.words.push({
+          text: tok.text,
+          ...(wordBlockMeta?.blockId ? { blockId: wordBlockMeta.blockId } : undefined),
+          ...(wordBlockMeta?.blockKind ? { blockKind: wordBlockMeta.blockKind } : undefined),
+          ...(wordBlockMeta?.calloutGroupId
+            ? { calloutGroupId: wordBlockMeta.calloutGroupId }
+            : undefined),
+          ...(wordBlockMeta?.visualLabel ? { visualLabel: wordBlockMeta.visualLabel } : undefined),
+        });
       }
 
       let inner: React.ReactNode = renderTextWithSearchHighlights(tok.text, searchTracker);
@@ -338,7 +362,15 @@ export function renderAnnotatedRuns(
   pacerEnabled = false,
   wordTracker?: ReflowPageWordTracker,
   searchTracker?: ReflowSearchTracker,
-  blockMeta?: { blockYFraction?: number; pageHeight?: number; suppressInlineColor?: boolean }
+  blockMeta?: {
+    blockYFraction?: number;
+    pageHeight?: number;
+    suppressInlineColor?: boolean;
+    blockId?: string;
+    blockKind?: SpeechWordBlockKind;
+    calloutGroupId?: string;
+    visualLabel?: string;
+  }
 ): React.ReactNode {
   const effectiveRuns: ReflowInlineSpan[] =
     runs && runs.length > 0 ? runs : [{ text: fallbackText }];
@@ -347,8 +379,18 @@ export function renderAnnotatedRuns(
     pageHeight: blockMeta?.pageHeight,
   });
   const annotById = new Map(pageAnnotations.map((a) => [a.id, a]));
+  const wordBlockMeta: ReflowWordBlockMeta | undefined =
+    blockMeta?.blockId || blockMeta?.blockKind || blockMeta?.calloutGroupId || blockMeta?.visualLabel
+      ? {
+          blockId: blockMeta.blockId,
+          blockKind: blockMeta.blockKind,
+          calloutGroupId: blockMeta.calloutGroupId,
+          visualLabel: blockMeta.visualLabel,
+        }
+      : undefined;
 
   return segments.map((seg, idx) => {
+    const startWordCount = pacerEnabled && wordTracker ? wordTracker.words.length : 0;
     const content = renderStyledLeaf(
       seg.text,
       seg,
@@ -357,8 +399,25 @@ export function renderAnnotatedRuns(
       pacerEnabled,
       wordTracker,
       searchTracker,
-      blockMeta?.suppressInlineColor
+      blockMeta?.suppressInlineColor,
+      wordBlockMeta
     );
+    if (pacerEnabled && wordTracker && wordTracker.words.length > startWordCount) {
+      const nextSeg = segments[idx + 1];
+      if (
+        nextSeg &&
+        !seg.sup &&
+        !nextSeg.sup &&
+        !seg.sub &&
+        !nextSeg.sub &&
+        !/\s$/.test(seg.text) &&
+        !/^\s/.test(nextSeg.text) &&
+        /[A-Za-z\u00DF-\u00FF-]$/.test(seg.text) &&
+        /^[A-Za-z\u00DF-\u00FF]/.test(nextSeg.text)
+      ) {
+        wordTracker.words[wordTracker.words.length - 1].joinedWithNext = true;
+      }
+    }
     if (!seg.annotation) {
       return <React.Fragment key={idx}>{content}</React.Fragment>;
     }

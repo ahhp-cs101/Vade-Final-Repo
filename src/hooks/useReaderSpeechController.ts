@@ -6,6 +6,7 @@ import {
   findLastReadableChunkStartIndex,
   findNextReadableWordIndex,
   resolveReadableWordRange,
+  type PacerWordTokenLike,
   type WordPacerConfig,
 } from '../lib/bionicReading';
 import type { PacerCursorStore } from '../lib/pacerCursorStore';
@@ -50,13 +51,13 @@ interface UseReaderSpeechControllerOptions {
   bookAbbreviationsRef: MutableRefObject<BookAbbreviationEntry[] | undefined>;
   effectiveTwoPageSpreadRef: MutableRefObject<boolean>;
   spreadPairRef: MutableRefObject<{ leftPage: number; rightPage: number | null }>;
-  pacerPageWordsRef: MutableRefObject<Map<number, ReadonlyArray<{ text: string }>>>;
+  pacerPageWordsRef: MutableRefObject<Map<number, ReadonlyArray<PacerWordTokenLike>>>;
   pacerPendingTargetRef: MutableRefObject<{ page: number; edge: 'first' | 'last' } | null>;
   pacerCursorStore: PacerCursorStore;
   setPageNumber: (page: number) => void;
   setPacerIsPlaying: (playing: boolean) => void;
   syncPacerCursor: (page: number, wordIdx: number | null, focus?: boolean) => void;
-  extractReadableWordsForPage: (targetPg: number) => Promise<ReadonlyArray<{ text: string }>>;
+  extractReadableWordsForPage: (targetPg: number) => Promise<ReadonlyArray<PacerWordTokenLike>>;
   flashNotice: (
     message: string,
     action?: { actionLabel: string; onAction: () => void }
@@ -109,10 +110,16 @@ export function useReaderSpeechController({
 
   const lastAppliedSpeechNotationRef = useRef<{
     expandClinicalNotation: boolean;
+    cleanNarration: boolean;
+    naturalPauses: boolean;
+    tableFigureMode: SpeechPreferences['tableFigureMode'];
     customJson: string;
     bookAbbrJson: string;
   }>({
     expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
+    cleanNarration: effectiveSpeechPrefs.cleanNarration,
+    naturalPauses: effectiveSpeechPrefs.naturalPauses,
+    tableFigureMode: effectiveSpeechPrefs.tableFigureMode,
     customJson: JSON.stringify(effectiveSpeechPrefs.customPronunciations),
     bookAbbrJson: JSON.stringify(bookAbbreviations ?? []),
   });
@@ -194,6 +201,9 @@ export function useReaderSpeechController({
 
       const chunks = buildPageSpeechChunks(scanPg, resolvedWords, {
         expandClinicalNotation: prefs.expandClinicalNotation,
+        cleanNarration: prefs.cleanNarration,
+        naturalPauses: prefs.naturalPauses,
+        tableFigureMode: prefs.tableFigureMode,
         customRules: prefs.customPronunciations,
         bookAbbreviations: bookAbbreviationsRef.current,
       });
@@ -252,6 +262,14 @@ export function useReaderSpeechController({
           onChunkStart: (chunk) => {
             if (speechRunNonceRef.current !== runNonce) return;
             speechSessionChunkIdxRef.current = chunk.chunkIndex;
+            if (
+              speechPrefsRef.current.autoAdvancePages &&
+              scanPg < maxPages &&
+              chunks.length > 0 &&
+              chunk.chunkIndex >= Math.max(0, chunks.length - 2)
+            ) {
+              void extractReadableWordsForPage(scanPg + 1);
+            }
           },
           onSpeechUnavailable: (info: SpeechUnavailableInfo) => {
             if (speechRunNonceRef.current !== runNonce) return;
@@ -344,6 +362,29 @@ export function useReaderSpeechController({
     pageNumberRef,
     startSpeechFromPage,
   ]);
+
+  const handleSpeechRewindSeconds = useCallback(
+    (seconds = 10) => {
+      if (!wordPacer.enabled) return;
+      if (speechSessionRef.current) {
+        speechSessionRef.current.rewindSeconds(seconds);
+        return;
+      }
+      const snap = pacerCursorStore.getSnapshot();
+      const anchorPg = Math.max(
+        1,
+        Math.min(totalPagesRef.current, snap.activePage || pageNumberRef.current)
+      );
+      void startSpeechFromPage(anchorPg, Math.max(0, (snap.wordIndex ?? 0) - 18), false);
+    },
+    [
+      wordPacer.enabled,
+      pacerCursorStore,
+      totalPagesRef,
+      pageNumberRef,
+      startSpeechFromPage,
+    ]
+  );
 
   const handleSpeechStepSentence = useCallback(
     (direction: 1 | -1) => {
@@ -570,23 +611,32 @@ export function useReaderSpeechController({
     ]
   );
 
-  // Live-update active speech sessions and rebuild page chunks cleanly when notation/custom dictionary/book abbreviations change
+  // Live-update active speech sessions and rebuild page chunks cleanly when notation/clean narration/table handling/pauses change
   useEffect(() => {
     const curCustomJson = JSON.stringify(effectiveSpeechPrefs.customPronunciations);
     const curBookAbbrJson = JSON.stringify(bookAbbreviations ?? []);
-    const notationChanged =
+    const chunkShapeChanged =
       lastAppliedSpeechNotationRef.current.expandClinicalNotation !==
         effectiveSpeechPrefs.expandClinicalNotation ||
+      lastAppliedSpeechNotationRef.current.cleanNarration !==
+        effectiveSpeechPrefs.cleanNarration ||
+      lastAppliedSpeechNotationRef.current.naturalPauses !==
+        effectiveSpeechPrefs.naturalPauses ||
+      lastAppliedSpeechNotationRef.current.tableFigureMode !==
+        effectiveSpeechPrefs.tableFigureMode ||
       lastAppliedSpeechNotationRef.current.customJson !== curCustomJson ||
       lastAppliedSpeechNotationRef.current.bookAbbrJson !== curBookAbbrJson;
     lastAppliedSpeechNotationRef.current = {
       expandClinicalNotation: effectiveSpeechPrefs.expandClinicalNotation,
+      cleanNarration: effectiveSpeechPrefs.cleanNarration,
+      naturalPauses: effectiveSpeechPrefs.naturalPauses,
+      tableFigureMode: effectiveSpeechPrefs.tableFigureMode,
       customJson: curCustomJson,
       bookAbbrJson: curBookAbbrJson,
     };
 
     if (
-      notationChanged &&
+      chunkShapeChanged &&
       speechSessionRef.current &&
       (speechStatusRef.current === 'playing' || speechStatusRef.current === 'loading')
     ) {
@@ -703,6 +753,7 @@ export function useReaderSpeechController({
     stopSelectionSpeech,
     startSpeechFromPage,
     handleToggleSpeechPlay,
+    handleSpeechRewindSeconds,
     handleSpeechStepSentence,
     handleSpeechStepWord,
     handleChangeDockMode,

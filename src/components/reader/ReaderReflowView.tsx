@@ -80,9 +80,13 @@ import {
 } from './reflowRenderHelpers';
 import {
   resolveReadableWordRange,
+  resolveSentenceWordRange,
   type BionicReadingConfig,
+  type PacerWordTokenLike,
   type WordPacerConfig,
 } from '../../lib/bionicReading';
+import { createGlidingHighlightController } from '../../lib/glidingHighlightOverlay';
+import type { WordHighlightStyle } from '../../lib/speechPreferences';
 import { UnifiedMarkdownEditor } from '../noteEditor/UnifiedMarkdownEditor';
 import { useKeyboardViewport } from '../../lib/keyboardViewport';
 import { useFloatingWindowDrag } from '../../lib/floatingWindowDrag';
@@ -90,7 +94,7 @@ import type { PacerCursorStore } from '../../lib/pacerCursorStore';
 
 const EMPTY_REFLOW_TOPICS: TopicSection[] = [];
 const EMPTY_REFLOW_PAGE_ANNOTS: PdfAnnotation[] = [];
-const EMPTY_REFLOW_WORDS: ReadonlyArray<{ text: string }> = [];
+const EMPTY_REFLOW_WORDS: ReadonlyArray<PacerWordTokenLike> = [];
 
 export interface ReflowAnnotationSegment {
   pageNumber: number;
@@ -122,6 +126,9 @@ interface ReaderReflowViewProps {
   highlightColor: HighlightColor;
   bionicReading?: BionicReadingConfig;
   wordPacer?: WordPacerConfig;
+  wordHighlightStyle?: WordHighlightStyle;
+  sentenceTrack?: boolean;
+  spotlightActive?: boolean;
   pacerActivePage?: number | null;
   pacerActiveWordIndex?: number | null;
   pacerFocusNonce?: number;
@@ -148,7 +155,7 @@ interface ReaderReflowViewProps {
   onCopyPassage?: (text: string) => void;
   onSelectionActiveChange?: (active: boolean) => void;
   onTypographyChange?: (metrics: { fontSize: number; lineHeight: number }) => void;
-  onPacerPageWordsChange?: (pageNumber: number, words: ReadonlyArray<{ text: string }>) => void;
+  onPacerPageWordsChange?: (pageNumber: number, words: ReadonlyArray<PacerWordTokenLike>) => void;
   onPacerSelectWord?: (pageNumber: number, wordIndex: number) => void;
   onSendCropToStudyNote?: (crop: {
     imageUrl: string;
@@ -410,7 +417,14 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   pacerEnabled,
                   wordTracker,
                   searchTracker,
-                  { blockYFraction: block.yFraction, pageHeight, suppressInlineColor: true }
+                  {
+                    blockYFraction: block.yFraction,
+                    pageHeight,
+                    suppressInlineColor: true,
+                    blockId: block.id,
+                    blockKind: block.kind,
+                    calloutGroupId: block.calloutGroupId,
+                  }
                 )}
               </h3>
             );
@@ -451,7 +465,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                 pacerEnabled,
                 wordTracker,
                 searchTracker,
-                { blockYFraction: block.yFraction, pageHeight }
+                {
+                  blockYFraction: block.yFraction,
+                  pageHeight,
+                  blockId: block.id,
+                  blockKind: block.kind,
+                  calloutGroupId: block.calloutGroupId,
+                }
               )}
             </h3>
           );
@@ -518,7 +538,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                     pacerEnabled,
                     wordTracker,
                     searchTracker,
-                    { blockYFraction: block.yFraction, pageHeight }
+                    {
+                      blockYFraction: block.yFraction,
+                      pageHeight,
+                      blockId: block.id,
+                      blockKind: block.kind,
+                      calloutGroupId: block.calloutGroupId,
+                    }
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -532,7 +558,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                     pacerEnabled,
                     wordTracker,
                     searchTracker,
-                    { blockYFraction: block.yFraction, pageHeight }
+                    {
+                      blockYFraction: block.yFraction,
+                      pageHeight,
+                      blockId: block.id,
+                      blockKind: block.kind,
+                      calloutGroupId: block.calloutGroupId,
+                    }
                   )}
                 </span>
               </div>
@@ -559,7 +591,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                 pacerEnabled,
                 wordTracker,
                 searchTracker,
-                { blockYFraction: block.yFraction, pageHeight }
+                {
+                  blockYFraction: block.yFraction,
+                  pageHeight,
+                  blockId: block.id,
+                  blockKind: block.kind,
+                  calloutGroupId: block.calloutGroupId,
+                }
               )}
             </div>
           );
@@ -591,7 +629,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                 pacerEnabled,
                 wordTracker,
                 searchTracker,
-                { blockYFraction: block.yFraction, pageHeight }
+                {
+                  blockYFraction: block.yFraction,
+                  pageHeight,
+                  blockId: block.id,
+                  blockKind: block.kind,
+                  calloutGroupId: block.calloutGroupId,
+                }
               )}
             </aside>
           );
@@ -692,7 +736,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                                   pacerEnabled,
                                   wordTracker,
                                   searchTracker,
-                                  { blockYFraction: block.yFraction, pageHeight }
+                                  {
+                                    blockYFraction: block.yFraction,
+                                    pageHeight,
+                                    blockId: block.id,
+                                    blockKind: block.kind,
+                                    visualLabel: tableData.caption || undefined,
+                                  }
                                 )}
                               </th>
                             ))}
@@ -726,7 +776,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                               pacerEnabled,
                               wordTracker,
                               searchTracker,
-                              { blockYFraction: block.yFraction, pageHeight }
+                              {
+                                blockYFraction: block.yFraction,
+                                pageHeight,
+                                blockId: block.id,
+                                blockKind: block.kind,
+                                visualLabel: tableData.caption || undefined,
+                              }
                             )}
                           </td>
                         ))}
@@ -1072,6 +1128,9 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   {
                     blockYFraction: nextHead.yFraction,
                     pageHeight: outgoingStitch.positioned?.pageHeight,
+                    blockId: nextHead.id,
+                    blockKind: nextHead.kind,
+                    calloutGroupId: nextHead.calloutGroupId,
                   }
                 )}
               </span>
@@ -1096,7 +1155,13 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               pacerEnabled,
               wordTracker,
               searchTracker,
-              { blockYFraction: block.yFraction, pageHeight }
+              {
+                blockYFraction: block.yFraction,
+                pageHeight,
+                blockId: block.id,
+                blockKind: block.kind,
+                calloutGroupId: block.calloutGroupId,
+              }
             )}
             {stitchedHeadNode}
           </p>
@@ -1121,6 +1186,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
             <aside
               key={groupId}
               data-reflow-block-id={blk.id}
+              data-reflow-callout-group="true"
               style={
                 groupColor.bannerBg || groupColor.bannerBorder
                   ? {
@@ -1336,6 +1402,9 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
   highlightColor,
   bionicReading,
   wordPacer,
+  wordHighlightStyle = 'pill',
+  sentenceTrack = true,
+  spotlightActive = false,
   pacerActivePage = null,
   pacerActiveWordIndex = null,
   pacerFocusNonce = 0,
@@ -1376,9 +1445,10 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
   const visibleRatiosRef = useRef<Map<number, number>>(new Map());
   const touchSelectionTimerRef = useRef<number | null>(null);
   const selectionChangeTimerRef = useRef<number | null>(null);
-  const pageWordsMapRef = useRef<Map<number, ReadonlyArray<{ text: string }>>>(new Map());
+  const pageWordsMapRef = useRef<Map<number, ReadonlyArray<PacerWordTokenLike>>>(new Map());
   const lastReportedPageWordsRef = useRef<Map<number, string>>(new Map());
   const activeGlowNodesRef = useRef<HTMLElement[]>([]);
+  const activeSpotlightNodesRef = useRef<HTMLElement[]>([]);
   const pacerActiveWordIndexRef = useRef<number | null>(pacerActiveWordIndex);
   pacerActiveWordIndexRef.current = pacerActiveWordIndex;
   const typographyAnchorRef = useRef<{ blockId: string; offsetTop: number } | null>(null);
@@ -2761,10 +2831,24 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
 
   const lastPacerFocusNonceRef = useRef<number>(pacerFocusNonce);
   const pendingPacerFocusRef = useRef<boolean>(false);
+  const glidingHighlightRef = useRef<ReturnType<typeof createGlidingHighlightController> | null>(
+    null
+  );
 
-  // Imperatively highlight active Pacer word chunk with zero full-tree React re-renders + smooth viewport follow
   useEffect(() => {
-    const applyGlowAndFollow = () => {
+    return () => {
+      glidingHighlightRef.current?.destroy();
+      glidingHighlightRef.current = null;
+    };
+  }, []);
+
+  // Imperatively highlight active Pacer word chunk with zero full-tree React re-renders + smooth gliding track + viewport follow
+  useEffect(() => {
+    if (!glidingHighlightRef.current) {
+      glidingHighlightRef.current = createGlidingHighlightController();
+    }
+
+    const applyGlowAndFollow = (allowScroll = true) => {
       const snap = pacerCursorStore?.getSnapshot();
       const activePage = snap ? snap.activePage : pacerActivePage;
       const activeWordIdx = snap ? snap.wordIndex : pacerActiveWordIndex;
@@ -2779,14 +2863,22 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
         prevEl.removeAttribute('data-pacer-active');
       }
       activeGlowNodesRef.current = [];
+      for (const prevSpot of activeSpotlightNodesRef.current) {
+        prevSpot.removeAttribute('data-speech-spotlight-focus');
+      }
+      activeSpotlightNodesRef.current = [];
 
+      const wrapperEl = contentWrapperRef.current;
       if (!pacerEnabled || activePage == null || activeWordIdx == null) {
+        glidingHighlightRef.current?.clear();
         return;
       }
 
-      const wrapperEl = contentWrapperRef.current;
       const pageEl = pageNodeRefs.current.get(activePage);
-      if (!wrapperEl && !pageEl) return;
+      if (!wrapperEl && !pageEl) {
+        glidingHighlightRef.current?.clear();
+        return;
+      }
 
       const words = pageWordsMapRef.current.get(activePage) ?? [];
       const activeIndices = resolveReadableWordRange(words, activeWordIdx, pacerChunkSize);
@@ -2804,9 +2896,46 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       }
       activeGlowNodesRef.current = nextNodes;
 
+      const sentenceNodes: HTMLElement[] = [];
+      if (sentenceTrack && nextNodes.length > 0 && wrapperEl) {
+        const sentenceIndices = resolveSentenceWordRange(words, activeWordIdx);
+        for (const idx of sentenceIndices) {
+          const span =
+            wrapperEl.querySelector<HTMLElement>(
+              `[data-pacer-page="${activePage}"][data-pacer-word-idx="${idx}"]`
+            ) ?? pageEl?.querySelector<HTMLElement>(`[data-pacer-word-idx="${idx}"]`);
+          if (span) {
+            sentenceNodes.push(span);
+          }
+        }
+      }
+
+      glidingHighlightRef.current?.sync({
+        hostEl: wrapperEl ?? null,
+        activeElements: nextNodes,
+        sentenceElements: sentenceNodes,
+        paperMode,
+        highlightStyle: wordHighlightStyle,
+        sentenceTrack,
+      });
+
       const lead = nextNodes[0];
+      if (spotlightActive && lead) {
+        const spotTargets: HTMLElement[] = [];
+        const activeBlock = lead.closest<HTMLElement>('[data-reflow-block-id]');
+        if (activeBlock) {
+          activeBlock.setAttribute('data-speech-spotlight-focus', 'true');
+          spotTargets.push(activeBlock);
+        }
+        const activeCalloutGroup = lead.closest<HTMLElement>('[data-reflow-callout-group="true"]');
+        if (activeCalloutGroup && activeCalloutGroup !== activeBlock) {
+          activeCalloutGroup.setAttribute('data-speech-spotlight-focus', 'true');
+          spotTargets.push(activeCalloutGroup);
+        }
+        activeSpotlightNodesRef.current = spotTargets;
+      }
       const scroller = scrollContainerRef.current;
-      if (lead && scroller) {
+      if (allowScroll && lead && scroller) {
         const forceFocus = pendingPacerFocusRef.current;
         pendingPacerFocusRef.current = false;
         const wordRect = lead.getBoundingClientRect();
@@ -2825,11 +2954,29 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       }
     };
 
-    applyGlowAndFollow();
-    if (!pacerCursorStore) return;
-    return pacerCursorStore.subscribe(applyGlowAndFollow);
+    const handleCursorTick = () => applyGlowAndFollow(true);
+    handleCursorTick();
+
+    const unsubCursor = pacerCursorStore
+      ? pacerCursorStore.subscribe(handleCursorTick)
+      : undefined;
+
+    let ro: ResizeObserver | null = null;
+    if (pacerEnabled && contentWrapperRef.current && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => applyGlowAndFollow(false));
+      ro.observe(contentWrapperRef.current);
+    }
+
+    return () => {
+      unsubCursor?.();
+      ro?.disconnect();
+    };
   }, [
     pacerEnabled,
+    spotlightActive,
+    wordHighlightStyle,
+    sentenceTrack,
+    paperMode,
     pacerActivePage,
     pacerActiveWordIndex,
     pacerChunkSize,
@@ -2845,6 +2992,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     <div
       data-testid="pdf-reflow-view"
       data-paper-mode={paperMode}
+      data-pacer-highlight-style={wordHighlightStyle}
       data-bionic-dim={bionicReading?.enabled && bionicReading.dimSuffix ? 'true' : 'false'}
       data-native-custom-selection={nativeAndroid ? 'true' : 'false'}
       className={`flex-1 flex flex-col min-h-0 min-w-0 w-full overflow-hidden ${surfaceClass}`}
@@ -3434,6 +3582,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       >
         <div
           ref={contentWrapperRef}
+          data-speech-spotlight={spotlightActive && pacerEnabled ? 'true' : undefined}
           className={`relative mx-auto w-full max-w-[68ch] space-y-6 ${pacerEnabled ? 'pb-32' : 'pb-20'}`}
           style={{
             fontFamily:

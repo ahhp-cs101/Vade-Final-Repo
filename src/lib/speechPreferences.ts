@@ -1,9 +1,13 @@
 /**
  * Persistent preferences and user-extensible Custom Pronunciation Dictionary
- * for Vade On-Device Smart Medical Text-to-Speech.
+ * for Vade Smart Medical Text-to-Speech.
  */
 
 export type WordGlowDockMode = 'pacer' | 'speech';
+export type WordHighlightStyle = 'pill' | 'underline' | 'contrast';
+export type SpeechVoiceProvider = 'device' | 'neural';
+export type NeuralTtsVoice = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
+export type SpeechTableFigureMode = 'read' | 'summary' | 'skip';
 
 export interface CustomPronunciationRule {
   id: string;
@@ -18,14 +22,44 @@ export interface SpeechPreferences {
   voiceId: string | null;
   /** Selected Android TTS engine package name (e.g. com.google.android.tts), or null for system default engine. */
   androidEnginePackage: string | null;
+  /** Speech voice source: offline on-device engine or optional studio-quality Gemini neural voice. */
+  voiceProvider: SpeechVoiceProvider;
+  /** Studio neural voice persona when voiceProvider is 'neural'. */
+  neuralVoice: NeuralTtsVoice;
   rate: number;
   pitch: number;
   autoAdvancePages: boolean;
   autoReadReviewCards: boolean;
   expandClinicalNotation: boolean;
+  /** Skip inline numeric/author-year citations & (see Fig. X) clutter while keeping them visible on screen. */
+  cleanNarration: boolean;
+  /** Add natural breath pauses between headings, paragraphs, callout boxes, and list items + subtle heading lift. */
+  naturalPauses: boolean;
+  /** How TTS handles structured comparison tables & visual blocks during continuous read-aloud. */
+  tableFigureMode: SpeechTableFigureMode;
+  /** Dim inactive paragraphs while TTS / Follow dock is spotlighting the active block. */
+  spotlightMode: boolean;
+  /** Visual tracking cue for active Follow & Listen words. */
+  wordHighlightStyle: WordHighlightStyle;
+  /** Dual-layer focus: show a subtle background track across the current spoken sentence. */
+  sentenceTrack: boolean;
   dockMode: WordGlowDockMode;
   customPronunciations: CustomPronunciationRule[];
 }
+
+export const NEURAL_VOICE_OPTIONS: ReadonlyArray<{
+  id: NeuralTtsVoice;
+  label: string;
+  tone: string;
+}> = [
+  { id: 'Kore', label: 'Kore', tone: 'Clear, balanced clinical narrator' },
+  { id: 'Puck', label: 'Puck', tone: 'Warm, engaging tutor' },
+  { id: 'Charon', label: 'Charon', tone: 'Calm, deep documentary' },
+  { id: 'Fenrir', label: 'Fenrir', tone: 'Crisp, focused briskness' },
+  { id: 'Zephyr', label: 'Zephyr', tone: 'Soft, steady clarity' },
+];
+
+const NEURAL_VOICE_SET = new Set<NeuralTtsVoice>(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
 
 export const SPEECH_PREFERENCES_STORAGE_KEY = 'vade_speech_preferences_v1';
 
@@ -51,11 +85,19 @@ export const SPEECH_PITCH_OPTIONS: ReadonlyArray<number> = [0.8, 0.9, 1.0, 1.1, 
 export const DEFAULT_SPEECH_PREFERENCES: SpeechPreferences = {
   voiceId: null,
   androidEnginePackage: null,
+  voiceProvider: 'device',
+  neuralVoice: 'Kore',
   rate: 1.0,
   pitch: 1.0,
   autoAdvancePages: true,
   autoReadReviewCards: false,
   expandClinicalNotation: true,
+  cleanNarration: true,
+  naturalPauses: true,
+  tableFigureMode: 'summary',
+  spotlightMode: true,
+  wordHighlightStyle: 'pill',
+  sentenceTrack: true,
   dockMode: 'pacer',
   customPronunciations: [],
 };
@@ -154,12 +196,32 @@ export function sanitizeSpeechPreferences(raw: unknown): SpeechPreferences {
     typeof obj.androidEnginePackage === 'string' && obj.androidEnginePackage.trim().length > 0
       ? obj.androidEnginePackage.trim().slice(0, 200)
       : null;
+  const voiceProvider: SpeechVoiceProvider =
+    obj.voiceProvider === 'neural' ? 'neural' : 'device';
+  const rawNeuralVoice = typeof obj.neuralVoice === 'string' ? (obj.neuralVoice as NeuralTtsVoice) : 'Kore';
+  const neuralVoice: NeuralTtsVoice = NEURAL_VOICE_SET.has(rawNeuralVoice)
+    ? rawNeuralVoice
+    : DEFAULT_SPEECH_PREFERENCES.neuralVoice;
+  const tableFigureMode: SpeechTableFigureMode =
+    obj.tableFigureMode === 'read' ||
+    obj.tableFigureMode === 'summary' ||
+    obj.tableFigureMode === 'skip'
+      ? obj.tableFigureMode
+      : DEFAULT_SPEECH_PREFERENCES.tableFigureMode;
   const dockMode: WordGlowDockMode =
     obj.dockMode === 'speech' ? 'speech' : 'pacer';
+  const wordHighlightStyle: WordHighlightStyle =
+    obj.wordHighlightStyle === 'pill' ||
+    obj.wordHighlightStyle === 'underline' ||
+    obj.wordHighlightStyle === 'contrast'
+      ? obj.wordHighlightStyle
+      : DEFAULT_SPEECH_PREFERENCES.wordHighlightStyle;
 
   return {
     voiceId,
     androidEnginePackage,
+    voiceProvider,
+    neuralVoice,
     rate:
       typeof obj.rate === 'number'
         ? clampSpeechRate(obj.rate)
@@ -180,6 +242,24 @@ export function sanitizeSpeechPreferences(raw: unknown): SpeechPreferences {
       typeof obj.expandClinicalNotation === 'boolean'
         ? obj.expandClinicalNotation
         : DEFAULT_SPEECH_PREFERENCES.expandClinicalNotation,
+    cleanNarration:
+      typeof obj.cleanNarration === 'boolean'
+        ? obj.cleanNarration
+        : DEFAULT_SPEECH_PREFERENCES.cleanNarration,
+    naturalPauses:
+      typeof obj.naturalPauses === 'boolean'
+        ? obj.naturalPauses
+        : DEFAULT_SPEECH_PREFERENCES.naturalPauses,
+    tableFigureMode,
+    spotlightMode:
+      typeof obj.spotlightMode === 'boolean'
+        ? obj.spotlightMode
+        : DEFAULT_SPEECH_PREFERENCES.spotlightMode,
+    wordHighlightStyle,
+    sentenceTrack:
+      typeof obj.sentenceTrack === 'boolean'
+        ? obj.sentenceTrack
+        : DEFAULT_SPEECH_PREFERENCES.sentenceTrack,
     dockMode,
     customPronunciations: sanitizeCustomPronunciationRules(obj.customPronunciations),
   };

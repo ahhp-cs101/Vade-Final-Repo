@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {
   buildPageSpeechChunks,
   normalizeClinicalTextForSpeech,
+  repairLineBrokenHyphenationForSpeech,
   resolveChunkWordIndexAtCharOffset,
   resolveChunkWordIndexAtProgress,
   sliceSpeechChunkFromWord,
+  stripCitationClutterForSpeech,
 } from './clinicalSpeechNormalizer.ts';
+import { extractReflowPageWordTokens } from './pdfReflowEngine.ts';
 
 test('normalizeClinicalTextForSpeech expands arbitrary dosing ranges, ratios, schedules, and compound units', () => {
   const text =
@@ -245,5 +248,184 @@ test('buildPageSpeechChunks keeps dotted abbreviations like Fig. 3.2, e.g., b.i.
   assert.equal(chunks[1].startWordIndex, 11);
   assert.equal(chunks[1].endWordIndex, 12);
 });
+
+test('stripCitationClutterForSpeech skips numeric brackets, author-year cites, and figure/page refs while keeping clinical doses', () => {
+  const raw =
+    'Beta-blockers reduce mortality [14, 15] in stable heart failure (Smith et al., 2021) at target dose (25–50 mg/day) (see Fig. 6-2, pp. 120–124).';
+  const cleaned = stripCitationClutterForSpeech(raw);
+  assert.ok(!cleaned.includes('[14, 15]'));
+  assert.ok(!cleaned.includes('Smith et al.'));
+  assert.ok(!cleaned.includes('Fig. 6-2'));
+  assert.ok(!cleaned.includes('pp. 120'));
+  assert.match(cleaned, /\(25–50 mg\/day\)/);
+});
+
+test('buildPageSpeechChunks respects block boundaries, attaches pauseAfterMs/isHeading, and handles tableFigureMode', () => {
+  const tokens = [
+    { text: 'Airway', isBodyContent: true, blockId: 'b1', blockKind: 'heading' as const },
+    { text: 'Management', isBodyContent: true, blockId: 'b1', blockKind: 'heading' as const },
+    { text: 'Maintain', isBodyContent: true, blockId: 'b2', blockKind: 'paragraph' as const },
+    { text: 'patent', isBodyContent: true, blockId: 'b2', blockKind: 'paragraph' as const },
+    { text: 'airway.', isBodyContent: true, blockId: 'b2', blockKind: 'paragraph' as const },
+    {
+      text: 'Drug',
+      isBodyContent: true,
+      blockId: 't1',
+      blockKind: 'table' as const,
+      visualLabel: 'MAO-A vs. MAO-B',
+    },
+    {
+      text: 'Dose',
+      isBodyContent: true,
+      blockId: 't1',
+      blockKind: 'table' as const,
+      visualLabel: 'MAO-A vs. MAO-B',
+    },
+    {
+      text: 'Confirm',
+      isBodyContent: true,
+      blockId: 'c1',
+      blockKind: 'callout' as const,
+      calloutGroupId: 'cg1',
+    },
+    {
+      text: 'EtCO2.',
+      isBodyContent: true,
+      blockId: 'c1',
+      blockKind: 'callout' as const,
+      calloutGroupId: 'cg1',
+    },
+  ];
+
+  const summaryChunks = buildPageSpeechChunks(7, tokens, {
+    naturalPauses: true,
+    cleanNarration: true,
+    tableFigureMode: 'summary',
+  });
+  assert.equal(summaryChunks.length, 4);
+  assert.equal(summaryChunks[0].isHeading, true);
+  assert.equal(summaryChunks[0].spokenText, 'Airway Management');
+  assert.equal(summaryChunks[0].pauseAfterMs, 420);
+  assert.equal(summaryChunks[1].blockKind, 'paragraph');
+  assert.equal(summaryChunks[1].pauseAfterMs, 290);
+  assert.equal(summaryChunks[2].blockKind, 'table');
+  assert.match(summaryChunks[2].spokenText, /Table: MAO-A versus MAO-B/i);
+  assert.equal(summaryChunks[2].pauseAfterMs, 360);
+  assert.equal(summaryChunks[3].blockKind, 'callout');
+  assert.equal(summaryChunks[3].pauseAfterMs, 320);
+
+  const skipChunks = buildPageSpeechChunks(7, tokens, {
+    naturalPauses: true,
+    tableFigureMode: 'skip',
+  });
+  assert.equal(skipChunks.length, 3);
+  assert.ok(!skipChunks.some((c) => c.blockId === 't1'));
+});
+
+test('buildPageSpeechChunks with cleanNarration downweights citations without breaking Word Glow word mapping', () => {
+  const tokens = [
+    { text: 'Check', isBodyContent: true },
+    { text: 'potassium', isBodyContent: true },
+    { text: '[14]', isBodyContent: true },
+    { text: 'before', isBodyContent: true },
+    { text: 'dosing.', isBodyContent: true },
+  ];
+
+  const chunks = buildPageSpeechChunks(2, tokens, { cleanNarration: true });
+  assert.equal(chunks.length, 1);
+  assert.ok(!chunks[0].spokenText.includes('14'));
+  assert.equal(chunks[0].wordWeights[2].charWeight, 0.15);
+  assert.ok((chunks[0].wordWeights[3].charWeight ?? 0) > 1);
+});
+
+test('repairLineBrokenHyphenationForSpeech and normalizeClinicalTextForSpeech rejoin wrapped words while preserving compounds', () => {
+  const raw =
+    'Give during adminis-\ntration, check hyper-\r\ntension, monitor elec\u00ADtrolytes, and continue beta-blocker or pH-dependent 5-HT infusion.';
+  const repaired = repairLineBrokenHyphenationForSpeech(raw);
+  assert.match(repaired, /\badministration\b/);
+  assert.match(repaired, /\bhypertension\b/);
+  assert.match(repaired, /\belectrolytes\b/);
+  assert.match(repaired, /\bbeta-blocker\b/);
+  assert.match(repaired, /\bpH-dependent\b/);
+  assert.match(repaired, /\b5-HT\b/);
+
+  const spoken = normalizeClinicalTextForSpeech(raw);
+  assert.match(spoken, /\badministration\b/);
+  assert.match(spoken, /\bhypertension\b/);
+  assert.match(spoken, /\belectrolytes\b/);
+  assert.match(spoken, /\bbeta-blocker\b/);
+});
+
+test('buildPageSpeechChunks rejoins PDF line-wrapped hyphenated tokens, preserves Word Glow mapping, and avoids mid-word splits', () => {
+  const tokens = [
+    { text: 'During', isBodyContent: true },
+    { text: 'adminis-', isBodyContent: true },
+    { text: 'tration', isBodyContent: true },
+    { text: 'monitor.', isBodyContent: true },
+  ];
+
+  const chunks = buildPageSpeechChunks(5, tokens);
+  assert.equal(chunks.length, 1);
+  const chunk = chunks[0];
+  assert.equal(chunk.displayText, 'During administration monitor.');
+  assert.equal(chunk.spokenText, 'During administration monitor.');
+
+  const totalChars = chunk.spokenText.length;
+  const adminIdx = chunk.spokenText.indexOf('administration');
+  assert.equal(resolveChunkWordIndexAtCharOffset(chunk, adminIdx + 1, totalChars), 1);
+  assert.equal(resolveChunkWordIndexAtCharOffset(chunk, adminIdx + 9, totalChars), 2);
+
+  const sliced = sliceSpeechChunkFromWord(chunk, 1);
+  assert.ok(sliced);
+  assert.equal(sliced.displayText, 'administration monitor.');
+  assert.equal(sliced.spokenText, 'administration monitor.');
+
+  // Ensure soft-max chunk cap does not split between "adminis-" (word 19) and "tration" (word 20)
+  const paddedTokens = [
+    ...Array.from({ length: 18 }, (_, i) => ({
+      text: i === 0 ? 'Start' : `word${i},`,
+      isBodyContent: true,
+    })),
+    { text: 're-', isBodyContent: true },
+    { text: 'adminis-', isBodyContent: true },
+    { text: 'tration', isBodyContent: true },
+    { text: 'now.', isBodyContent: true },
+  ];
+  const paddedChunks = buildPageSpeechChunks(6, paddedTokens);
+  assert.ok(paddedChunks.length >= 1);
+  assert.ok(
+    paddedChunks.some((c) => c.spokenText.includes('readministration')),
+    `Expected chunk to keep wrapped word intact, got: ${paddedChunks.map((c) => c.spokenText).join(' | ')}`
+  );
+});
+
+test('extractReflowPageWordTokens marks touching styled sub-word spans with joinedWithNext for seamless TTS', () => {
+  const reflowTokens = extractReflowPageWordTokens([
+    {
+      id: 'b1',
+      pageNumber: 1,
+      kind: 'paragraph',
+      yFraction: 0.1,
+      text: 'adminis\u00ADtration',
+      runs: [
+        { text: 'Give ', bold: false },
+        { text: 'adminis', bold: true },
+        { text: 'tration', bold: false },
+        { text: ' slowly.', bold: false },
+      ],
+    },
+  ]);
+
+  assert.equal(reflowTokens[1]?.text, 'adminis');
+  assert.equal(reflowTokens[1]?.joinedWithNext, true);
+  assert.equal(reflowTokens[2]?.text, 'tration');
+
+  const chunks = buildPageSpeechChunks(1, reflowTokens);
+  assert.equal(chunks.length, 1);
+  assert.equal(chunks[0].displayText, 'Give administration slowly.');
+  assert.equal(chunks[0].spokenText, 'Give administration slowly.');
+});
+
+
 
 

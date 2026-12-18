@@ -3,9 +3,25 @@ import express, { type Request, type Response } from 'express';
 import { createServer as createHttpServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const NEURAL_TTS_VOICES = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
+
+// Audio generation requires v1beta + aistudio-build header per @google/genai SDK contract
+const audioAi = process.env.GEMINI_API_KEY?.trim()
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY.trim(),
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
 
 function parseCliArg(flag: string): string | undefined {
   const argv = process.argv.slice(2);
@@ -44,8 +60,95 @@ async function createServer() {
     res.json({
       ok: true,
       mode: 'zero-cost-offline-first',
+      neuralTtsConfigured: Boolean(audioAi),
     });
   });
+
+  app.post(
+    '/api/tts',
+    express.json({ limit: '64kb' }),
+    async (req: Request, res: Response) => {
+      if (!audioAi) {
+        res.status(503).json({
+          error: 'Neural voice service is not configured (missing GEMINI_API_KEY).',
+        });
+        return;
+      }
+
+      const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
+      const cleanText = rawText.replace(/\s+/g, ' ').trim();
+      if (!cleanText) {
+        res.status(400).json({ error: 'Text is required for speech synthesis.' });
+        return;
+      }
+      if (cleanText.length > 2400) {
+        res.status(400).json({ error: 'Text exceeds 2400 character segment limit.' });
+        return;
+      }
+
+      const requestedVoice =
+        typeof req.body?.voice === 'string' ? req.body.voice.trim() : 'Kore';
+      const voice = NEURAL_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Kore';
+      const isHeading = req.body?.isHeading === true;
+
+      try {
+        const style = isHeading
+          ? 'Calm, articulate medical educator signaling a new section heading clearly with slight emphasis'
+          : 'Calm, natural, well-paced medical textbook narrator speaking clearly and conversationally';
+        const interaction = await audioAi.interactions.create({
+          model: 'gemini-3.8-flash-lite-tts',
+          input: [
+            {
+              type: 'text',
+              text: cleanText,
+              annotations: [
+                {
+                  type: 'speech_metadata',
+                  style,
+                },
+              ],
+            },
+          ],
+          response_format: { type: 'audio' },
+          generation_config: {
+            speech_config: [
+              {
+                language: 'en-US',
+                voice,
+              },
+            ],
+          },
+          store: false,
+        });
+
+        const outputAudio = (interaction as { output_audio?: { data?: string; mime_type?: string } })
+          ?.output_audio;
+        if (!outputAudio?.data) {
+          res.status(502).json({ error: 'Neural TTS returned an empty audio payload.' });
+          return;
+        }
+
+        res.json({
+          audioBase64: outputAudio.data,
+          mimeType: outputAudio.mime_type || 'audio/wav',
+          voice,
+        });
+      } catch (err) {
+        const statusCandidate =
+          typeof (err as { status?: number })?.status === 'number'
+            ? (err as { status: number }).status
+            : 500;
+        const statusCode =
+          statusCandidate >= 400 && statusCandidate < 600 ? statusCandidate : 500;
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Neural speech generation failed.';
+        console.error('[Vade] /api/tts error:', message);
+        res.status(statusCode).json({ error: message });
+      }
+    }
+  );
 
   // Frontend serving: Vite dev middleware in development, static dist/ in production
   if (!isProd) {

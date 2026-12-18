@@ -2052,6 +2052,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       const prefs = speechPrefsRef.current;
       const chunks = buildPageSpeechChunks(1, words, {
         expandClinicalNotation: prefs.expandClinicalNotation,
+        cleanNarration: prefs.cleanNarration,
+        naturalPauses: prefs.naturalPauses,
+        tableFigureMode: prefs.tableFigureMode,
         customRules: prefs.customPronunciations,
       });
 
@@ -2144,10 +2147,33 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     [activeNote, activeNotebookMeta?.name, onNotify, pacerCursorStore]
   );
 
-  // Sync live rate/pitch/voice updates to active note speech session
+  const lastNoteSpeechNotationRef = useRef<string>('');
   useEffect(() => {
     noteSpeechSessionRef.current?.updatePreferences(localSpeechPrefs);
-  }, [localSpeechPrefs]);
+    const notationKey = JSON.stringify({
+      expand: localSpeechPrefs.expandClinicalNotation,
+      clean: localSpeechPrefs.cleanNarration,
+      pauses: localSpeechPrefs.naturalPauses,
+      tables: localSpeechPrefs.tableFigureMode,
+      rules: localSpeechPrefs.customPronunciations,
+    });
+    if (
+      lastNoteSpeechNotationRef.current &&
+      lastNoteSpeechNotationRef.current !== notationKey &&
+      noteSpeechSessionRef.current &&
+      (noteSpeechStatusRef.current === 'playing' ||
+        noteSpeechStatusRef.current === 'loading' ||
+        noteSpeechStatusRef.current === 'paused')
+    ) {
+      const snap = pacerCursorStore.getSnapshot();
+      const wasPaused = noteSpeechStatusRef.current === 'paused';
+      startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
+      if (wasPaused) {
+        noteSpeechSessionRef.current?.pause();
+      }
+    }
+    lastNoteSpeechNotationRef.current = notationKey;
+  }, [localSpeechPrefs, pacerCursorStore, startNoteSpeechFromWord]);
 
   // Adaptive Visual Follow timer loop
   useEffect(() => {
@@ -2385,6 +2411,22 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       const nextSentenceIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, direction);
       if (nextSentenceIdx !== null) {
         startNoteSpeechFromWord(nextSentenceIdx, false);
+      }
+    },
+    [pacerCursorStore, startNoteSpeechFromWord]
+  );
+
+  const handleNoteSpeechRewindSeconds = useCallback(
+    (seconds = 10) => {
+      if (noteSpeechSessionRef.current) {
+        noteSpeechSessionRef.current.rewindSeconds(seconds);
+        return;
+      }
+      const words = noteWordsRef.current;
+      const snap = pacerCursorStore.getSnapshot();
+      const prevIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, -1);
+      if (prevIdx !== null) {
+        startNoteSpeechFromWord(prevIdx, false);
       }
     },
     [pacerCursorStore, startNoteSpeechFromWord]
@@ -4082,9 +4124,21 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                             bionicConfig={bionicConfig}
                             resolveEmbedNote={resolveEmbedNoteForReader}
                             wordPacerEnabled={isNoteDockActive && !focusReadOpen}
+                            spotlightActive={Boolean(
+                              isNoteDockActive &&
+                                !focusReadOpen &&
+                                localSpeechPrefs.spotlightMode &&
+                                (localSpeechPrefs.dockMode === 'pacer'
+                                  ? pacerIsPlaying
+                                  : noteSpeechStatus === 'playing' ||
+                                    noteSpeechStatus === 'paused' ||
+                                    noteSpeechStatus === 'loading')
+                            )}
                             pacerPageNumber={1}
                             pacerCursorStore={pacerCursorStore}
                             pacerChunkSize={pacerConfig.chunkSize}
+                            wordHighlightStyle={localSpeechPrefs.wordHighlightStyle}
+                            sentenceTrack={localSpeechPrefs.sentenceTrack}
                             isEinkMode={displayTheme === 'eink' || displayTheme === 'eink-dark'}
                             onPacerWordsChange={
                               focusReadOpen ? undefined : handleNotePacerWordsChange
@@ -4680,6 +4734,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           speechActiveSource={noteSpeechSource}
           onChangeDockMode={handleChangeNoteDockMode}
           onToggleSpeechPlay={handleToggleNoteSpeechPlay}
+          onSpeechRewind={() => handleNoteSpeechRewindSeconds(10)}
           onSpeechStepPrevWord={() => handleNoteSpeechStepWord(-1)}
           onSpeechStepNextWord={() => handleNoteSpeechStepWord(1)}
           onSpeechStepPrevSentence={() => handleNoteSpeechStepSentence(-1)}
@@ -4941,6 +4996,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           noteSpeechSource={noteSpeechSource}
           onChangeNoteDockMode={handleChangeNoteDockMode}
           onToggleNoteSpeechPlay={handleToggleNoteSpeechPlay}
+          onNoteSpeechRewind={() => handleNoteSpeechRewindSeconds(10)}
           onNoteSpeechStepWord={handleNoteSpeechStepWord}
           onNoteSpeechStepSentence={handleNoteSpeechStepSentence}
           onUpdateNoteSpeechPrefs={updateNoteSpeechPrefs}
