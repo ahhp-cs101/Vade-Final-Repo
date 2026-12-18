@@ -94,8 +94,20 @@ interface NotebookViewProps {
   onCreateFlashcardFromNote?: (seed: SmartCardSeed) => void;
   onSendEntryToStudyNote?: (entry: NotebookEntry) => void;
   onOpenLocation: (bookId: string, pageNumber: number, topicId?: string) => void;
+  onOpenLocationFromNote?: (
+    bookId: string,
+    pageNumber: number,
+    topicId: string | undefined,
+    noteContext: { noteId: string; noteTitle: string }
+  ) => void;
   onCreateCardFromEntry: (entry: NotebookEntry) => void;
   onOpenSmartClozeFromEntry?: (entry: NotebookEntry) => void;
+  onDistillChapterToNote?: (params: {
+    bookId: string;
+    topicId?: string;
+    topicTitle?: string;
+    currentPage?: number;
+  }) => void;
   onDeleteAnnotation: (annotationId: string) => void;
   onNotify?: (toast: EnqueueToastOptions) => void;
 }
@@ -133,8 +145,10 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   onCreateFlashcardFromNote,
   onSendEntryToStudyNote,
   onOpenLocation,
+  onOpenLocationFromNote,
   onCreateCardFromEntry,
   onOpenSmartClozeFromEntry,
+  onDistillChapterToNote,
   onDeleteAnnotation,
   onNotify,
 }) => {
@@ -782,6 +796,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           onImportVault={onImportStudyVault}
           onCreateFlashcardFromNote={onCreateFlashcardFromNote}
           onOpenLocation={onOpenLocation}
+          onOpenLocationWithNoteContext={onOpenLocationFromNote}
           onNotify={onNotify}
         />
       ) : (
@@ -814,7 +829,23 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           </div>
 
           {entries.length > 0 && (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {onDistillChapterToNote && activeBookMeta && (
+                <button
+                  type="button"
+                  data-testid="notebook-distill-book-btn"
+                  onClick={() =>
+                    onDistillChapterToNote({
+                      bookId: activeBookMeta.id,
+                      topicTitle: activeBookMeta.title,
+                    })
+                  }
+                  className="vade-btn-secondary min-h-[38px] px-3 text-xs font-semibold whitespace-nowrap border-[var(--vade-accent-border)] text-[var(--vade-accent-text)]"
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Distill to Note</span>
+                </button>
+              )}
               {bookGroupBy !== 'book' && groups.length > 1 && (
                 <button
                   type="button"
@@ -1186,34 +1217,56 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
             return (
               <section key={group.id} className="space-y-2.5">
                 {showAccordionHeader && (
-                  <button
-                    type="button"
-                    aria-expanded={isTopicExpanded}
-                    data-testid={`topic-accordion-${group.id}`}
-                    onClick={() => toggleTopicSection(group.id)}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-between gap-3 text-left hover:bg-[var(--vade-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
-                  >
-                    <span className="inline-flex items-center gap-2.5 min-w-0 flex-1">
-                      {isTopicExpanded ? (
-                        <ChevronDown
-                          className="w-4 h-4 text-[var(--vade-accent-text)] shrink-0"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <ChevronRight
-                          className="w-4 h-4 text-slate-400 shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="font-display text-sm sm:text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
-                        {group.title}
+                  <div className="flex items-stretch gap-2 min-w-0">
+                    <button
+                      type="button"
+                      aria-expanded={isTopicExpanded}
+                      data-testid={`topic-accordion-${group.id}`}
+                      onClick={() => toggleTopicSection(group.id)}
+                      className="flex-1 min-w-0 min-h-[48px] px-4 py-2.5 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-between gap-3 text-left hover:bg-[var(--vade-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
+                    >
+                      <span className="inline-flex items-center gap-2.5 min-w-0 flex-1">
+                        {isTopicExpanded ? (
+                          <ChevronDown
+                            className="w-4 h-4 text-[var(--vade-accent-text)] shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ChevronRight
+                            className="w-4 h-4 text-slate-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="font-display text-sm sm:text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
+                          {group.title}
+                        </span>
                       </span>
-                    </span>
-                    <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
-                      {pageLabel ? `${pageLabel} · ` : ''}
-                      {group.entries.length}
-                    </span>
-                  </button>
+                      <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                        {pageLabel ? `${pageLabel} · ` : ''}
+                        {group.entries.length}
+                      </span>
+                    </button>
+
+                    {onDistillChapterToNote && activeBookMeta && bookGroupBy === 'chapter' && (
+                      <button
+                        type="button"
+                        data-testid={`topic-distill-${group.id}`}
+                        onClick={() =>
+                          onDistillChapterToNote({
+                            bookId: activeBookMeta.id,
+                            topicId: group.entries[0]?.topicId,
+                            topicTitle: group.title,
+                            currentPage: group.minPage,
+                          })
+                        }
+                        title={`Distill "${group.title}" highlights into a Study Note`}
+                        className="vade-btn-secondary shrink-0 min-h-[48px] px-3 text-xs font-medium whitespace-nowrap"
+                      >
+                        <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span className="hidden sm:inline">Distill</span>
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 {isTopicExpanded && (

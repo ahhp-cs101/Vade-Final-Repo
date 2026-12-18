@@ -10,6 +10,7 @@ import {
   Square,
   Trash2,
   Undo2,
+  Upload,
   Volume2,
 } from 'lucide-react';
 import type { ReviewRating, StudyCard, TextbookMeta } from '../types/vade';
@@ -34,7 +35,11 @@ import {
   isClozeCardText,
   stripClozeSyntax,
 } from '../lib/smartClozeEngine';
-import { saveTextFileWithAndroidSafFallback } from '../lib/nativeSafBridge';
+import {
+  saveBinaryFileWithAndroidSafFallback,
+  saveTextFileWithAndroidSafFallback,
+} from '../lib/nativeSafBridge';
+import type { ImportedAnkiCardDraft } from '../lib/ankiPackage';
 import { useKeyboardViewport } from '../lib/keyboardViewport';
 
 import type { EnqueueToastOptions } from '../lib/toastQueue';
@@ -59,6 +64,7 @@ interface ReviewViewProps {
   onDeleteCard: (cardId: string) => void;
   onJumpToSource: (bookId: string, pageNumber: number, topicId?: string) => void;
   onAddManualCard: (front: string, back: string) => void;
+  onImportAnkiCards?: (drafts: ImportedAnkiCardDraft[]) => Promise<number>;
   onOpenSmartCloze?: (initialText?: string) => void;
   onNotify?: (toast: EnqueueToastOptions) => void;
   speechPreferences?: SpeechPreferences;
@@ -115,6 +121,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   onDeleteCard,
   onJumpToSource,
   onAddManualCard,
+  onImportAnkiCards,
   onOpenSmartCloze,
   onNotify,
   speechPreferences,
@@ -143,6 +150,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const [earlyReviewCardId, setEarlyReviewCardId] = useState<string | null>(null);
   const [fallbackNow, setFallbackNow] = useState<number>(() => Date.now());
   const [speakingSection, setSpeakingSection] = useState<'front' | 'back' | null>(null);
+  const [apkgBusyMode, setApkgBusyMode] = useState<'import' | 'export' | null>(null);
+  const apkgInputRef = useRef<HTMLInputElement | null>(null);
   const speechSessionRef = useRef<SpeechSessionHandle | null>(null);
   const speechRunNonceRef = useRef<number>(0);
   const autoReadCardIdRef = useRef<string | null>(null);
@@ -535,6 +544,89 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     });
   };
 
+  const handleExportApkg = async () => {
+    if (apkgBusyMode || cards.length === 0) return;
+    setApkgBusyMode('export');
+    try {
+      const [{ exportStudyCardsToApkg }, { getCardImageBlob }] = await Promise.all([
+        import('../lib/ankiPackage'),
+        import('../lib/vadeStorage'),
+      ]);
+      const exportPool =
+        subMode === 'archive' && filteredArchive.length > 0 ? filteredArchive : cards;
+      const selectedBook =
+        archiveBookId !== 'all' ? books?.find((b) => b.id === archiveBookId) : undefined;
+      const deckName = selectedBook?.title
+        ? `Vade · ${selectedBook.title}`
+        : 'Vade Clinical Recall';
+      const bytes = await exportStudyCardsToApkg({
+        cards: exportPool,
+        deckName,
+        getImageBlob: getCardImageBlob,
+      });
+      const fileName = `vade_deck_${new Date().toISOString().slice(0, 10)}.apkg`;
+      const saved = await saveBinaryFileWithAndroidSafFallback(
+        fileName,
+        bytes,
+        'application/octet-stream'
+      );
+      if (!saved.cancelled) {
+        onNotify?.({
+          tone: 'success',
+          message: `Exported ${exportPool.length} flashcard${exportPool.length === 1 ? '' : 's'} to Anki (.apkg).`,
+        });
+      }
+    } catch (err) {
+      onNotify?.({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to export Anki .apkg deck.',
+      });
+    } finally {
+      setApkgBusyMode(null);
+    }
+  };
+
+  const handleApkgFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onImportAnkiCards || apkgBusyMode) return;
+    setApkgBusyMode('import');
+    try {
+      const { importStudyCardsFromApkg } = await import('../lib/ankiPackage');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const parsed = await importStudyCardsFromApkg(bytes, {
+        existingCards: cards,
+        fallbackBookTitle: file.name.replace(/\.apkg$/i, '') || 'Anki Deck',
+      });
+      const addedCount = await onImportAnkiCards(parsed.importedCards);
+      onNotify?.({
+        tone: addedCount > 0 ? 'success' : 'info',
+        message:
+          addedCount > 0
+            ? `Imported ${addedCount} Anki card${addedCount === 1 ? '' : 's'} from "${parsed.deckName}"${
+                parsed.skippedDuplicateCount > 0
+                  ? ` (${parsed.skippedDuplicateCount} duplicate${
+                      parsed.skippedDuplicateCount === 1 ? '' : 's'
+                    } skipped)`
+                  : ''
+              }.`
+            : parsed.skippedDuplicateCount > 0
+            ? `All ${parsed.skippedDuplicateCount} cards from "${parsed.deckName}" are already in your deck.`
+            : `No importable cards were found in "${file.name}".`,
+      });
+      if (addedCount > 0 && subMode === 'archive') {
+        setArchiveScope('all');
+      }
+    } catch (err) {
+      onNotify?.({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to read Anki .apkg file.',
+      });
+    } finally {
+      setApkgBusyMode(null);
+    }
+  };
+
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (manualFront.trim().length < 4 || manualBack.trim().length < 4) {
@@ -632,6 +724,17 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>New</span>
           </button>
+
+          {onImportAnkiCards && (
+            <input
+              ref={apkgInputRef}
+              type="file"
+              accept=".apkg,.zip"
+              className="hidden"
+              data-testid="review-apkg-file-input"
+              onChange={handleApkgFilePicked}
+            />
+          )}
         </div>
       </div>
 
@@ -741,7 +844,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       {subMode === 'queue' ? (
         <div className="mt-6">
           {activeCard ? (
-            <div className="mx-auto max-w-2xl min-h-[calc(100dvh-16rem)] sm:min-h-0 flex flex-col justify-between gap-4">
+            <div className="mx-auto max-w-2xl flex flex-col gap-4">
               <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-6 sm:p-8 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 min-w-0">
                   <span className="min-w-0 break-words">
@@ -1085,6 +1188,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       <span>Cloze Builder</span>
                     </button>
                   )}
+                  {onImportAnkiCards && (
+                    <button
+                      type="button"
+                      data-testid="review-empty-import-apkg-btn"
+                      disabled={apkgBusyMode !== null}
+                      onClick={() => apkgInputRef.current?.click()}
+                      className="vade-btn-secondary text-xs font-semibold"
+                    >
+                      <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{apkgBusyMode === 'import' ? 'Importing…' : 'Import .apkg'}</span>
+                    </button>
+                  )}
                 </div>
               )}
               {nextUpcomingMinutes !== null && nextUpcomingCard && (
@@ -1163,15 +1278,40 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   </select>
                 )}
 
-                {cards.length > 0 && (
+                {onImportAnkiCards && (
                   <button
                     type="button"
-                    onClick={handleExportMarkdown}
+                    data-testid="review-import-apkg-btn"
+                    disabled={apkgBusyMode !== null}
+                    onClick={() => apkgInputRef.current?.click()}
                     className="vade-btn-secondary text-xs"
                   >
-                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Export Markdown</span>
+                    <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{apkgBusyMode === 'import' ? 'Importing…' : 'Import .apkg'}</span>
                   </button>
+                )}
+
+                {cards.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="review-export-apkg-btn"
+                      disabled={apkgBusyMode !== null}
+                      onClick={handleExportApkg}
+                      className="vade-btn-secondary text-xs"
+                    >
+                      <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{apkgBusyMode === 'export' ? 'Exporting…' : 'Export .apkg'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportMarkdown}
+                      className="vade-btn-secondary text-xs"
+                    >
+                      <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Export .md</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>

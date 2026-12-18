@@ -1,5 +1,22 @@
 # Vade Changelog
 
+## v6.2.0 (Android `versionCode 21`)
+
+### Study & Recall Interoperability
+- **Anki `.apkg` Import & Export (Cloze & Image Occlusion):** Import existing `.apkg` decks (converting Anki `{{cN::...}}` clozes, HTML notes, and embedded media into local FSRS cards) or export Vade recall decks back to `.apkg` with preserved occlusion images/SVG masks and cloze prompts.
+- **1-Tap Distill Chapter Highlights to Study Note:** Collect highlights, underlines, pinned protocols, and margin notes for the active chapter or topic into a structured Markdown Study Note complete with clickable page citations.
+- **Inline Citation Peek & Anchor Return:** Preview cited textbook snippets inline directly from Study Notes via a popover before jumping into the PDF, and return to the originating note in one tap via the reader return trail.
+
+### Reader, Reflow, Speech & Offline Sync
+- **Audio-Weighted Neural Word Timing:** Keeps the Follow & Listen word highlight locked closely to spoken syllable pacing on Neural TTS playback clips.
+- **Multi-Page Split Tables in Reflow:** Detects and stitches tables that continue across page boundaries with repeated headers so long clinical charts stay unified in Reflow mode.
+- **Offline Scanned-Page OCR Fallback:** Adds on-demand page OCR (`Scan OCR` / `Run Page OCR`) in Reflow and PDF reading banners to recover selectable, indexable text from scanned handouts without requiring cloud uploads.
+- **Cross-Device Sync Provider (WebDAV & Synced Folder):** Adds optional workspace sync to a WebDAV endpoint or local/SAF synced folder alongside `.vade` manual backups.
+
+### Performance, Architecture & Viewport Polish
+- **Modular Reader Architecture & Lazy MathJax:** Split large reader and reflow modules into focused hooks/parsers and moved `mathjaxRenderer` to on-demand dynamic loading so math assets only load when equations appear.
+- **Mobile & Tablet Viewport Polish:** Fixed bottom-bar overlap on compact screens in Review, hardened legacy note defaults in vault indexing, and added an automated Playwright viewport regression suite across `360×780` and `1024×768`.
+
 ## v6.1.0 (Android `versionCode 20`)
 
 ### In-Reader Quick Study Notes, Templates & Clinical Workflow

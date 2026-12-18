@@ -206,6 +206,7 @@ import {
   StudyNoteFocusReadModal,
   StudyNoteTemplatesModal,
 } from './notes/StudyNoteFocusReadModal';
+import { CitationPeekPopover, type CitationPeekTarget } from './CitationPeekPopover';
 
 const NOTE_FOCUS_FONT_SIZE_KEY = 'vade_note_focus_font_size_v1';
 
@@ -282,6 +283,12 @@ interface StudyNotesWorkspaceProps {
   onImportVault?: (plan: ObsidianImportPlan) => Promise<void> | void;
   onCreateFlashcardFromNote?: (seed: SmartCardSeed) => void;
   onOpenLocation: (bookId: string, pageNumber: number, topicId?: string) => void;
+  onOpenLocationWithNoteContext?: (
+    bookId: string,
+    pageNumber: number,
+    topicId: string | undefined,
+    noteContext: { noteId: string; noteTitle: string }
+  ) => void;
   onNotify?: (toast: EnqueueToastOptions) => void;
 }
 
@@ -346,6 +353,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   onImportVault,
   onCreateFlashcardFromNote,
   onOpenLocation,
+  onOpenLocationWithNoteContext,
   onNotify,
 }) => {
   const initialSession = getNotebookViewSession();
@@ -523,6 +531,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     mobilePane,
     noteMode,
   ]);
+
+  const [citationPeekTarget, setCitationPeekTarget] = useState<CitationPeekTarget | null>(null);
+  const handlePeekBookCitation = useCallback(
+    (bookId: string, pageNumber: number, topicId?: string) => {
+      setCitationPeekTarget({ bookId, pageNumber, topicId });
+    },
+    []
+  );
 
   const booksById = useMemo(() => new Map(books.map((b) => [b.id, b])), [books]);
   const notebooksById = useMemo(() => new Map(notebooks.map((nb) => [nb.id, nb])), [notebooks]);
@@ -4155,7 +4171,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                               setMobilePane('browse');
                             }}
                             onBookCitationClick={(bookId, pageNumber, topicId) =>
-                              onOpenLocation(bookId, pageNumber, topicId)
+                              handlePeekBookCitation(bookId, pageNumber, topicId)
                             }
                             highlightQuery={findBarOpen ? findQuery : ''}
                             activeHighlightIndex={findMatchIdx}
@@ -4611,7 +4627,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                                   }
                                   onTagClick={(tag) => setActiveTag(tag)}
                                   onBookCitationClick={(bookId, pageNumber, topicId) =>
-                                    onOpenLocation(bookId, pageNumber, topicId)
+                                    handlePeekBookCitation(bookId, pageNumber, topicId)
                                   }
                                   highlightQuery={findBarOpen ? findQuery : ''}
                                   activeHighlightIndex={findMatchIdx}
@@ -4634,7 +4650,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     outgoingLinks={activeNoteGraph.outgoing}
                     backlinks={activeNoteGraph.backlinks}
                     booksById={booksById}
-                    onOpenBookCitation={onOpenLocation}
+                    onOpenBookCitation={handlePeekBookCitation}
                     onRemoveCitation={(citationId) =>
                       handleUpdateActiveNote(
                         {
@@ -5022,9 +5038,26 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           findBarOpen={findBarOpen}
           findQuery={findQuery}
           findMatchIdx={findMatchIdx}
-          onOpenLocation={onOpenLocation}
+          onOpenLocation={handlePeekBookCitation}
         />
       )}
+
+      <CitationPeekPopover
+        target={citationPeekTarget}
+        books={books}
+        annotations={annotations}
+        onOpenInReader={(bookId, pageNumber, topicId) => {
+          if (activeNote && onOpenLocationWithNoteContext) {
+            onOpenLocationWithNoteContext(bookId, pageNumber, topicId, {
+              noteId: activeNote.id,
+              noteTitle: activeNote.title || 'Study Note',
+            });
+          } else {
+            onOpenLocation(bookId, pageNumber, topicId);
+          }
+        }}
+        onClose={() => setCitationPeekTarget(null)}
+      />
 
       {/* Interactive Table Builder, Color-Coded Callout Picker, Appearance Studio & Templates */}
       <TableBuilderPopover

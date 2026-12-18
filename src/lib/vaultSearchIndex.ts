@@ -136,7 +136,7 @@ export function formatStudyNoteForSearchIndex(
   if (folderPath?.trim()) metaParts.push(folderPath.trim());
   if (note.isDailyNote && note.dailyDateIso) metaParts.push(`Daily ${note.dailyDateIso}`);
 
-  const citations = note.bookCitations
+  const citations = (note.bookCitations ?? [])
     .map((c) => [c.bookTitle, c.topicTitle, c.label].filter(Boolean).join(' '))
     .filter(Boolean);
 

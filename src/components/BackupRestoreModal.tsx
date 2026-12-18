@@ -3,11 +3,13 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  Cloud,
   Database,
   Download,
   FolderSearch,
   FolderSync,
   HardDrive,
+  RefreshCw,
   SearchCheck,
   Square,
   Trash2,
@@ -62,7 +64,19 @@ import {
   isUserCancelledSafError,
   openNativeChunkedWriteSession,
   pickBackupBytesViaNativeSaf,
+  pickBackupFolderViaNativeSaf,
 } from '../lib/nativeSafBridge';
+import {
+  loadCrossDeviceSyncConfig,
+  pullSyncedSnapshotViaPicker,
+  runSyncedFolderSync,
+  runWebDavSync,
+  saveCrossDeviceSyncConfig,
+  testWebDavConnection,
+  type CrossDeviceSyncConfig,
+  type SyncDirectoryHandle,
+  type SyncProviderKind,
+} from '../lib/syncProvider';
 
 export interface RestoreBackupResult {
   missingPdfCount: number;
@@ -199,6 +213,12 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   const [indexProgressLabel, setIndexProgressLabel] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [syncConfig, setSyncConfig] = useState<CrossDeviceSyncConfig>(() =>
+    loadCrossDeviceSyncConfig()
+  );
+  const [syncAndroidFolderUri, setSyncAndroidFolderUri] = useState<string | null>(null);
+  const syncDirHandleRef = useRef<SyncDirectoryHandle | null>(null);
+  const [syncTesting, setSyncTesting] = useState(false);
 
   useScrollLock(open);
   useDialogFocus(open, { containerRef: dialogRef });
@@ -233,6 +253,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     } else {
       setModalTab(initialTab);
       setLastBackupAt(readStoredLastBackupAt());
+      setSyncConfig(loadCrossDeviceSyncConfig());
     }
   }, [open, initialTab]);
 
@@ -786,7 +807,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         </div>
 
         {/* Tab Switcher */}
-        <div className="px-5 pt-3 pb-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white shrink-0">
+        <div className="px-5 pt-3 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white shrink-0">
           <div
             role="tablist"
             className="vade-segmented-track grid grid-cols-2 gap-1"
@@ -1018,6 +1039,378 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       </button>
                     </div>
                   </div>
+                )}
+              </section>
+
+              {/* Cross-Device Sync (WebDAV & Synced Folder) */}
+              <section
+                data-testid="cross-device-sync-section"
+                className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Cloud
+                      className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
+                      aria-hidden="true"
+                    />
+                    <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                      Cross-Device Sync (WebDAV / Folder)
+                    </h3>
+                  </div>
+                  {syncConfig.lastSyncedAt && (
+                    <span className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 shrink-0">
+                      Synced: {formatTimestamp(syncConfig.lastSyncedAt)}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 leading-relaxed">
+                  Sync books metadata, progress, highlights, study notes, and FSRS cards incrementally
+                  across phone, tablet, and desktop via Nextcloud/WebDAV or a Syncthing/Drive folder.
+                </p>
+
+                <div className="vade-segmented-track grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'none', label: 'Off' },
+                      { id: 'webdav', label: 'WebDAV' },
+                      { id: 'folder', label: 'Synced Folder' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = syncConfig.provider === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`sync-provider-${opt.id}`}
+                        onClick={() => {
+                          const next: CrossDeviceSyncConfig = {
+                            ...syncConfig,
+                            provider: opt.id as SyncProviderKind,
+                            lastError: undefined,
+                          };
+                          setSyncConfig(next);
+                          saveCrossDeviceSyncConfig(next);
+                        }}
+                        className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-0 px-2 py-1 rounded-lg text-[11px] font-medium leading-tight text-center transition-colors ${
+                          active
+                            ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black font-semibold shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {syncConfig.provider === 'webdav' && (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <label className="space-y-1 text-xs">
+                        <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200">
+                          WebDAV Server URL
+                        </span>
+                        <input
+                          type="url"
+                          data-testid="sync-webdav-url"
+                          value={syncConfig.webdavUrl}
+                          onChange={(e) => {
+                            const next = { ...syncConfig, webdavUrl: e.target.value };
+                            setSyncConfig(next);
+                            saveCrossDeviceSyncConfig(next);
+                          }}
+                          placeholder="https://cloud.example.com/remote.php/dav/files/user"
+                          className="w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-[#2B3540] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-2.5 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                        />
+                      </label>
+                      <label className="space-y-1 text-xs">
+                        <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200">
+                          Remote Folder
+                        </span>
+                        <input
+                          type="text"
+                          data-testid="sync-webdav-folder"
+                          value={syncConfig.webdavFolder}
+                          onChange={(e) => {
+                            const next = { ...syncConfig, webdavFolder: e.target.value };
+                            setSyncConfig(next);
+                            saveCrossDeviceSyncConfig(next);
+                          }}
+                          placeholder="VadeSync"
+                          className="w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-[#2B3540] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-2.5 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                        />
+                      </label>
+                      <label className="space-y-1 text-xs">
+                        <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200">
+                          Username
+                        </span>
+                        <input
+                          type="text"
+                          autoComplete="username"
+                          value={syncConfig.webdavUsername}
+                          onChange={(e) => {
+                            const next = { ...syncConfig, webdavUsername: e.target.value };
+                            setSyncConfig(next);
+                            saveCrossDeviceSyncConfig(next);
+                          }}
+                          placeholder="Username or email"
+                          className="w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-[#2B3540] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-2.5 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                        />
+                      </label>
+                      <label className="space-y-1 text-xs">
+                        <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200">
+                          App Password
+                        </span>
+                        <input
+                          type="password"
+                          autoComplete="current-password"
+                          value={syncConfig.webdavPassword}
+                          onChange={(e) => {
+                            const next = { ...syncConfig, webdavPassword: e.target.value };
+                            setSyncConfig(next);
+                            saveCrossDeviceSyncConfig(next);
+                          }}
+                          placeholder="App password or token"
+                          className="w-full min-h-[40px] rounded-lg border border-slate-200 dark:border-[#2B3540] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black px-2.5 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                        />
+                      </label>
+                    </div>
+
+                    <label className="flex items-center gap-2 min-h-[36px] text-[11px] text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={syncConfig.rememberCredentials}
+                        onChange={(e) => {
+                          const next = {
+                            ...syncConfig,
+                            rememberCredentials: e.target.checked,
+                          };
+                          setSyncConfig(next);
+                          saveCrossDeviceSyncConfig(next);
+                        }}
+                        className="rounded border-slate-300 accent-[var(--vade-accent)] text-[var(--vade-accent-text)] focus:ring-[var(--vade-accent)]"
+                      />
+                      <span>Remember WebDAV password on this device</span>
+                    </label>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy || syncTesting}
+                        data-testid="sync-test-webdav-btn"
+                        onClick={async () => {
+                          setSyncTesting(true);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                          try {
+                            const res = await testWebDavConnection(syncConfig);
+                            if (res.ok) {
+                              setSuccessMsg(res.message);
+                            } else {
+                              setErrorMsg(res.message);
+                            }
+                          } finally {
+                            setSyncTesting(false);
+                          }
+                        }}
+                        className="vade-btn-secondary text-xs"
+                      >
+                        <span>{syncTesting ? 'Testing…' : 'Test Connection'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busy || syncTesting}
+                        data-testid="sync-now-btn"
+                        onClick={async () => {
+                          setBusy(true);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                          try {
+                            const res = await runWebDavSync({
+                              config: syncConfig,
+                              snapshotCore: {
+                                books,
+                                annotations,
+                                cards,
+                                logs,
+                                studyNotebooks,
+                                studyNoteFolders,
+                                studyNotes,
+                                noteMediaMeta,
+                              },
+                              onRestoreBackup,
+                            });
+                            setSyncConfig(res.config);
+                            saveCrossDeviceSyncConfig(res.config);
+                            if (res.ok) {
+                              setSuccessMsg(res.message);
+                            } else {
+                              setErrorMsg(res.message);
+                            }
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                        className="vade-btn-primary text-xs"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Sync Now</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {syncConfig.provider === 'folder' && (
+                  <div className="space-y-2.5">
+                    {(syncConfig.folderName || autoBackupSettings.folderName) && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 truncate">
+                        Linked folder:{' '}
+                        <span className="font-medium">
+                          {syncConfig.folderName ?? autoBackupSettings.folderName}
+                        </span>
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid="sync-choose-folder-btn"
+                        onClick={async () => {
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                          try {
+                            if (isNativeAndroid()) {
+                              const picked = await pickBackupFolderViaNativeSaf();
+                              setSyncAndroidFolderUri(picked.uri);
+                              const next: CrossDeviceSyncConfig = {
+                                ...syncConfig,
+                                folderName: picked.folderName,
+                                lastError: undefined,
+                              };
+                              setSyncConfig(next);
+                              saveCrossDeviceSyncConfig(next);
+                              setSuccessMsg(`Linked Android sync folder: ${picked.folderName}`);
+                              return;
+                            }
+                            if (
+                              typeof window !== 'undefined' &&
+                              typeof window.showDirectoryPicker === 'function'
+                            ) {
+                              const dirHandle = await window.showDirectoryPicker({
+                                mode: 'readwrite',
+                              });
+                              syncDirHandleRef.current = dirHandle;
+                              const next: CrossDeviceSyncConfig = {
+                                ...syncConfig,
+                                folderName: dirHandle.name,
+                                lastError: undefined,
+                              };
+                              setSyncConfig(next);
+                              saveCrossDeviceSyncConfig(next);
+                              setSuccessMsg(`Linked synced folder: ${dirHandle.name}`);
+                              return;
+                            }
+                            setErrorMsg(
+                              'Direct folder sync requires a Chromium desktop browser or Vade Android app. Use Manual Backup or WebDAV on mobile web.'
+                            );
+                          } catch (err) {
+                            if (!isUserCancelledSafError(err)) {
+                              setErrorMsg(
+                                err instanceof Error ? err.message : 'Could not select folder.'
+                              );
+                            }
+                          }
+                        }}
+                        className="vade-btn-secondary text-xs"
+                      >
+                        <FolderSearch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {syncConfig.folderName ? 'Change Sync Folder' : 'Choose Sync Folder'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busy}
+                        data-testid="sync-folder-now-btn"
+                        onClick={async () => {
+                          setBusy(true);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                          try {
+                            const res = await runSyncedFolderSync({
+                              config: syncConfig,
+                              dirHandle: syncDirHandleRef.current,
+                              androidFolderUri:
+                                syncAndroidFolderUri ?? autoBackupSettings.folderUri ?? null,
+                              snapshotCore: {
+                                books,
+                                annotations,
+                                cards,
+                                logs,
+                                studyNotebooks,
+                                studyNoteFolders,
+                                studyNotes,
+                                noteMediaMeta,
+                              },
+                              onRestoreBackup,
+                            });
+                            setSyncConfig(res.config);
+                            saveCrossDeviceSyncConfig(res.config);
+                            if (res.ok) {
+                              setSuccessMsg(res.message);
+                            } else {
+                              setErrorMsg(res.message);
+                            }
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                        className="vade-btn-primary text-xs"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Sync Folder Now</span>
+                      </button>
+
+                      {isNativeAndroid() && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={async () => {
+                            setBusy(true);
+                            setErrorMsg(null);
+                            setSuccessMsg(null);
+                            try {
+                              const res = await pullSyncedSnapshotViaPicker({ onRestoreBackup });
+                              setSuccessMsg(res.message);
+                            } catch (err) {
+                              if (!isUserCancelledSafError(err)) {
+                                setErrorMsg(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to merge remote snapshot.'
+                                );
+                              }
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                          className="vade-btn-secondary text-xs"
+                        >
+                          <span>Merge Remote Snapshot…</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {syncConfig.lastError && syncConfig.provider !== 'none' && (
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300 eink:text-black eink-dark:text-white break-words">
+                    Last sync error: {syncConfig.lastError}
+                  </p>
                 )}
               </section>
 

@@ -474,8 +474,14 @@ export default function App() {
     workspace.setReaderState(null);
     setActiveTab('review');
   }, [workspace.setReaderState]);
+  const [noteReturnTarget, setNoteReturnTarget] = useState<{
+    noteId: string;
+    noteTitle: string;
+    bookId: string;
+  } | null>(null);
   const handleOpenStudyNote = useCallback(
     (noteId: string) => {
+      setNoteReturnTarget(null);
       workspace.setReaderState(null);
       updateNotebookViewSession({
         mode: 'notes',
@@ -487,6 +493,29 @@ export default function App() {
     },
     [workspace.setReaderState]
   );
+  const handleOpenLocationFromStudyNote = useCallback(
+    (
+      bookId: string,
+      pageNumber: number,
+      topicId: string | undefined,
+      noteContext: { noteId: string; noteTitle: string }
+    ) => {
+      setNoteReturnTarget({ ...noteContext, bookId });
+      workspace.handleOpenBook(bookId, pageNumber, topicId);
+    },
+    [workspace.handleOpenBook]
+  );
+  const handleReturnToOriginNote = useCallback(() => {
+    const target = noteReturnTarget;
+    setNoteReturnTarget(null);
+    if (target) {
+      handleOpenStudyNote(target.noteId);
+    }
+  }, [noteReturnTarget, handleOpenStudyNote]);
+  const handleCloseReaderWithNoteTrailCleanup = useCallback(() => {
+    setNoteReturnTarget(null);
+    workspace.handleCloseReader();
+  }, [workspace.handleCloseReader]);
   const handleReviewJumpToSource = useCallback(
     (bookId: string, pageNumber: number, topicId?: string) => {
       if (bookId === '__study_note__' && topicId) {
@@ -886,8 +915,24 @@ export default function App() {
                       onCreateFlashcardFromNote={setSmartClozeSeed}
                       onSendEntryToStudyNote={handleSendEntryToStudyNote}
                       onOpenLocation={workspace.handleOpenBook}
+                      onOpenLocationFromNote={handleOpenLocationFromStudyNote}
                       onCreateCardFromEntry={workspace.handleCreateCardFromNotebookEntry}
                       onOpenSmartClozeFromEntry={handleOpenSmartClozeFromEntry}
+                      onDistillChapterToNote={(params) => {
+                        const res = workspace.handleDistillChapterToStudyNote(params);
+                        if (!res) return;
+                        handleOpenStudyNote(res.noteDraft.id);
+                        handleNotify({
+                          tone: 'success',
+                          message: `Distilled ${res.annotationCount} highlight${
+                            res.annotationCount === 1 ? '' : 's'
+                          }${
+                            res.bookmarkCount > 0
+                              ? ` & ${res.bookmarkCount} protocol${res.bookmarkCount === 1 ? '' : 's'}`
+                              : ''
+                          } into "${res.noteDraft.title}".`,
+                        });
+                      }}
                       onDeleteAnnotation={workspace.handleDeleteAnnotation}
                       onNotify={handleNotify}
                     />
@@ -928,6 +973,7 @@ export default function App() {
                       onDeleteCard={workspace.handleDeleteCard}
                       onJumpToSource={handleReviewJumpToSource}
                       onAddManualCard={workspace.handleAddManualCard}
+                      onImportAnkiCards={workspace.handleImportAnkiCards}
                       onOpenSmartCloze={handleOpenSmartClozeManual}
                     />
                   </Suspense>
@@ -1039,12 +1085,14 @@ export default function App() {
               indexedPagesByBook={indexing.indexedPagesByBook}
               openTabs={workspace.openReaderTabs}
               crossBookReturnEntry={crossBookReturnEntry}
+              noteReturnTarget={noteReturnTarget}
               displayTheme={workspace.displayTheme}
               readerHandedness={workspace.readerHandedness}
               speechPreferences={workspace.speechPreferences}
               onChangeSpeechPreferences={workspace.handleChangeSpeechPreferences}
               onChangeDisplayTheme={workspace.handleChangeDisplayTheme}
-              onBack={workspace.handleCloseReader}
+              onBack={handleCloseReaderWithNoteTrailCleanup}
+              onReturnToNote={handleReturnToOriginNote}
               onSwitchTab={workspace.handleSwitchReaderTab}
               onAddTab={workspace.handleAddReaderTab}
               onCloseTab={workspace.handleCloseReaderTab}

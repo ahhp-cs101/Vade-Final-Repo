@@ -49,6 +49,12 @@ jobs:
           npm run build
           npx cap sync android
 
+      - name: Run Playwright viewport smoke suite
+        run: |
+          npm install --no-save playwright-core
+          npx playwright-core install --with-deps chromium
+          npm run test:ui
+
       - name: Accept Android SDK licenses
         working-directory: android
         run: |

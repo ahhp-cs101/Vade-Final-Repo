@@ -66,6 +66,7 @@ import {
   saveAnnotationsBatch,
   saveBookMeta,
   saveCard,
+  saveCardImageBlob,
   saveCardsBatch,
   saveLog,
   saveNoteMediaAsset,
@@ -93,6 +94,8 @@ import {
 } from '../lib/noteMedia';
 import { evictNoteMediaUrl } from '../lib/noteMediaCache';
 import type { ObsidianImportPlan } from '../lib/obsidianImporter';
+import { distillChapterToStudyNote, type DistillChapterResult } from '../lib/chapterDistiller';
+import type { ImportedAnkiCardDraft } from '../lib/ankiPackage';
 import type { SendToStudyNoteCommitParams } from '../components/SendToStudyNoteModal';
 import type { StorageHealthSummary } from '../lib/storageHygiene';
 import type { NotebookEntry } from '../lib/clinicalNotebook';
@@ -1142,6 +1145,47 @@ export function useStudyWorkspace() {
     []
   );
 
+  const handleImportAnkiCards = useCallback(
+    async (drafts: ImportedAnkiCardDraft[]): Promise<number> => {
+      if (drafts.length === 0) return 0;
+      const prepared: Omit<
+        StudyCard,
+        'id' | 'createdAt' | 'stabilityDays' | 'difficulty' | 'reps' | 'lapses' | 'dueAt'
+      >[] = [];
+
+      for (let i = 0; i < drafts.length; i += 1) {
+        const draft = drafts[i];
+        let imageBlobId: string | undefined;
+        if (draft.imageAsset) {
+          imageBlobId = `anki_img_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+          const blob = new Blob([new Uint8Array(draft.imageAsset.bytes)], {
+            type: draft.imageAsset.mimeType,
+          });
+          await saveCardImageBlob(imageBlobId, blob);
+        }
+
+        prepared.push({
+          bookId: draft.bookId,
+          bookTitle: draft.bookTitle,
+          topicId: draft.topicId,
+          topicTitle: draft.topicTitle,
+          pageNumber: draft.pageNumber,
+          front: draft.front,
+          back: draft.back,
+          ...(imageBlobId ? { imageBlobId } : {}),
+          ...(draft.occlusionMasks ? { occlusionMasks: draft.occlusionMasks } : {}),
+          ...(draft.activeOcclusionMaskId
+            ? { activeOcclusionMaskId: draft.activeOcclusionMaskId }
+            : {}),
+        });
+      }
+
+      handleAddCards(prepared);
+      return prepared.length;
+    },
+    [handleAddCards]
+  );
+
   const handleAddManualCard = useCallback(
     (front: string, back: string) => {
       const firstBook = booksRef.current[0];
@@ -1795,6 +1839,33 @@ export function useStudyWorkspace() {
     [handleOpenOrCreateDailyStudyNote]
   );
 
+  const handleDistillChapterToStudyNote = useCallback(
+    (params: {
+      bookId: string;
+      topicId?: string;
+      topicTitle?: string;
+      currentPage?: number;
+    }): DistillChapterResult | null => {
+      const book = booksRef.current.find((b) => b.id === params.bookId);
+      if (!book) return null;
+      const result = distillChapterToStudyNote({
+        book,
+        annotations: allAnnotationsRef.current,
+        topicId: params.topicId,
+        topicTitle: params.topicTitle,
+        currentPage: params.currentPage,
+      });
+      setStudyNotes((prev) => {
+        const next = [result.noteDraft, ...prev];
+        studyNotesRef.current = next;
+        return next;
+      });
+      void saveStudyNote(result.noteDraft);
+      return result;
+    },
+    []
+  );
+
   return {
     // Core entities & refs
     books,
@@ -1896,6 +1967,7 @@ export function useStudyWorkspace() {
     handleMarkAnnotationsSynced,
     handleAddCard,
     handleAddCards,
+    handleImportAnkiCards,
     handleAddManualCard,
     handleCreateCardFromNotebookEntry,
     handleGradeCard,
@@ -1921,5 +1993,6 @@ export function useStudyWorkspace() {
     handleOpenOrCreateDailyStudyNote,
     handleImportStudyVaultBatch,
     handleSendSnippetToStudyNote,
+    handleDistillChapterToStudyNote,
   };
 }

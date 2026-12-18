@@ -7,6 +7,7 @@ import {
   Columns2,
   Eye,
   Highlighter,
+  Layers,
   NotebookPen,
   Palette,
   Pencil,
@@ -16,6 +17,7 @@ import {
 import type {
   DisplayTheme,
   NoteAppearanceSettings,
+  PdfAnnotation,
   StudyNote,
   StudyNoteFolder,
   StudyNoteMediaMeta,
@@ -34,6 +36,7 @@ import {
   applyTemplateToNoteContent,
   type ClinicalNoteTemplate,
 } from '../../lib/studyNoteTemplates';
+import { distillChapterToStudyNote } from '../../lib/chapterDistiller';
 import {
   loadWorkspaceNoteAppearance,
   resolveEffectiveNoteAppearance,
@@ -59,6 +62,7 @@ export interface ReaderStudyNoteDrawerProps {
   notes: StudyNote[];
   notebooks: StudyNotebook[];
   folders: StudyNoteFolder[];
+  annotations?: PdfAnnotation[];
   noteMediaMeta?: StudyNoteMediaMeta[];
   activeNoteId: string | null;
   onSelectNoteId: (noteId: string) => void;
@@ -83,6 +87,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
     displayTheme,
     notes,
     notebooks,
+    annotations = [],
     noteMediaMeta = [],
     activeNoteId,
     onSelectNoteId,
@@ -342,6 +347,29 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
       );
     };
 
+    const handleDistillChapter = () => {
+      if (activeNote) {
+        onSaveNoteImmediate(activeNote);
+      }
+      const res = distillChapterToStudyNote({
+        book,
+        annotations,
+        topicId: currentTopicId,
+        topicTitle: currentTopicTitle,
+        currentPage,
+      });
+      onSaveNoteImmediate(res.noteDraft);
+      onSelectNoteId(res.noteDraft.id);
+      setMode('read');
+      const details = [
+        `${res.annotationCount} highlight${res.annotationCount === 1 ? '' : 's'}`,
+        ...(res.bookmarkCount > 0
+          ? [`${res.bookmarkCount} protocol${res.bookmarkCount === 1 ? '' : 's'}`]
+          : []),
+      ].join(' & ');
+      onFlashNotice?.(`Distilled ${details} into "${res.noteDraft.title}"`);
+    };
+
     if (!open) return null;
 
     const resolveEmbedNote = (target: string) => {
@@ -575,6 +603,17 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
             >
               <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Cite p. {currentPage}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="drawer-distill-chapter-btn"
+              onClick={handleDistillChapter}
+              title="Compile all highlights, notes, and pinned protocols from this chapter into a structured Study Note"
+              className="vade-btn-secondary !min-h-[34px] !px-3 !py-1 text-xs font-medium whitespace-nowrap"
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Distill Chapter</span>
             </button>
 
             {Boolean(selectionText && selectionText.trim()) && (

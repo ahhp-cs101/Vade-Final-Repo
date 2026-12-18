@@ -35,6 +35,11 @@ import {
   type SpeechPreferences,
 } from './speechPreferences';
 import { fetchOrLoadNeuralTtsWav, prefetchNeuralTtsClip } from './neuralTtsClient';
+import {
+  analyzeWavRmsEnvelope,
+  resolveChunkWordIndexWithEnvelope,
+  type WavEnergyEnvelope,
+} from './neuralAudioTiming';
 import { stripMarkdownForSpeech } from './markdownEngine';
 
 export type SpeechEngineSource = 'device' | 'neural';
@@ -590,6 +595,7 @@ export function startHybridSpeechSession(params: {
   let activeChunkAbort: (() => void) | null = null;
   let activePauseAbort: (() => void) | null = null;
   let activeAudioEl: HTMLAudioElement | null = null;
+  let activeNeuralEnvelope: WavEnergyEnvelope | null = null;
   let activeChunkStartedAtMs = 0;
   let nativeSessionStarted = false;
   let nativeUnsub: (() => void) | null = null;
@@ -694,6 +700,7 @@ export function startHybridSpeechSession(params: {
       }
       activeAudioEl = null;
     }
+    activeNeuralEnvelope = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -1139,6 +1146,7 @@ export function startHybridSpeechSession(params: {
         }
         if (activeAudioEl === localAudio) {
           activeAudioEl = null;
+          activeNeuralEnvelope = null;
         }
         localAudio = null;
       }
@@ -1183,6 +1191,21 @@ export function startHybridSpeechSession(params: {
       return 'cancelled';
     }
 
+    let clipEnvelope: WavEnergyEnvelope | null = null;
+    try {
+      const wavBuffer = await clip.blob.arrayBuffer();
+      if (!settled && !sessionRunToken.cancelled && !destroyed) {
+        clipEnvelope = analyzeWavRmsEnvelope(new Uint8Array(wavBuffer));
+      }
+    } catch {
+      clipEnvelope = null;
+    }
+
+    if (settled || sessionRunToken.cancelled || destroyed) {
+      cleanupAudio();
+      return 'cancelled';
+    }
+
     return new Promise((resolve) => {
       const finish = (res: 'completed' | 'cancelled' | 'fallback_device') => {
         if (settled) return;
@@ -1202,6 +1225,7 @@ export function startHybridSpeechSession(params: {
         const audio = new Audio(objectUrl);
         localAudio = audio;
         activeAudioEl = audio;
+        activeNeuralEnvelope = clipEnvelope;
         audio.playbackRate = clampSpeechRate(currentPrefs.rate);
         if ('preservesPitch' in audio) {
           (audio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
@@ -1217,7 +1241,7 @@ export function startHybridSpeechSession(params: {
             ? localAudio.duration
             : estMs / 1000;
           const ratio = Math.max(0, Math.min(0.99, localAudio.currentTime / Math.max(0.15, dur)));
-          const wordIdx = resolveChunkWordIndexAtProgress(chunk, ratio);
+          const wordIdx = resolveChunkWordIndexWithEnvelope(chunk, ratio, activeNeuralEnvelope);
           if (wordIdx !== lastWordIdx) {
             lastWordIdx = wordIdx;
             callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
@@ -1500,7 +1524,7 @@ export function startHybridSpeechSession(params: {
         const ratio = Math.max(0, Math.min(0.99, activeAudioEl.currentTime / dur));
         const chunk = chunks[currentIdx];
         if (chunk) {
-          const wordIdx = resolveChunkWordIndexAtProgress(chunk, ratio);
+          const wordIdx = resolveChunkWordIndexWithEnvelope(chunk, ratio, activeNeuralEnvelope);
           lastWordIdx = wordIdx;
           callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
           emitStatus('playing', 'neural', wordIdx, neuralFallbackNotice);

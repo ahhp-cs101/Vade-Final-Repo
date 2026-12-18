@@ -779,7 +779,13 @@ export async function getAllStudyNotes(): Promise<StudyNote[]> {
   const list = await txPromise<StudyNote[]>(STORE_STUDY_NOTES, 'readonly', (store) =>
     store.getAll()
   );
-  return list.sort((a, b) => b.updatedAt - a.updatedAt);
+  return list
+    .map((note) => ({
+      ...note,
+      tags: Array.isArray(note.tags) ? note.tags : [],
+      bookCitations: Array.isArray(note.bookCitations) ? note.bookCitations : [],
+    }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export async function saveStudyNote(note: StudyNote): Promise<void> {
