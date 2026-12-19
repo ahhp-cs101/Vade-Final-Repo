@@ -37,6 +37,7 @@ import {
   type ClinicalNoteTemplate,
 } from '../../lib/studyNoteTemplates';
 import { distillChapterToStudyNote } from '../../lib/chapterDistiller';
+import { findTopicForPage } from '../../lib/topicEngine';
 import {
   loadWorkspaceNoteAppearance,
   resolveEffectiveNoteAppearance,
@@ -351,23 +352,27 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
       if (activeNote) {
         onSaveNoteImmediate(activeNote);
       }
+      const resolvedTopic =
+        (currentTopicId ? book.topics.find((t) => t.id === currentTopicId) : null) ??
+        findTopicForPage(book.topics, currentPage) ??
+        null;
       const res = distillChapterToStudyNote({
         book,
+        topic: resolvedTopic,
         annotations,
-        topicId: currentTopicId,
-        topicTitle: currentTopicTitle,
-        currentPage,
       });
-      onSaveNoteImmediate(res.noteDraft);
-      onSelectNoteId(res.noteDraft.id);
+      onSaveNoteImmediate(res.note);
+      onSelectNoteId(res.note.id);
       setMode('read');
+      const annotationTotal =
+        res.stats.highlightCount + res.stats.underlineCount + res.stats.noteCount;
       const details = [
-        `${res.annotationCount} highlight${res.annotationCount === 1 ? '' : 's'}`,
-        ...(res.bookmarkCount > 0
-          ? [`${res.bookmarkCount} protocol${res.bookmarkCount === 1 ? '' : 's'}`]
+        `${annotationTotal} highlight${annotationTotal === 1 ? '' : 's'}`,
+        ...(res.stats.bookmarkCount > 0
+          ? [`${res.stats.bookmarkCount} protocol${res.stats.bookmarkCount === 1 ? '' : 's'}`]
           : []),
       ].join(' & ');
-      onFlashNotice?.(`Distilled ${details} into "${res.noteDraft.title}"`);
+      onFlashNotice?.(`Distilled ${details} into "${res.note.title}"`);
     };
 
     if (!open) return null;

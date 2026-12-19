@@ -5,197 +5,244 @@ import type {
   PdfAnnotation,
   StudyNote,
   TextbookMeta,
+  TopicSection,
 } from '../types/vade';
-import { HIGHLIGHT_SEMANTIC_META } from './clinicalNotebook';
-import {
-  createVaultEntityId,
-  formatTextbookCitationMarkdown,
-  mergeTagsWithInlineContent,
-} from './studyNotesVault';
-import { findTopicForPage } from './topicEngine';
+import { createVaultEntityId } from './studyNotesVault';
 
-export interface DistillChapterParams {
+const HIGHLIGHT_COLOR_LABELS: Record<HighlightColor, string> = {
+  amber: 'Key Concept',
+  sage: 'Pearl / Safe',
+  slate: 'Reference',
+  rose: 'Critical / Red Flag',
+  violet: 'Mechanism',
+  peach: 'Dosing / Action',
+};
+
+const BOOKMARK_CATEGORY_LABELS: Record<BookBookmark['category'], string> = {
+  dosing: 'Dosing',
+  crisis: 'Crisis Protocol',
+  table: 'Table',
+  general: 'Bookmark',
+};
+
+export interface DistillChapterInput {
   book: TextbookMeta;
-  annotations: PdfAnnotation[];
-  topicId?: string;
-  topicTitle?: string;
-  currentPage?: number;
+  topic?: TopicSection | null;
+  annotations: ReadonlyArray<PdfAnnotation>;
+  /** Override page range when distilling an arbitrary range or single chapter */
+  startPage?: number;
+  endPage?: number;
+  notebookId?: string;
+  folderId?: string;
+  nowMs?: number;
+}
+
+export interface DistillChapterStats {
+  pageRangeLabel: string;
+  highlightCount: number;
+  underlineCount: number;
+  noteCount: number;
+  bookmarkCount: number;
+  totalItems: number;
 }
 
 export interface DistillChapterResult {
-  noteDraft: StudyNote;
-  chapterTitle: string;
-  pageRangeLabel: string;
-  annotationCount: number;
-  bookmarkCount: number;
-  sectionCount: number;
+  note: StudyNote;
+  stats: DistillChapterStats;
 }
 
-const DISTILL_SECTION_ORDER: { color: HighlightColor; heading: string }[] = [
-  { color: 'rose', heading: 'Red Flags & Critical Doses' },
-  { color: 'amber', heading: 'Core Clinical Concepts' },
-  { color: 'violet', heading: 'Pharmacology & Drugs' },
-  { color: 'sage', heading: 'Physiology & Mechanisms' },
-  { color: 'slate', heading: 'Guidelines & Thresholds' },
-  { color: 'peach', heading: 'Bedside Pearls & Tips' },
-];
+function normalizeInlineText(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
-function slugifyTag(raw: string): string {
+function quoteMarkdownBlock(text: string): string {
+  const lines = text.split('\n');
+  return lines.map((line) => `> ${line}`).join('\n');
+}
+
+function slugTag(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 36);
+    .slice(0, 32);
 }
 
-function getAnnotationTopY(ann: PdfAnnotation): number {
-  if (!ann.rects || ann.rects.length === 0) return -1;
-  return Math.max(...ann.rects.map((r) => Math.max(r.y1, r.y2)));
-}
+/**
+ * Collects all highlights, underlines, margin notes, and pinned protocols/bookmarks
+ * for a textbook chapter/topic and distills them into a structured Markdown Study Note
+ * with page citations ready for active synthesis and spaced recall.
+ */
+export function distillChapterToStudyNote(input: DistillChapterInput): DistillChapterResult {
+  const nowMs = input.nowMs ?? Date.now();
+  const { book, topic } = input;
+  const startPage = Math.max(1, Math.round(input.startPage ?? topic?.startPage ?? 1));
+  const endPage = Math.max(
+    startPage,
+    Math.round(input.endPage ?? topic?.endPage ?? book.totalPages ?? startPage)
+  );
+  const pageRangeLabel = startPage === endPage ? `p. ${startPage}` : `pp. ${startPage}–${endPage}`;
 
-export function distillChapterToStudyNote(params: DistillChapterParams): DistillChapterResult {
-  const { book, annotations, topicId, topicTitle, currentPage } = params;
+  const chapterTitle = topic?.title?.trim() || `${book.title} (${pageRangeLabel})`;
+  const noteTitle = `${chapterTitle} — Distilled Notes`;
 
-  const matchedTopic =
-    (topicId ? book.topics.find((t) => t.id === topicId) : undefined) ??
-    (typeof currentPage === 'number' ? findTopicForPage(book.topics, currentPage) : null) ??
-    (topicTitle ? book.topics.find((t) => t.title === topicTitle) : undefined) ??
-    null;
-
-  const startPage = matchedTopic ? matchedTopic.startPage : 1;
-  const endPage = matchedTopic ? matchedTopic.endPage : Math.max(1, book.totalPages);
-  const resolvedChapterTitle =
-    matchedTopic?.title || topicTitle?.trim() || `${book.title} Summary`;
-  const pageRangeLabel =
-    startPage === endPage ? `p. ${startPage}` : `pp. ${startPage}–${endPage}`;
-
-  const chapterAnnotations = annotations
-    .filter((ann) => {
-      if (ann.bookId !== book.id) return false;
-      if (ann.pageNumber < startPage || ann.pageNumber > endPage) return false;
-      if (ann.kind === 'ink' && !(ann.noteText ?? '').trim()) return false;
-      return Boolean((ann.selectedText ?? '').trim() || (ann.noteText ?? '').trim());
-    })
-    .sort((a, b) => {
-      if (a.pageNumber !== b.pageNumber) return a.pageNumber - b.pageNumber;
-      const yDiff = getAnnotationTopY(b) - getAnnotationTopY(a);
-      if (Math.abs(yDiff) > 4) return yDiff;
-      return a.createdAt - b.createdAt;
-    });
-
-  const chapterBookmarks: BookBookmark[] = (book.bookmarks ?? [])
-    .filter((bm) => bm.pageNumber >= startPage && bm.pageNumber <= endPage)
+  const chapterAnnotations = input.annotations
+    .filter(
+      (a) =>
+        a.bookId === book.id &&
+        a.pageNumber >= startPage &&
+        a.pageNumber <= endPage &&
+        (normalizeInlineText(a.selectedText).length > 0 ||
+          normalizeInlineText(a.noteText).length > 0)
+    )
     .sort((a, b) => a.pageNumber - b.pageNumber || a.createdAt - b.createdAt);
 
-  const citationsByPage = new Map<number, NoteTextbookCitation>();
-  const ensureCitationMarkdown = (pageNumber: number): string => {
-    let cit = citationsByPage.get(pageNumber);
-    if (!cit) {
-      cit = {
-        id: createVaultEntityId('cit'),
-        bookId: book.id,
-        bookTitle: book.title,
-        pageNumber,
-        topicId: matchedTopic?.id ?? topicId,
-        topicTitle: resolvedChapterTitle,
-      };
-      citationsByPage.set(pageNumber, cit);
-    }
-    return formatTextbookCitationMarkdown(cit);
-  };
+  const chapterBookmarks = (book.bookmarks ?? [])
+    .filter((b) => !b.isFolder && b.pageNumber >= startPage && b.pageNumber <= endPage)
+    .sort((a, b) => a.pageNumber - b.pageNumber || a.createdAt - b.createdAt);
 
-  const blocks: string[] = [
-    `# ${resolvedChapterTitle} — Distilled Study Summary`,
-    `> Source: **${book.title}** (${pageRangeLabel}) · ${chapterAnnotations.length} highlight${
-      chapterAnnotations.length === 1 ? '' : 's'
-    }${
-      chapterBookmarks.length > 0
-        ? ` · ${chapterBookmarks.length} pinned protocol${chapterBookmarks.length === 1 ? '' : 's'}`
-        : ''
-    }`,
-  ];
+  const highlights = chapterAnnotations.filter((a) => a.kind === 'highlight');
+  const underlines = chapterAnnotations.filter((a) => a.kind === 'underline');
+  const standaloneNotes = chapterAnnotations.filter(
+    (a) => a.kind === 'note' || (a.kind === 'ink' && normalizeInlineText(a.noteText).length > 0)
+  );
+  const attachedNoteCount = chapterAnnotations.filter(
+    (a) => a.kind !== 'note' && a.kind !== 'ink' && normalizeInlineText(a.noteText).length > 0
+  ).length;
 
-  let sectionCount = 0;
+  const sections: string[] = [];
+
+  sections.push(
+    `> [!info] Source\n> **${book.title}** · ${chapterTitle} (${pageRangeLabel})`
+  );
 
   if (chapterBookmarks.length > 0) {
-    sectionCount += 1;
-    const lines = ['## Pinned Protocols & Bookmarks', ''];
-    for (const bm of chapterBookmarks) {
-      const cite = ensureCitationMarkdown(bm.pageNumber);
-      const kindBadge =
-        bm.category === 'crisis'
-          ? 'Crisis Protocol'
-          : bm.category === 'dosing'
-          ? 'Dosing'
-          : bm.category === 'table'
-          ? 'Table'
-          : 'Bookmark';
-      lines.push(`- **${kindBadge}:** ${bm.label} ${cite}`);
-    }
-    blocks.push(lines.join('\n'));
+    const lines = chapterBookmarks.map((bm) => {
+      const catLabel = BOOKMARK_CATEGORY_LABELS[bm.category] ?? 'Bookmark';
+      return `- **${catLabel}:** ${bm.label.trim() || 'Pinned page'} (p. ${bm.pageNumber})`;
+    });
+    sections.push(`## Pinned Protocols & Bookmarks\n\n${lines.join('\n')}`);
   }
 
-  for (const section of DISTILL_SECTION_ORDER) {
-    const items = chapterAnnotations.filter((ann) => ann.color === section.color);
-    if (items.length === 0) continue;
-    sectionCount += 1;
-    const meta = HIGHLIGHT_SEMANTIC_META[section.color];
-    const lines = [`## ${section.heading}`, ''];
+  if (highlights.length > 0) {
+    const byColor = new Map<HighlightColor, PdfAnnotation[]>();
+    for (const h of highlights) {
+      const list = byColor.get(h.color) ?? [];
+      list.push(h);
+      byColor.set(h.color, list);
+    }
 
-    for (const ann of items) {
-      const cite = ensureCitationMarkdown(ann.pageNumber);
-      const excerpt = (ann.selectedText ?? '').trim();
-      const noteText = (ann.noteText ?? '').trim();
-
-      if (excerpt) {
-        const quoted = excerpt.replace(/\r?\n/g, '\n> ');
-        lines.push(`> ${quoted}`);
-        if (noteText) {
-          lines.push(`- **Margin Note:** ${noteText} · ${meta.obsidianTag} ${cite}`);
-        } else {
-          lines.push(`- ${meta.obsidianTag} ${cite}`);
+    const highlightBlocks: string[] = ['## Highlights'];
+    const orderedColors: HighlightColor[] = ['rose', 'peach', 'amber', 'violet', 'sage', 'slate'];
+    for (const color of orderedColors) {
+      const group = byColor.get(color);
+      if (!group || group.length === 0) continue;
+      highlightBlocks.push(`### ${HIGHLIGHT_COLOR_LABELS[color]}`);
+      for (const ann of group) {
+        const selected = normalizeInlineText(ann.selectedText);
+        const noteText = normalizeInlineText(ann.noteText);
+        if (selected) {
+          highlightBlocks.push(`${quoteMarkdownBlock(selected)}\n— *p. ${ann.pageNumber}*`);
         }
-        lines.push('');
-      } else if (noteText) {
-        lines.push(`- **Note:** ${noteText} · ${meta.obsidianTag} ${cite}`);
+        if (noteText) {
+          highlightBlocks.push(`- **Note (p. ${ann.pageNumber}):** ${noteText}`);
+        }
       }
     }
-
-    blocks.push(lines.join('\n').trimEnd());
+    sections.push(highlightBlocks.join('\n\n'));
   }
 
-  if (chapterAnnotations.length === 0 && chapterBookmarks.length === 0) {
-    const cite = ensureCitationMarkdown(startPage);
-    blocks.push(
-      `## Key Takeaways\n\n- No highlights or pinned protocols captured yet for ${pageRangeLabel}. ${cite}`
+  if (underlines.length > 0) {
+    const lines: string[] = [];
+    for (const ann of underlines) {
+      const selected = normalizeInlineText(ann.selectedText);
+      const noteText = normalizeInlineText(ann.noteText);
+      if (selected) {
+        lines.push(`- ${selected} *(p. ${ann.pageNumber})*`);
+      }
+      if (noteText) {
+        lines.push(`  - *Note:* ${noteText}`);
+      }
+    }
+    if (lines.length > 0) {
+      sections.push(`## Underlined Key Lines\n\n${lines.join('\n')}`);
+    }
+  }
+
+  if (standaloneNotes.length > 0) {
+    const lines = standaloneNotes.map((ann) => {
+      const noteText = normalizeInlineText(ann.noteText) || normalizeInlineText(ann.selectedText);
+      return `- **p. ${ann.pageNumber}:** ${noteText}`;
+    });
+    sections.push(`## Margin Notes\n\n${lines.join('\n')}`);
+  }
+
+  const totalItems =
+    highlights.length + underlines.length + standaloneNotes.length + chapterBookmarks.length;
+
+  if (totalItems === 0) {
+    sections.push(
+      `## Key Takeaways\n\n- No highlights or bookmarks captured in ${pageRangeLabel} yet. Add key concepts here as you read.`
     );
   }
 
-  const content = blocks.join('\n\n').trim();
-  const baseTags = [
-    'chapter-summary',
-    slugifyTag(book.title),
-    matchedTopic ? slugifyTag(matchedTopic.title) : '',
-  ].filter(Boolean);
+  sections.push(
+    `## Active Recall Checklist\n\n- [ ] Summarize core mechanisms in your own words\n- [ ] Verify high-yield thresholds & doses from ${pageRangeLabel}\n- [ ] Convert fragile concepts into spaced-recall cards`
+  );
 
-  const now = Date.now();
-  const noteDraft: StudyNote = {
+  // Deduplicate cited pages while keeping up to 24 clean structured citations
+  const citedPages = new Set<number>();
+  for (const bm of chapterBookmarks) citedPages.add(bm.pageNumber);
+  for (const ann of chapterAnnotations) citedPages.add(ann.pageNumber);
+  if (citedPages.size === 0) citedPages.add(startPage);
+
+  const bookCitations: NoteTextbookCitation[] = [...citedPages]
+    .sort((a, b) => a - b)
+    .slice(0, 24)
+    .map((pageNumber) => ({
+      id: createVaultEntityId('cit'),
+      bookId: book.id,
+      bookTitle: book.title,
+      pageNumber,
+      topicId: topic?.id,
+      topicTitle: topic?.title,
+      label: topic?.title ? `${topic.title} · p. ${pageNumber}` : `p. ${pageNumber}`,
+    }));
+
+  const tags = new Set<string>(['distilled']);
+  const bookTag = slugTag(book.title.split(/[:—-]/)[0] || book.title);
+  if (bookTag) tags.add(bookTag);
+  for (const t of topic?.rotationTags ?? book.rotationTags ?? []) {
+    const clean = slugTag(t);
+    if (clean) tags.add(clean);
+  }
+
+  const note: StudyNote = {
     id: createVaultEntityId('note'),
-    title: `${resolvedChapterTitle} — Summary`,
-    content,
-    tags: mergeTagsWithInlineContent(baseTags, content),
-    bookCitations: Array.from(citationsByPage.values()),
-    pinned: false,
-    createdAt: now,
-    updatedAt: now,
+    title: noteTitle,
+    content: sections.join('\n\n'),
+    notebookId: input.notebookId,
+    folderId: input.folderId,
+    tags: [...tags],
+    bookCitations,
+    createdAt: nowMs,
+    updatedAt: nowMs,
   };
 
   return {
-    noteDraft,
-    chapterTitle: resolvedChapterTitle,
-    pageRangeLabel,
-    annotationCount: chapterAnnotations.length,
-    bookmarkCount: chapterBookmarks.length,
-    sectionCount,
+    note,
+    stats: {
+      pageRangeLabel,
+      highlightCount: highlights.length,
+      underlineCount: underlines.length,
+      noteCount: standaloneNotes.length + attachedNoteCount,
+      bookmarkCount: chapterBookmarks.length,
+      totalItems,
+    },
   };
 }

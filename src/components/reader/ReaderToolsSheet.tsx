@@ -126,6 +126,7 @@ interface ReaderToolsSheetProps {
   onOpenNewCardModal: () => void;
   onSendPageToStudyNote?: () => void;
   onOpenStudyNotesDrawer?: () => void;
+  onDistillChapterToNote?: () => void;
   onOpenCompleteSheet: () => void;
   onOpenGlobalSearch: () => void;
 }
@@ -193,6 +194,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
   onOpenNewCardModal,
   onSendPageToStudyNote,
   onOpenStudyNotesDrawer,
+  onDistillChapterToNote,
   onOpenCompleteSheet,
   onOpenGlobalSearch,
 }) => {
@@ -1033,6 +1035,21 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                     aria-hidden="true"
                   />
                   <span>Cite Current Page in Study Note</span>
+                </button>
+              )}
+
+              {onDistillChapterToNote && (
+                <button
+                  type="button"
+                  data-testid="tools-distill-chapter-btn"
+                  onClick={onDistillChapterToNote}
+                  className="w-full min-h-[40px] px-3.5 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
+                >
+                  <FileText
+                    className="w-4 h-4 shrink-0 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
+                    aria-hidden="true"
+                  />
+                  <span>Distill Chapter Highlights to Note</span>
                 </button>
               )}
 

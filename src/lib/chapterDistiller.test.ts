@@ -1,127 +1,109 @@
-import { describe, it } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { distillChapterToStudyNote } from './chapterDistiller';
-import type { PdfAnnotation, TextbookMeta } from '../types/vade';
+import type { PdfAnnotation, TextbookMeta, TopicSection } from '../types/vade';
 
-const SAMPLE_BOOK: TextbookMeta = {
-  id: 'book_miller',
-  title: "Miller's Basics of Anesthesia",
-  fileName: 'miller.pdf',
-  fileSizeBytes: 1024,
-  totalPages: 400,
-  addedAt: 1_700_000_000_000,
-  detectionMethod: 'outline',
-  coreStartPage: 1,
-  coreEndPage: 400,
-  unsavedAnnotationCount: 0,
-  topics: [
+test('distillChapterToStudyNote groups bookmarks, colored highlights, underlines, and margin notes with citations', () => {
+  const book: TextbookMeta = {
+    id: 'bk-pharm',
+    title: 'Clinical Pharmacology',
+    fileName: 'pharm.pdf',
+    fileSizeBytes: 1024,
+    totalPages: 120,
+    addedAt: 100,
+    detectionMethod: 'outline',
+    coreStartPage: 1,
+    coreEndPage: 120,
+    topics: [],
+    unsavedAnnotationCount: 0,
+    rotationTags: ['Anesthesia'],
+    bookmarks: [
+      { id: 'bm1', pageNumber: 62, label: 'RSI Dosing Table', category: 'dosing', createdAt: 1 },
+      { id: 'bm-outside', pageNumber: 90, label: 'Unrelated', category: 'general', createdAt: 2 },
+    ],
+  };
+
+  const topic: TopicSection = {
+    id: 'tp-ans',
+    bookId: book.id,
+    title: 'Autonomic Drugs',
+    startPage: 60,
+    endPage: 65,
+    pageCount: 6,
+    depth: 1,
+    excluded: false,
+    status: 'unread',
+    readCount: 0,
+  };
+
+  const annotations: PdfAnnotation[] = [
     {
-      id: 'topic_airway',
-      bookId: 'book_miller',
-      title: 'Airway Management',
-      startPage: 100,
-      endPage: 140,
-      pageCount: 41,
-      depth: 1,
-      excluded: false,
-      status: 'unread',
-      readCount: 0,
+      id: 'a1',
+      bookId: book.id,
+      pageNumber: 61,
+      kind: 'highlight',
+      color: 'rose',
+      rects: [],
+      selectedText: 'Reserpine depletes vesicular norepinephrine.',
+      noteText: 'Avoid abrupt hypotension.',
+      createdAt: 10,
+      syncedToPdf: false,
+      source: 'vade',
     },
     {
-      id: 'topic_pharm',
-      bookId: 'book_miller',
-      title: 'Intravenous Anesthetics',
-      startPage: 141,
-      endPage: 180,
-      pageCount: 40,
-      depth: 1,
-      excluded: false,
-      status: 'unread',
-      readCount: 0,
-    },
-  ],
-  bookmarks: [
-    {
-      id: 'bm_1',
-      label: 'Difficult Airway Vortex Algorithm',
-      pageNumber: 122,
-      category: 'crisis',
-      createdAt: 1000,
+      id: 'a2',
+      bookId: book.id,
+      pageNumber: 63,
+      kind: 'underline',
+      color: 'slate',
+      rects: [],
+      selectedText: 'COMT acts in the synaptic cleft.',
+      createdAt: 20,
+      syncedToPdf: false,
+      source: 'vade',
     },
     {
-      id: 'bm_outside',
-      label: 'Propofol TCI Target',
-      pageNumber: 155,
-      category: 'general',
-      createdAt: 1000,
+      id: 'a3',
+      bookId: book.id,
+      pageNumber: 64,
+      kind: 'note',
+      color: 'amber',
+      rects: [],
+      noteText: 'Compare MAO-A vs MAO-B selectivity.',
+      createdAt: 30,
+      syncedToPdf: false,
+      source: 'vade',
     },
-  ],
-};
+    {
+      id: 'a-outside',
+      bookId: book.id,
+      pageNumber: 90,
+      kind: 'highlight',
+      color: 'amber',
+      rects: [],
+      selectedText: 'Should be excluded.',
+      createdAt: 40,
+      syncedToPdf: false,
+      source: 'vade',
+    },
+  ];
 
-const SAMPLE_ANNOTATIONS: PdfAnnotation[] = [
-  {
-    id: 'ann_top',
-    bookId: 'book_miller',
-    pageNumber: 105,
-    kind: 'highlight',
-    color: 'rose',
-    rects: [{ x1: 50, y1: 680, x2: 300, y2: 700 }],
-    selectedText: 'Can’t Intubate, Can’t Oxygenate requires immediate FONA.',
-    noteText: 'Prepare scalpel-bougie-tube kit early.',
-    createdAt: 2000,
-    syncedToPdf: true,
-    source: 'vade',
-  },
-  {
-    id: 'ann_bottom',
-    bookId: 'book_miller',
-    pageNumber: 105,
-    kind: 'underline',
-    color: 'amber',
-    rects: [{ x1: 50, y1: 200, x2: 300, y2: 220 }],
-    selectedText: 'Mallampati III/IV combined with thyromental distance < 6 cm predicts difficult laryngoscopy.',
-    createdAt: 1000,
-    syncedToPdf: true,
-    source: 'vade',
-  },
-  {
-    id: 'ann_other_topic',
-    bookId: 'book_miller',
-    pageNumber: 150,
-    kind: 'highlight',
-    color: 'violet',
-    rects: [{ x1: 40, y1: 500, x2: 250, y2: 520 }],
-    selectedText: 'Etomidate preserves hemodynamic stability via minimal myocardial depression.',
-    createdAt: 3000,
-    syncedToPdf: true,
-    source: 'vade',
-  },
-];
-
-describe('chapterDistiller', () => {
-  it('distills chapter highlights, margin notes, and pinned protocols into structured Markdown with page citations', () => {
-    const result = distillChapterToStudyNote({
-      book: SAMPLE_BOOK,
-      annotations: SAMPLE_ANNOTATIONS,
-      topicId: 'topic_airway',
-      currentPage: 112,
-    });
-
-    assert.equal(result.chapterTitle, 'Airway Management');
-    assert.equal(result.pageRangeLabel, 'pp. 100–140');
-    assert.equal(result.annotationCount, 2);
-    assert.equal(result.bookmarkCount, 1);
-
-    const md = result.noteDraft.content;
-    assert.ok(md.includes('## Pinned Protocols & Bookmarks'));
-    assert.ok(md.includes('Difficult Airway Vortex Algorithm'));
-    assert.ok(md.includes('## Red Flags & Critical Doses'));
-    assert.ok(md.includes('## Core Clinical Concepts'));
-    assert.ok(md.includes('Prepare scalpel-bougie-tube kit early.'));
-    assert.ok(!md.includes('Etomidate preserves hemodynamic stability'));
-    assert.ok(md.includes('#red-flag'));
-    assert.ok(result.noteDraft.tags.includes('chapter-summary'));
-    assert.ok(result.noteDraft.bookCitations.some((c) => c.pageNumber === 105));
-    assert.ok(result.noteDraft.bookCitations.some((c) => c.pageNumber === 122));
-  });
+  const { note, stats } = distillChapterToStudyNote({ book, topic, annotations, nowMs: 5000 });
+  assert.equal(stats.highlightCount, 1);
+  assert.equal(stats.underlineCount, 1);
+  assert.equal(stats.bookmarkCount, 1);
+  assert.equal(stats.noteCount, 2); // 1 standalone + 1 attached
+  assert.match(note.title, /Autonomic Drugs/);
+  assert.match(note.content, /RSI Dosing Table/);
+  assert.match(note.content, /Critical \/ Red Flag/);
+  assert.match(note.content, /Reserpine depletes vesicular norepinephrine/);
+  assert.match(note.content, /COMT acts in the synaptic cleft/);
+  assert.match(note.content, /Compare MAO-A vs MAO-B selectivity/);
+  assert.doesNotMatch(note.content, /Should be excluded/);
+  assert.deepEqual(
+    note.bookCitations.map((c) => c.pageNumber),
+    [61, 62, 63, 64]
+  );
+  assert.ok(note.tags.includes('distilled'));
+  assert.ok(note.tags.includes('anesthesia'));
 });

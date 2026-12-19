@@ -36,9 +36,12 @@ import {
 } from './speechPreferences';
 import { fetchOrLoadNeuralTtsWav, prefetchNeuralTtsClip } from './neuralTtsClient';
 import {
-  analyzeWavRmsEnvelope,
-  resolveChunkWordIndexWithEnvelope,
-  type WavEnergyEnvelope,
+  buildWordTimingWindows,
+  computeWavEnergyEnvelope,
+  estimateWordSpokenWeight,
+  refineWordTimingWindowsWithEnvelope,
+  resolveWordIndexFromTimingWindows,
+  type WordTimingWindow,
 } from './neuralAudioTiming';
 import { stripMarkdownForSpeech } from './markdownEngine';
 
@@ -595,7 +598,6 @@ export function startHybridSpeechSession(params: {
   let activeChunkAbort: (() => void) | null = null;
   let activePauseAbort: (() => void) | null = null;
   let activeAudioEl: HTMLAudioElement | null = null;
-  let activeNeuralEnvelope: WavEnergyEnvelope | null = null;
   let activeChunkStartedAtMs = 0;
   let nativeSessionStarted = false;
   let nativeUnsub: (() => void) | null = null;
@@ -700,7 +702,6 @@ export function startHybridSpeechSession(params: {
       }
       activeAudioEl = null;
     }
-    activeNeuralEnvelope = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -1146,7 +1147,6 @@ export function startHybridSpeechSession(params: {
         }
         if (activeAudioEl === localAudio) {
           activeAudioEl = null;
-          activeNeuralEnvelope = null;
         }
         localAudio = null;
       }
@@ -1191,21 +1191,6 @@ export function startHybridSpeechSession(params: {
       return 'cancelled';
     }
 
-    let clipEnvelope: WavEnergyEnvelope | null = null;
-    try {
-      const wavBuffer = await clip.blob.arrayBuffer();
-      if (!settled && !sessionRunToken.cancelled && !destroyed) {
-        clipEnvelope = analyzeWavRmsEnvelope(new Uint8Array(wavBuffer));
-      }
-    } catch {
-      clipEnvelope = null;
-    }
-
-    if (settled || sessionRunToken.cancelled || destroyed) {
-      cleanupAudio();
-      return 'cancelled';
-    }
-
     return new Promise((resolve) => {
       const finish = (res: 'completed' | 'cancelled' | 'fallback_device') => {
         if (settled) return;
@@ -1225,7 +1210,6 @@ export function startHybridSpeechSession(params: {
         const audio = new Audio(objectUrl);
         localAudio = audio;
         activeAudioEl = audio;
-        activeNeuralEnvelope = clipEnvelope;
         audio.playbackRate = clampSpeechRate(currentPrefs.rate);
         if ('preservesPitch' in audio) {
           (audio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
@@ -1235,13 +1219,49 @@ export function startHybridSpeechSession(params: {
         activeChunkStartedAtMs = Date.now();
         emitStatus('playing', 'neural', lastWordIdx ?? chunk.startWordIndex, neuralFallbackNotice);
 
+        // Compute clinical syllable + punctuation-pause word timing windows
+        const displayWords = chunk.displayText.trim().split(/\s+/).filter(Boolean);
+        let timingWindows: WordTimingWindow[] =
+          chunk.wordWeights && chunk.wordWeights.length > 0
+            ? buildWordTimingWindows(
+                chunk.wordWeights.map((entry, idx) => {
+                  const tok = displayWords[idx];
+                  const weighted = tok ? estimateWordSpokenWeight(tok) : entry.weight;
+                  return { wordIndex: entry.wordIndex, weight: weighted };
+                })
+              )
+            : [];
+
+        // Refine word boundaries asynchronously against actual 16-bit PCM WAV energy valleys
+        if (timingWindows.length > 1 && typeof clip.blob.arrayBuffer === 'function') {
+          void clip.blob
+            .arrayBuffer()
+            .then((buf) => {
+              if (settled || sessionRunToken.cancelled) return;
+              const decoded = computeWavEnergyEnvelope(new Uint8Array(buf), 20);
+              if (decoded && decoded.envelope.length >= 8) {
+                timingWindows = refineWordTimingWindowsWithEnvelope(
+                  timingWindows,
+                  decoded.envelope
+                );
+              }
+            })
+            .catch(() => {
+              // Keep syllable-weighted fallback if blob decoding fails
+            });
+        }
+
         const syncAudioWords = () => {
           if (settled || sessionRunToken.cancelled || !localAudio) return;
           const dur = Number.isFinite(localAudio.duration) && localAudio.duration > 0
             ? localAudio.duration
             : estMs / 1000;
           const ratio = Math.max(0, Math.min(0.99, localAudio.currentTime / Math.max(0.15, dur)));
-          const wordIdx = resolveChunkWordIndexWithEnvelope(chunk, ratio, activeNeuralEnvelope);
+          const wordIdx =
+            timingWindows.length > 0
+              ? resolveWordIndexFromTimingWindows(timingWindows, ratio) ??
+                resolveChunkWordIndexAtProgress(chunk, ratio)
+              : resolveChunkWordIndexAtProgress(chunk, ratio);
           if (wordIdx !== lastWordIdx) {
             lastWordIdx = wordIdx;
             callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
@@ -1524,7 +1544,7 @@ export function startHybridSpeechSession(params: {
         const ratio = Math.max(0, Math.min(0.99, activeAudioEl.currentTime / dur));
         const chunk = chunks[currentIdx];
         if (chunk) {
-          const wordIdx = resolveChunkWordIndexWithEnvelope(chunk, ratio, activeNeuralEnvelope);
+          const wordIdx = resolveChunkWordIndexAtProgress(chunk, ratio);
           lastWordIdx = wordIdx;
           callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
           emitStatus('playing', 'neural', wordIdx, neuralFallbackNotice);

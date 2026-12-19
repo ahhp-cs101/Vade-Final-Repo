@@ -1848,19 +1848,21 @@ export function useStudyWorkspace() {
     }): DistillChapterResult | null => {
       const book = booksRef.current.find((b) => b.id === params.bookId);
       if (!book) return null;
+      const resolvedTopic =
+        (params.topicId ? book.topics.find((t) => t.id === params.topicId) : null) ??
+        (params.currentPage ? findTopicForPage(book.topics, params.currentPage) : null) ??
+        null;
       const result = distillChapterToStudyNote({
         book,
+        topic: resolvedTopic,
         annotations: allAnnotationsRef.current,
-        topicId: params.topicId,
-        topicTitle: params.topicTitle,
-        currentPage: params.currentPage,
       });
       setStudyNotes((prev) => {
-        const next = [result.noteDraft, ...prev];
+        const next = [result.note, ...prev];
         studyNotesRef.current = next;
         return next;
       });
-      void saveStudyNote(result.noteDraft);
+      void saveStudyNote(result.note);
       return result;
     },
     []

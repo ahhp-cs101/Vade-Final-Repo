@@ -14,7 +14,6 @@ import {
   Minus,
   NotebookPen,
   Plus,
-  ScanText,
   Square,
   StickyNote,
   Type,
@@ -34,7 +33,6 @@ import { buildTopicBreakIndex } from '../../lib/topicBreaks';
 import { findTopicForPage } from '../../lib/topicEngine';
 import {
   canStitchCrossPageParagraphs,
-  canStitchCrossPageTables,
   extractReflowPageWordTokens,
   extractTextForPositionedRects,
   matchSelectedTextToPdfRects,
@@ -44,6 +42,7 @@ import {
   type ReflowPdfRect,
   type ReflowTableData,
 } from '../../lib/pdfReflowEngine';
+import { canStitchCrossPageTables } from '../../lib/pdfReflowTableStitch';
 import {
   extractPdfPageReflowContent,
   extractPdfPageReflowTextContent,
@@ -94,11 +93,6 @@ import { UnifiedMarkdownEditor } from '../noteEditor/UnifiedMarkdownEditor';
 import { useKeyboardViewport } from '../../lib/keyboardViewport';
 import { useFloatingWindowDrag } from '../../lib/floatingWindowDrag';
 import type { PacerCursorStore } from '../../lib/pacerCursorStore';
-import { getIndexedPageEntry } from '../../lib/vadeStorage';
-import {
-  buildBlocksFromIndexedText,
-  recognizeScannedPdfPage,
-} from '../../lib/scannedPageOcr';
 
 const EMPTY_REFLOW_TOPICS: TopicSection[] = [];
 const EMPTY_REFLOW_PAGE_ANNOTS: PdfAnnotation[] = [];
@@ -185,7 +179,6 @@ interface ReflowPageEntry {
   pageNumber: number;
   blocks: ReflowBlock[];
   hasScannedFallback: boolean;
-  hasOcrText?: boolean;
   positioned?: PositionedPageInput;
   embeddedAnnotations?: PdfAnnotation[];
   hydratingVisuals?: boolean;
@@ -227,15 +220,19 @@ const REFLOW_DOUBLE_TAP_MS = 320;
 const REFLOW_DOUBLE_TAP_RADIUS_PX = 44;
 
 interface OutgoingCrossPageStitch {
-  kind: 'paragraph' | 'table';
   nextPageNumber: number;
   headBlock: ReflowBlock;
   joinHyphenated: boolean;
-  mergedTableData?: ReflowTableData;
   rawVadeAnnots: PdfAnnotation[];
   embeddedAnnotations: PdfAnnotation[];
   positioned?: PositionedPageInput;
   activeSearchMatch?: InDocPageMatch | null;
+}
+
+interface OutgoingTableStitch {
+  nextPageNumber: number;
+  mergedTableData: ReflowTableData;
+  continuedRowsCount: number;
 }
 
 interface ReflowPageSectionProps {
@@ -246,6 +243,7 @@ interface ReflowPageSectionProps {
   skipFirstBlockId?: string;
   hideTopFolio?: boolean;
   outgoingStitch?: OutgoingCrossPageStitch | null;
+  outgoingTableStitch?: OutgoingTableStitch | null;
   rawVadeAnnots: PdfAnnotation[];
   openingTopic: TopicSection | undefined;
   paperMode: ReaderPaperMode;
@@ -279,9 +277,6 @@ interface ReflowPageSectionProps {
     words: ReadonlyArray<{ text: string }>,
     isLoaded: boolean
   ) => void;
-  ocrBusy?: boolean;
-  ocrNotice?: string | null;
-  onRunPageOcr?: (pageNumber: number) => void;
 }
 
 const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
@@ -293,6 +288,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
     skipFirstBlockId,
     hideTopFolio = false,
     outgoingStitch = null,
+    outgoingTableStitch = null,
     rawVadeAnnots,
     openingTopic,
     paperMode,
@@ -310,9 +306,6 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
     onCreateOcclusionFromCrop,
     onRegisterNode,
     onPageWordsComputed,
-    ocrBusy = false,
-    ocrNotice = null,
-    onRunPageOcr,
   }) => {
     const renderedContent = useMemo(() => {
       if (!entry || entry.error || entry.blocks.length === 0) {
@@ -660,46 +653,15 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
 
         // Native Reflowable HTML Table (font scaling, 4-theme parity, text selection, search & Word Glow inside cells)
         if (block.kind === 'table' && block.tableData) {
-          const isStitchedTableTail = Boolean(
-            outgoingStitch?.kind === 'table' &&
-              outgoingStitch.mergedTableData &&
-              stitchTailId === block.id
+          const isStitchedTable = Boolean(
+            outgoingTableStitch && bIdx === visibleBlocks.length - 1
           );
-          const baseRowCount = block.tableData.rows.length;
           const tableData =
-            isStitchedTableTail && outgoingStitch?.mergedTableData
-              ? outgoingStitch.mergedTableData
+            isStitchedTable && outgoingTableStitch
+              ? outgoingTableStitch.mergedTableData
               : block.tableData;
           const fig = block.figure;
           const tableLabel = tableData.caption || `Table · Page ${p}`;
-          const nextTablePage = isStitchedTableTail ? outgoingStitch!.nextPageNumber : null;
-          const nextTableAnnots = isStitchedTableTail && outgoingStitch
-            ? hydrateAnnots(
-                outgoingStitch.positioned,
-                outgoingStitch.embeddedAnnotations,
-                outgoingStitch.rawVadeAnnots
-              )
-            : EMPTY_REFLOW_PAGE_ANNOTS;
-          const nextTableWordTracker: ReflowPageWordTracker | undefined =
-            isStitchedTableTail && pacerEnabled && nextTablePage !== null
-              ? { pageNumber: nextTablePage, words: [] }
-              : undefined;
-          const nextTableSearchTracker: ReflowSearchTracker | undefined =
-            isStitchedTableTail && trimmedQuery.length >= 2 && outgoingStitch && nextTablePage !== null
-              ? {
-                  query: trimmedQuery,
-                  activeMatchIndex:
-                    outgoingStitch.activeSearchMatch &&
-                    outgoingStitch.activeSearchMatch.pageNumber === nextTablePage
-                      ? outgoingStitch.activeSearchMatch.matchIndexInPage
-                      : null,
-                  seenCount: 0,
-                  isNight,
-                  isEinkDark,
-                  isEinkLight,
-                }
-              : undefined;
-
           const containerFrameClass = isEinkDark
             ? 'border-white bg-black'
             : isEinkLight
@@ -730,7 +692,6 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               data-reflow-block-id={block.id}
               data-reflow-block-text={block.text}
               data-reflow-native-table="true"
-              data-reflow-stitched-table={isStitchedTableTail ? 'true' : undefined}
               data-testid={`reflow-table-${block.id}`}
               data-visual-kind="table"
               className={`my-4 rounded-xl border overflow-hidden ${containerFrameClass}`}
@@ -806,105 +767,43 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                       </thead>
                     )}
                   <tbody>
-                    {tableData.rows.map((row, rIdx) => {
-                      const isContinuedRow = isStitchedTableTail && rIdx >= baseRowCount;
-                      const showContDivider =
-                        isStitchedTableTail &&
-                        rIdx === baseRowCount &&
-                        nextTablePage !== null;
-                      const rowAnnots = isContinuedRow ? nextTableAnnots : pageAnnotations;
-                      const rowWordTracker = isContinuedRow ? nextTableWordTracker : wordTracker;
-                      const rowSearchTracker = isContinuedRow ? nextTableSearchTracker : searchTracker;
-                      const rowPageHeight =
-                        isContinuedRow && outgoingStitch?.positioned
-                          ? outgoingStitch.positioned.pageHeight
-                          : pageHeight;
-                      const rowBlock =
-                        isContinuedRow && outgoingStitch ? outgoingStitch.headBlock : block;
-
-                      return (
-                        <React.Fragment key={rIdx}>
-                          {showContDivider && nextTablePage !== null && (
-                            <tr
-                              data-reflow-folio="true"
-                              className={
-                                isEinkDark
-                                  ? 'border-y border-white/30 bg-white/[0.06] text-white'
-                                  : isEinkLight
-                                  ? 'border-y border-black/25 bg-black/[0.04] text-black'
-                                  : isNight
-                                  ? 'border-y border-[#2A3441] bg-[#19222C] text-slate-300'
-                                  : 'border-y border-slate-200 bg-slate-50/90 text-slate-600'
-                              }
-                            >
-                              <td
-                                colSpan={tableData.columnCount}
-                                className="px-3 py-1 text-[10.5px] font-mono-num"
-                              >
-                                <button
-                                  type="button"
-                                  data-reflow-folio="true"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onOpenLightbox({
-                                      mode: 'full-page',
-                                      pageNumber: nextTablePage,
-                                      totalPages,
-                                      kind: 'page',
-                                      title: `Original Page ${nextTablePage}`,
-                                    });
-                                  }}
-                                  className="underline decoration-dotted underline-offset-2 opacity-75 hover:opacity-100"
-                                >
-                                  Continued on p. {nextTablePage}
-                                </button>
-                              </td>
-                            </tr>
-                          )}
-                          <tr
-                            data-reflow-page={
-                              isContinuedRow && nextTablePage !== null ? nextTablePage : undefined
-                            }
-                            data-reflow-stitched={isContinuedRow ? 'true' : undefined}
-                            className={`${zebraRowClass} last:border-b-0`}
+                    {tableData.rows.map((row, rIdx) => (
+                      <tr key={rIdx} className={`${zebraRowClass} last:border-b-0`}>
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            colSpan={cell.colSpan}
+                            rowSpan={cell.rowSpan}
+                            className={`px-3 py-2 align-top break-words border-r last:border-r-0 border-current/10 ${
+                              cell.align === 'center'
+                                ? 'text-center font-semibold'
+                                : cell.align === 'right'
+                                ? 'text-right font-mono-num'
+                                : 'text-left'
+                            }`}
                           >
-                            {row.map((cell, cIdx) => (
-                              <td
-                                key={cIdx}
-                                colSpan={cell.colSpan}
-                                rowSpan={cell.rowSpan}
-                                className={`px-3 py-2 align-top break-words border-r last:border-r-0 border-current/10 ${
-                                  cell.align === 'center'
-                                    ? 'text-center font-semibold'
-                                    : cell.align === 'right'
-                                    ? 'text-right font-mono-num'
-                                    : 'text-left'
-                                }`}
-                              >
-                                {renderAnnotatedRuns(
-                                  cell.runs,
-                                  cell.text,
-                                  rowAnnots,
-                                  paperMode,
-                                  onSelectAnnotation,
-                                  bionicReading,
-                                  pacerEnabled,
-                                  rowWordTracker,
-                                  rowSearchTracker,
-                                  {
-                                    blockYFraction: rowBlock.yFraction,
-                                    pageHeight: rowPageHeight,
-                                    blockId: rowBlock.id,
-                                    blockKind: rowBlock.kind,
-                                    visualLabel: tableData.caption || undefined,
-                                  }
-                                )}
-                              </td>
-                            ))}
-                          </tr>
-                        </React.Fragment>
-                      );
-                    })}
+                            {renderAnnotatedRuns(
+                              cell.runs,
+                              cell.text,
+                              pageAnnotations,
+                              paperMode,
+                              onSelectAnnotation,
+                              bionicReading,
+                              pacerEnabled,
+                              wordTracker,
+                              searchTracker,
+                              {
+                                blockYFraction: block.yFraction,
+                                pageHeight,
+                                blockId: block.id,
+                                blockKind: block.kind,
+                                visualLabel: tableData.caption || undefined,
+                              }
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -923,8 +822,8 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   }`}
                 >
                   <span className="text-[11px] opacity-70 font-mono-num">
-                    {isStitchedTableTail && nextTablePage !== null
-                      ? `Reflowed table · pp. ${p}–${nextTablePage}`
+                    {isStitchedTable && outgoingTableStitch
+                      ? `Stitched table · pp. ${p}–${outgoingTableStitch.nextPageNumber}`
                       : `Reflowed table · p. ${p}`}
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1170,9 +1069,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
           ? 'mt-1'
           : 'mt-3';
 
-        const isStitchedTail = Boolean(
-          outgoingStitch?.kind === 'paragraph' && stitchTailId === block.id
-        );
+        const isStitchedTail = Boolean(outgoingStitch && stitchTailId === block.id);
         const tailDisplay =
           isStitchedTail && outgoingStitch?.joinHyphenated
             ? trimTrailingHyphenFromRuns(block.runs, block.text)
@@ -1358,6 +1255,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
       entry,
       skipFirstBlockId,
       outgoingStitch,
+      outgoingTableStitch,
       rawVadeAnnots,
       paperMode,
       bionicReading,
@@ -1438,95 +1336,40 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               <span className="whitespace-nowrap">
                 Page {p} of {totalPages}
               </span>
-              {entry?.hasOcrText ? (
-                <span className="truncate opacity-80">· OCR text</span>
-              ) : (
-                entry?.hasScannedFallback && (
-                  <span className="truncate opacity-80">· Scanned page</span>
-                )
+              {entry?.hasScannedFallback && (
+                <span className="truncate opacity-80">· Scanned page</span>
               )}
               {entry?.hydratingVisuals && (
                 <span className="truncate opacity-60">· Formatting visuals…</span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {onRunPageOcr &&
-                entry &&
-                !entry.hydratingVisuals &&
-                (entry.hasScannedFallback || entry.blocks.length === 0) && (
-                  <button
-                    type="button"
-                    disabled={ocrBusy}
-                    data-testid={`reflow-ocr-page-${p}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRunPageOcr(p);
-                    }}
-                    aria-label={`Run offline OCR on page ${p}`}
-                    className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50 ${
-                      isEinkDark
-                        ? 'border-white text-white hover:bg-white hover:text-black'
-                        : isEinkLight
-                        ? 'border-black text-black hover:bg-black hover:text-white'
-                        : isNight
-                        ? 'border-[#2B3540] text-slate-200 hover:bg-[#1A212A]'
-                        : 'border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {ocrBusy ? (
-                      <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <ScanText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{ocrBusy ? 'Scanning…' : 'Scan OCR'}</span>
-                  </button>
-                )}
-              <button
-                type="button"
-                data-testid={`reflow-peek-page-${p}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenLightbox({
-                    mode: 'full-page',
-                    pageNumber: p,
-                    totalPages,
-                    kind: 'page',
-                    title: `Original Page ${p}`,
-                  });
-                }}
-                aria-label={`Peek original PDF page ${p}`}
-                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vade-accent-text)] ${
-                  isEinkDark
-                    ? 'border-white text-white hover:bg-white hover:text-black'
-                    : isEinkLight
-                    ? 'border-black text-black hover:bg-black hover:text-white'
-                    : isNight
-                    ? 'border-[#2B3540] text-slate-300 hover:bg-[#1A212A] hover:text-white'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Peek Page</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {ocrNotice && (
-          <div
-            role="status"
-            data-testid={`reflow-ocr-status-${p}`}
-            className={`rounded-lg border px-3 py-2 text-xs break-words ${
-              isEinkDark
-                ? 'border-white text-white bg-black'
-                : isEinkLight
-                ? 'border-black text-black bg-white'
-                : isNight
-                ? 'border-[#2B3540] bg-[#161C23] text-slate-200'
-                : 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-ink)]'
-            }`}
-          >
-            {ocrNotice}
+            <button
+              type="button"
+              data-testid={`reflow-peek-page-${p}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenLightbox({
+                  mode: 'full-page',
+                  pageNumber: p,
+                  totalPages,
+                  kind: 'page',
+                  title: `Original Page ${p}`,
+                });
+              }}
+              aria-label={`Peek original PDF page ${p}`}
+              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vade-accent-text)] ${
+                isEinkDark
+                  ? 'border-white text-white hover:bg-white hover:text-black'
+                  : isEinkLight
+                  ? 'border-black text-black hover:bg-black hover:text-white'
+                  : isNight
+                  ? 'border-[#2B3540] text-slate-300 hover:bg-[#1A212A] hover:text-white'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Peek Page</span>
+            </button>
           </div>
         )}
 
@@ -1546,31 +1389,9 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               Rendering scanned page {p}…
             </div>
           ) : (
-            <div className="rounded-xl border border-current/20 p-4 space-y-2.5 text-xs">
-              <p className="opacity-80">
-                No selectable text or figures detected on page {p}. Run on-device OCR to extract
-                searchable text or inspect the original layout.
-              </p>
-              {onRunPageOcr && (
-                <button
-                  type="button"
-                  disabled={ocrBusy}
-                  data-testid={`reflow-ocr-page-${p}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRunPageOcr(p);
-                  }}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-current/30 font-semibold inline-flex items-center gap-1.5 hover:bg-current/10 disabled:opacity-50"
-                >
-                  {ocrBusy ? (
-                    <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <ScanText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{ocrBusy ? 'Scanning Page…' : 'Run Page OCR'}</span>
-                </button>
-              )}
-            </div>
+            <p className="text-xs italic opacity-65 py-4">
+              No selectable text or figures detected on page {p}. Use Peek Page or switch back to Page View to inspect layout.
+            </p>
           )
         ) : (
           <div className="min-w-0">{renderedContent.nodes}</div>
@@ -1710,8 +1531,6 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     end: Math.min(totalPages, currentPage + 3),
   }));
   const [cacheVersion, setCacheVersion] = useState(0);
-  const [ocrBusyPage, setOcrBusyPage] = useState<number | null>(null);
-  const [ocrNoticeByPage, setOcrNoticeByPage] = useState<Record<number, string>>({});
   const [selectionPrompt, setSelectionPrompt] = useState<{
     pageNumber: number;
     text: string;
@@ -1909,30 +1728,11 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
             }
           }
         }
-        let nextBlocks = res.blocks;
-        let nextHasScanned = res.hasScannedFallback;
-        let hasOcrText = false;
-        const hasProseBlocks = nextBlocks.some((b) => b.kind !== 'figure');
-        if ((nextHasScanned || !hasProseBlocks) && bookId) {
-          const indexedHit = await getIndexedPageEntry(bookId, pageNum).catch(() => undefined);
-          if (indexedHit?.text?.trim()) {
-            const hydratedOcrBlocks = buildBlocksFromIndexedText(pageNum, indexedHit.text);
-            if (hydratedOcrBlocks.length > 0) {
-              const nonFullFigures = nextBlocks.filter(
-                (b) => b.kind === 'figure' && !nextHasScanned
-              );
-              nextBlocks = [...hydratedOcrBlocks, ...nonFullFigures];
-              nextHasScanned = false;
-              hasOcrText = true;
-            }
-          }
-        }
         const cache = cacheRef.current;
         cache.set(pageNum, {
           pageNumber: pageNum,
-          blocks: nextBlocks,
-          hasScannedFallback: nextHasScanned,
-          hasOcrText,
+          blocks: res.blocks,
+          hasScannedFallback: res.hasScannedFallback,
           positioned: res.positioned,
           embeddedAnnotations: res.embeddedAnnotations,
           hydratingVisuals: false,
@@ -1971,49 +1771,6 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
       }
     },
     [pdfDoc, bookId, bookTitle, topics, totalPages, currentPage]
-  );
-
-  const handleRunPageOcr = useCallback(
-    async (targetPage: number) => {
-      if (ocrBusyPage !== null) return;
-      setOcrBusyPage(targetPage);
-      setOcrNoticeByPage((prev) => {
-        const next = { ...prev };
-        delete next[targetPage];
-        return next;
-      });
-      try {
-        const topicTitle = findTopicForPage(topics, targetPage)?.title;
-        const result = await recognizeScannedPdfPage({
-          pdfDoc,
-          bookId,
-          pageNumber: targetPage,
-          bookTitle,
-          topicTitle,
-          saveToIndex: true,
-        });
-        if (result.ok && result.blocks.length > 0) {
-          const prevEntry = cacheRef.current.get(targetPage);
-          cacheRef.current.set(targetPage, {
-            pageNumber: targetPage,
-            blocks: result.blocks,
-            hasScannedFallback: false,
-            hasOcrText: true,
-            positioned: result.positioned ?? prevEntry?.positioned,
-            embeddedAnnotations: prevEntry?.embeddedAnnotations ?? [],
-            hydratingVisuals: false,
-          });
-          setCacheVersion((v) => v + 1);
-        }
-        setOcrNoticeByPage((prev) => ({
-          ...prev,
-          [targetPage]: result.message,
-        }));
-      } finally {
-        setOcrBusyPage(null);
-      }
-    },
-    [ocrBusyPage, pdfDoc, bookId, bookTitle, topics]
   );
 
   // Sync window when user jumps programmatically (TOC, scrubber, Next/Prev, Search)
@@ -4022,7 +3779,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
             const nextOpeningTopic =
               nextPage !== null ? topicBreaks.topicByStartPage.get(nextPage) : undefined;
 
-            const incomingParagraphStitch =
+            const incomingStitch =
               seamlessFlow && prevPage !== null
                 ? canStitchCrossPageParagraphs(
                     prevEntry?.blocks,
@@ -4031,16 +3788,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                   )
                 : null;
 
-            const incomingTableStitch =
-              !incomingParagraphStitch && seamlessFlow && prevPage !== null
-                ? canStitchCrossPageTables(
-                    prevEntry?.blocks,
-                    curEntry?.blocks,
-                    Boolean(openingTopic)
-                  )
-                : null;
-
-            const outgoingParagraphMatch =
+            const outgoingMatch =
               seamlessFlow && nextPage !== null
                 ? canStitchCrossPageParagraphs(
                     curEntry?.blocks,
@@ -4049,8 +3797,30 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                   )
                 : null;
 
+            const outgoingStitch: OutgoingCrossPageStitch | null =
+              outgoingMatch && nextPage !== null
+                ? {
+                    nextPageNumber: nextPage,
+                    headBlock: outgoingMatch.headBlock,
+                    joinHyphenated: outgoingMatch.joinHyphenated,
+                    rawVadeAnnots: vadeAnnotationsByPage.get(nextPage) ?? EMPTY_REFLOW_PAGE_ANNOTS,
+                    embeddedAnnotations: nextEntry?.embeddedAnnotations ?? EMPTY_REFLOW_PAGE_ANNOTS,
+                    positioned: nextEntry?.positioned,
+                    activeSearchMatch,
+                  }
+                : null;
+
+            const incomingTableStitch =
+              seamlessFlow && prevPage !== null
+                ? canStitchCrossPageTables(
+                    prevEntry?.blocks,
+                    curEntry?.blocks,
+                    Boolean(openingTopic)
+                  )
+                : null;
+
             const outgoingTableMatch =
-              !outgoingParagraphMatch && seamlessFlow && nextPage !== null
+              seamlessFlow && nextPage !== null
                 ? canStitchCrossPageTables(
                     curEntry?.blocks,
                     nextEntry?.blocks,
@@ -4058,29 +3828,12 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                   )
                 : null;
 
-            const outgoingStitch: OutgoingCrossPageStitch | null =
-              outgoingParagraphMatch && nextPage !== null
+            const outgoingTableStitch: OutgoingTableStitch | null =
+              outgoingTableMatch && nextPage !== null
                 ? {
-                    kind: 'paragraph',
                     nextPageNumber: nextPage,
-                    headBlock: outgoingParagraphMatch.headBlock,
-                    joinHyphenated: outgoingParagraphMatch.joinHyphenated,
-                    rawVadeAnnots: vadeAnnotationsByPage.get(nextPage) ?? EMPTY_REFLOW_PAGE_ANNOTS,
-                    embeddedAnnotations: nextEntry?.embeddedAnnotations ?? EMPTY_REFLOW_PAGE_ANNOTS,
-                    positioned: nextEntry?.positioned,
-                    activeSearchMatch,
-                  }
-                : outgoingTableMatch && nextPage !== null
-                ? {
-                    kind: 'table',
-                    nextPageNumber: nextPage,
-                    headBlock: outgoingTableMatch.headTableBlock,
-                    joinHyphenated: false,
                     mergedTableData: outgoingTableMatch.mergedTableData,
-                    rawVadeAnnots: vadeAnnotationsByPage.get(nextPage) ?? EMPTY_REFLOW_PAGE_ANNOTS,
-                    embeddedAnnotations: nextEntry?.embeddedAnnotations ?? EMPTY_REFLOW_PAGE_ANNOTS,
-                    positioned: nextEntry?.positioned,
-                    activeSearchMatch,
+                    continuedRowsCount: outgoingTableMatch.continuedRowsCount,
                   }
                 : null;
 
@@ -4097,11 +3850,11 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                 entry={curEntry}
                 prevEndedMidSentence={Boolean(prevLastText?.endsMidSentence)}
                 skipFirstBlockId={
-                  incomingParagraphStitch?.headBlock.id ??
-                  incomingTableStitch?.headTableBlock.id
+                  incomingStitch?.headBlock.id ?? incomingTableStitch?.headTableBlock.id
                 }
-                hideTopFolio={Boolean(incomingParagraphStitch || incomingTableStitch)}
+                hideTopFolio={Boolean(incomingStitch || incomingTableStitch)}
                 outgoingStitch={outgoingStitch}
+                outgoingTableStitch={outgoingTableStitch}
                 rawVadeAnnots={vadeAnnotationsByPage.get(p) ?? EMPTY_REFLOW_PAGE_ANNOTS}
                 openingTopic={openingTopic}
                 paperMode={paperMode}
@@ -4119,9 +3872,6 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                 onCreateOcclusionFromCrop={onCreateOcclusionFromCrop}
                 onRegisterNode={handleRegisterPageNode}
                 onPageWordsComputed={handlePageWordsComputed}
-                ocrBusy={ocrBusyPage === p}
-                ocrNotice={ocrNoticeByPage[p] ?? null}
-                onRunPageOcr={handleRunPageOcr}
               />
             );
           })}

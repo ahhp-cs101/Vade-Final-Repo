@@ -66,30 +66,16 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**', 'assets/mathjaxRenderer-*.js', 'assets/sqljs-*.js'],
+          globIgnores: ['assets/aistudio/**'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
-            {
-              urlPattern: /\/assets\/(?:mathjaxRenderer|sqljs)-.*\.js$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'vade-lazy-engines-cache',
-                expiration: {
-                  maxEntries: 6,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
             {
               urlPattern: /\.wasm$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'mupdf-wasm-cache',
                 expiration: {
-                  maxEntries: 4,
+                  maxEntries: 2,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
@@ -148,6 +134,25 @@ export default defineConfig(() => {
             res.setHeader('Cache-Control', 'public, max-age=86400');
             fs.createReadStream(wasmPath).pipe(res);
           });
+        },
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const rootDir = import.meta.dirname;
+          const wasmSrc = path.resolve(rootDir, 'node_modules/mupdf/dist/mupdf-wasm.wasm');
+          const distDir = path.resolve(rootDir, 'dist');
+          if (fs.existsSync(wasmSrc) && fs.existsSync(distDir)) {
+            fs.copyFileSync(wasmSrc, path.resolve(distDir, 'mupdf-wasm.wasm'));
+          }
+          const sqlWasmSrc = path.resolve(rootDir, 'node_modules/sql.js/dist/sql-wasm.wasm');
+          if (fs.existsSync(sqlWasmSrc) && fs.existsSync(distDir)) {
+            fs.copyFileSync(sqlWasmSrc, path.resolve(distDir, 'sql-wasm.wasm'));
+          }
+        },
+      },
+      // Serve sql.js WASM cleanly during dev for offline Anki .apkg import/export
+      {
+        name: 'vade-sql-wasm-asset',
+        configureServer(server) {
           server.middlewares.use('/sql-wasm.wasm', (_req, res, next) => {
             const wasmPath = path.resolve(
               import.meta.dirname,
@@ -161,19 +166,6 @@ export default defineConfig(() => {
             res.setHeader('Cache-Control', 'public, max-age=86400');
             fs.createReadStream(wasmPath).pipe(res);
           });
-        },
-        closeBundle(error?: Error): void {
-          if (error) return;
-          const rootDir = import.meta.dirname;
-          const wasmSrc = path.resolve(rootDir, 'node_modules/mupdf/dist/mupdf-wasm.wasm');
-          const sqlWasmSrc = path.resolve(rootDir, 'node_modules/sql.js/dist/sql-wasm.wasm');
-          const distDir = path.resolve(rootDir, 'dist');
-          if (fs.existsSync(wasmSrc) && fs.existsSync(distDir)) {
-            fs.copyFileSync(wasmSrc, path.resolve(distDir, 'mupdf-wasm.wasm'));
-          }
-          if (fs.existsSync(sqlWasmSrc) && fs.existsSync(distDir)) {
-            fs.copyFileSync(sqlWasmSrc, path.resolve(distDir, 'sql-wasm.wasm'));
-          }
         },
       },
       // Copies src/assets into dist/ so root-relative URLs like
@@ -189,7 +181,7 @@ export default defineConfig(() => {
           const rootDir = import.meta.dirname;
           const distDir = path.resolve(rootDir, 'dist');
           const srcAssets = path.resolve(rootDir, 'src/assets');
-          const distAssets = path.resolve(rootDir, 'dist/src/assets');
+          const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
@@ -212,7 +204,6 @@ export default defineConfig(() => {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('mupdf')) return 'mupdf-vendor';
-            if (id.includes('sql.js')) return 'sqljs-vendor';
             if (id.includes('pdfjs-dist')) return 'pdfjs-vendor';
             if (id.includes('pdf-lib') || id.includes('@pdf-lib')) return 'pdf-lib-vendor';
             if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
