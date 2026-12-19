@@ -93,7 +93,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "8841af8d647d71fecca8f783e1e35f8b"
   }, {
     "url": "index.html",
-    "revision": "39045611a5273b1b3903eb6fda89c0d4"
+    "revision": "efef9e0c7e482be804fdc82184896079"
   }, {
     "url": "icon.svg",
     "revision": "96f47408bd0f889ff9a7180cdab2139f"
@@ -203,10 +203,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/intelligenceClient-2qX6PoHV.js",
     "revision": null
   }, {
-    "url": "assets/index-RmUKN2rl.css",
+    "url": "assets/index-CCCfVsEz.css",
     "revision": null
   }, {
-    "url": "assets/index-DRmIT8Bp.js",
+    "url": "assets/index-6VjfkbSH.js",
     "revision": null
   }, {
     "url": "assets/hybridSpeechEngine-BbOzkbKj.js",
@@ -272,7 +272,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/SendToStudyNoteModal-D-AhUM5f.js",
     "revision": null
   }, {
-    "url": "assets/ReviewView-BRq_avU3.js",
+    "url": "assets/ReviewView-CdcB6-gQ.js",
     "revision": null
   }, {
     "url": "assets/ReaderWordPacerDock-Dq--CUob.js",

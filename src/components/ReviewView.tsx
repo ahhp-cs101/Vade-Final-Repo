@@ -638,7 +638,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12">
+    <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12">
       {/* Header & mode switch */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--vade-border-subtle)] eink:border-b-[1.5px] eink:border-black eink-dark:border-b-[1.5px] eink-dark:border-white">
         <div className="min-w-0">
@@ -860,10 +860,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       )}
 
       {subMode === 'queue' ? (
-        <div className="mt-6">
+        <div className="mt-4 sm:mt-6">
           {activeCard ? (
-            <div className="mx-auto max-w-2xl min-h-[calc(100dvh-16rem)] sm:min-h-0 flex flex-col justify-between gap-4">
-              <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-6 sm:p-8 overflow-hidden">
+            <div className="mx-auto max-w-2xl min-h-0 flex flex-col gap-4">
+              <div className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 sm:p-8 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 min-w-0">
                   <span className="min-w-0 break-words">
                     {activeCard.bookTitle} · {activeCard.topicTitle}

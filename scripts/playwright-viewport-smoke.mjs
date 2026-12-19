@@ -439,8 +439,14 @@ async function runSmokeSuite() {
       await page.waitForTimeout(300);
       await auditViewportGeometry(page, 'BackupModal-Sync', vp);
 
-      await page.getByTestId('sync-provider-webdav').click();
-      await page.waitForTimeout(150);
+      const webdavToggle = page.getByTestId('sync-provider-webdav');
+      if (await webdavToggle.count()) {
+        await webdavToggle.click();
+        await page.waitForTimeout(150);
+      }
+      const webdavInput = page.getByTestId('webdav-url-input');
+      await webdavInput.scrollIntoViewIfNeeded();
+      await webdavInput.waitFor({ state: 'visible', timeout: 5_000 });
       await auditViewportGeometry(page, 'BackupModal-WebDAV', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-07-backup-sync.png`);
 
