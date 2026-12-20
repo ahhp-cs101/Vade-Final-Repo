@@ -1139,6 +1139,18 @@ export function usePdfDocumentLifecycle({
     [docSearchMatches, docSearchIdx, pageNumberRef, setPageNumber]
   );
 
+  const handleSelectDocSearchMatch = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= docSearchMatches.length) return;
+      setDocSearchIdx(index);
+      const match = docSearchMatches[index];
+      if (match && match.pageNumber !== pageNumberRef.current) {
+        setPageNumber(match.pageNumber);
+      }
+    },
+    [docSearchMatches, pageNumberRef, setPageNumber]
+  );
+
   return {
     pdfDoc,
     totalPages,
@@ -1167,6 +1179,7 @@ export function usePdfDocumentLifecycle({
     secondaryDocSearchMatches,
     searchMatchesByPage,
     handleStepDocSearchMatch,
+    handleSelectDocSearchMatch,
     textItemsVersion,
     textHydratedPage,
     bitmapVersion,

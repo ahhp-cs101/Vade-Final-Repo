@@ -20,9 +20,9 @@ import { HIGHLIGHT_STYLES } from './highlightPalette';
 import type { PageViewportMetrics } from './ReaderAnnotationLayer';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const LOUPE_CSS_W = 120;
-const LOUPE_CSS_H = 54;
-const LOUPE_ZOOM = 1.65;
+const LOUPE_CSS_W = 156;
+const LOUPE_CSS_H = 68;
+const LOUPE_ZOOM = 1.85;
 
 export interface ReaderSelectionOverlayHandle {
   /** Instant double-tap word selection at PDF user-space point. Returns true if a word was hit. */
@@ -246,12 +246,12 @@ export const ReaderSelectionOverlay = React.memo(
 
       const paintLoupe = useCallback(
         (anchorClientX: number, anchorClientY: number, focusPdfX: number, focusPdfY: number) => {
-          const { isEinkReader: eink } = themeRef.current;
+          const { isEinkReader: eink, isDarkEink: darkEink, nightPaper: night } = themeRef.current;
           const wrap = loupeWrapRef.current;
           const loupeCanvas = loupeCanvasRef.current;
           const srcCanvas = pdfCanvasRef.current;
           const vp = viewportRef.current;
-          if (eink || !wrap || !loupeCanvas || !srcCanvas || srcCanvas.width === 0 || srcCanvas.height === 0) {
+          if (!wrap || !loupeCanvas || !srcCanvas || srcCanvas.width === 0 || srcCanvas.height === 0) {
             hideLoupe();
             return;
           }
@@ -259,11 +259,15 @@ export const ReaderSelectionOverlay = React.memo(
           const ctx = loupeCanvas.getContext('2d');
           if (!ctx) return;
 
-          // Position loupe cleanly 76px above finger, clamped inside viewport edges (flip below if near top)
+          // Position loupe cleanly above finger/cursor, clamped inside viewport edges (flip below if near top)
           const vw = typeof window !== 'undefined' ? window.innerWidth : 400;
+          const vh = typeof window !== 'undefined' ? window.innerHeight : 780;
           const lx = Math.max(12, Math.min(vw - LOUPE_CSS_W - 12, Math.round(anchorClientX - LOUPE_CSS_W / 2)));
-          const preferredTop = Math.round(anchorClientY - LOUPE_CSS_H - 42);
-          const ly = preferredTop >= 14 ? preferredTop : Math.round(anchorClientY + 34);
+          const preferredTop = Math.round(anchorClientY - LOUPE_CSS_H - 46);
+          const ly =
+            preferredTop >= 12
+              ? preferredTop
+              : Math.min(vh - LOUPE_CSS_H - 12, Math.round(anchorClientY + 36));
 
           wrap.style.display = 'block';
           wrap.style.transform = `translate3d(${lx}px, ${ly}px, 0)`;
@@ -279,24 +283,32 @@ export const ReaderSelectionOverlay = React.memo(
 
           const srcW = (LOUPE_CSS_W / LOUPE_ZOOM) * dprX;
           const srcH = (LOUPE_CSS_H / LOUPE_ZOOM) * dprY;
-          const sx = srcCenterX - srcW / 2;
-          const sy = srcCenterY - srcH / 2;
+          const rawSx = srcCenterX - srcW / 2;
+          const rawSy = srcCenterY - srcH / 2;
+
+          // Clamp source sampling rect to canvas bounds so Android WebView drawImage never throws or blanks near margins
+          const clampedSx = Math.max(0, rawSx);
+          const clampedSy = Math.max(0, rawSy);
+          const clampedEx = Math.min(srcCanvas.width, rawSx + srcW);
+          const clampedEy = Math.min(srcCanvas.height, rawSy + srcH);
+          const clampedSw = clampedEx - clampedSx;
+          const clampedSh = clampedEy - clampedSy;
 
           ctx.save();
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = eink ? (darkEink ? '#000000' : '#FFFFFF') : night ? '#1C1F22' : '#FFFFFF';
           ctx.fillRect(0, 0, loupeCanvas.width, loupeCanvas.height);
-          ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(
-            srcCanvas,
-            sx,
-            sy,
-            srcW,
-            srcH,
-            0,
-            0,
-            loupeCanvas.width,
-            loupeCanvas.height
-          );
+          if (clampedSw > 0 && clampedSh > 0) {
+            const dx = ((clampedSx - rawSx) / srcW) * loupeCanvas.width;
+            const dy = ((clampedSy - rawSy) / srcH) * loupeCanvas.height;
+            const dw = (clampedSw / srcW) * loupeCanvas.width;
+            const dh = (clampedSh / srcH) * loupeCanvas.height;
+            ctx.imageSmoothingEnabled = true;
+            try {
+              ctx.drawImage(srcCanvas, clampedSx, clampedSy, clampedSw, clampedSh, dx, dy, dw, dh);
+            } catch {
+              hideLoupe();
+            }
+          }
           ctx.restore();
         },
         [hideLoupe, pdfCanvasRef]
@@ -914,13 +926,14 @@ export const ReaderSelectionOverlay = React.memo(
 
             isDraggingRef.current = true;
             callbacksRef.current.onDraggingChange(true);
-            hideLoupe();
 
             paintGeometry(currentGeometry, {
               kind: 'highlight',
               showHandles: false,
               activeHandle: null,
             });
+            const initMidY = (currentGeometry.endHandle.yTop + currentGeometry.endHandle.yBottom) * 0.5;
+            paintLoupe(clientX, clientY, currentGeometry.endHandle.x, initMidY);
 
             let latestClientX = clientX;
             let latestClientY = clientY;
@@ -936,6 +949,7 @@ export const ReaderSelectionOverlay = React.memo(
               const curPdfY = liveVp.pdfHeight - curRelY / liveVp.scale;
 
               const moveHit = hitTestWordFast(spatial, curPdfX, curPdfY, { maxDistancePt: 220 });
+              let liveActive: 'start' | 'end' = currentFocus < fixedIndex ? 'start' : 'end';
               if (moveHit && moveHit.index !== currentFocus) {
                 const nextGeo = computeSelectionPreviewGeometry(
                   spatial.words,
@@ -945,6 +959,7 @@ export const ReaderSelectionOverlay = React.memo(
                 if (nextGeo) {
                   currentFocus = moveHit.index;
                   currentGeometry = nextGeo;
+                  liveActive = currentFocus < fixedIndex ? 'start' : 'end';
                   selectionRef.current = {
                     spatial,
                     anchorIndex: fixedIndex,
@@ -959,6 +974,10 @@ export const ReaderSelectionOverlay = React.memo(
                   });
                 }
               }
+              const loupeAnchor =
+                liveActive === 'start' ? currentGeometry.startHandle : currentGeometry.endHandle;
+              const loupeMidPdfY = (loupeAnchor.yTop + loupeAnchor.yBottom) * 0.5;
+              paintLoupe(latestClientX, latestClientY, loupeAnchor.x, loupeMidPdfY);
             };
 
             const onWindowMove = (ev: PointerEvent) => {
@@ -1298,7 +1317,7 @@ export const ReaderSelectionOverlay = React.memo(
             </g>
           </svg>
 
-          {/* 1.65x Live Canvas Thumb Magnifier Loupe (portaled to body so never clipped by scroll/stacking contexts) */}
+          {/* Live 1.85x Canvas Magnification Loupe (portaled to body so never clipped by scroll/stacking contexts) */}
           {typeof document !== 'undefined' &&
             createPortal(
               <div
@@ -1307,23 +1326,35 @@ export const ReaderSelectionOverlay = React.memo(
                 data-visible="false"
                 aria-hidden="true"
                 style={{ display: 'none', willChange: 'transform' }}
-                className={`fixed top-0 left-0 z-[70] pointer-events-none select-none overflow-hidden rounded-xl border-[1.5px] shadow-xl ${
-                  nightPaper
-                    ? 'bg-[#1C1F22] border-[var(--vade-pacer-night-accent,#4DA897)]/80'
-                    : 'bg-white border-[var(--vade-pacer-paper-accent,#1E4D45)]/75'
+                className={`fixed top-0 left-0 z-[90] pointer-events-none select-none overflow-hidden rounded-xl border-[1.5px] ${
+                  isEinkReader
+                    ? isDarkEink
+                      ? 'bg-black border-white'
+                      : 'bg-white border-black'
+                    : nightPaper
+                    ? 'bg-[#1C1F22] border-[var(--vade-pacer-night-accent,#4DA897)]/85 shadow-xl'
+                    : 'bg-white border-[var(--vade-pacer-paper-accent,#1E4D45)]/80 shadow-xl'
                 }`}
               >
                 <canvas
                   ref={loupeCanvasRef}
                   width={LOUPE_CSS_W * 2}
                   height={LOUPE_CSS_H * 2}
-                  className={`block w-[120px] h-[54px] ${
-                    nightPaper ? 'vade-pdf-night-paper' : ''
+                  className={`block w-[156px] h-[68px] ${
+                    isEinkReader
+                      ? 'vade-pdf-eink-paper'
+                      : nightPaper
+                      ? 'vade-pdf-night-paper'
+                      : ''
                   }`}
                 />
                 <div
-                  className={`pointer-events-none absolute inset-y-1.5 left-1/2 -translate-x-1/2 w-[2px] rounded-full ${
-                    nightPaper
+                  className={`pointer-events-none absolute inset-y-2 left-1/2 -translate-x-1/2 w-[2px] rounded-full ${
+                    isEinkReader
+                      ? isDarkEink
+                        ? 'bg-white'
+                        : 'bg-black'
+                      : nightPaper
                       ? 'bg-[var(--vade-pacer-night-accent,#5EEAD4)]'
                       : 'bg-[var(--vade-pacer-paper-accent,#1E4D45)]'
                   }`}

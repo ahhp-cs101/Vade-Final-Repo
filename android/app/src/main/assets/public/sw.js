@@ -93,7 +93,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "8841af8d647d71fecca8f783e1e35f8b"
   }, {
     "url": "index.html",
-    "revision": "efef9e0c7e482be804fdc82184896079"
+    "revision": "66e6ab95d150839e6f4149a77ff3f40f"
   }, {
     "url": "icon.svg",
     "revision": "96f47408bd0f889ff9a7180cdab2139f"
@@ -203,10 +203,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/intelligenceClient-2qX6PoHV.js",
     "revision": null
   }, {
-    "url": "assets/index-CCCfVsEz.css",
+    "url": "assets/index-D6joROs_.css",
     "revision": null
   }, {
-    "url": "assets/index-6VjfkbSH.js",
+    "url": "assets/index-CZNaTyAQ.js",
     "revision": null
   }, {
     "url": "assets/hybridSpeechEngine-BbOzkbKj.js",
@@ -278,7 +278,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/ReaderWordPacerDock-Dq--CUob.js",
     "revision": null
   }, {
-    "url": "assets/PdfReaderView-61A5Ydci.js",
+    "url": "assets/PdfReaderView-DZNAiVoN.js",
     "revision": null
   }, {
     "url": "assets/NotebookView-hckphTG3.js",

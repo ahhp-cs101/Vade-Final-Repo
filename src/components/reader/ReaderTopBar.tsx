@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { HighlightColor, TextbookMeta, TopicSection } from '../../types/vade';
+import type { InDocPageMatch } from '../../lib/inDocSearch';
 import type { ColumnSnapState } from '../../lib/pdfSmartViewport';
 import type { OpenReaderTab } from '../../lib/pdfDocumentPool';
 import { formatSpreadPageLabel, type SpreadPagePair } from '../../lib/readerSpread';
@@ -46,8 +47,11 @@ interface ReaderTopBarProps {
   docSearchScanning: boolean;
   docSearchMatchCount: number;
   docSearchIdx: number;
+  docSearchMatches?: InDocPageMatch[];
+  docSearchTopics?: TopicSection[];
   onChangeDocSearchQuery: (q: string) => void;
   onStepDocSearchMatch: (delta: -1 | 1) => void;
+  onSelectDocSearchMatch?: (index: number) => void;
   onCloseDocSearch: () => void;
   // Tool sub-bar
   tool: ReaderTool;
@@ -98,8 +102,11 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
     docSearchScanning,
     docSearchMatchCount,
     docSearchIdx,
+    docSearchMatches,
+    docSearchTopics,
     onChangeDocSearchQuery,
     onStepDocSearchMatch,
+    onSelectDocSearchMatch,
     onCloseDocSearch,
     tool,
     highlightColor,
@@ -425,8 +432,11 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
             scanning={docSearchScanning}
             matchCount={docSearchMatchCount}
             activeMatchIdx={docSearchIdx}
+            matches={docSearchMatches}
+            topics={docSearchTopics}
             onChangeQuery={onChangeDocSearchQuery}
             onStepMatch={onStepDocSearchMatch}
+            onSelectMatch={onSelectDocSearchMatch}
             onClose={onCloseDocSearch}
             isBottomRow={tool === 'read'}
           />

@@ -955,6 +955,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     secondaryDocSearchMatches,
     searchMatchesByPage,
     handleStepDocSearchMatch,
+    handleSelectDocSearchMatch,
     textItemsVersion,
     textHydratedPage,
     bitmapVersion,
@@ -4863,8 +4864,11 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         docSearchScanning={docSearchScanning}
         docSearchMatchCount={docSearchMatches.length}
         docSearchIdx={docSearchIdx}
+        docSearchMatches={docSearchMatches}
+        docSearchTopics={book.topics}
         onChangeDocSearchQuery={setDocSearchQuery}
         onStepDocSearchMatch={handleStepDocSearchMatch}
+        onSelectDocSearchMatch={handleSelectDocSearchMatch}
         onCloseDocSearch={() => setShowDocSearch(false)}
         tool={tool}
         highlightColor={highlightColor}
