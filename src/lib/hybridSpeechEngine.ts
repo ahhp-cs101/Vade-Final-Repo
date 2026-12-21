@@ -9,6 +9,7 @@
  */
 
 import type { BookAbbreviationEntry } from '../types/vade';
+import { splitTextByBidiScript } from './bidiText';
 import {
   isSentenceTerminalToken,
   normalizeClinicalTextForSpeech,
@@ -190,6 +191,42 @@ export function resolveWebSpeechVoiceAndLang<T extends WebVoiceLike>(
     voice: defVoice ?? null,
     lang: defVoice?.lang || cleanNavLang || 'en-US',
   };
+}
+
+/**
+ * Resolves the best voice for an Arabic or English segment inside a bilingual passage.
+ * If the segment is Arabic and the user's preferred voice is non-Arabic, automatically
+ * selects an installed local-first Arabic (`ar-*`) voice when available.
+ */
+export function resolveVoiceForBidiSegment<T extends WebVoiceLike>(
+  voices: ReadonlyArray<T>,
+  segmentLang: 'ar' | 'en',
+  preferredVoiceId: string | null | undefined,
+  navigatorLang?: string | null
+): { voice: T | null; lang: string } {
+  if (segmentLang === 'ar') {
+    if (preferredVoiceId) {
+      const exact = voices.find(
+        (v) => (v.voiceURI && v.voiceURI === preferredVoiceId) || v.name === preferredVoiceId
+      );
+      if (exact && /^ar(?:-|_| |$)/i.test(exact.lang ?? '')) {
+        return { voice: exact, lang: exact.lang || 'ar-SA' };
+      }
+    }
+    const localFirst = [...voices].sort((a, b) => {
+      const aLocal = a.localService !== false ? 0 : 1;
+      const bLocal = b.localService !== false ? 0 : 1;
+      if (aLocal !== bLocal) return aLocal - bLocal;
+      return a.name.localeCompare(b.name);
+    });
+    const arVoice = localFirst.find((v) => /^ar(?:-|_| |$)/i.test(v.lang ?? ''));
+    if (arVoice) {
+      return { voice: arVoice, lang: arVoice.lang || 'ar-SA' };
+    }
+    return { voice: null, lang: 'ar-SA' };
+  }
+
+  return resolveWebSpeechVoiceAndLang(voices, preferredVoiceId, navigatorLang);
 }
 
 function listWebSpeechVoices(): DeviceVoiceOption[] {
@@ -981,18 +1018,13 @@ export function startHybridSpeechSession(params: {
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.rate = currentPrefs.rate;
-      utterance.pitch = effectivePitch;
-
+      const bidiSegments = splitTextByBidiScript(textToSpeak);
+      const isMultiLangChunk = bidiSegments.length > 1;
+      let availableVoices: SpeechSynthesisVoice[] = [];
+      let navLang = 'en-US';
       try {
-        const availableVoices = window.speechSynthesis.getVoices?.() ?? [];
-        const navLang = typeof navigator !== 'undefined' ? navigator.language : 'en-US';
-        const picked = resolveWebSpeechVoiceAndLang(availableVoices, currentPrefs.voiceId, navLang);
-        if (picked.voice) {
-          utterance.voice = picked.voice;
-        }
-        utterance.lang = picked.lang;
+        availableVoices = window.speechSynthesis.getVoices?.() ?? [];
+        navLang = typeof navigator !== 'undefined' ? navigator.language : 'en-US';
       } catch {
         // Use browser defaults when voice enumeration throws
       }
@@ -1033,45 +1065,103 @@ export function startHybridSpeechSession(params: {
         finish('cancelled');
       };
 
-      utterance.onstart = () => {
-        if (!sessionRunToken.cancelled && !settled) {
-          speechStartedAt = Date.now();
-        }
-      };
+      let segIdx = 0;
+      let segCharBase = 0;
+      const effectiveSegments = bidiSegments.length > 0 ? bidiSegments : [{ text: textToSpeak, lang: 'en' as const }];
 
-      utterance.onboundary = (event) => {
+      const speakCurrentSegment = () => {
         if (sessionRunToken.cancelled || settled) return;
-        // Many voices fire a single 'sentence' boundary at charIndex=0; ignore non-word boundaries
-        if (event.name && event.name !== 'word') return;
-        const charIdx = typeof event.charIndex === 'number' ? event.charIndex : 0;
-        const now = Date.now();
-        if (speechStartedAt === 0) {
-          speechStartedAt = now;
+        const seg = effectiveSegments[segIdx];
+        if (!seg) {
+          if (!sessionRunToken.cancelled) {
+            recordCompletedDuration(speechStartedAt);
+          }
+          finish(sessionRunToken.cancelled ? 'cancelled' : 'completed');
+          return;
         }
-        if (charIdx > lastBoundaryChar) {
-          lastBoundaryChar = charIdx;
-        }
-        boundaryCount += 1;
-        lastBoundaryAt = now;
-        if (charIdx > 0 || boundaryCount >= 2) {
-          hasReliableBoundary = true;
-        }
-        const wordIdx = resolveChunkWordIndexAtCharOffset(chunk, charIdx, textToSpeak.length);
-        if (wordIdx !== lastWordIdx) {
-          lastWordIdx = wordIdx;
-          callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
-          emitStatus('playing', 'device', wordIdx);
-        }
-      };
 
-      utterance.onend = () => {
-        if (!sessionRunToken.cancelled) {
-          recordCompletedDuration(speechStartedAt);
+        const utterance = new SpeechSynthesisUtterance(seg.text);
+        utterance.rate = currentPrefs.rate;
+        utterance.pitch = effectivePitch;
+
+        const picked = resolveVoiceForBidiSegment(
+          availableVoices,
+          seg.lang,
+          currentPrefs.voiceId,
+          navLang
+        );
+        if (picked.voice) {
+          utterance.voice = picked.voice;
         }
-        finish(sessionRunToken.cancelled ? 'cancelled' : 'completed');
-      };
-      utterance.onerror = () => {
-        finish(sessionRunToken.cancelled ? 'cancelled' : 'completed');
+        utterance.lang = picked.lang;
+
+        const currentBase = segCharBase;
+
+        utterance.onstart = () => {
+          if (!sessionRunToken.cancelled && !settled && speechStartedAt === 0) {
+            speechStartedAt = Date.now();
+          }
+        };
+
+        utterance.onboundary = (event) => {
+          if (sessionRunToken.cancelled || settled) return;
+          // Many voices fire a single 'sentence' boundary at charIndex=0; ignore non-word boundaries
+          if (event.name && event.name !== 'word') return;
+          const localCharIdx = typeof event.charIndex === 'number' ? event.charIndex : 0;
+          const charIdx = currentBase + localCharIdx;
+          const now = Date.now();
+          if (speechStartedAt === 0) {
+            speechStartedAt = now;
+          }
+          if (charIdx > lastBoundaryChar) {
+            lastBoundaryChar = charIdx;
+          }
+          boundaryCount += 1;
+          lastBoundaryAt = now;
+          if (charIdx > 0 || boundaryCount >= 2) {
+            hasReliableBoundary = true;
+          }
+          const wordIdx = resolveChunkWordIndexAtCharOffset(chunk, charIdx, textToSpeak.length);
+          if (wordIdx !== lastWordIdx) {
+            lastWordIdx = wordIdx;
+            callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
+            emitStatus('playing', 'device', wordIdx);
+          }
+        };
+
+        utterance.onend = () => {
+          if (sessionRunToken.cancelled || settled) {
+            finish('cancelled');
+            return;
+          }
+          if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
+            segCharBase += seg.text.length + 1;
+            segIdx += 1;
+            speakCurrentSegment();
+            return;
+          }
+          recordCompletedDuration(speechStartedAt);
+          finish('completed');
+        };
+        utterance.onerror = () => {
+          if (sessionRunToken.cancelled) {
+            finish('cancelled');
+            return;
+          }
+          if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
+            segCharBase += seg.text.length + 1;
+            segIdx += 1;
+            speakCurrentSegment();
+            return;
+          }
+          finish('completed');
+        };
+
+        try {
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          finish('completed');
+        }
       };
 
       progressIntervalId = window.setInterval(() => {
@@ -1097,11 +1187,7 @@ export function startHybridSpeechSession(params: {
             speechStartedAt = Date.now();
           }
         }, 350);
-        try {
-          window.speechSynthesis.speak(utterance);
-        } catch {
-          finish('completed');
-        }
+        speakCurrentSegment();
       };
 
       // Avoid Chromium speechSynthesis.cancel() immediately followed by speak() dropping utterance

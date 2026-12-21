@@ -9,6 +9,8 @@
  *  - Per-book index health & v1 -> v2 upgrade detection.
  */
 
+import { normalizeArabicPresentationForms, orderRowSpansForReading } from './bidiText';
+
 export const CURRENT_INDEX_VERSION = 2;
 
 export interface IndexedPageTextEntry {
@@ -53,7 +55,7 @@ export function buildPageTextEntryId(bookId: string, pageNumber: number): string
  */
 export function normalizePdfIndexLigatures(raw: string): string {
   if (!raw) return '';
-  return raw
+  return normalizeArabicPresentationForms(raw)
     .replace(/\uFB00/g, 'ff')
     .replace(/\uFB01/g, 'fi')
     .replace(/\uFB02/g, 'fl')
@@ -135,23 +137,24 @@ function buildOrderedLinesFromSpans(spans: IndexableSpan[]): string[] {
 
   const lines: string[] = [];
   for (const row of rows) {
-    row.items.sort((a, b) => a.x - b.x);
+    const ordered = orderRowSpansForReading(row.items);
+    const items = ordered.spans;
     let buf = '';
-    let prevRight = -Infinity;
-    for (const sp of row.items) {
+    let prevEdge = ordered.isRtl ? Infinity : -Infinity;
+    for (const sp of items) {
+      const effWidth = sp.width > 0 ? sp.width : sp.str.length * sp.height * 0.48;
       if (!buf) {
         buf = sp.str;
       } else {
-        const gap = sp.x - prevRight;
+        const gap = ordered.isRtl ? prevEdge - (sp.x + effWidth) : sp.x - prevEdge;
         const spaceThreshold = Math.max(1.2, sp.height * 0.14);
-        const endsWithPunct = /[;:,.\])]$/.test(buf) && /^[a-zA-Z0-9(]/.test(sp.str);
+        const endsWithPunct = /[;:,.\])،؛؟]$/.test(buf) && /^[\p{L}\p{N}(]/u.test(sp.str);
         const needsSpace =
           gap >= spaceThreshold ||
           (endsWithPunct && gap >= 0.4);
         buf += (needsSpace ? ' ' : '') + sp.str;
       }
-      const effWidth = sp.width > 0 ? sp.width : sp.str.length * sp.height * 0.48;
-      prevRight = Math.max(prevRight, sp.x + effWidth);
+      prevEdge = ordered.isRtl ? Math.min(prevEdge, sp.x) : Math.max(prevEdge, sp.x + effWidth);
     }
     const trimmed = buf.replace(/[ \t]+/g, ' ').trim();
     if (trimmed) lines.push(trimmed);

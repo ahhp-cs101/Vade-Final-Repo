@@ -3,6 +3,8 @@
  * and bounded Damerau-Levenshtein typo matcher for Vade's full-text search index.
  */
 
+import { hasArabicScript, normalizeArabicForSearch } from './bidiText';
+
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were',
   'been', 'have', 'has', 'had', 'not', 'but', 'can', 'may', 'will', 'would',
@@ -14,6 +16,11 @@ const STOP_WORDS = new Set([
   'often', 'usually', 'generally', 'however', 'therefore', 'because', 'since',
   'although', 'though', 'used', 'using', 'patient', 'patients', 'clinical',
   'study', 'studies', 'figure', 'table', 'chapter', 'section', 'page',
+  // Common Arabic stop words (normalized forms: alef variants -> ا, ى -> ي, ة -> ه)
+  'في', 'من', 'علي', 'الي', 'عن', 'مع', 'هذا', 'هذه', 'التي', 'الذي',
+  'كان', 'كانت', 'ان', 'لا', 'ما', 'او', 'ثم', 'حتي', 'كل', 'بين',
+  'عند', 'قد', 'لقد', 'بعد', 'قبل', 'هو', 'هي', 'هم', 'كما', 'ذلك',
+  'تلك', 'لكن', 'بل', 'غير', 'دون', 'حول', 'خلال', 'يمكن', 'يتم', 'تكون',
 ]);
 
 /** Common British -> American medical spelling canonicalizations for consistent search recall. */
@@ -50,30 +57,39 @@ const UK_TO_US_ORTHOGRAPHY: Array<[RegExp, string]> = [
   [/^salbutamol$/i, 'albuterol'],
 ];
 
-/** Normalizes a single token (lowercase, diacritics stripped, UK/US medical canonicalization). */
+/** Normalizes a single token (Unicode-safe, diacritics stripped, Arabic variants unified, UK/US medical canonicalization). */
 export function normalizeSearchToken(raw: string): string {
+  if (!raw) return '';
+  if (hasArabicScript(raw)) {
+    const ar = normalizeArabicForSearch(raw).replace(/[^\p{L}\p{N}]/gu, '');
+    return ar.length >= 2 ? ar : '';
+  }
+
   let token = raw
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+    .replace(/[^\p{L}\p{N}]/gu, '');
 
   if (token.length < 2) return '';
 
-  for (const [rx, replacement] of UK_TO_US_ORTHOGRAPHY) {
-    if (rx.test(token)) {
-      token = token.replace(rx, replacement);
-      break;
+  if (/^[a-z0-9]+$/.test(token)) {
+    for (const [rx, replacement] of UK_TO_US_ORTHOGRAPHY) {
+      if (rx.test(token)) {
+        token = token.replace(rx, replacement);
+        break;
+      }
     }
   }
 
   return token;
 }
 
-/** Tokenizes free text into normalized, stopword-filtered terms for BM25 / FTS5 indexing. */
+/** Tokenizes free text (English, Arabic, and mixed bilingual text) into normalized, stopword-filtered terms for BM25 / FTS5 indexing. */
 export function tokenizeForSearchIndex(text: string): string[] {
   if (!text) return [];
-  const rawMatches = text.match(/[A-Za-z0-9][A-Za-z0-9'-]{1,}/g);
+  const prepared = hasArabicScript(text) ? normalizeArabicForSearch(text) : text;
+  const rawMatches = prepared.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'-]{1,}/gu);
   if (!rawMatches) return [];
 
   const tokens: string[] = [];

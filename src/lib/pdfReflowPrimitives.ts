@@ -1,4 +1,5 @@
 import type { HighlightColor } from '../types/vade';
+import { normalizeArabicPresentationForms, orderRowSpansForReading } from './bidiText';
 
 export interface ReflowShadedBox extends ReflowPdfRect {
   kind: 'heading-banner' | 'callout-box';
@@ -121,6 +122,7 @@ export interface ReflowTableCell {
   runs: ReflowInlineSpan[];
   isHeader?: boolean;
   align?: 'left' | 'right' | 'center';
+  dir?: 'rtl' | 'ltr';
   colSpan?: number;
   rowSpan?: number;
 }
@@ -132,6 +134,7 @@ export interface ReflowTableData {
   rows: ReflowTableCell[][];
   hasHeaderRow: boolean;
   columnCount: number;
+  dir?: 'rtl' | 'ltr';
   /** Optional continuation metadata when stitched across page N -> N+1 */
   continuedOnPage?: number;
   continuationRowIndex?: number;
@@ -141,6 +144,7 @@ export interface ReflowBlock {
   id: string;
   pageNumber: number;
   kind: ReflowBlockKind;
+  dir?: 'rtl' | 'ltr';
   headingLevel?: 1 | 2 | 3;
   headingStyle?: ReflowHeadingStyle;
   accentColor?: string;
@@ -205,7 +209,7 @@ export const CONTINUATION_LOWER_RE = /^[a-z\u00DF-\u00FF]/;
  */
 export function normalizePdfTextLigatures(raw: string): string {
   if (!raw) return '';
-  return raw
+  return normalizeArabicPresentationForms(raw)
     .replace(/\uFB00/g, 'ff')
     .replace(/\uFB01/g, 'fi')
     .replace(/\uFB02/g, 'fl')
@@ -670,11 +674,12 @@ export function shouldInsertSpaceBetweenSpans(
   fullText: string,
   clean: string,
   sp: PositionedSpan,
-  prevRight: number | null,
+  prevEdge: number | null,
   lineBaseFont: number,
-  lineBaseY: number
+  lineBaseY: number,
+  isRtl = false
 ): boolean {
-  if (prevRight === null || !fullText || fullText.endsWith(' ') || clean.startsWith(' ')) {
+  if (prevEdge === null || !fullText || fullText.endsWith(' ') || clean.startsWith(' ')) {
     return false;
   }
 
@@ -685,7 +690,8 @@ export function shouldInsertSpaceBetweenSpans(
     sp.fontSize <= lineBaseFont * 0.84 &&
     Math.abs(sp.y - lineBaseY) >= 1.2 &&
     trimmedClean.length <= 6;
-  const gap = sp.x - prevRight;
+  const spWidth = getEffectiveSpanWidth(sp, trimmedClean.length);
+  const gap = isRtl ? prevEdge - (sp.x + spWidth) : sp.x - prevEdge;
   if (isTinyScript && gap < sp.fontSize * 0.55) {
     return false;
   }
@@ -700,15 +706,15 @@ export function shouldInsertSpaceBetweenSpans(
 
   const prevChar = fullText[fullText.length - 1];
   const nextChar = trimmedClean[0];
-  if (prevChar === ';' || prevChar === ':' || prevChar === ')') {
-    if (/[A-Za-z0-9(\[]/.test(nextChar) && gap > -2.5) {
+  if (prevChar === ';' || prevChar === ':' || prevChar === ')' || prevChar === '؛') {
+    if (/[\p{L}\p{N}(\[]/u.test(nextChar) && gap > -2.5) {
       return true;
     }
   }
-  if (prevChar === ',') {
+  if (prevChar === ',' || prevChar === '،') {
     const prevPrevChar = fullText.length >= 2 ? fullText[fullText.length - 2] : '';
     const isNumericComma = /\d/.test(prevPrevChar) && /\d/.test(nextChar);
-    if (!isNumericComma && /[A-Za-z0-9(\[]/.test(nextChar) && gap > -2.5) {
+    if (!isNumericComma && /[\p{L}\p{N}(\[]/u.test(nextChar) && gap > -2.5) {
       return true;
     }
   }
@@ -743,10 +749,11 @@ export function buildStyledInlineRunsForChunk(
   lineBaseFont: number,
   lineBaseY: number
 ): { text: string; runs: ReflowInlineSpan[]; isBold: boolean; isSans: boolean; hasNumericUnit: boolean } {
-  const sorted = [...chunkSpans].sort((a, b) => a.x - b.x);
+  const ordered = orderRowSpansForReading(chunkSpans);
+  const sorted = ordered.spans;
   const runs: ReflowInlineSpan[] = [];
   let fullText = '';
-  let prevRight: number | null = null;
+  let prevEdge: number | null = null;
   let boldChars = 0;
   let sansChars = 0;
   let totalChars = 0;
@@ -760,9 +767,10 @@ export function buildStyledInlineRunsForChunk(
       fullText,
       clean,
       sp,
-      prevRight,
+      prevEdge,
       lineBaseFont,
-      lineBaseY
+      lineBaseY,
+      ordered.isRtl
     );
     const piece = needSpace ? ` ${clean.trimStart()}` : clean;
     const bold = isFontBold(sp.fontName);
@@ -788,7 +796,8 @@ export function buildStyledInlineRunsForChunk(
     totalChars += trimmedClean.length;
     if (bold) boldChars += trimmedClean.length;
     if (sans) sansChars += trimmedClean.length;
-    prevRight = sp.x + getEffectiveSpanWidth(sp, trimmedClean.length);
+    const effW = getEffectiveSpanWidth(sp, trimmedClean.length);
+    prevEdge = ordered.isRtl ? sp.x : sp.x + effW;
   }
 
   const trimmed = fullText.replace(/\s+/g, ' ').trim();

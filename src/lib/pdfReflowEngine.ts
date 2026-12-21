@@ -1,3 +1,4 @@
+import { isRtlDominant, orderRowSpansForReading } from './bidiText';
 import { splitTextIntoWordTokens } from './bionicReading';
 import { classifyPageMarginChromeLines } from './pdfMarginChrome';
 import {
@@ -1034,7 +1035,8 @@ function buildLinesFromSpans(
 
   const lines: ReflowLine[] = [];
   for (const group of mergedGroups) {
-    group.sort((a, b) => a.x - b.x);
+    const ordered = orderRowSpansForReading(group);
+    const orderedGroup = ordered.spans;
     const runs: ReflowInlineSpan[] = [];
     let fullText = '';
     let maxFont = 0;
@@ -1042,16 +1044,16 @@ function buildLinesFromSpans(
     let italicChars = 0;
     let sansChars = 0;
     let totalChars = 0;
-    let prevRight: number | null = null;
+    let prevEdge: number | null = null;
     const fontKeyCounts = new Map<string, number>();
     const colorCounts = new Map<string, number>();
 
-    const primarySpans = group.filter((g) => g.fontSize >= baseFontRef * 0.84);
-    const baselineSource = primarySpans.length > 0 ? primarySpans : group;
+    const primarySpans = orderedGroup.filter((g) => g.fontSize >= baseFontRef * 0.84);
+    const baselineSource = primarySpans.length > 0 ? primarySpans : orderedGroup;
     const lineBaseY = baselineSource.reduce((sum, g) => sum + g.y, 0) / baselineSource.length;
     const lineBaseFont = Math.max(...baselineSource.map((g) => g.fontSize));
 
-    for (const sp of group) {
+    for (const sp of orderedGroup) {
       const normalized = normalizePdfTextLigatures(sp.str);
       const clean = normalized.replace(/\s+/g, ' ');
       if (!clean.trim()) continue;
@@ -1060,9 +1062,10 @@ function buildLinesFromSpans(
         fullText,
         clean,
         sp,
-        prevRight,
+        prevEdge,
         lineBaseFont,
-        lineBaseY
+        lineBaseY,
+        ordered.isRtl
       );
 
       const piece = needSpace ? ` ${clean.trimStart()}` : clean;
@@ -1103,7 +1106,8 @@ function buildLinesFromSpans(
         fontKeyCounts.set(fk, (fontKeyCounts.get(fk) ?? 0) + trimmedLen);
       }
 
-      prevRight = sp.x + getEffectiveSpanWidth(sp, trimmedLen);
+      const effW = getEffectiveSpanWidth(sp, trimmedLen);
+      prevEdge = ordered.isRtl ? sp.x : sp.x + effW;
     }
 
     const trimmed = fullText.replace(/\s+/g, ' ').trim();
@@ -1810,6 +1814,7 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind,
+        ...(isRtlDominant(text) ? { dir: 'rtl' as const } : undefined),
         calloutGroupId: hasBoxCallout ? shadedBoxGroupIds.get(paraCalloutBox!) : undefined,
         calloutColor: hasBoxCallout ? paraCalloutBox?.fillHex : undefined,
         columnIndex: first.columnIndex,
@@ -1841,6 +1846,7 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'heading',
+        ...(isRtlDominant(line.text) ? { dir: 'rtl' as const } : undefined),
         headingLevel: headingMeta.headingLevel,
         headingStyle: headingMeta.headingStyle,
         accentColor: headingMeta.accentColor,
@@ -1912,6 +1918,7 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'list-item',
+        ...(isRtlDominant(joinedKvText) ? { dir: 'rtl' as const } : undefined),
         listLevel: kvLevel,
         keyValueLabel: keyValueMatch.label,
         calloutGroupId: inCalloutBox ? shadedBoxGroupIds.get(inCalloutBox) : undefined,
@@ -2022,6 +2029,7 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'list-item',
+        ...(isRtlDominant(joinedText) ? { dir: 'rtl' as const } : undefined),
         listMarker: marker,
         listLevel,
         calloutGroupId: inCalloutBox ? shadedBoxGroupIds.get(inCalloutBox) : undefined,
@@ -2045,11 +2053,11 @@ export function buildReflowBlocksFromPositionedPage(
       const largeGap = vGap > Math.max(prev.fontSize, line.fontSize) * 1.65;
       const indentBreak =
         line.xLeft - prev.xLeft > line.fontSize * 0.85 &&
-        /[.?!:"”]$/.test(prev.text);
+        /[.?!؟:"”]$/.test(prev.text);
       const prevShortLineEnded =
         prev.xRight - prev.xLeft < typicalBodyWidth * 0.72 &&
-        /[.?!:"”]$/.test(prev.text) &&
-        /^[A-Z0-9(\[]/.test(line.text);
+        /[.?!؟:"”]$/.test(prev.text) &&
+        /^[\p{Lu}\p{N}(\[]/u.test(line.text);
 
       // Carry hyphenated / mid-sentence lines cleanly across a column break when no heading separates them
       const carriesAcrossColumn =
@@ -2081,7 +2089,7 @@ export function buildReflowBlocksFromPositionedPage(
     for (let k = textBlocks.length - 1; k >= 0; k--) {
       const b = textBlocks[k];
       if (b.kind === 'paragraph' || b.kind === 'list-item') {
-        if (/[a-zA-Z,;:\-–—]$/.test(b.text) && !/[.?!:"”)]$/.test(b.text)) {
+        if (/[\p{L},;،؛:\-–—]$/u.test(b.text) && !/[.?!؟:"”)]$/.test(b.text)) {
           b.endsMidSentence = true;
           if (/[a-z]{2,}-$/.test(b.text)) {
             b.endsWithHyphen = true;
@@ -2122,15 +2130,18 @@ export function buildReflowBlocksFromPositionedPage(
           .join('\n')
       : undefined;
     const hasImagePreview = Boolean(fig.dataUrl && fig.dataUrl.length > 0);
+    const resolvedBlockText =
+      tableText ||
+      fig.caption ||
+      (blockKind === 'table' ? `Table on page ${pageNumber}` : `Figure on page ${pageNumber}`);
+    const figBlockDir = fig.tableData?.dir ?? (isRtlDominant(resolvedBlockText) ? 'rtl' : undefined);
     return {
       id: `p${pageNumber}-${blockKind}-${idx}`,
       pageNumber,
       kind: blockKind,
+      ...(figBlockDir ? { dir: figBlockDir } : undefined),
       columnIndex: figCol,
-      text:
-        tableText ||
-        fig.caption ||
-        (blockKind === 'table' ? `Table on page ${pageNumber}` : `Figure on page ${pageNumber}`),
+      text: resolvedBlockText,
       yFraction: Math.max(0, Math.min(1, fig.yFraction)),
       ...(fig.tableData ? { tableData: fig.tableData } : undefined),
       ...(hasImagePreview || !fig.tableData

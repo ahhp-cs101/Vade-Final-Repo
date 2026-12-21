@@ -28,6 +28,7 @@ export const NoteStyledCanvas: React.FC<NoteStyledCanvasProps> = ({
   if (!pres.isCardFramed) {
     return (
       <div
+        dir="auto"
         data-note-card-style={appearance.cardStyle}
         data-note-font-preset={appearance.fontPreset}
         style={pres.typographyStyle}
@@ -57,7 +58,7 @@ export const NoteStyledCanvas: React.FC<NoteStyledCanvasProps> = ({
           )}
         </div>
       )}
-      <div className={compact ? 'p-3' : 'p-4 sm:p-5'}>{children}</div>
+      <div dir="auto" className={compact ? 'p-3' : 'p-4 sm:p-5'}>{children}</div>
     </div>
   );
 };

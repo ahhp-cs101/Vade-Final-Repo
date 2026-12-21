@@ -1,3 +1,4 @@
+import { getTextDirection, isRtlDominant } from './bidiText';
 import {
   buildStyledInlineRunsForChunk,
   BULLET_OR_LIST_MARKER_RE,
@@ -497,6 +498,7 @@ export function extractStructuredTableDataFromSpans(
       );
     const colSpan = opts?.colSpan && opts.colSpan > 1 ? opts.colSpan : undefined;
     const rowSpan = opts?.rowSpan && opts.rowSpan > 1 ? opts.rowSpan : undefined;
+    const cellDir = isRtlDominant(chunk.text) ? 'rtl' : undefined;
     return {
       text: chunk.text,
       runs: chunk.runs,
@@ -507,6 +509,7 @@ export function extractStructuredTableDataFromSpans(
           : isRightAligned
           ? 'right'
           : 'left',
+      ...(cellDir ? { dir: cellDir } : undefined),
       ...(colSpan ? { colSpan } : undefined),
       ...(rowSpan ? { rowSpan } : undefined),
     };
@@ -684,6 +687,13 @@ export function extractStructuredTableDataFromSpans(
     return outCells;
   });
 
+  const combinedTableSample = [
+    resolvedCaption ?? '',
+    ...leafHeaders.map((c) => c.text),
+    ...rows.slice(0, 6).flatMap((r) => r.map((c) => c.text)),
+  ].join(' ');
+  const tableDir = getTextDirection(combinedTableSample);
+
   return {
     caption: resolvedCaption,
     headers: leafHeaders,
@@ -691,6 +701,7 @@ export function extractStructuredTableDataFromSpans(
     rows,
     hasHeaderRow: headerRowCount > 0,
     columnCount: colCount,
+    ...(tableDir === 'rtl' ? { dir: 'rtl' } : undefined),
   };
 }
 

@@ -1,0 +1,232 @@
+/**
+ * Pure, DOM-free bidirectional (Arabic / Hebrew RTL + Latin LTR) text utilities
+ * shared by search tokenization, PDF reflow (Web Worker safe), TTS voice switching,
+ * and Anki/notes rendering.
+ */
+
+const RTL_CHAR_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const RTL_CHAR_GLOBAL_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+const ARABIC_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const ARABIC_CHAR_GLOBAL_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+const LATIN_LETTER_GLOBAL_RE = /[A-Za-z\u00C0-\u024F]/g;
+
+/** Arabic Presentation Forms-A and B (glyph-shaped characters emitted by many Arabic PDFs). */
+const ARABIC_PRESENTATION_FORM_RE = /[\uFB50-\uFDFF\uFE70-\uFEFF]+/g;
+
+/** Arabic diacritics (tashkeel/harakat), Quranic marks, and superscript alef. */
+const ARABIC_DIACRITICS_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]/g;
+
+/** Tatweel / kashida elongation character. */
+const ARABIC_TATWEEL_RE = /\u0640/g;
+
+/** Converts Arabic-Indic (٠-٩) and Extended Arabic-Indic (۰-۹) digits to ASCII 0-9. */
+export function normalizeArabicDigits(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (ch) => String(ch.charCodeAt(0) - 0x06f0));
+}
+
+/**
+ * Converts Arabic Presentation Forms (often stored in PDFs as isolated/medial/final glyph codes)
+ * back into logical Unicode Arabic characters without altering Latin math symbols or superscripts.
+ */
+export function normalizeArabicPresentationForms(text: string): string {
+  if (!text) return '';
+  if (!/[\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text)) return text;
+  return text.replace(ARABIC_PRESENTATION_FORM_RE, (chunk) => chunk.normalize('NFKC'));
+}
+
+/**
+ * Normalizes Arabic text for search indexing and query matching:
+ * converts presentation forms, strips diacritics/tatweel, unifies alef/ya/ta-marbuta variants,
+ * and normalizes Arabic-Indic digits.
+ */
+export function normalizeArabicForSearch(text: string): string {
+  if (!text) return '';
+  const logical = normalizeArabicPresentationForms(text);
+  return normalizeArabicDigits(logical)
+    .replace(ARABIC_DIACRITICS_RE, '')
+    .replace(ARABIC_TATWEEL_RE, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627') // آ أ إ ٱ -> ا
+    .replace(/\u0649/g, '\u064A') // ى -> ي
+    .replace(/\u0629/g, '\u0647') // ة -> ه
+    .replace(/\u0624/g, '\u0648') // ؤ -> و
+    .replace(/\u0626/g, '\u064A'); // ئ -> ي
+}
+
+/** Returns true if the text contains any RTL script character (Arabic or Hebrew). */
+export function hasRtlScript(text: string): boolean {
+  return Boolean(text && RTL_CHAR_RE.test(text));
+}
+
+/** Returns true if the text contains any Arabic script character. */
+export function hasArabicScript(text: string): boolean {
+  return Boolean(text && ARABIC_CHAR_RE.test(text));
+}
+
+/**
+ * Returns true when RTL letters dominate (or meaningfully represent) the text so a block,
+ * table cell, or line should flow right-to-left.
+ */
+export function isRtlDominant(text: string): boolean {
+  if (!text || !RTL_CHAR_RE.test(text)) return false;
+  const rtlMatches = text.match(RTL_CHAR_GLOBAL_RE);
+  const rtlCount = rtlMatches ? rtlMatches.length : 0;
+  if (rtlCount === 0) return false;
+  const latinMatches = text.match(LATIN_LETTER_GLOBAL_RE);
+  const latinCount = latinMatches ? latinMatches.length : 0;
+  if (latinCount === 0) return true;
+  // In bilingual lines, treat as RTL when RTL characters are at least ~45% of alphabetic content
+  return rtlCount >= latinCount * 0.85;
+}
+
+/** Returns 'rtl' for RTL-dominant text, otherwise 'ltr'. */
+export function getTextDirection(text: string): 'rtl' | 'ltr' {
+  return isRtlDominant(text) ? 'rtl' : 'ltr';
+}
+
+export interface BidiSpeechSegment {
+  text: string;
+  lang: 'ar' | 'en';
+}
+
+/**
+ * Splits mixed Arabic + English text into contiguous language runs for per-segment
+ * TTS voice switching. Preserves single-language text as a single segment with zero overhead.
+ */
+export function splitTextByBidiScript(text: string): BidiSpeechSegment[] {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  const arabicMatches = trimmed.match(ARABIC_CHAR_GLOBAL_RE);
+  if (!arabicMatches || arabicMatches.length === 0) {
+    return [{ text: trimmed, lang: 'en' }];
+  }
+  const latinMatches = trimmed.match(LATIN_LETTER_GLOBAL_RE);
+  if (!latinMatches || latinMatches.length === 0) {
+    return [{ text: trimmed, lang: 'ar' }];
+  }
+
+  // Tokenize on whitespace while keeping punctuation attached to its owning run.
+  const words = trimmed.split(/(\s+)/);
+  const rawSegments: Array<{ text: string; lang: 'ar' | 'en' | 'neutral' }> = [];
+
+  for (const part of words) {
+    if (!part) continue;
+    if (/^\s+$/.test(part)) {
+      if (rawSegments.length > 0) {
+        rawSegments[rawSegments.length - 1].text += part;
+      }
+      continue;
+    }
+    const arCount = (part.match(ARABIC_CHAR_GLOBAL_RE) ?? []).length;
+    const latCount = (part.match(LATIN_LETTER_GLOBAL_RE) ?? []).length;
+    const lang: 'ar' | 'en' | 'neutral' =
+      arCount > 0 && arCount >= latCount ? 'ar' : latCount > 0 ? 'en' : 'neutral';
+
+    const prev = rawSegments[rawSegments.length - 1];
+    if (prev && prev.lang === lang) {
+      prev.text += part;
+    } else {
+      rawSegments.push({ text: part, lang });
+    }
+  }
+
+  const defaultLang: 'ar' | 'en' = isRtlDominant(trimmed) ? 'ar' : 'en';
+  const merged: BidiSpeechSegment[] = [];
+  for (let i = 0; i < rawSegments.length; i++) {
+    const seg = rawSegments[i];
+    const clean = seg.text.trim();
+    if (!clean) continue;
+    let resolvedLang: 'ar' | 'en';
+    if (seg.lang === 'neutral') {
+      const next = rawSegments[i + 1];
+      const prev = merged[merged.length - 1];
+      if (/\d/.test(clean) && next?.lang === 'en') {
+        resolvedLang = 'en';
+      } else if (prev) {
+        resolvedLang = prev.lang;
+      } else if (next && next.lang !== 'neutral') {
+        resolvedLang = next.lang;
+      } else {
+        resolvedLang = defaultLang;
+      }
+    } else {
+      resolvedLang = seg.lang;
+    }
+    const prev = merged[merged.length - 1];
+    if (prev && prev.lang === resolvedLang) {
+      prev.text = `${prev.text} ${clean}`;
+    } else {
+      merged.push({ text: clean, lang: resolvedLang });
+    }
+  }
+  return merged;
+}
+
+export interface BidiOrderableSpan {
+  str: string;
+  x: number;
+  width?: number;
+  fontSize?: number;
+  height?: number;
+}
+
+/**
+ * Orders positioned spans inside a single horizontal PDF line in true reading order.
+ * Pure LTR lines sort ascending by `x`. RTL-dominant lines sort descending by `x`
+ * while keeping contiguous embedded LTR runs (English terms, drug doses, numbers) in LTR order.
+ */
+export function orderRowSpansForReading<T extends BidiOrderableSpan>(
+  spans: ReadonlyArray<T>
+): { spans: T[]; isRtl: boolean } {
+  if (spans.length <= 1) {
+    const onlyText = spans[0]?.str ?? '';
+    return { spans: [...spans], isRtl: isRtlDominant(onlyText) };
+  }
+
+  const combinedText = spans.map((s) => s.str).join(' ');
+  const isRtl = isRtlDominant(combinedText);
+  if (!isRtl) {
+    return { spans: [...spans].sort((a, b) => a.x - b.x), isRtl: false };
+  }
+
+  // Sort right-to-left visually first, then reverse any contiguous embedded LTR runs
+  // (e.g. "mg/kg 2", "(COPD)", "Beta-blocker") back to logical LTR reading order.
+  const rtlSorted = [...spans].sort((a, b) => {
+    const aW = typeof a.width === 'number' && a.width > 0 ? a.width : 0;
+    const bW = typeof b.width === 'number' && b.width > 0 ? b.width : 0;
+    const aRight = a.x + aW;
+    const bRight = b.x + bW;
+    return bRight - aRight || b.x - a.x;
+  });
+
+  const isLtrToken = (sp: T): boolean => {
+    const s = sp.str.trim();
+    if (!s || RTL_CHAR_RE.test(s)) return false;
+    return /[A-Za-z0-9]/.test(s);
+  };
+
+  const out: T[] = [];
+  let i = 0;
+  while (i < rtlSorted.length) {
+    if (!isLtrToken(rtlSorted[i])) {
+      out.push(rtlSorted[i]);
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < rtlSorted.length && isLtrToken(rtlSorted[j])) {
+      j++;
+    }
+    if (j - i > 1) {
+      const ltrRun = rtlSorted.slice(i, j).sort((a, b) => a.x - b.x);
+      out.push(...ltrRun);
+    } else {
+      out.push(rtlSorted[i]);
+    }
+    i = j;
+  }
+
+  return { spans: out, isRtl: true };
+}

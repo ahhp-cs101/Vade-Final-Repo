@@ -418,10 +418,11 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
             return (
               <h3
                 key={block.id}
+                dir={block.dir ?? 'auto'}
                 data-reflow-block-id={block.id}
                 data-reflow-block-text={block.text}
                 style={bannerInlineStyle}
-                className={`mt-5 mb-1.5 px-3 py-1.5 rounded-r-lg text-[1.05em] font-bold leading-snug tracking-tight break-words ${bannerClass}`}
+                className={`mt-5 mb-1.5 px-3 py-1.5 rounded-e-lg text-[1.05em] font-bold leading-snug tracking-tight break-words text-start ${bannerClass}`}
               >
                 {renderAnnotatedRuns(
                   block.runs,
@@ -466,10 +467,11 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
           return (
             <h3
               key={block.id}
+              dir={block.dir ?? 'auto'}
               data-reflow-block-id={block.id}
               data-reflow-block-text={block.text}
               style={fontStyle}
-              className={cls}
+              className={`${cls} text-start`}
             >
               {renderAnnotatedRuns(
                 block.runs,
@@ -496,7 +498,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
         if (block.kind === 'list-item') {
           const level = block.listLevel ?? 0;
           const levelIndentClass =
-            level >= 2 ? 'ml-8 sm:ml-10' : level === 1 ? 'ml-4 sm:ml-5' : '';
+            level >= 2 ? 'ms-8 sm:ms-10' : level === 1 ? 'ms-4 sm:ms-5' : '';
           const topGap = afterHeading
             ? 'mt-1.5'
             : prevBlockKind === 'list-item'
@@ -535,11 +537,12 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
             return (
               <div
                 key={block.id}
+                dir={block.dir ?? 'auto'}
                 data-reflow-block-id={block.id}
                 data-reflow-block-text={block.text}
                 data-list-level={level}
                 data-reflow-kv-row="true"
-                className={`${levelIndentClass} ${topGap} flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2.5 rounded-lg px-2.5 py-1.5 ${kvRowClass} break-words`}
+                className={`${levelIndentClass} ${topGap} flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2.5 rounded-lg px-2.5 py-1.5 ${kvRowClass} break-words text-start`}
               >
                 <span
                   className={`shrink-0 sm:min-w-[6.25rem] text-[0.91em] font-semibold tracking-tight ${kvLabelToneClass}`}
@@ -588,14 +591,15 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
           }
 
           const isNumbered = Boolean(block.listMarker && /^[\dA-Za-z(]/.test(block.listMarker));
-          const hangClass = isNumbered ? 'pl-6 -indent-5' : 'pl-5 -indent-3.5';
+          const hangClass = isNumbered ? 'ps-6 -indent-5' : 'ps-5 -indent-3.5';
           return (
             <div
               key={block.id}
+              dir={block.dir ?? 'auto'}
               data-reflow-block-id={block.id}
               data-reflow-block-text={block.text}
               data-list-level={level}
-              className={`${levelIndentClass} ${hangClass} ${topGap} break-words`}
+              className={`${levelIndentClass} ${hangClass} ${topGap} break-words text-start`}
             >
               {renderAnnotatedRuns(
                 block.runs,
@@ -623,9 +627,10 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
           return (
             <aside
               key={block.id}
+              dir={block.dir ?? 'auto'}
               data-reflow-block-id={block.id}
               data-reflow-block-text={block.text}
-              className={`mt-4 mb-1 rounded-xl border p-3.5 text-[0.94em] break-words ${
+              className={`mt-4 mb-1 rounded-xl border p-3.5 text-[0.94em] break-words text-start ${
                 isEinkDark
                   ? 'border-white bg-black'
                   : isEinkLight
@@ -720,7 +725,10 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
               )}
 
               <div className="w-full overflow-x-auto overscroll-x-contain">
-                <table className="w-full border-collapse text-[0.88em] leading-snug text-left">
+                <table
+                  dir={tableData.dir ?? 'auto'}
+                  className="w-full border-collapse text-[0.88em] leading-snug text-start"
+                >
                   {tableData.hasHeaderRow &&
                     ((tableData.headerRows && tableData.headerRows.length > 0)
                       ? tableData.headerRows
@@ -737,15 +745,16 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                             {hRow.map((hCell, cIdx) => (
                               <th
                                 key={cIdx}
+                                dir={hCell.dir ?? tableData.dir ?? 'auto'}
                                 scope={hCell.colSpan && hCell.colSpan > 1 ? 'colgroup' : 'col'}
                                 colSpan={hCell.colSpan}
                                 rowSpan={hCell.rowSpan}
-                                className={`px-3 py-2 font-semibold align-bottom break-words border-r last:border-r-0 border-current/15 ${
+                                className={`px-3 py-2 font-semibold align-bottom break-words border-e last:border-e-0 border-current/15 ${
                                   hCell.align === 'center'
                                     ? 'text-center'
                                     : hCell.align === 'right'
                                     ? 'text-right font-mono-num'
-                                    : 'text-left'
+                                    : 'text-start'
                                 }`}
                               >
                                 {renderAnnotatedRuns(
@@ -778,14 +787,15 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                         {row.map((cell, cIdx) => (
                           <td
                             key={cIdx}
+                            dir={cell.dir ?? tableData.dir ?? 'auto'}
                             colSpan={cell.colSpan}
                             rowSpan={cell.rowSpan}
-                            className={`px-3 py-2 align-top break-words border-r last:border-r-0 border-current/10 ${
+                            className={`px-3 py-2 align-top break-words border-e last:border-e-0 border-current/10 ${
                               cell.align === 'center'
                                 ? 'text-center font-semibold'
                                 : cell.align === 'right'
                                 ? 'text-right font-mono-num'
-                                : 'text-left'
+                                : 'text-start'
                             }`}
                           >
                             {renderAnnotatedRuns(
@@ -1165,9 +1175,10 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
         return (
           <p
             key={block.id}
+            dir={block.dir ?? 'auto'}
             data-reflow-block-id={block.id}
             data-reflow-block-text={block.text}
-            className={`${pGap} break-words hyphens-auto`}
+            className={`${pGap} break-words text-start ${block.dir === 'rtl' ? '' : 'hyphens-auto'}`}
           >
             {renderAnnotatedRuns(
               tailDisplay.runs,

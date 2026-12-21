@@ -1076,6 +1076,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     )}
                   </div>
                   <div
+                    dir="auto"
                     data-testid="review-card-front"
                     className="mt-2 text-[var(--vade-ink)] eink:text-black eink-dark:text-white min-w-0"
                   >
@@ -1121,12 +1122,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         <span>{speakingSection === 'back' ? 'Stop' : 'Read Answer'}</span>
                       </button>
                     </div>
-                    <MarkdownRichText
-                      text={activeCard.back}
-                      variant="default"
-                      clozeMode="plain"
-                      className="mt-2 text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white"
-                    />
+                    <div dir="auto">
+                      <MarkdownRichText
+                        text={activeCard.back}
+                        variant="default"
+                        clozeMode="plain"
+                        className="mt-2 text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white"
+                      />
+                    </div>
                   </div>
                 )}
                   </>

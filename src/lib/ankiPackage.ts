@@ -329,7 +329,7 @@ export async function exportStudyCardsToApkg(params: ExportApkgParams): Promise<
     `);
 
     const sharedCss = [
-      '.card { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; line-height: 1.5; text-align: left; color: #14191f; background: #ffffff; padding: 16px; }',
+      '.card { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; line-height: 1.5; text-align: start; unicode-bidi: plaintext; color: #14191f; background: #ffffff; padding: 16px; }',
       '.cloze { font-weight: 700; color: #0f766e; }',
       '.vade-source { margin-top: 14px; font-size: 12px; color: #64748b; }',
       'img { max-width: 100%; height: auto; border-radius: 6px; }',
@@ -348,8 +348,8 @@ export async function exportStudyCardsToApkg(params: ExportApkgParams): Promise<
           {
             name: 'Card 1',
             ord: 0,
-            qfmt: '{{Front}}{{#Source}}<div class="vade-source">{{Source}}</div>{{/Source}}',
-            afmt: '{{FrontSide}}<hr id="answer">{{Back}}',
+            qfmt: '<div dir="auto">{{Front}}</div>{{#Source}}<div class="vade-source" dir="auto">{{Source}}</div>{{/Source}}',
+            afmt: '{{FrontSide}}<hr id="answer"><div dir="auto">{{Back}}</div>',
             bqfmt: '',
             bafmt: '',
             did: null,
@@ -379,8 +379,8 @@ export async function exportStudyCardsToApkg(params: ExportApkgParams): Promise<
           {
             name: 'Cloze',
             ord: 0,
-            qfmt: '{{cloze:Text}}{{#Source}}<div class="vade-source">{{Source}}</div>{{/Source}}',
-            afmt: '{{cloze:Text}}<br><br>{{Back Extra}}',
+            qfmt: '<div dir="auto">{{cloze:Text}}</div>{{#Source}}<div class="vade-source" dir="auto">{{Source}}</div>{{/Source}}',
+            afmt: '<div dir="auto">{{cloze:Text}}</div><br><br><div dir="auto">{{Back Extra}}</div>',
             bqfmt: '',
             bafmt: '',
             did: null,
