@@ -93,15 +93,7 @@ import {
   shouldAcceptAnnotationPointer,
   simplifyInkStroke,
 } from '../lib/annotationGeometry';
-import {
-  EMPTY_ANNOTATION_HISTORY,
-  describeAnnotationHistoryStep,
-  popRedoAnnotationAction,
-  popUndoAnnotationAction,
-  pushAnnotationAction,
-  type AnnotationHistoryAction,
-  type AnnotationHistoryState,
-} from '../lib/annotationHistory';
+import { pushAnnotationAction } from '../lib/annotationHistory';
 import {
   buildOcclusionStudyCards,
   type OcclusionCardMode,
@@ -126,6 +118,7 @@ import {
 } from '../lib/readerBookmarks';
 import { usePdfDocumentLifecycle } from '../hooks/usePdfDocumentLifecycle';
 import { nowPerfMs } from '../lib/pageFlipPerf';
+import { terminateReflowWorker } from '../lib/reflowWorkerClient';
 import type { OpenReaderTab } from '../lib/pdfDocumentPool';
 import { HIGHLIGHT_STYLES, type ReaderTool } from './reader/highlightPalette';
 import { ReaderTopBar } from './reader/ReaderTopBar';
@@ -135,25 +128,15 @@ import {
   type ReaderSelectionOverlayHandle,
 } from './reader/ReaderSelectionOverlay';
 import { ReaderSelectionActionBar } from './reader/ReaderSelectionActionBar';
-import { ReaderAnnotationInspector } from './reader/ReaderAnnotationInspector';
-import {
-  ReaderBookmarksDrawer,
-  type SaveBookmarkInput,
-} from './reader/ReaderBookmarksDrawer';
+import { useReaderAnnotationHistory } from '../hooks/useReaderAnnotationHistory';
 import { ReaderSpreadSecondaryPage } from './reader/ReaderSpreadSecondaryPage';
 import { ReaderBottomDock } from './reader/ReaderBottomDock';
-import { ReaderToolsSheet } from './reader/ReaderToolsSheet';
-import { ReaderReflowView } from './reader/ReaderReflowView';
-import { ReaderVerticalScrollView } from './reader/ReaderVerticalScrollView';
 import { ReaderTopicDivider } from './reader/ReaderTopicDivider';
-import { ReaderCrossLookupDrawer } from './reader/ReaderCrossLookupDrawer';
 import { ReaderFocusRuler } from './reader/ReaderFocusRuler';
 import { ReaderPdfBionicOverlay } from './reader/ReaderPdfBionicOverlay';
 import { ReaderPdfWordGlowOverlay } from './reader/ReaderPdfWordGlowOverlay';
 import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
-import { ReaderSpeechRuleModal } from './reader/ReaderSpeechRuleModal';
 import type { SendToStudyNotePayload } from './SendToStudyNoteModal';
-import { ReaderStudyNoteDrawer } from './reader/ReaderStudyNoteDrawer';
 import type { StudyNoteMediaMeta } from '../types/vade';
 import { formatNoteMediaMarkdown } from '../lib/noteMedia';
 import { loadOrGetNoteMediaUrl } from '../lib/noteMediaCache';
@@ -173,8 +156,46 @@ import {
   type ReaderSnipDraft,
 } from './reader/ReaderOverlays';
 
+import type { SaveBookmarkInput } from './reader/ReaderBookmarksDrawer';
+
+const ReaderAnnotationInspector = lazy(() =>
+  import('./reader/ReaderAnnotationInspector').then((m) => ({
+    default: m.ReaderAnnotationInspector,
+  }))
+);
+const ReaderBookmarksDrawer = lazy(() =>
+  import('./reader/ReaderBookmarksDrawer').then((m) => ({
+    default: m.ReaderBookmarksDrawer,
+  }))
+);
 const TocEditorModal = lazy(() =>
   import('./TocEditorModal').then((m) => ({ default: m.TocEditorModal }))
+);
+const ReaderReflowView = lazy(() =>
+  import('./reader/ReaderReflowView').then((m) => ({ default: m.ReaderReflowView }))
+);
+const ReaderVerticalScrollView = lazy(() =>
+  import('./reader/ReaderVerticalScrollView').then((m) => ({
+    default: m.ReaderVerticalScrollView,
+  }))
+);
+const ReaderToolsSheet = lazy(() =>
+  import('./reader/ReaderToolsSheet').then((m) => ({ default: m.ReaderToolsSheet }))
+);
+const ReaderCrossLookupDrawer = lazy(() =>
+  import('./reader/ReaderCrossLookupDrawer').then((m) => ({
+    default: m.ReaderCrossLookupDrawer,
+  }))
+);
+const ReaderStudyNoteDrawer = lazy(() =>
+  import('./reader/ReaderStudyNoteDrawer').then((m) => ({
+    default: m.ReaderStudyNoteDrawer,
+  }))
+);
+const ReaderSpeechRuleModal = lazy(() =>
+  import('./reader/ReaderSpeechRuleModal').then((m) => ({
+    default: m.ReaderSpeechRuleModal,
+  }))
 );
 import {
   DEFAULT_READING_RULER_CONFIG,
@@ -411,11 +432,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const [penStrokeWidth, setPenStrokeWidth] = useState<number>(2.6);
   const [palmRejection, setPalmRejection] = useState<boolean>(false);
   const [stylusDetected, setStylusDetected] = useState<boolean>(false);
-  const [annotHistory, setAnnotHistory] = useState<AnnotationHistoryState>(
-    EMPTY_ANNOTATION_HISTORY
-  );
-  const annotHistoryRef = useRef<AnnotationHistoryState>(annotHistory);
-  annotHistoryRef.current = annotHistory;
 
   // Automatic Margin Crop & 2-Column Smart Snap Zoom
   const [autoCropMargins, setAutoCropMargins] = useState<boolean>(false);
@@ -692,6 +708,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       if (smartZoomBadgeTimerRef.current !== null) {
         window.clearTimeout(smartZoomBadgeTimerRef.current);
       }
+      terminateReflowWorker();
     };
   }, [cancelPendingLongPress, cancelPendingSingleTap]);
 
@@ -1098,67 +1115,22 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     []
   );
 
-  const applyAnnotationHistoryMutation = useCallback(
-    (action: AnnotationHistoryAction, direction: 'undo' | 'redo') => {
-      if (action.type === 'add') {
-        if (direction === 'undo') {
-          onDeleteAnnotation(action.ann.id);
-          setActiveAnnotNoteId((prev) => (prev === action.ann.id ? null : prev));
-          setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
-        } else {
-          onAddAnnotation(action.ann);
-        }
-      } else if (action.type === 'add-batch') {
-        const ids = new Set(action.anns.map((a) => a.id));
-        if (direction === 'undo') {
-          for (const ann of action.anns) {
-            onDeleteAnnotation(ann.id);
-          }
-          setActiveAnnotNoteId((prev) => (prev && ids.has(prev) ? null : prev));
-          setReflowSelectedAnnot((prev) => (prev && ids.has(prev.id) ? null : prev));
-        } else {
-          for (const ann of action.anns) {
-            onAddAnnotation(ann);
-          }
-        }
-      } else if (action.type === 'delete') {
-        if (direction === 'undo') {
-          onAddAnnotation(action.ann);
-        } else {
-          onDeleteAnnotation(action.ann.id);
-          setActiveAnnotNoteId((prev) => (prev === action.ann.id ? null : prev));
-          setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
-        }
-      } else {
-        const targetAnn = direction === 'undo' ? action.before : action.after;
-        onUpdateAnnotation(targetAnn);
-        setReflowSelectedAnnot((prev) => (prev?.id === targetAnn.id ? targetAnn : prev));
-      }
-      flashNotice(describeAnnotationHistoryStep(action, direction));
-    },
-    [onAddAnnotation, onDeleteAnnotation, onUpdateAnnotation, flashNotice]
-  );
-
-  const handleUndoAnnotation = useCallback(() => {
-    const { action, next } = popUndoAnnotationAction(annotHistoryRef.current);
-    if (!action) return;
-    annotHistoryRef.current = next;
-    setAnnotHistory(next);
-    applyAnnotationHistoryMutation(action, 'undo');
-  }, [applyAnnotationHistoryMutation]);
-
-  const handleRedoAnnotation = useCallback(() => {
-    const { action, next } = popRedoAnnotationAction(annotHistoryRef.current);
-    if (!action) return;
-    annotHistoryRef.current = next;
-    setAnnotHistory(next);
-    applyAnnotationHistoryMutation(action, 'redo');
-  }, [applyAnnotationHistoryMutation]);
-
-  const undoAnnotRef = useRef(handleUndoAnnotation);
-  undoAnnotRef.current = handleUndoAnnotation;
-  const redoAnnotRef = useRef(handleRedoAnnotation);
-  redoAnnotRef.current = handleRedoAnnotation;
+  const {
+    annotHistory,
+    setAnnotHistory,
+    resetAnnotationHistory,
+    handleUndoAnnotation,
+    handleRedoAnnotation,
+    undoAnnotRef,
+    redoAnnotRef,
+  } = useReaderAnnotationHistory({
+    onAddAnnotation,
+    onUpdateAnnotation,
+    onDeleteAnnotation,
+    setActiveAnnotNoteId,
+    setReflowSelectedAnnot,
+    flashNotice,
+  });
 
   const handleToggleChrome = useCallback(() => {
     if (immersiveModeRef.current) return;
@@ -1440,14 +1412,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     setJumpHistory([]);
     setActiveLinkLanding(null);
     activeLinkLandingRef.current = null;
-    setAnnotHistory(EMPTY_ANNOTATION_HISTORY);
-    annotHistoryRef.current = EMPTY_ANNOTATION_HISTORY;
+    resetAnnotationHistory();
     setPacerIsPlaying(false);
     pacerPageWordsRef.current.clear();
     pacerPendingTargetRef.current = { page: initialPage, edge: 'first' };
     syncPacerCursor(initialPage, null);
     setPacerWordsVersion((v) => v + 1);
-  }, [book.id, syncPacerCursor]);
+  }, [book.id, syncPacerCursor, resetAnnotationHistory]);
 
   // Synchronously clear stale page word maps BEFORE child surfaces mount when switching
   // reading surface (Reflow / Vertical / Horizontal), never wiping child maps when toggling pacer.
@@ -5130,56 +5101,64 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 : 'pt-[calc(52px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]'
             }`}
           >
-            <ReaderReflowView
-              pdfDoc={pdfDoc}
-              bookId={book.id}
-              bookTitle={book.title}
-              totalPages={totalPages}
-              currentPage={pageNumber}
-              paperMode={paperMode}
-              topics={book.topics}
-              annotations={annotations}
-              tool={tool}
-              highlightColor={highlightColor}
-              bionicReading={bionicReading}
-              wordPacer={effectiveSurfaceWordPacer}
-              wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
-              sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
-              spotlightActive={Boolean(
-                effectiveSurfaceWordPacer.enabled &&
-                  effectiveSpeechPrefs.spotlightMode &&
-                  (effectiveSpeechPrefs.dockMode === 'pacer'
-                    ? pacerIsPlaying
-                    : speechStatus === 'playing' ||
-                      speechStatus === 'paused' ||
-                      speechStatus === 'loading')
-              )}
-              pacerActivePage={pacerActivePage}
-              pacerCursorStore={pacerCursorStore}
-              chromeVisible={effectiveChromeVisible}
-              searchQuery={showDocSearch ? docSearchQuery : undefined}
-              activeSearchMatch={showDocSearch ? activeDocSearchMatch : null}
-              onSelectHighlightColor={setHighlightColor}
-              onVisiblePageChange={handleVisiblePageChange}
-              onToggleChrome={handleToggleChrome}
-              onSelectionActiveChange={setReflowSelectionActive}
-              onTypographyChange={setReflowTypography}
-              onPacerPageWordsChange={handlePacerPageWordsChange}
-              onPacerSelectWord={handlePacerSelectWord}
-              onOpenPageInLayout={handleOpenPageInLayout}
-              onCreateAnnotationFromReflow={handleCreateAnnotationFromReflow}
-              onSelectAnnotation={handleSelectReflowAnnotation}
-              onCreateCardFromText={handleCreateCardFromText}
-              onSendToStudyNote={onSendToStudyNote ? handleSendToStudyNoteFromReflow : undefined}
-              onCompareAcrossBooks={openCrossLookup}
-              onListenSelection={handleListenSelection}
-              isSpeakingSelection={isSpeakingSelection}
-              onCopyPassage={handleCopyPassageNotice}
-              onSendCropToStudyNote={
-                onSaveNoteMediaAsset ? handleSendReflowCropToStudyNote : undefined
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center p-8 text-xs text-slate-500 dark:text-slate-400">
+                  Loading reflow view…
+                </div>
               }
-              onCreateOcclusionFromCrop={handleCreateOcclusionFromReflowCrop}
-            />
+            >
+              <ReaderReflowView
+                pdfDoc={pdfDoc}
+                bookId={book.id}
+                bookTitle={book.title}
+                totalPages={totalPages}
+                currentPage={pageNumber}
+                paperMode={paperMode}
+                topics={book.topics}
+                annotations={annotations}
+                tool={tool}
+                highlightColor={highlightColor}
+                bionicReading={bionicReading}
+                wordPacer={effectiveSurfaceWordPacer}
+                wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+                sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
+                spotlightActive={Boolean(
+                  effectiveSurfaceWordPacer.enabled &&
+                    effectiveSpeechPrefs.spotlightMode &&
+                    (effectiveSpeechPrefs.dockMode === 'pacer'
+                      ? pacerIsPlaying
+                      : speechStatus === 'playing' ||
+                        speechStatus === 'paused' ||
+                        speechStatus === 'loading')
+                )}
+                pacerActivePage={pacerActivePage}
+                pacerCursorStore={pacerCursorStore}
+                chromeVisible={effectiveChromeVisible}
+                searchQuery={showDocSearch ? docSearchQuery : undefined}
+                activeSearchMatch={showDocSearch ? activeDocSearchMatch : null}
+                onSelectHighlightColor={setHighlightColor}
+                onVisiblePageChange={handleVisiblePageChange}
+                onToggleChrome={handleToggleChrome}
+                onSelectionActiveChange={setReflowSelectionActive}
+                onTypographyChange={setReflowTypography}
+                onPacerPageWordsChange={handlePacerPageWordsChange}
+                onPacerSelectWord={handlePacerSelectWord}
+                onOpenPageInLayout={handleOpenPageInLayout}
+                onCreateAnnotationFromReflow={handleCreateAnnotationFromReflow}
+                onSelectAnnotation={handleSelectReflowAnnotation}
+                onCreateCardFromText={handleCreateCardFromText}
+                onSendToStudyNote={onSendToStudyNote ? handleSendToStudyNoteFromReflow : undefined}
+                onCompareAcrossBooks={openCrossLookup}
+                onListenSelection={handleListenSelection}
+                isSpeakingSelection={isSpeakingSelection}
+                onCopyPassage={handleCopyPassageNotice}
+                onSendCropToStudyNote={
+                  onSaveNoteMediaAsset ? handleSendReflowCropToStudyNote : undefined
+                }
+                onCreateOcclusionFromCrop={handleCreateOcclusionFromReflowCrop}
+              />
+            </Suspense>
           </div>
         ) : !loadError && scrollMode === 'vertical' && pdfDoc ? (
           <div
@@ -5214,48 +5193,56 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 : 'pt-[calc(54px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]'
             }`}
           >
-            <ReaderVerticalScrollView
-              pdfDoc={pdfDoc}
-              bookId={book.id}
-              bookTitle={book.title}
-              nativeSafUri={book.nativeSafUri}
-              totalPages={totalPages}
-              currentPage={pageNumber}
-              initialScrollTop={initialScrollTop}
-              targetWidth={Math.max(260, Math.min(containerWidth - 12, 1020))}
-              zoom={zoom}
-              paperMode={paperMode}
-              topics={book.topics}
-              annotations={annotations}
-              searchMatchesByPage={searchMatchesByPage}
-              activeSearchMatchId={activeDocSearchMatch?.id ?? null}
-              highlightColor={highlightColor}
-              penStrokeWidth={penStrokeWidth}
-              tool={tool}
-              activeSelectionPage={selectionDraft?.pageNumber ?? null}
-              selectionClearNonce={selectionClearNonce}
-              bionicReading={bionicReading}
-              pacerEnabled={wordPacer.enabled}
-              pacerChunkSize={effectiveWordPacerChunkSize}
-              wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
-              sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
-              pacerActivePage={pacerActivePage}
-              pacerCursorStore={pacerCursorStore}
-              topChromeOffsetPx={effectiveChromeVisible ? measuredTopBarHeight : 0}
-              onVisiblePageChange={handleVisiblePageChange}
-              onScrollTopChange={handleVerticalScrollTopChange}
-              onScrollChromeIntent={handleVerticalScrollChromeIntent}
-              onPinchZoomCommit={handlePinchZoomCommit}
-              onSelectAnnotation={handleToggleSelectAnnotationById}
-              onActivatePdfLink={handleActivatePdfLink}
-              onToggleChrome={handleToggleChrome}
-              onPacerPageWordsChange={handlePacerPageWordsChange}
-              onPacerSelectWord={handlePacerSelectWord}
-              onSelectionCommit={handleExternalPageSelectionCommit}
-              onSwipeAnnotationCommit={handleSwipeAnnotationCommit}
-              onSnipCommit={handleSnipCommitted}
-              onSelectionDraggingChange={handleSelectionDraggingChange}
-            />
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center p-8 text-xs text-slate-500 dark:text-slate-400">
+                  Loading continuous view…
+                </div>
+              }
+            >
+              <ReaderVerticalScrollView
+                pdfDoc={pdfDoc}
+                bookId={book.id}
+                bookTitle={book.title}
+                nativeSafUri={book.nativeSafUri}
+                totalPages={totalPages}
+                currentPage={pageNumber}
+                initialScrollTop={initialScrollTop}
+                targetWidth={Math.max(260, Math.min(containerWidth - 12, 1020))}
+                zoom={zoom}
+                paperMode={paperMode}
+                topics={book.topics}
+                annotations={annotations}
+                searchMatchesByPage={searchMatchesByPage}
+                activeSearchMatchId={activeDocSearchMatch?.id ?? null}
+                highlightColor={highlightColor}
+                penStrokeWidth={penStrokeWidth}
+                tool={tool}
+                activeSelectionPage={selectionDraft?.pageNumber ?? null}
+                selectionClearNonce={selectionClearNonce}
+                bionicReading={bionicReading}
+                pacerEnabled={wordPacer.enabled}
+                pacerChunkSize={effectiveWordPacerChunkSize}
+                wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+                sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
+                pacerActivePage={pacerActivePage}
+                pacerCursorStore={pacerCursorStore}
+                topChromeOffsetPx={effectiveChromeVisible ? measuredTopBarHeight : 0}
+                onVisiblePageChange={handleVisiblePageChange}
+                onScrollTopChange={handleVerticalScrollTopChange}
+                onScrollChromeIntent={handleVerticalScrollChromeIntent}
+                onPinchZoomCommit={handlePinchZoomCommit}
+                onSelectAnnotation={handleToggleSelectAnnotationById}
+                onActivatePdfLink={handleActivatePdfLink}
+                onToggleChrome={handleToggleChrome}
+                onPacerPageWordsChange={handlePacerPageWordsChange}
+                onPacerSelectWord={handlePacerSelectWord}
+                onSelectionCommit={handleExternalPageSelectionCommit}
+                onSwipeAnnotationCommit={handleSwipeAnnotationCommit}
+                onSnipCommit={handleSnipCommitted}
+                onSelectionDraggingChange={handleSelectionDraggingChange}
+              />
+            </Suspense>
           </div>
         ) : (
         <div
@@ -5825,8 +5812,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           (reflowSelectedAnnot?.id === activeAnnotNoteId ? reflowSelectedAnnot : null);
         if (!selectedAnn) return null;
         return (
-          <ReaderAnnotationInspector
-            annotation={selectedAnn}
+          <Suspense fallback={null}>
+            <ReaderAnnotationInspector
+              annotation={selectedAnn}
             resolvedText={selectedAnn.kind === 'ink' ? '' : resolveAnnotationText(selectedAnn)}
             autoEditNote={autoEditAnnotNote}
             chromeVisible={effectiveChromeVisible}
@@ -5895,67 +5883,78 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 : undefined
             }
           />
+          </Suspense>
         );
       })()}
 
       {/* Quick Bookmarks & Pinned Protocols Drawer */}
-      <ReaderBookmarksDrawer
-        open={showBookmarksDrawer}
-        bookTitle={book.title}
-        currentPage={pageNumber}
-        currentTopicTitle={currentTopic?.title}
-        bookmarks={bookBookmarks}
-        onClose={() => setShowBookmarksDrawer(false)}
-        onSaveBookmark={handleSaveBookmark}
-        onDeleteBookmark={handleDeleteBookmark}
-        onJumpToPage={(pg) => {
-          setPageNumber(pg);
-          keepChromeAwake();
-        }}
-      />
+      {showBookmarksDrawer && (
+        <Suspense fallback={null}>
+          <ReaderBookmarksDrawer
+            open={showBookmarksDrawer}
+            bookTitle={book.title}
+            currentPage={pageNumber}
+            currentTopicTitle={currentTopic?.title}
+            bookmarks={bookBookmarks}
+            onClose={() => setShowBookmarksDrawer(false)}
+            onSaveBookmark={handleSaveBookmark}
+            onDeleteBookmark={handleDeleteBookmark}
+            onJumpToPage={(pg) => {
+              setPageNumber(pg);
+              keepChromeAwake();
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* In-Reader Cross-Textbook Lookup Drawer */}
-      <ReaderCrossLookupDrawer
-        open={showCrossLookupDrawer}
-        initialQuery={crossLookupInitialQuery}
-        activeBook={book}
-        activeTopic={currentTopic ?? null}
-        allBooks={allBooks && allBooks.length > 0 ? allBooks : [book]}
-        annotations={allAnnotations ?? annotations}
-        cards={allCards ?? topicCards}
-        indexedPagesByBook={indexedPagesByBook}
-        onClose={() => setShowCrossLookupDrawer(false)}
-        onOpenIndexSettings={onOpenIndexSettings}
-        onJumpToLocation={(targetBookId, targetPage, targetTopicId) => {
-          if (targetBookId === book.id) {
-            setJumpHistory((prev) =>
-              pushJumpHistory(prev, {
-                pageNumber,
-                scrollTop: 0,
-                scrollLeft: 0,
-                fromLabel: `p. ${pageNumber}`,
-              })
-            );
-            setPageNumber(targetPage);
-            keepChromeAwake();
-            return;
-          }
-          onCrossBookJump?.(
-            { bookId: targetBookId, pageNumber: targetPage, topicId: targetTopicId },
-            {
-              bookId: book.id,
-              bookTitle: book.title,
-              pageNumber,
-              topicId: currentTopic?.id ?? activeTopicId,
-              reflowMode,
-            }
-          );
-        }}
-      />
+      {showCrossLookupDrawer && (
+        <Suspense fallback={null}>
+          <ReaderCrossLookupDrawer
+            open={showCrossLookupDrawer}
+            initialQuery={crossLookupInitialQuery}
+            activeBook={book}
+            activeTopic={currentTopic ?? null}
+            allBooks={allBooks && allBooks.length > 0 ? allBooks : [book]}
+            annotations={allAnnotations ?? annotations}
+            cards={allCards ?? topicCards}
+            indexedPagesByBook={indexedPagesByBook}
+            onClose={() => setShowCrossLookupDrawer(false)}
+            onOpenIndexSettings={onOpenIndexSettings}
+            onJumpToLocation={(targetBookId, targetPage, targetTopicId) => {
+              if (targetBookId === book.id) {
+                setJumpHistory((prev) =>
+                  pushJumpHistory(prev, {
+                    pageNumber,
+                    scrollTop: 0,
+                    scrollLeft: 0,
+                    fromLabel: `p. ${pageNumber}`,
+                  })
+                );
+                setPageNumber(targetPage);
+                keepChromeAwake();
+                return;
+              }
+              onCrossBookJump?.(
+                { bookId: targetBookId, pageNumber: targetPage, topicId: targetTopicId },
+                {
+                  bookId: book.id,
+                  bookTitle: book.title,
+                  pageNumber,
+                  topicId: currentTopic?.id ?? activeTopicId,
+                  reflowMode,
+                }
+              );
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Grouped 3-Section Reader Tools Sheet (Reading & Layout, Paper & Display, Study & Capture) */}
-      <ReaderToolsSheet
-        open={showOverflowMenu}
+      {showOverflowMenu && (
+        <Suspense fallback={null}>
+          <ReaderToolsSheet
+            open={showOverflowMenu}
         sheetRef={overflowMenuRef}
         readerHandedness={readerHandedness}
         scrollMode={scrollMode}
@@ -6199,6 +6198,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           onOpenGlobalSearch();
         }}
       />
+        </Suspense>
+      )}
 
       {/* Slim Auto-Hiding Bottom Action Bar */}
       <ReaderBottomDock
@@ -6410,11 +6411,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       </div>
 
       {/* In-Reader Quick Study Note Drawer: Modal slide-over on Phones, Docked Right Split-Pane on Tablets/Desktop */}
-      {onSaveStudyNoteImmediate &&
+      {showStudyNoteDrawer &&
+        onSaveStudyNoteImmediate &&
         onScheduleStudyNoteAutosave &&
         onOpenOrCreateDailyStudyNote && (
-          <ReaderStudyNoteDrawer
-            open={showStudyNoteDrawer}
+          <Suspense fallback={null}>
+            <ReaderStudyNoteDrawer
+              open={showStudyNoteDrawer}
             book={book}
             currentPage={pageNumber}
             currentTopicId={currentTopic?.id ?? activeTopicId}
@@ -6465,6 +6468,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             onClose={() => setShowStudyNoteDrawer(false)}
             openEditRequestNonce={drawerEditRequestNonce}
           />
+          </Suspense>
         )}
 
       {/* Snip Destination Chooser: Floating Study Note vs. Image Occlusion Editor */}
@@ -6626,20 +6630,24 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       />
 
       {/* Quick In-Reader Pronunciation Rule Composer */}
-      <ReaderSpeechRuleModal
-        open={showSpeechRuleModal}
-        initialPattern={speechRuleInitialTerm}
-        speechPrefs={effectiveSpeechPrefs}
-        bookTitle={book.title}
-        bookAbbreviations={book.abbreviations}
-        bookAbbreviationCount={(book.abbreviations ?? []).filter((a) => a.enabled).length}
-        onOpenBookAbbreviations={
-          onOpenBookAbbreviations ? () => onOpenBookAbbreviations(book.id) : undefined
-        }
-        onSaveRule={handleSaveSpeechRule}
-        onDeleteRule={handleDeleteSpeechRule}
-        onClose={() => setShowSpeechRuleModal(false)}
-      />
+      {showSpeechRuleModal && (
+        <Suspense fallback={null}>
+          <ReaderSpeechRuleModal
+            open={showSpeechRuleModal}
+            initialPattern={speechRuleInitialTerm}
+            speechPrefs={effectiveSpeechPrefs}
+            bookTitle={book.title}
+            bookAbbreviations={book.abbreviations}
+            bookAbbreviationCount={(book.abbreviations ?? []).filter((a) => a.enabled).length}
+            onOpenBookAbbreviations={
+              onOpenBookAbbreviations ? () => onOpenBookAbbreviations(book.id) : undefined
+            }
+            onSaveRule={handleSaveSpeechRule}
+            onDeleteRule={handleDeleteSpeechRule}
+            onClose={() => setShowSpeechRuleModal(false)}
+          />
+        </Suspense>
+      )}
 
       {showTocEditor && (
         <Suspense fallback={null}>

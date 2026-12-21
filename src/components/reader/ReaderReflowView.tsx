@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   AlignJustify,
@@ -70,6 +70,7 @@ import {
   type ActiveReflowLightboxMedia,
 } from './ReaderMediaLightbox';
 import { ReaderTopicDivider } from './ReaderTopicDivider';
+import { ReflowTypographyBar } from './ReflowTypographyBar';
 import {
   adaptTextbookAccentColor,
   countQueryMatchesInText,
@@ -89,10 +90,15 @@ import {
 } from '../../lib/bionicReading';
 import { createGlidingHighlightController } from '../../lib/glidingHighlightOverlay';
 import type { WordHighlightStyle } from '../../lib/speechPreferences';
-import { UnifiedMarkdownEditor } from '../noteEditor/UnifiedMarkdownEditor';
 import { useKeyboardViewport } from '../../lib/keyboardViewport';
 import { useFloatingWindowDrag } from '../../lib/floatingWindowDrag';
 import type { PacerCursorStore } from '../../lib/pacerCursorStore';
+
+const UnifiedMarkdownEditor = lazy(() =>
+  import('../noteEditor/UnifiedMarkdownEditor').then((m) => ({
+    default: m.UnifiedMarkdownEditor,
+  }))
+);
 
 const EMPTY_REFLOW_TOPICS: TopicSection[] = [];
 const EMPTY_REFLOW_PAGE_ANNOTS: PdfAnnotation[] = [];
@@ -1290,7 +1296,7 @@ const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
         data-testid={`reflow-page-${p}`}
         className={`${
           hideTopFolio ? 'space-y-3 -mt-3' : isSeamlessMidSentenceBreak ? 'space-y-1.5' : 'space-y-3'
-        } min-w-0`}
+        } min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_640px]`}
       >
         {openingTopic && (
           <ReaderTopicDivider
@@ -2741,12 +2747,32 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     onTypographyChange?.({ fontSize, lineHeight: lineHeightValue });
   }, [fontSize, lineHeightValue, onTypographyChange]);
 
-  const cycleLineSpacing = () => {
+  const handleDecreaseFontSize = useCallback(() => {
+    captureTypographyAnchor();
+    setFontSize((s) => Math.max(14, s - 1));
+  }, [captureTypographyAnchor]);
+
+  const handleIncreaseFontSize = useCallback(() => {
+    captureTypographyAnchor();
+    setFontSize((s) => Math.min(26, s + 1));
+  }, [captureTypographyAnchor]);
+
+  const handleToggleFontFamily = useCallback(() => {
+    captureTypographyAnchor();
+    setFontFamily((f) => (f === 'serif' ? 'sans' : 'serif'));
+  }, [captureTypographyAnchor]);
+
+  const handleToggleSeamlessFlow = useCallback(() => {
+    captureTypographyAnchor();
+    setSeamlessFlow((v) => !v);
+  }, [captureTypographyAnchor]);
+
+  const cycleLineSpacing = useCallback(() => {
     captureTypographyAnchor();
     setLineSpacing((prev) =>
       prev === 'compact' ? 'normal' : prev === 'normal' ? 'airy' : 'compact'
     );
-  };
+  }, [captureTypographyAnchor]);
 
   // Pre-group book annotations by page number for O(1) lookup per reflowed page
   const vadeAnnotationsByPage = useMemo(() => {
@@ -3018,108 +3044,22 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
     >
       {/* Compact EPUB Reading Mode typography bar (collapses cleanly when reader chrome is hidden) */}
       {chromeVisible && (
-        <div
-          className={`shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 text-xs ${toolbarBgClass}`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="font-semibold whitespace-nowrap">Reading Mode</span>
-            <span className="hidden sm:inline opacity-65 text-[11px] truncate">
-              {tool === 'highlight'
-                ? '· Highlight active'
-                : tool === 'underline'
-                ? '· Underline active'
-                : '· Text Reflow'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="inline-flex items-center rounded-lg border border-current/25 overflow-hidden">
-              <button
-                type="button"
-                data-testid="reflow-font-dec"
-                onClick={() => {
-                  captureTypographyAnchor();
-                  setFontSize((s) => Math.max(14, s - 1));
-                }}
-                aria-label="Decrease reading font size"
-                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="px-2 py-0.5 font-mono-num text-[11px] font-medium">
-                {fontSize}px
-              </span>
-              <button
-                type="button"
-                data-testid="reflow-font-inc"
-                onClick={() => {
-                  captureTypographyAnchor();
-                  setFontSize((s) => Math.min(26, s + 1));
-                }}
-                aria-label="Increase reading font size"
-                className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[34px] px-2 flex items-center justify-center hover:bg-current/10"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              data-testid="reflow-font-family-btn"
-              onClick={() => {
-                captureTypographyAnchor();
-                setFontFamily((f) => (f === 'serif' ? 'sans' : 'serif'));
-              }}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 whitespace-nowrap"
-              title="Switch font family"
-            >
-              <Type className="w-3 h-3" />
-              {fontFamily === 'serif' ? 'Serif' : 'Sans'}
-            </button>
-
-            <button
-              type="button"
-              data-testid="reflow-spacing-btn"
-              onClick={cycleLineSpacing}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border border-current/25 px-3 py-1 text-[11px] font-medium hover:bg-current/10 capitalize whitespace-nowrap"
-              title="Cycle line spacing"
-            >
-              <AlignJustify className="w-3 h-3" />
-              {lineSpacing}
-            </button>
-
-            <button
-              type="button"
-              data-testid="reflow-seamless-flow-btn"
-              aria-pressed={seamlessFlow}
-              onClick={() => {
-                captureTypographyAnchor();
-                setSeamlessFlow((v) => !v);
-              }}
-              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
-                seamlessFlow
-                  ? isEinkDark
-                    ? 'border-white bg-white text-black'
-                    : isEinkLight
-                    ? 'border-black bg-black text-white'
-                    : isNight
-                    ? 'border-[var(--vade-pacer-night-accent,#4DA897)]/60 bg-[var(--vade-pacer-night-accent,#4DA897)]/15 text-[var(--vade-pacer-night-accent,#7CD0BF)]'
-                    : 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)]'
-                  : 'border-current/25 hover:bg-current/10 opacity-80'
-              }`}
-              title={
-                seamlessFlow
-                  ? 'Seamless cross-page paragraph flow ON'
-                  : 'Show visual breaks at every page boundary'
-              }
-            >
-              <BookOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>{seamlessFlow ? 'Flow' : 'Breaks'}</span>
-            </button>
-          </div>
-        </div>
+        <ReflowTypographyBar
+          tool={tool}
+          fontSize={fontSize}
+          fontFamily={fontFamily}
+          lineSpacing={lineSpacing}
+          seamlessFlow={seamlessFlow}
+          isEinkDark={isEinkDark}
+          isEinkLight={isEinkLight}
+          isNight={isNight}
+          toolbarBgClass={toolbarBgClass}
+          onDecreaseFontSize={handleDecreaseFontSize}
+          onIncreaseFontSize={handleIncreaseFontSize}
+          onToggleFontFamily={handleToggleFontFamily}
+          onCycleLineSpacing={cycleLineSpacing}
+          onToggleSeamlessFlow={handleToggleSeamlessFlow}
+        />
       )}
 
       {/* Floating, Movable, Theme-Matched Selection & Unified Note Window */}
@@ -3313,19 +3253,21 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
 
               {useCompactLandscapeNote ? (
                 <form onSubmit={handleSaveReflowNote} className="space-y-1.5">
-                  <UnifiedMarkdownEditor
-                    editorKey={`reflow-sel-${selectionPrompt.text.slice(0, 32)}`}
-                    density="floating"
-                    defaultMode="edit"
-                    value={reflowNoteDraft}
-                    onChange={setReflowNoteDraft}
-                    textareaRef={reflowNoteInputRef}
-                    autoFocus
-                    rows={2}
-                    onSubmitShortcut={() => handleSaveReflowNote()}
-                    testIdPrefix="reflow-note-md"
-                    placeholder="Write note or clinical pearl (/ for templates & callouts)…"
-                  />
+                  <Suspense fallback={null}>
+                    <UnifiedMarkdownEditor
+                      editorKey={`reflow-sel-${selectionPrompt.text.slice(0, 32)}`}
+                      density="floating"
+                      defaultMode="edit"
+                      value={reflowNoteDraft}
+                      onChange={setReflowNoteDraft}
+                      textareaRef={reflowNoteInputRef}
+                      autoFocus
+                      rows={2}
+                      onSubmitShortcut={() => handleSaveReflowNote()}
+                      testIdPrefix="reflow-note-md"
+                      placeholder="Write note or clinical pearl (/ for templates & callouts)…"
+                    />
+                  </Suspense>
                   <div className="flex items-center justify-end gap-1.5">
                     {onSendToStudyNote && (
                       <button
@@ -3484,18 +3426,20 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = React.memo(({
                       onSubmit={handleSaveReflowNote}
                       className="pt-1.5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white/40 flex flex-col gap-2"
                     >
-                      <UnifiedMarkdownEditor
-                        editorKey={`reflow-sel-${selectionPrompt.text.slice(0, 32)}`}
-                        density="floating"
-                        defaultMode="edit"
-                        value={reflowNoteDraft}
-                        onChange={setReflowNoteDraft}
-                        textareaRef={reflowNoteInputRef}
-                        autoFocus
-                        onSubmitShortcut={() => handleSaveReflowNote()}
-                        testIdPrefix="reflow-note-md"
-                        placeholder="Add note, / for callouts & templates, or build a table…"
-                      />
+                      <Suspense fallback={null}>
+                        <UnifiedMarkdownEditor
+                          editorKey={`reflow-sel-${selectionPrompt.text.slice(0, 32)}`}
+                          density="floating"
+                          defaultMode="edit"
+                          value={reflowNoteDraft}
+                          onChange={setReflowNoteDraft}
+                          textareaRef={reflowNoteInputRef}
+                          autoFocus
+                          onSubmitShortcut={() => handleSaveReflowNote()}
+                          testIdPrefix="reflow-note-md"
+                          placeholder="Add note, / for callouts & templates, or build a table…"
+                        />
+                      </Suspense>
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
                         {onSendToStudyNote && (
                           <button

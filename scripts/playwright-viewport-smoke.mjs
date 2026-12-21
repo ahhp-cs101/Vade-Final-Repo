@@ -192,7 +192,7 @@ async function runSmokeSuite() {
       await page.evaluate(async () => {
         localStorage.setItem(
           'vade_first_run_setup_v1',
-          JSON.stringify({ completedAt: Date.now(), version: '6.2.0' })
+          JSON.stringify({ completedAt: Date.now(), version: '6.3.0' })
         );
         await new Promise((resolve, reject) => {
           const req = indexedDB.open('vade_offline_library_v1', 6);
@@ -386,9 +386,10 @@ async function runSmokeSuite() {
           .first();
         if (await citeBtn.count()) {
           await citeBtn.click();
-          await page.waitForTimeout(250);
-          await auditViewportGeometry(page, 'Notebook-CitationPeek', vp);
           const peekModal = page.getByTestId('citation-peek-modal');
+          await peekModal.waitFor({ state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(150);
+          await auditViewportGeometry(page, 'Notebook-CitationPeek', vp);
           assert.ok((await peekModal.count()) > 0, `Expected citation-peek-modal to open on ${vp.name}`);
           const snippet = await page.getByTestId('citation-peek-snippet').innerText();
           assert.match(snippet, /Sugammadex 16 mg\/kg/i);

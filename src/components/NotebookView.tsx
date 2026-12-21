@@ -477,7 +477,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
       <article
         key={entry.annotation.id}
         data-testid={`highlight-card-${entry.annotation.id}`}
-        className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex flex-col justify-between min-w-0 overflow-hidden"
+        className="rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex flex-col justify-between min-w-0 overflow-hidden [content-visibility:auto] [contain-intrinsic-size:auto_140px]"
       >
         <button
           type="button"

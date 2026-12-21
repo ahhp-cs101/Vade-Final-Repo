@@ -98,9 +98,20 @@ export async function loadMuPdfModule(): Promise<MuPdfModule> {
         // Ignore if a mocked/custom MuPDF build does not expose setLog
       }
       return mod;
-    })();
+    })().catch((err) => {
+      mupdfModulePromise = null;
+      throw err;
+    });
   }
   return mupdfModulePromise;
+}
+
+/**
+ * Clears the cached MuPDF module promise reference so unused WASM wrappers can
+ * be reclaimed after low-memory warnings or idle cleanup.
+ */
+export function releaseMuPdfModuleCache(): void {
+  mupdfModulePromise = null;
 }
 
 interface MuPdfJsonLine {

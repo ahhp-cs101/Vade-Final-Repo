@@ -770,7 +770,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <article
               key={book.id}
               data-testid={`library-book-card-${book.id}`}
-              className="min-w-0 overflow-hidden rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 flex flex-col justify-between"
+              className="min-w-0 overflow-hidden rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-5 flex flex-col justify-between [content-visibility:auto] [contain-intrinsic-size:auto_240px]"
             >
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">

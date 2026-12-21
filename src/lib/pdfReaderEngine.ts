@@ -101,9 +101,6 @@ import {
 } from './vadeStorage';
 import { withTimeout } from './jobResilience';
 import {
-  buildReflowBlocksFromPositionedPage,
-  classifyAndMergeVisualRegions,
-  extractShadedBoxesFromVectors,
   extractTextForPositionedRects,
   normalizePdfTextLigatures,
   type ReflowBlock,
@@ -111,6 +108,10 @@ import {
   type ReflowPdfRect,
   type ReflowVectorPrimitive,
 } from './pdfReflowEngine';
+import {
+  analyzeVisualLayoutOffThread,
+  buildReflowBlocksOffThread,
+} from './reflowWorkerClient';
 import { computeSafeCanvasDpr } from './pdfZoom';
 
 if (typeof window !== 'undefined') {
@@ -2994,7 +2995,7 @@ export async function extractPdfPageReflowTextContent(
 
   const blocks =
     totalTextWords >= 12
-      ? buildReflowBlocksFromPositionedPage(positioned, [], options)
+      ? await buildReflowBlocksOffThread(positioned, [], options)
       : [];
 
   return {
@@ -3069,7 +3070,7 @@ export async function extractPdfPageReflowContent(
     }
   }
 
-  let shadedBoxes: ReturnType<typeof extractShadedBoxesFromVectors> = [];
+  let shadedBoxes: Awaited<ReturnType<typeof analyzeVisualLayoutOffThread>>['shadedBoxes'] = [];
   const bulletDots: Array<ReflowPdfRect & { fillHex?: string }> = [];
 
   try {
@@ -3311,11 +3312,6 @@ export async function extractPdfPageReflowContent(
       }
     }
 
-    shadedBoxes = extractShadedBoxesFromVectors({
-      page: positioned,
-      vectorPrimitives,
-    });
-
     const totalTextWords = positioned.spans
       .map((s) => s.str.trim())
       .filter(Boolean)
@@ -3324,6 +3320,14 @@ export async function extractPdfPageReflowContent(
       .filter(Boolean).length;
 
     const shouldRenderFullPageFigure = totalTextWords < 12;
+
+    const analyzed = await analyzeVisualLayoutOffThread({
+      page: positioned,
+      rasterRects,
+      vectorPrimitives,
+      skipVisualRegions: shouldRenderFullPageFigure,
+    });
+    shadedBoxes = analyzed.shadedBoxes;
 
     const visualRegions = shouldRenderFullPageFigure
       ? [
@@ -3335,11 +3339,7 @@ export async function extractPdfPageReflowContent(
             hasRasterPhoto: false,
           },
         ]
-      : classifyAndMergeVisualRegions({
-          page: positioned,
-          rasterRects,
-          vectorPrimitives,
-        });
+      : analyzed.visualRegions;
 
     if (visualRegions.length > 0 && options?.renderVisualCrops === false) {
       visualRegions.forEach((region, idx) => {
@@ -3477,7 +3477,7 @@ export async function extractPdfPageReflowContent(
     page.cleanup();
   }
 
-  const blocks = buildReflowBlocksFromPositionedPage(positioned, figures, {
+  const blocks = await buildReflowBlocksOffThread(positioned, figures, {
     ...options,
     shadedBoxes,
     bulletDots,

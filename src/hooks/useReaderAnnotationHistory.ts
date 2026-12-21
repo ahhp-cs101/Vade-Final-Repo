@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import type { PdfAnnotation } from '../types/vade';
 import {
-  describeAnnotationHistoryStep,
   EMPTY_ANNOTATION_HISTORY,
+  describeAnnotationHistoryStep,
   popRedoAnnotationAction,
   popUndoAnnotationAction,
   pushAnnotationAction,
@@ -13,22 +13,23 @@ import {
 export interface UseReaderAnnotationHistoryOptions {
   onAddAnnotation: (ann: PdfAnnotation) => void;
   onUpdateAnnotation: (ann: PdfAnnotation) => void;
-  onDeleteAnnotation: (annotationId: string) => void;
-  onClearAnnotationSelection?: (deletedIds: ReadonlySet<string>) => void;
-  onUpdateSelectedAnnotation?: (updated: PdfAnnotation) => void;
-  onFlashNotice: (
-    msg: string,
-    opts?: { canUndo?: boolean; actionLabel?: string; onAction?: () => void }
-  ) => void;
+  onDeleteAnnotation: (id: string) => void;
+  setActiveAnnotNoteId: React.Dispatch<React.SetStateAction<string | null>>;
+  setReflowSelectedAnnot: React.Dispatch<React.SetStateAction<PdfAnnotation | null>>;
+  flashNotice: (message: string, opts?: { canUndo?: boolean; actionLabel?: string; onAction?: () => void }) => void;
 }
 
+/**
+ * Manages the PDF reader's undo/redo annotation stack, keeping mutation
+ * replay, selection cleanup, and toast feedback encapsulated outside PdfReaderView.
+ */
 export function useReaderAnnotationHistory({
   onAddAnnotation,
   onUpdateAnnotation,
   onDeleteAnnotation,
-  onClearAnnotationSelection,
-  onUpdateSelectedAnnotation,
-  onFlashNotice,
+  setActiveAnnotNoteId,
+  setReflowSelectedAnnot,
+  flashNotice,
 }: UseReaderAnnotationHistoryOptions) {
   const [annotHistory, setAnnotHistory] = useState<AnnotationHistoryState>(
     EMPTY_ANNOTATION_HISTORY
@@ -36,7 +37,7 @@ export function useReaderAnnotationHistory({
   const annotHistoryRef = useRef<AnnotationHistoryState>(annotHistory);
   annotHistoryRef.current = annotHistory;
 
-  const pushAnnotationHistory = useCallback((action: AnnotationHistoryAction) => {
+  const pushHistoryAction = useCallback((action: AnnotationHistoryAction) => {
     setAnnotHistory((prev) => {
       const next = pushAnnotationAction(prev, action);
       annotHistoryRef.current = next;
@@ -54,7 +55,8 @@ export function useReaderAnnotationHistory({
       if (action.type === 'add') {
         if (direction === 'undo') {
           onDeleteAnnotation(action.ann.id);
-          onClearAnnotationSelection?.(new Set([action.ann.id]));
+          setActiveAnnotNoteId((prev) => (prev === action.ann.id ? null : prev));
+          setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
         } else {
           onAddAnnotation(action.ann);
         }
@@ -64,7 +66,8 @@ export function useReaderAnnotationHistory({
           for (const ann of action.anns) {
             onDeleteAnnotation(ann.id);
           }
-          onClearAnnotationSelection?.(ids);
+          setActiveAnnotNoteId((prev) => (prev && ids.has(prev) ? null : prev));
+          setReflowSelectedAnnot((prev) => (prev && ids.has(prev.id) ? null : prev));
         } else {
           for (const ann of action.anns) {
             onAddAnnotation(ann);
@@ -75,22 +78,23 @@ export function useReaderAnnotationHistory({
           onAddAnnotation(action.ann);
         } else {
           onDeleteAnnotation(action.ann.id);
-          onClearAnnotationSelection?.(new Set([action.ann.id]));
+          setActiveAnnotNoteId((prev) => (prev === action.ann.id ? null : prev));
+          setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
         }
       } else {
         const targetAnn = direction === 'undo' ? action.before : action.after;
         onUpdateAnnotation(targetAnn);
-        onUpdateSelectedAnnotation?.(targetAnn);
+        setReflowSelectedAnnot((prev) => (prev?.id === targetAnn.id ? targetAnn : prev));
       }
-      onFlashNotice(describeAnnotationHistoryStep(action, direction));
+      flashNotice(describeAnnotationHistoryStep(action, direction));
     },
     [
       onAddAnnotation,
       onDeleteAnnotation,
       onUpdateAnnotation,
-      onClearAnnotationSelection,
-      onUpdateSelectedAnnotation,
-      onFlashNotice,
+      setActiveAnnotNoteId,
+      setReflowSelectedAnnot,
+      flashNotice,
     ]
   );
 
@@ -110,13 +114,22 @@ export function useReaderAnnotationHistory({
     applyAnnotationHistoryMutation(action, 'redo');
   }, [applyAnnotationHistoryMutation]);
 
+  const undoAnnotRef = useRef(handleUndoAnnotation);
+  undoAnnotRef.current = handleUndoAnnotation;
+  const redoAnnotRef = useRef(handleRedoAnnotation);
+  redoAnnotRef.current = handleRedoAnnotation;
+
   return {
     annotHistory,
+    setAnnotHistory,
+    annotHistoryRef,
     canUndoAnnot: annotHistory.undo.length > 0,
     canRedoAnnot: annotHistory.redo.length > 0,
-    pushAnnotationHistory,
+    pushHistoryAction,
     resetAnnotationHistory,
     handleUndoAnnotation,
     handleRedoAnnotation,
+    undoAnnotRef,
+    redoAnnotRef,
   };
 }

@@ -46,7 +46,7 @@ const DRAG_TAP_SLOP_PX = 5;
  * active lines inside the dimmed curtain (below by default, flipping above near
  * the bottom dock).
  */
-export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = ({
+export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = React.memo(({
   config,
   paperMode,
   readerHandedness,
@@ -541,4 +541,4 @@ export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = ({
       </div>
     </div>
   );
-};
+});

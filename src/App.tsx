@@ -36,6 +36,7 @@ import { useBackHandler } from './lib/backNavigation';
 import { getAppIconSrc } from './lib/displayTheme';
 import { isNativeAndroid } from './lib/nativeSafBridge';
 import { sharedPdfDocumentPool } from './lib/pdfDocumentPool';
+import { installPdfMemoryHygieneListeners } from './lib/pdfMemoryHygiene';
 import { loadSpeechPreferences } from './lib/speechPreferences';
 import { getNoteMediaBlob } from './lib/vadeStorage';
 import {
@@ -455,6 +456,10 @@ export default function App() {
       pageNumber: 1,
     });
   }, []);
+  const activeReaderBookIdRef = useRef<string | null>(null);
+  activeReaderBookIdRef.current = workspace.activeReaderBook?.id ?? null;
+  useEffect(() => installPdfMemoryHygieneListeners(() => activeReaderBookIdRef.current), []);
+
   const handleRetryActiveReader = useCallback(() => {
     if (workspace.activeReaderBook) {
       void sharedPdfDocumentPool.release(workspace.activeReaderBook.id);

@@ -38,6 +38,7 @@ import {
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
+import { releaseMuPdfModuleCache } from '../lib/anchorGuidedMupdf';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
 
 export type TocEditorTab = 'scan' | 'paste' | 'manual';
@@ -125,6 +126,12 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
     open && Boolean(book),
     { dismissOnEscape: true }
   );
+
+  useEffect(() => {
+    return () => {
+      releaseMuPdfModuleCache();
+    };
+  }, []);
 
   useEffect(() => {
     if (!open || !book) return;

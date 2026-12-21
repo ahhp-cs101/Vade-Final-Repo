@@ -66,9 +66,30 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**'],
+          globIgnores: [
+            'assets/aistudio/**',
+            'assets/mathjaxRenderer-*.js',
+            'assets/pdf-lib-vendor-*.js',
+            'assets/mupdf-*.js',
+            'assets/sql-wasm-browser-*.js',
+            'assets/mupdf-wasm-*.wasm',
+          ],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/(mathjaxRenderer|pdf-lib-vendor|mupdf-|sql-wasm-browser).*\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'vade-lazy-chunks-cache',
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /\.wasm$/i,
               handler: 'CacheFirst',
@@ -142,6 +163,15 @@ export default defineConfig(() => {
           const distDir = path.resolve(rootDir, 'dist');
           if (fs.existsSync(wasmSrc) && fs.existsSync(distDir)) {
             fs.copyFileSync(wasmSrc, path.resolve(distDir, 'mupdf-wasm.wasm'));
+            // Remove duplicate hashed WASM copy emitted by Vite since locateFile always serves /mupdf-wasm.wasm
+            const assetsDir = path.resolve(distDir, 'assets');
+            if (fs.existsSync(assetsDir)) {
+              for (const entry of fs.readdirSync(assetsDir)) {
+                if (/^mupdf-wasm-.*\.wasm$/i.test(entry)) {
+                  fs.rmSync(path.resolve(assetsDir, entry), { force: true });
+                }
+              }
+            }
           }
           const sqlWasmSrc = path.resolve(rootDir, 'node_modules/sql.js/dist/sql-wasm.wasm');
           if (fs.existsSync(sqlWasmSrc) && fs.existsSync(distDir)) {
@@ -202,14 +232,18 @@ export default defineConfig(() => {
       rolldownOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('preload-helper')) return 'preload-helper';
             if (!id.includes('node_modules')) return undefined;
-            if (id.includes('mupdf')) return 'mupdf-vendor';
-            if (id.includes('pdfjs-dist')) return 'pdfjs-vendor';
-            if (id.includes('pdf-lib') || id.includes('@pdf-lib')) return 'pdf-lib-vendor';
+            if (id.includes('/node_modules/pdfjs-dist/')) return 'pdfjs-vendor';
+            if (id.includes('/node_modules/pdf-lib/') || id.includes('/node_modules/@pdf-lib/')) {
+              return 'pdf-lib-vendor';
+            }
             if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
               return 'react-vendor';
             }
-            if (id.includes('lucide-react') || id.includes('motion')) return 'ui-vendor';
+            if (id.includes('/node_modules/lucide-react/') || id.includes('/node_modules/motion/')) {
+              return 'ui-vendor';
+            }
             return undefined;
           },
         },

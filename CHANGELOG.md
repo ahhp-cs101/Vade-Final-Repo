@@ -1,5 +1,21 @@
 # Vade Changelog
 
+## v6.3.0 (Android `versionCode 22`)
+
+### Performance & Bundle Size Optimization
+- **Removed Duplicate 10 MB MuPDF WASM Binary:** Stripped the duplicate Vite-hashed `dist/assets/mupdf-wasm-*.wasm` emitted alongside `/mupdf-wasm.wasm`, cutting ~10 MB from both web builds and Android APKs.
+- **On-Demand Service Worker Caching & Preload Isolation:** Moved lazy-loaded chunks (`mathjaxRenderer`, `pdf-lib-vendor`, `mupdf-vendor`, `sql-wasm-browser`) from eager PWA precache to `CacheFirst` runtime caching and isolated Vite's preload helper so cold start never statically imports `mupdf-vendor`.
+- **Optimized App Icons (-84%):** Re-encoded the 5 PWA/launcher PNG icons from 16-bit to 8-bit stripped PNGs (`~1.98 MB` → `~311 kB`) with identical dimensions and quality.
+- **Lazy-Loaded Reader Modes & Drawers:** Split `ReaderReflowView`, `ReaderVerticalScrollView`, `ReaderToolsSheet`, `ReaderCrossLookupDrawer`, `ReaderStudyNoteDrawer`, and `ReaderSpeechRuleModal` out of the initial `PdfReaderView` chunk via `React.lazy`.
+- **Smooth Scrolling with `content-visibility: auto`:** Enabled offscreen layout/paint skipping for Study Notes list rows, Library book cards, Notebook highlight cards, and reflowed textbook pages.
+- **Off-Thread Reflow Layout Web Worker:** Moved CPU-heavy shaded-box extraction, equation detection, vector table/diagram clustering, and reflow block reconstruction into a dedicated lazy Web Worker (`reflowWorker.ts`) with synchronous fallback and automatic cleanup on reader exit.
+- **Lazy-Loaded Notebook Modals & Reflow Editor:** Split 10 secondary Study Notes modals, sheets, drawers, and popovers (including the Obsidian vault importer) out of `NotebookView`, and lazy-loaded `UnifiedMarkdownEditor` inside `ReaderReflowView`.
+- **Memoized Reader Focus Ruler & MuPDF Memory Hygiene:** Wrapped `ReaderFocusRuler` in `React.memo` to skip unrelated re-renders, reset failed MuPDF load promises cleanly, and added a cache-release helper.
+
+### Reader & Notebook UX
+- **Quick New Folder Access:** Added a direct **New Folder** action across mobile, tablet, and desktop Notebook toolbars, an inline creation form on compact screens, and a `+` subfolder button inside the folder browser header.
+- **Xodo-Style Search Results List & Restored Selection Loupe:** Added an expandable search hits panel in the PDF Reader and restored the magnified selection loupe with Light/Dark/E-Ink contrast.
+
 ## v6.2.0 (Android `versionCode 21`)
 
 ### Study & Recall Interoperability
