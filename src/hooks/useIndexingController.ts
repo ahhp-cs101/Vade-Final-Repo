@@ -25,6 +25,7 @@ import {
 } from '../lib/searchIndexEngine';
 import {
   buildIndexingJobAlert,
+  withTimeout,
   type BookIndexingFailure,
 } from '../lib/jobResilience';
 import { intelligenceEngine } from '../lib/intelligenceClient';
@@ -337,6 +338,13 @@ export function useIndexingController({
     });
   }, []);
 
+  const pauseAutoIndexing = useCallback(() => {
+    setAutoIndexPaused(true);
+    if (autoIndexAbortRef.current) {
+      autoIndexAbortRef.current.abort();
+    }
+  }, []);
+
   const togglePauseAutoIndexing = useCallback(() => {
     setAutoIndexPaused((prev) => {
       const nextPaused = !prev;
@@ -349,6 +357,13 @@ export function useIndexingController({
 
   const dismissAutoIndexBanner = useCallback(() => {
     setAutoIndexDismissed(true);
+  }, []);
+
+  const waitForAutoIndexIdle = useCallback(async (maxWaitMs = 800) => {
+    const deadline = Date.now() + maxWaitMs;
+    while (autoIndexRunningRef.current && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 40));
+    }
   }, []);
 
   // Quiet low-priority background auto-indexing worker loop (concurrency=1, yields cleanly, zero modal interruption).
@@ -453,6 +468,7 @@ export function useIndexingController({
       if (!book || indexingBookId) return;
       if (autoIndexAbortRef.current) {
         autoIndexAbortRef.current.abort();
+        await waitForAutoIndexIdle(800);
       }
       setAutoIndexQueue((prev) => prev.filter((id) => id !== bookId));
       const controller = new AbortController();
@@ -564,7 +580,11 @@ export function useIndexingController({
         setIndexingProgressLabel(null);
         void stopNativeForegroundIndexing();
         indexedPagesCountSnapRef.current = {};
-        await refreshStorageDiagnostics();
+        await withTimeout(
+          refreshStorageDiagnostics(),
+          8_000,
+          'Storage diagnostics refresh timed out'
+        ).catch(() => {});
         void intelligenceEngine
           .syncBackfill(buildCompactBooksWithVault())
           .catch(() => {});
@@ -588,6 +608,7 @@ export function useIndexingController({
       refreshStorageDiagnostics,
       setJobAlert,
       setLibraryStatusMessage,
+      waitForAutoIndexIdle,
     ]
   );
 
@@ -596,6 +617,7 @@ export function useIndexingController({
       if (indexingBookId) return;
       if (autoIndexAbortRef.current) {
         autoIndexAbortRef.current.abort();
+        await waitForAutoIndexIdle(800);
       }
       const allBooks = options?.onlyBookIds
         ? booksRef.current.filter((b) => options.onlyBookIds!.includes(b.id))
@@ -713,7 +735,11 @@ export function useIndexingController({
         setIndexingProgressLabel(null);
         void stopNativeForegroundIndexing();
         indexedPagesCountSnapRef.current = {};
-        await refreshStorageDiagnostics();
+        await withTimeout(
+          refreshStorageDiagnostics(),
+          8_000,
+          'Storage diagnostics refresh timed out'
+        ).catch(() => {});
         void intelligenceEngine
           .syncBackfill(buildCompactBooksWithVault())
           .catch(() => {});
@@ -730,7 +756,7 @@ export function useIndexingController({
         setJobAlert(alert);
       }
     },
-    [booksRef, buildCompactBooksWithVault, getBookPdfSource, indexingBookId, refreshStorageDiagnostics, setJobAlert]
+    [booksRef, buildCompactBooksWithVault, getBookPdfSource, indexingBookId, refreshStorageDiagnostics, setJobAlert, waitForAutoIndexIdle]
   );
 
   const handleIndexRemainingBooksOffline = useCallback(async () => {
@@ -774,6 +800,7 @@ export function useIndexingController({
     autoIndexDismissed,
     autoIndexProgressLabel,
     enqueueAutoIndexBooks,
+    pauseAutoIndexing,
     togglePauseAutoIndexing,
     dismissAutoIndexBanner,
     hydrateIndexedPages,

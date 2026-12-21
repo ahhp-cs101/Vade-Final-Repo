@@ -1,4 +1,5 @@
 import type { PdfRect } from '../types/vade';
+import { normalizeArabicPresentationForms } from './bidiText';
 
 export interface SearchableTextSpan {
   str: string;
@@ -16,19 +17,59 @@ export interface InDocPageMatch {
   rects: PdfRect[];
 }
 
+const ARABIC_DIACRITIC_RE = /[\u064B-\u065F\u0670\u0640]/;
+
+function normalizeCharForInDocSearch(ch: string): string {
+  // Expand common PDF ligatures
+  if (ch === '\uFB00') return 'ff';
+  if (ch === '\uFB01') return 'fi';
+  if (ch === '\uFB02') return 'fl';
+  if (ch === '\uFB03') return 'ffi';
+  if (ch === '\uFB04') return 'ffl';
+  if (ch === '\uFB05' || ch === '\uFB06') return 'st';
+  // Strip Arabic tashkeel / tatweel for tolerant dual-language matching
+  if (ARABIC_DIACRITIC_RE.test(ch)) return '';
+  // Normalize Arabic presentation forms and alef/taa marbuta/alef maksura variants
+  const form = normalizeArabicPresentationForms(ch);
+  if (form === '\u0622' || form === '\u0623' || form === '\u0625' || form === '\u0671') return '\u0627';
+  if (form === '\u0649') return '\u064A';
+  if (form === '\u0629') return '\u0647';
+  return form.toLowerCase();
+}
+
+function buildNormalizedSearchString(raw: string): {
+  text: string;
+  origStart: number[];
+  origEnd: number[];
+} {
+  let text = '';
+  const origStart: number[] = [];
+  const origEnd: number[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    const norm = normalizeCharForInDocSearch(ch);
+    for (let j = 0; j < norm.length; j++) {
+      text += norm[j];
+      origStart.push(i);
+      origEnd.push(i + 1);
+    }
+  }
+  return { text, origStart, origEnd };
+}
+
 /**
- * Finds all case-insensitive occurrences of `query` inside a page's PDF text spans
- * and returns exact PDF user-space highlight bounding rectangles for each match.
+ * Finds all case-insensitive (and ligature / Arabic-variant tolerant) occurrences of `query`
+ * inside a page's PDF text spans and returns exact PDF user-space highlight bounding rectangles.
  */
 export function findMatchesInPageTextItems(
   spans: SearchableTextSpan[],
   query: string,
   pageNumber: number
 ): InDocPageMatch[] {
-  const needle = query.trim().toLowerCase();
+  const needle = buildNormalizedSearchString(query.trim()).text;
   if (needle.length < 2 || spans.length === 0) return [];
 
-  // Build normalized concatenated string with span char offsets so cross-span matches work too
+  // Build concatenated string with span char offsets so cross-span matches work too
   const segments: {
     span: SearchableTextSpan;
     startChar: number;
@@ -51,22 +92,25 @@ export function findMatchesInPageTextItems(
     segments.push({ span, startChar, endChar });
   }
 
-  const lowerFull = fullText.toLowerCase();
+  const normalized = buildNormalizedSearchString(fullText);
+  const normFull = normalized.text;
   const matches: InDocPageMatch[] = [];
   let cursor = 0;
   let matchIndexInPage = 0;
 
-  while (cursor < lowerFull.length) {
-    const foundAt = lowerFull.indexOf(needle, cursor);
+  while (cursor < normFull.length) {
+    const foundAt = normFull.indexOf(needle, cursor);
     if (foundAt < 0) break;
     const foundEnd = foundAt + needle.length;
+    const origFoundAt = normalized.origStart[foundAt] ?? foundAt;
+    const origFoundEnd = normalized.origEnd[foundEnd - 1] ?? Math.min(fullText.length, origFoundAt + needle.length);
 
     const rects: PdfRect[] = [];
     for (const seg of segments) {
-      if (seg.endChar <= foundAt || seg.startChar >= foundEnd) continue;
+      if (seg.endChar <= origFoundAt || seg.startChar >= origFoundEnd) continue;
       const segLen = Math.max(1, seg.endChar - seg.startChar);
-      const overlapStart = Math.max(foundAt, seg.startChar) - seg.startChar;
-      const overlapEnd = Math.min(foundEnd, seg.endChar) - seg.startChar;
+      const overlapStart = Math.max(origFoundAt, seg.startChar) - seg.startChar;
+      const overlapEnd = Math.min(origFoundEnd, seg.endChar) - seg.startChar;
       const fracStart = overlapStart / segLen;
       const fracEnd = overlapEnd / segLen;
 
@@ -80,8 +124,8 @@ export function findMatchesInPageTextItems(
     }
 
     if (rects.length > 0) {
-      const ctxStart = Math.max(0, foundAt - 32);
-      const ctxEnd = Math.min(fullText.length, foundEnd + 42);
+      const ctxStart = Math.max(0, origFoundAt - 32);
+      const ctxEnd = Math.min(fullText.length, origFoundEnd + 42);
       const excerpt = fullText.slice(ctxStart, ctxEnd).replace(/\s+/g, ' ').trim();
       matches.push({
         id: `m-${pageNumber}-${matchIndexInPage}`,

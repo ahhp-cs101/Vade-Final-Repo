@@ -91,23 +91,49 @@ export function terminateReflowWorker(): void {
   }
 }
 
-function runInWorker<T>(method: ReflowWorkerMethod, payload: unknown): Promise<T> {
+function runInWorker<T>(
+  method: ReflowWorkerMethod,
+  payload: unknown,
+  timeoutMs = 15_000
+): Promise<T> {
   const w = getOrCreateWorker();
   if (!w) {
     return Promise.reject(new Error('Reflow worker unavailable'));
   }
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      pending.delete(id);
+      reject(new Error(`Reflow worker RPC "${method}" timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
     pending.set(id, {
-      resolve: (val) => resolve(val as T),
-      reject,
+      resolve: (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val as T);
+      },
+      reject: (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      },
     });
     const req: ReflowWorkerRequest = { id, method, payload };
     try {
       w.postMessage(req);
     } catch (err) {
-      pending.delete(id);
-      reject(err instanceof Error ? err : new Error(String(err)));
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        pending.delete(id);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
     }
   });
 }

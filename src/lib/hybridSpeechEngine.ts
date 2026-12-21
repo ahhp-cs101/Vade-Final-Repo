@@ -1037,10 +1037,19 @@ export function startHybridSpeechSession(params: {
       let settled = false;
       let speakDelayTimer: number | null = null;
       let startFallbackTimer: number | null = null;
+      let segmentWatchdogTimer: number | null = null;
+
+      const clearSegmentWatchdog = () => {
+        if (segmentWatchdogTimer !== null) {
+          window.clearTimeout(segmentWatchdogTimer);
+          segmentWatchdogTimer = null;
+        }
+      };
 
       const finish = (res: 'completed' | 'cancelled' | 'unavailable') => {
         if (settled) return;
         settled = true;
+        clearSegmentWatchdog();
         if (speakDelayTimer !== null) {
           window.clearTimeout(speakDelayTimer);
           speakDelayTimer = null;
@@ -1070,6 +1079,7 @@ export function startHybridSpeechSession(params: {
       const effectiveSegments = bidiSegments.length > 0 ? bidiSegments : [{ text: textToSpeak, lang: 'en' as const }];
 
       const speakCurrentSegment = () => {
+        clearSegmentWatchdog();
         if (sessionRunToken.cancelled || settled) return;
         const seg = effectiveSegments[segIdx];
         if (!seg) {
@@ -1096,6 +1106,42 @@ export function startHybridSpeechSession(params: {
         utterance.lang = picked.lang;
 
         const currentBase = segCharBase;
+        let segFinished = false;
+        const advanceOrComplete = (wasError: boolean) => {
+          if (segFinished || settled) return;
+          segFinished = true;
+          clearSegmentWatchdog();
+          if (sessionRunToken.cancelled) {
+            finish('cancelled');
+            return;
+          }
+          if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
+            const nextPos = textToSpeak.indexOf(seg.text, segCharBase);
+            segCharBase = nextPos >= 0 ? nextPos + seg.text.length : segCharBase + seg.text.length;
+            segIdx += 1;
+            speakCurrentSegment();
+            return;
+          }
+          if (!wasError) {
+            recordCompletedDuration(speechStartedAt);
+          }
+          finish('completed');
+        };
+
+        const segEstMs = estimateUtteranceDurationMs(
+          seg.text,
+          currentPrefs.rate,
+          observedDeviceRateScale
+        );
+        segmentWatchdogTimer = window.setTimeout(() => {
+          if (segFinished || settled || sessionRunToken.cancelled) return;
+          try {
+            window.speechSynthesis.cancel();
+          } catch {
+            // Ignore
+          }
+          advanceOrComplete(true);
+        }, Math.max(8_000, Math.round(segEstMs * 2.5)));
 
         utterance.onstart = () => {
           if (!sessionRunToken.cancelled && !settled && speechStartedAt === 0) {
@@ -1104,7 +1150,7 @@ export function startHybridSpeechSession(params: {
         };
 
         utterance.onboundary = (event) => {
-          if (sessionRunToken.cancelled || settled) return;
+          if (sessionRunToken.cancelled || settled || segFinished) return;
           // Many voices fire a single 'sentence' boundary at charIndex=0; ignore non-word boundaries
           if (event.name && event.name !== 'word') return;
           const localCharIdx = typeof event.charIndex === 'number' ? event.charIndex : 0;
@@ -1129,38 +1175,13 @@ export function startHybridSpeechSession(params: {
           }
         };
 
-        utterance.onend = () => {
-          if (sessionRunToken.cancelled || settled) {
-            finish('cancelled');
-            return;
-          }
-          if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
-            segCharBase += seg.text.length + 1;
-            segIdx += 1;
-            speakCurrentSegment();
-            return;
-          }
-          recordCompletedDuration(speechStartedAt);
-          finish('completed');
-        };
-        utterance.onerror = () => {
-          if (sessionRunToken.cancelled) {
-            finish('cancelled');
-            return;
-          }
-          if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
-            segCharBase += seg.text.length + 1;
-            segIdx += 1;
-            speakCurrentSegment();
-            return;
-          }
-          finish('completed');
-        };
+        utterance.onend = () => advanceOrComplete(false);
+        utterance.onerror = () => advanceOrComplete(true);
 
         try {
           window.speechSynthesis.speak(utterance);
         } catch {
-          finish('completed');
+          advanceOrComplete(true);
         }
       };
 

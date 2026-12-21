@@ -143,18 +143,50 @@ class SearchEngineClient implements SearchBackendAdapter {
     });
   }
 
-  private callWorker<T>(method: WorkerRpcMethod, payload?: unknown): Promise<T> {
+  private callWorker<T>(
+    method: WorkerRpcMethod,
+    payload?: unknown,
+    timeoutMs?: number
+  ): Promise<T> {
     if (!this.worker) {
       return Promise.reject(new Error('Worker not available'));
     }
     const id = this.nextId++;
+    const effectiveTimeout = timeoutMs ?? (method === 'syncBackfill' ? 60_000 : 20_000);
     return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        this.pending.delete(id);
+        reject(new Error(`Search worker RPC "${method}" timed out after ${effectiveTimeout}ms`));
+      }, effectiveTimeout);
+
       this.pending.set(id, {
-        resolve: (v) => resolve(v as T),
-        reject,
+        resolve: (v) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(v as T);
+        },
+        reject: (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(err);
+        },
       });
       const req: WorkerRpcRequest = { id, method, payload };
-      this.worker!.postMessage(req);
+      try {
+        this.worker!.postMessage(req);
+      } catch (err) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          this.pending.delete(id);
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      }
     });
   }
 

@@ -611,7 +611,7 @@ public class VadeSearchDatabaseHelper extends SQLiteOpenHelper {
     public JSArray autocompleteTerms(String prefix, int limit) {
         JSArray out = new JSArray();
         if (prefix == null || prefix.length() < 2) return out;
-        String clean = prefix.toLowerCase(Locale.US).replaceAll("[^a-z0-9-]", "");
+        String clean = prefix.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}-]", "");
         if (clean.length() < 2) return out;
 
         int safeLimit = Math.max(1, Math.min(limit > 0 ? limit : 10, 30));

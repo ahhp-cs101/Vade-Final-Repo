@@ -24,6 +24,7 @@ import {
   savePageTextEntries,
 } from '../lib/vadeStorage';
 import { isNativeAndroid } from '../lib/nativeSafBridge';
+import { withTimeout } from '../lib/jobResilience';
 import { computeSafeCanvasDpr } from '../lib/pdfZoom';
 import type { PositionedPdfTextItem } from '../lib/pdfTextExtract';
 import {
@@ -1015,9 +1016,17 @@ export function usePdfDocumentLifecycle({
               continue;
             }
 
-            page = await pdfDoc.getPage(p);
+            page = await withTimeout(
+              pdfDoc.getPage(p),
+              10_000,
+              `In-doc search page ${p} load timed out`
+            );
             const vp = page.getViewport({ scale: 1 });
-            const tc = await page.getTextContent();
+            const tc = await withTimeout(
+              page.getTextContent(),
+              10_000,
+              `In-doc search page ${p} text read timed out`
+            );
             if (cancelled) return;
             const spans: SearchableTextSpan[] = [];
             const indexSpans: IndexableSpan[] = [];
@@ -1077,7 +1086,14 @@ export function usePdfDocumentLifecycle({
           } catch {
             // Skip unreadable page safely
           } finally {
-            page?.cleanup();
+            try {
+              page?.cleanup();
+            } catch {
+              // Ignore cleanup errors on aborted pages
+            }
+          }
+          if (p % 8 === 0) {
+            await new Promise((r) => setTimeout(r, 0));
           }
         }
         if (pendingPersist.length > 0) {

@@ -60,6 +60,30 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
   private openDb(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
     this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        this.dbPromise = null;
+        reject(new Error('Timed out opening Vade search index DB'));
+      }, 12_000);
+      const settleResolve = (db: IDBDatabase) => {
+        if (settled) {
+          db.close();
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        resolve(db);
+      };
+      const settleReject = (err: unknown) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.dbPromise = null;
+        reject(err);
+      };
+
       const req = indexedDB.open(VADE_DB_NAME, VADE_DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -97,11 +121,13 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
         db.onclose = () => {
           this.dbPromise = null;
         };
-        resolve(db);
+        settleResolve(db);
       };
       req.onerror = () => {
-        this.dbPromise = null;
-        reject(req.error ?? new Error('Failed to open Vade search index DB'));
+        settleReject(req.error ?? new Error('Failed to open Vade search index DB'));
+      };
+      req.onblocked = () => {
+        settleReject(new Error('Vade search index DB upgrade is blocked by another open tab'));
       };
     });
     return this.dbPromise;
@@ -241,6 +267,12 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
               commitMeta();
             }
           };
+          req.onerror = () => {
+            pending -= 1;
+            if (pending === 0) {
+              commitMeta();
+            }
+          };
         }
       }
 
@@ -362,7 +394,10 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
           return;
         }
         if (skipping) {
-          if (cursor.primaryKey === afterPrimaryKey) {
+          if (
+            afterPrimaryKey !== undefined &&
+            indexedDB.cmp(cursor.primaryKey, afterPrimaryKey) === 0
+          ) {
             skipping = false;
           }
           cursor.continue();

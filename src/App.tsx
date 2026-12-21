@@ -1274,6 +1274,7 @@ export default function App() {
               getBookPdfSource={workspace.getBookPdfSource}
               onUpdateBook={workspace.handleUpdateBook}
               onNotify={handleNotify}
+              onPauseBackgroundIndexing={indexing.pauseAutoIndexing}
               onClose={handleCloseBookAbbreviations}
             />
           </Suspense>

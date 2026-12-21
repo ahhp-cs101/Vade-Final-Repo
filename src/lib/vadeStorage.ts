@@ -1117,6 +1117,56 @@ export async function getIndexedPagesForBook(bookId: string): Promise<IndexedPag
 }
 
 /**
+ * Lightweight streaming cursor lookup returning only `{ pageNumber -> indexVersion }`
+ * for a textbook without holding megabytes of full-text strings in RAM simultaneously.
+ */
+export async function getIndexedPageVersionsForBook(
+  bookId: string
+): Promise<Map<number, number>> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const versions = new Map<number, number>();
+    const tx = db.transaction(STORE_PAGE_TEXT, 'readonly');
+    const store = tx.objectStore(STORE_PAGE_TEXT);
+    const idx = store.index('by_book');
+
+    const scanFallbackRange = () => {
+      const fallbackReq = store.openCursor(IDBKeyRange.bound(`${bookId}::`, `${bookId}::\uffff`));
+      fallbackReq.onsuccess = () => {
+        const cursor = fallbackReq.result;
+        if (!cursor) return;
+        const entry = cursor.value as IndexedPageTextEntry | undefined;
+        if (entry && typeof entry.pageNumber === 'number') {
+          versions.set(entry.pageNumber, entry.indexVersion ?? 1);
+        }
+        cursor.continue();
+      };
+      fallbackReq.onerror = () => {
+        // Leave partial map; transaction error handler handles fatal failures
+      };
+    };
+
+    const req = idx.openCursor(IDBKeyRange.only(bookId));
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        const entry = cursor.value as IndexedPageTextEntry | undefined;
+        if (entry && typeof entry.pageNumber === 'number') {
+          versions.set(entry.pageNumber, entry.indexVersion ?? 1);
+        }
+        cursor.continue();
+      } else if (versions.size === 0) {
+        scanFallbackRange();
+      }
+    };
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve(versions);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Page version index scan aborted'));
+  });
+}
+
+/**
  * Targeted O(K) fetch of specific `${bookId}::${pageNumber}` entries after BM25 inverted ranking.
  * Reads only the top-K matching pages instead of loading 28,000+ pages into memory.
  */

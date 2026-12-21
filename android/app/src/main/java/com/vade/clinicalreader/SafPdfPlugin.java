@@ -61,7 +61,7 @@ public class SafPdfPlugin extends Plugin {
     private static final String KEY_PENDING_BACKUP_TMP_PATH = "pending_backup_tmp_path";
 
     final Map<String, File> pendingWriteFiles = new ConcurrentHashMap<>();
-    private final ExecutorService ioExecutor = Executors.newFixedThreadPool(2);
+    private final ExecutorService ioExecutor = Executors.newFixedThreadPool(4);
     private final ExecutorService writeSessionExecutor = Executors.newSingleThreadExecutor();
     private static final ExecutorService intentIoExecutor = Executors.newSingleThreadExecutor();
     private volatile File pendingBackupTmpFile = null;

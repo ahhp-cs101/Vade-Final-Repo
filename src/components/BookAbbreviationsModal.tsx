@@ -34,6 +34,7 @@ interface BookAbbreviationsModalProps {
     message: string;
     tone?: 'info' | 'success' | 'warning' | 'error';
   }) => void;
+  onPauseBackgroundIndexing?: () => void;
   onClose: () => void;
 }
 
@@ -55,9 +56,13 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
   getBookPdfSource,
   onUpdateBook,
   onNotify,
+  onPauseBackgroundIndexing,
   onClose,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const scanRunIdRef = useRef(0);
+  const mountedRef = useRef(true);
   const [abbrInput, setAbbrInput] = useState('');
   const [expansionInput, setExpansionInput] = useState('');
   const [matchCaseInput, setMatchCaseInput] = useState(true);
@@ -72,9 +77,26 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
   useDialogFocus(open && Boolean(book), { containerRef: modalRef });
   const { isCompactLandscape, isKeyboardOpen, bottomInset } = useKeyboardViewport();
 
+  const abortActiveScan = () => {
+    scanRunIdRef.current += 1;
+    if (scanAbortRef.current) {
+      scanAbortRef.current.abort();
+      scanAbortRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortActiveScan();
+    };
+  }, []);
+
   useBackHandler(
     () => {
       if (open && book) {
+        abortActiveScan();
         onClose();
         return true;
       }
@@ -85,6 +107,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
   );
 
   useEffect(() => {
+    abortActiveScan();
     if (!open) {
       setAbbrInput('');
       setExpansionInput('');
@@ -94,6 +117,9 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
       setPageRangeInput('');
       setScanStatus(null);
       setFormError('');
+      setScanning(false);
+    } else {
+      setScanStatus(null);
       setScanning(false);
     }
   }, [open, book?.id]);
@@ -117,6 +143,12 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
 
   if (!open || !book) return null;
 
+  const handleCancelScan = () => {
+    abortActiveScan();
+    setScanning(false);
+    setScanStatus('Abbreviation scan cancelled.');
+  };
+
   const handleScanPdf = async () => {
     if (scanning) return;
     const rawRange = pageRangeInput.trim();
@@ -128,6 +160,14 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
       return;
     }
 
+    abortActiveScan();
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    const runId = scanRunIdRef.current;
+    const isStale = () =>
+      !mountedRef.current || controller.signal.aborted || scanRunIdRef.current !== runId;
+
+    onPauseBackgroundIndexing?.();
     setScanning(true);
     setScanStatus(
       customPages && customPages.length > 0
@@ -136,6 +176,7 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
     );
     try {
       const source = await getBookPdfSource(book);
+      if (isStale()) return;
       if (!source) {
         setScanStatus('Local PDF file is missing — relink the PDF to scan.');
         onNotify?.({
@@ -148,10 +189,23 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
         book,
         source,
         (status) => {
-          setScanStatus(status);
+          if (!isStale()) {
+            setScanStatus(status);
+          }
         },
-        customPages
+        customPages,
+        {
+          signal: controller.signal,
+          openTimeoutMs: 25_000,
+          pageTimeoutMs: 15_000,
+        }
       );
+      if (isStale() || result.aborted) {
+        if (mountedRef.current && scanRunIdRef.current === runId) {
+          setScanStatus('Abbreviation scan cancelled.');
+        }
+        return;
+      }
       const { merged, addedCount, removedCount } = mergeBookAbbreviationEntries(
         book.abbreviations,
         result.entries,
@@ -164,13 +218,17 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
             abbreviations: merged.length > 0 ? merged : undefined,
           });
         }
+        const skippedNote =
+          result.skippedPages.length > 0
+            ? ` (${result.skippedPages.length} unreadable or timed-out page${result.skippedPages.length === 1 ? '' : 's'} skipped)`
+            : '';
         const msg =
           removedCount > 0
-            ? `No dedicated Abbreviations section found — removed ${removedCount} non-abbreviation PDF entries.`
+            ? `No dedicated Abbreviations section found — removed ${removedCount} non-abbreviation PDF entries.${skippedNote}`
             : result.scannedPages.length > 0 && result.textPageCount === 0
-              ? `Scanned ${result.scannedPages.length} candidate pages, but this PDF has no selectable text layer (image scan) — use Import LLM Template instead.`
+              ? `Scanned ${result.scannedPages.length} candidate pages, but this PDF has no selectable text layer (image scan) — use Import LLM Template instead.${skippedNote}`
               : result.scannedPages.length > 0
-                ? 'No dedicated Abbreviations section found in this textbook. Enter page numbers (e.g. 9-12) or import an LLM template.'
+                ? `No dedicated Abbreviations section found in this textbook. Enter page numbers (e.g. 9-12) or import an LLM template.${skippedNote}`
                 : 'No candidate abbreviation pages found.';
         setScanStatus(msg);
         onNotify?.({ message: msg, tone: 'info' });
@@ -181,15 +239,25 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
         result.matchedPages.length > 0
           ? ` from p. ${result.matchedPages.slice(0, 4).join(', ')}${result.matchedPages.length > 4 ? '…' : ''}`
           : '';
-      const summaryMsg = `Saved ${addedCount} abbreviation${addedCount === 1 ? '' : 's'}${pagesNote}.`;
+      const skippedNote =
+        result.skippedPages.length > 0
+          ? ` (${result.skippedPages.length} page${result.skippedPages.length === 1 ? '' : 's'} skipped)`
+          : '';
+      const summaryMsg = `Saved ${addedCount} abbreviation${addedCount === 1 ? '' : 's'}${pagesNote}${skippedNote}.`;
       setScanStatus(summaryMsg);
       onNotify?.({ message: summaryMsg, tone: addedCount > 0 ? 'success' : 'info' });
     } catch (err) {
+      if (isStale()) return;
       const msg = err instanceof Error ? err.message : 'PDF scan failed.';
       setScanStatus(msg);
       onNotify?.({ message: msg, tone: 'error' });
     } finally {
-      setScanning(false);
+      if (scanAbortRef.current === controller) {
+        scanAbortRef.current = null;
+      }
+      if (mountedRef.current && scanRunIdRef.current === runId) {
+        setScanning(false);
+      }
     }
   };
 
@@ -368,21 +436,28 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                 disabled={scanning || isMissingPdf}
                 className="flex-1 min-w-[160px] min-h-[36px] px-3 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden disabled:opacity-50"
               />
-              <button
-                type="button"
-                disabled={scanning || isMissingPdf}
-                data-testid="scan-book-abbreviations-btn"
-                onClick={handleScanPdf}
-                className="vade-btn-primary text-xs shrink-0"
-              >
-                <ScanText
-                  className={`w-3.5 h-3.5 ${scanning ? 'animate-pulse' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {scanning ? 'Scanning…' : pageRangeInput.trim() ? 'Scan Pages' : 'Auto Scan PDF'}
-                </span>
-              </button>
+              {scanning ? (
+                <button
+                  type="button"
+                  data-testid="cancel-book-abbreviations-scan-btn"
+                  onClick={handleCancelScan}
+                  className="vade-btn-secondary text-xs shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Cancel</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isMissingPdf}
+                  data-testid="scan-book-abbreviations-btn"
+                  onClick={handleScanPdf}
+                  className="vade-btn-primary text-xs shrink-0"
+                >
+                  <ScanText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{pageRangeInput.trim() ? 'Scan Pages' : 'Auto Scan PDF'}</span>
+                </button>
+              )}
             </div>
           </div>
 

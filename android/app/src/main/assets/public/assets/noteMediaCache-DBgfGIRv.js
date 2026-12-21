@@ -1,0 +1,1 @@
+import{s as e}from"./noteMedia-B-tOWgfI.js";import{F as t}from"./vadeStorage-Dpz6i8gw.js";var n=e({maxEntries:36,loadBlob:t});function r(e){return n.getCachedUrl(e)}function i(e){return n.loadOrGetUrl(e)}function a(e){n.evict(e)}function o(){n.clear()}export{i,a as n,r,o as t};

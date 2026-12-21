@@ -97,6 +97,7 @@ import {
 import {
   getIndexedPageEntry,
   getIndexedPagesForBook,
+  getIndexedPageVersionsForBook,
   savePageTextEntries,
 } from './vadeStorage';
 import { withTimeout } from './jobResilience';
@@ -163,6 +164,58 @@ export interface OpenedPdfHandle {
   destroy: () => Promise<void>;
 }
 
+/**
+ * Destroys a PDF.js handle with a strict timeout so a stalled worker or aborted
+ * range transport can never deadlock recycling, retry loops, or `finally` blocks.
+ */
+export async function safeDestroyPdfHandle(
+  handle: Pick<OpenedPdfHandle, 'destroy'> | null | undefined,
+  timeoutMs = 4_000
+): Promise<void> {
+  if (!handle) return;
+  try {
+    await withTimeout(
+      Promise.resolve().then(() => handle.destroy()),
+      timeoutMs,
+      'PDF handle destroy timed out'
+    );
+  } catch {
+    // Swallow timeout/destroy errors so cleanup always terminates
+  }
+}
+
+async function safeCleanupPdfDoc(
+  pdfDoc: PDFDocumentProxy | null | undefined,
+  timeoutMs = 3_000
+): Promise<void> {
+  if (!pdfDoc || typeof pdfDoc.cleanup !== 'function') return;
+  try {
+    await withTimeout(
+      Promise.resolve().then(() => pdfDoc.cleanup()),
+      timeoutMs,
+      'PDF document cleanup timed out'
+    );
+  } catch {
+    // Non-fatal cache cleanup timeout
+  }
+}
+
+async function safeSavePageTextEntries(
+  entries: IndexedPageTextEntry[],
+  timeoutMs = 10_000
+): Promise<void> {
+  if (entries.length === 0) return;
+  try {
+    await withTimeout(
+      savePageTextEntries(entries),
+      timeoutMs,
+      'Timed out persisting page text batch'
+    );
+  } catch {
+    // Non-fatal batch persistence failure/timeout
+  }
+}
+
 export async function openPdfDocumentFromBlob(blob: Blob): Promise<OpenedPdfHandle> {
   if (blob.size > STREAM_THRESHOLD_BYTES) {
     const transport = new BlobRangeTransport(blob);
@@ -174,8 +227,13 @@ export async function openPdfDocumentFromBlob(blob: Blob): Promise<OpenedPdfHand
       disableStream: true,
       fontExtraProperties: true,
     });
-    const pdfDoc = await task.promise;
-    return { pdfDoc, destroy: () => task.destroy() };
+    try {
+      const pdfDoc = await task.promise;
+      return { pdfDoc, destroy: () => task.destroy() };
+    } catch (err) {
+      await safeDestroyPdfHandle({ destroy: () => task.destroy() }, 2_000);
+      throw err;
+    }
   }
 
   const buffer = await blob.arrayBuffer();
@@ -183,8 +241,13 @@ export async function openPdfDocumentFromBlob(blob: Blob): Promise<OpenedPdfHand
     data: new Uint8Array(buffer),
     fontExtraProperties: true,
   });
-  const pdfDoc = await task.promise;
-  return { pdfDoc, destroy: () => task.destroy() };
+  try {
+    const pdfDoc = await task.promise;
+    return { pdfDoc, destroy: () => task.destroy() };
+  } catch (err) {
+    await safeDestroyPdfHandle({ destroy: () => task.destroy() }, 2_000);
+    throw err;
+  }
 }
 
 /**
@@ -304,8 +367,44 @@ export async function openPdfDocumentFromSafUri(
     disableStream: true,
     fontExtraProperties: true,
   });
-  const pdfDoc = await task.promise;
-  return { pdfDoc, destroy: () => task.destroy() };
+  try {
+    const pdfDoc = await task.promise;
+    return { pdfDoc, destroy: () => task.destroy() };
+  } catch (err) {
+    transport.abort();
+    await safeDestroyPdfHandle({ destroy: () => task.destroy() }, 2_000);
+    throw err;
+  }
+}
+
+/**
+ * Opens a Blob or SAF PDF source with a strict timeout and destroys any late-resolving
+ * handle if the timeout wins so worker tasks and SAF transports never leak.
+ */
+async function openPdfSourceWithTimeout(
+  source: Blob | { safUri: string; fileSizeBytes: number },
+  timeoutMs: number,
+  timeoutMessage: string,
+  options?: { rangeChunkSize?: number }
+): Promise<OpenedPdfHandle> {
+  let timedOut = false;
+  const openPromise = (
+    source instanceof Blob
+      ? openPdfDocumentFromBlob(source)
+      : openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes, options)
+  ).then((opened) => {
+    if (timedOut) {
+      void safeDestroyPdfHandle(opened, 2_000);
+    }
+    return opened;
+  });
+
+  try {
+    return await withTimeout(openPromise, timeoutMs, timeoutMessage);
+  } catch (err) {
+    timedOut = true;
+    throw err;
+  }
 }
 
 interface PdfJsOutlineItem {
@@ -1592,14 +1691,11 @@ export async function extractTargetedBookPagesOffline(
   let handle: OpenedPdfHandle | null = null;
   const extracted: IndexedPageTextEntry[] = [];
   try {
-    handle = await withTimeout(
-      source instanceof Blob
-        ? openPdfDocumentFromBlob(source)
-        : openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes, {
-            rangeChunkSize: 512 * 1024,
-          }),
+    handle = await openPdfSourceWithTimeout(
+      source,
       18_000,
-      'Timed out opening PDF for targeted chapter scan'
+      'Timed out opening PDF for targeted chapter scan',
+      { rangeChunkSize: 512 * 1024 }
     );
     const totalPages = handle.pdfDoc.numPages;
 
@@ -1626,18 +1722,17 @@ export async function extractTargetedBookPagesOffline(
         // Skip unreadable page without failing the live scan
       }
       onPageExtracted?.(p);
+      await new Promise((r) => setTimeout(r, 0));
     }
 
     if (extracted.length > 0) {
-      await savePageTextEntries(extracted).catch(() => {});
+      await safeSavePageTextEntries(extracted);
     }
     return extracted;
   } catch {
     return extracted;
   } finally {
-    if (handle) {
-      await handle.destroy().catch(() => {});
-    }
+    await safeDestroyPdfHandle(handle);
   }
 }
 
@@ -1687,28 +1782,30 @@ export async function indexBookFullTextOffline(
   // Recycle the PDF.js worker document every ~350 pages so XRef/stream/font caches stay flat on 4,000+ page textbooks
   const recycleHandleEveryPages = 350;
 
-  let existingEntries: IndexedPageTextEntry[] = [];
-  try {
-    existingEntries = await getIndexedPagesForBook(bookId);
-  } catch {
-    existingEntries = [];
-  }
-
-  // Pages already satisfying the requested quality threshold do not need re-extraction
+  // Pages already satisfying the requested quality threshold do not need re-extraction.
+  // Use a lightweight cursor returning only pageNumber -> indexVersion so huge books never
+  // deserialize tens of megabytes of text into RAM just to resume indexing.
   const satisfiedSet = new Set<number>();
   if (!forceReindex) {
-    for (const entry of existingEntries) {
-      if (upgradeLegacyOnly) {
-        if ((entry.indexVersion ?? 1) >= CURRENT_INDEX_VERSION) {
-          satisfiedSet.add(entry.pageNumber);
+    try {
+      const versionMap = await withTimeout(
+        getIndexedPageVersionsForBook(bookId),
+        12_000,
+        'Timed out reading existing index metadata'
+      );
+      for (const [pageNumber, indexVersion] of versionMap.entries()) {
+        if (upgradeLegacyOnly) {
+          if (indexVersion >= CURRENT_INDEX_VERSION) {
+            satisfiedSet.add(pageNumber);
+          }
+        } else {
+          satisfiedSet.add(pageNumber);
         }
-      } else {
-        satisfiedSet.add(entry.pageNumber);
       }
+    } catch {
+      // Proceed safely if metadata read times out or fails
     }
   }
-  // Free full text entries immediately after building the satisfied page-number set
-  existingEntries = [];
 
   const skippedPages: number[] = [];
   const skippedPageReasons: Record<number, string> = {};
@@ -1716,14 +1813,11 @@ export async function indexBookFullTextOffline(
   let newlyProcessed = 0;
 
   const openHandle = async (): Promise<OpenedPdfHandle> =>
-    withTimeout(
-      source instanceof Blob
-        ? openPdfDocumentFromBlob(source)
-        : openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes, {
-            rangeChunkSize: 512 * 1024,
-          }),
+    openPdfSourceWithTimeout(
+      source,
       25_000,
-      'Timed out opening PDF document (file may be missing or locked)'
+      'Timed out opening PDF document (file may be missing or locked)',
+      { rangeChunkSize: 512 * 1024 }
     );
 
   const reportProgress = (indexedCount: number, totalPages: number) => {
@@ -1767,7 +1861,7 @@ export async function indexBookFullTextOffline(
     for (let cursor = 0; cursor < pagesToProcess.length; cursor += concurrency) {
       if (signal?.aborted) {
         if (pendingBatch.length > 0) {
-          await savePageTextEntries(pendingBatch).catch(() => {});
+          await safeSavePageTextEntries(pendingBatch);
         }
         return { indexedCount, totalPages, skippedPages, aborted: true };
       }
@@ -1775,11 +1869,11 @@ export async function indexBookFullTextOffline(
       // Periodically recycle the PDF handle so worker memory & buffered byte-ranges never bloat near page 4,000+
       if (pagesSinceRecycle >= recycleHandleEveryPages && handle) {
         if (pendingBatch.length > 0) {
-          await savePageTextEntries(pendingBatch).catch(() => {});
+          await safeSavePageTextEntries(pendingBatch);
           pendingBatch = [];
           reportProgress(indexedCount, totalPages);
         }
-        await handle.destroy().catch(() => {});
+        await safeDestroyPdfHandle(handle);
         handle = null;
         pagesSinceRecycle = 0;
         pagesSinceCleanup = 0;
@@ -1833,24 +1927,33 @@ export async function indexBookFullTextOffline(
           retryQueue.push({ pageNumber: res.pageNumber, firstError: errReason });
 
           if (consecutiveFailures >= 5) {
+            if (signal?.aborted) {
+              if (pendingBatch.length > 0) {
+                await safeSavePageTextEntries(pendingBatch);
+              }
+              return { indexedCount, totalPages, skippedPages, aborted: true };
+            }
             // Try recycling the handle once before declaring a fatal halt (recovers from aborted SAF transport)
             if (pendingBatch.length > 0) {
-              await savePageTextEntries(pendingBatch).catch(() => {});
+              await safeSavePageTextEntries(pendingBatch);
               pendingBatch = [];
             }
             let recoveredHandle = false;
             try {
               if (handle) {
-                await handle.destroy().catch(() => {});
+                await safeDestroyPdfHandle(handle);
                 handle = null;
               }
               await new Promise((r) => setTimeout(r, 100));
+              if (signal?.aborted) {
+                return { indexedCount, totalPages, skippedPages, aborted: true };
+              }
               handle = await openHandle();
               // Probe the next page once with the fresh handle
               const probePage = res.pageNumber;
               const probe = await withTimeout(
                 extractCleanPageTextForIndex(handle.pdfDoc, probePage),
-                25_000,
+                20_000,
                 `Page ${probePage} timed out on recovery`
               );
               // Transport recovered! Save probe page and remove it from retryQueue
@@ -1896,19 +1999,22 @@ export async function indexBookFullTextOffline(
       pagesSinceCleanup += slice.length;
       pagesSinceRecycle += slice.length;
       if (pendingBatch.length >= batchSize) {
-        await savePageTextEntries(pendingBatch).catch(() => {});
+        await safeSavePageTextEntries(pendingBatch);
         pendingBatch = [];
         reportProgress(indexedCount, totalPages);
         if (pagesSinceCleanup >= 60 && handle) {
           pagesSinceCleanup = 0;
-          await handle.pdfDoc.cleanup().catch(() => {});
+          await safeCleanupPdfDoc(handle.pdfDoc);
         }
         await new Promise((r) => setTimeout(r, 4));
+      } else {
+        // Yield cooperatively so cancel buttons and UI rendering never starve during heavy pages
+        await new Promise((r) => setTimeout(r, 0));
       }
     }
 
     if (pendingBatch.length > 0) {
-      await savePageTextEntries(pendingBatch).catch(() => {});
+      await safeSavePageTextEntries(pendingBatch);
       pendingBatch = [];
       reportProgress(indexedCount, totalPages);
     }
@@ -1924,10 +2030,13 @@ export async function indexBookFullTextOffline(
 
       try {
         if (handle) {
-          await handle.destroy().catch(() => {});
+          await safeDestroyPdfHandle(handle);
           handle = null;
         }
         await new Promise((r) => setTimeout(r, 50));
+        if (signal?.aborted) {
+          return { indexedCount, totalPages, skippedPages, aborted: true };
+        }
         handle = await openHandle();
 
         const recoveredBatch: IndexedPageTextEntry[] = [];
@@ -1980,7 +2089,7 @@ export async function indexBookFullTextOffline(
         }
 
         if (recoveredBatch.length > 0) {
-          await savePageTextEntries(recoveredBatch).catch(() => {});
+          await safeSavePageTextEntries(recoveredBatch);
           reportProgress(indexedCount, totalPages);
         }
       } catch {
@@ -1998,7 +2107,7 @@ export async function indexBookFullTextOffline(
             sharedPageTextLruCache.set(bookId, placeholder.pageNumber, '');
           }
           indexedCount += trailingPlaceholders.length;
-          await savePageTextEntries(trailingPlaceholders).catch(() => {});
+          await safeSavePageTextEntries(trailingPlaceholders);
           reportProgress(indexedCount, totalPages);
         }
         for (const pageNum of remainingSkippedPages) {
@@ -2029,9 +2138,7 @@ export async function indexBookFullTextOffline(
       fatalError,
     };
   } finally {
-    if (handle) {
-      await handle.destroy().catch(() => {});
-    }
+    await safeDestroyPdfHandle(handle);
   }
 }
 
@@ -2096,10 +2203,11 @@ export async function searchPdfBookTextPages(
   // Phase 2: Stream any unindexed pages across the full textbook (no 180-page cap!)
   let handle: OpenedPdfHandle | null = null;
   try {
-    handle =
-      source instanceof Blob
-        ? await openPdfDocumentFromBlob(source)
-        : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+    handle = await openPdfSourceWithTimeout(
+      source,
+      20_000,
+      'Timed out opening PDF for search'
+    );
     if (signal?.aborted) return hits;
 
     const total = handle.pdfDoc.numPages;
@@ -2115,9 +2223,19 @@ export async function searchPdfBookTextPages(
 
       let pageText = sharedPageTextLruCache.get(bookId, p);
       if (pageText === undefined) {
-        const { sample } = await extractPageSample(handle.pdfDoc, p);
-        pageText = sample.text;
-        sharedPageTextLruCache.set(bookId, p, pageText);
+        try {
+          const { sample } = await withTimeout(
+            extractPageSample(handle.pdfDoc, p),
+            12_000,
+            `Page ${p} search read timed out`
+          );
+          pageText = sample.text;
+          sharedPageTextLruCache.set(bookId, p, pageText);
+        } catch {
+          scannedCount++;
+          await new Promise((r) => setTimeout(r, 0));
+          continue;
+        }
       }
 
       pendingPersist.push({
@@ -2137,7 +2255,7 @@ export async function searchPdfBookTextPages(
       }
 
       if (pendingPersist.length >= 12) {
-        await savePageTextEntries(pendingPersist).catch(() => {});
+        await safeSavePageTextEntries(pendingPersist);
         pendingPersist = [];
         options?.onProgress?.(Math.min(total, scannedCount), total);
         await new Promise((r) => setTimeout(r, 0));
@@ -2145,15 +2263,13 @@ export async function searchPdfBookTextPages(
     }
 
     if (pendingPersist.length > 0) {
-      await savePageTextEntries(pendingPersist).catch(() => {});
+      await safeSavePageTextEntries(pendingPersist);
       options?.onProgress?.(Math.min(total, scannedCount), total);
     }
   } catch {
     // Ignore read errors on unlinked/corrupt PDFs during global search
   } finally {
-    if (handle) {
-      await handle.destroy();
-    }
+    await safeDestroyPdfHandle(handle);
   }
 
   return hits;
@@ -2176,10 +2292,11 @@ export async function extractTopicOpeningExcerpt(
 
   let handle: OpenedPdfHandle | null = null;
   try {
-    handle =
-      source instanceof Blob
-        ? await openPdfDocumentFromBlob(source)
-        : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+    handle = await openPdfSourceWithTimeout(
+      source,
+      18_000,
+      'Timed out opening PDF for topic excerpt'
+    );
     const total = handle.pdfDoc.numPages;
     const p1 = Math.max(1, Math.min(total, startPage));
     const p2 = Math.min(total, endPage, p1 + 1);
@@ -2188,9 +2305,17 @@ export async function extractTopicOpeningExcerpt(
     for (let p = p1; p <= p2; p++) {
       let text = sharedPageTextLruCache.get(bookId, p);
       if (text === undefined) {
-        const { sample } = await extractPageSample(handle.pdfDoc, p);
-        text = sample.text;
-        sharedPageTextLruCache.set(bookId, p, text);
+        try {
+          const { sample } = await withTimeout(
+            extractPageSample(handle.pdfDoc, p),
+            12_000,
+            `Page ${p} excerpt read timed out`
+          );
+          text = sample.text;
+          sharedPageTextLruCache.set(bookId, p, text);
+        } catch {
+          continue;
+        }
       }
       if (text.trim()) parts.push(text.trim());
       if (parts.join('\n').length >= 1200) break;
@@ -2200,9 +2325,7 @@ export async function extractTopicOpeningExcerpt(
   } catch {
     return '';
   } finally {
-    if (handle) {
-      await handle.destroy();
-    }
+    await safeDestroyPdfHandle(handle);
   }
 }
 
@@ -2815,9 +2938,7 @@ export async function deepScanPdfStructure(
       options
     );
   } finally {
-    if (handle) {
-      await handle.destroy();
-    }
+    await safeDestroyPdfHandle(handle);
   }
 }
 
@@ -2830,23 +2951,30 @@ export async function extractFrontMatterIsbn(
 ): Promise<string | undefined> {
   let handle: OpenedPdfHandle | null = null;
   try {
-    handle =
-      source instanceof Blob
-        ? await openPdfDocumentFromBlob(source)
-        : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+    handle = await openPdfSourceWithTimeout(
+      source,
+      15_000,
+      'Timed out opening PDF for ISBN scan'
+    );
     const limit = Math.min(handle.pdfDoc.numPages || totalPages, 6);
     for (let p = 1; p <= limit; p++) {
-      const { sample } = await extractPageSample(handle.pdfDoc, p);
-      const found = extractIsbnFromText(sample.text);
-      if (found) return found;
+      try {
+        const { sample } = await withTimeout(
+          extractPageSample(handle.pdfDoc, p),
+          10_000,
+          `Page ${p} ISBN scan timed out`
+        );
+        const found = extractIsbnFromText(sample.text);
+        if (found) return found;
+      } catch {
+        // Continue checking remaining front-matter pages
+      }
     }
     return undefined;
   } catch {
     return undefined;
   } finally {
-    if (handle) {
-      await handle.destroy();
-    }
+    await safeDestroyPdfHandle(handle);
   }
 }
 
@@ -3720,7 +3848,11 @@ async function extractColumnAwarePageLines(
 
     return lines;
   } finally {
-    page.cleanup();
+    try {
+      page.cleanup();
+    } catch {
+      // Ignore cleanup errors on aborted/corrupt pages
+    }
   }
 }
 
@@ -3732,80 +3864,127 @@ export async function extractBookAbbreviationsOffline(
   book: TextbookMeta,
   source: Blob | { safUri: string; fileSizeBytes: number },
   onProgress?: (statusText: string) => void,
-  customPages?: ReadonlyArray<number>
+  customPages?: ReadonlyArray<number>,
+  options?: {
+    signal?: AbortSignal;
+    openTimeoutMs?: number;
+    pageTimeoutMs?: number;
+  }
 ): Promise<{
   entries: BookAbbreviationEntry[];
   scannedPages: number[];
   matchedPages: number[];
   textPageCount: number;
+  skippedPages: number[];
+  aborted: boolean;
 }> {
+  const signal = options?.signal;
+  const openTimeoutMs = Math.max(1_000, options?.openTimeoutMs ?? 25_000);
+  const pageTimeoutMs = Math.max(1_000, options?.pageTimeoutMs ?? 15_000);
+
   const hasCustomPages = Boolean(customPages && customPages.length > 0);
   const candidatePages = hasCustomPages
     ? Array.from(new Set(customPages)).filter((p) => p >= 1 && p <= book.totalPages).sort((a, b) => a - b)
     : resolveCandidateAbbreviationPages(book);
-  if (candidatePages.length === 0) {
-    return { entries: [], scannedPages: [], matchedPages: [], textPageCount: 0 };
+  if (candidatePages.length === 0 || signal?.aborted) {
+    return {
+      entries: [],
+      scannedPages: [],
+      matchedPages: [],
+      textPageCount: 0,
+      skippedPages: [],
+      aborted: Boolean(signal?.aborted),
+    };
   }
 
   onProgress?.('Opening PDF for abbreviation scan...');
-  const { pdfDoc, destroy } =
-    source instanceof Blob
-      ? await openPdfDocumentFromBlob(source)
-      : await openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes);
+  let handle: OpenedPdfHandle | null = null;
+  try {
+    handle = await openPdfSourceWithTimeout(
+      source,
+      openTimeoutMs,
+      'Timed out opening PDF for abbreviation scan (file may be missing or locked)',
+      { rangeChunkSize: 512 * 1024 }
+    );
+    if (signal?.aborted) {
+      return {
+        entries: [],
+        scannedPages: [],
+        matchedPages: [],
+        textPageCount: 0,
+        skippedPages: [],
+        aborted: true,
+      };
+    }
 
-  const explicitAbbrPageSet = new Set<number>();
-  for (const topic of book.topics) {
-    if (EXPLICIT_ABBR_TOPIC_RE.test(topic.title)) {
-      const start = Math.max(1, topic.startPage - 1);
-      const end = Math.min(book.totalPages, Math.max(topic.startPage + 2, topic.endPage + 2), start + 24);
-      for (let p = start; p <= end; p++) {
-        explicitAbbrPageSet.add(p);
+    const pdfDoc = handle.pdfDoc;
+    const explicitAbbrPageSet = new Set<number>();
+    for (const topic of book.topics) {
+      if (EXPLICIT_ABBR_TOPIC_RE.test(topic.title)) {
+        const start = Math.max(1, topic.startPage - 1);
+        const end = Math.min(book.totalPages, Math.max(topic.startPage + 2, topic.endPage + 2), start + 24);
+        for (let p = start; p <= end; p++) {
+          explicitAbbrPageSet.add(p);
+        }
       }
     }
-  }
 
-  const candidateSet = new Set(candidatePages);
-  const allLines: string[] = [];
-  const scannedPages: number[] = [];
-  const matchedPages: number[] = [];
-  let textPageCount = 0;
-  let prevLikelyPageNum = -1;
+    const candidateSet = new Set(candidatePages);
+    const allLines: string[] = [];
+    const scannedPages: number[] = [];
+    const matchedPages: number[] = [];
+    const skippedPages: number[] = [];
+    let textPageCount = 0;
+    let prevLikelyPageNum = -1;
+    let consecutiveFailures = 0;
 
-  const scanSinglePage = async (
-    pageNum: number,
-    isExplicitSection: boolean,
-    previousPageMatched: boolean,
-    isUserSelectedPage: boolean
-  ): Promise<boolean> => {
-    if (pageNum < 1 || pageNum > pdfDoc.numPages) return false;
-    scannedPages.push(pageNum);
-    const lines = await extractColumnAwarePageLines(pdfDoc, pageNum);
-    if (lines.length === 0) return false;
-    textPageCount++;
+    const scanSinglePage = async (
+      pageNum: number,
+      isExplicitSection: boolean,
+      previousPageMatched: boolean,
+      isUserSelectedPage: boolean
+    ): Promise<boolean> => {
+      if (signal?.aborted || pageNum < 1 || pageNum > pdfDoc.numPages) return false;
+      scannedPages.push(pageNum);
+      let lines: string[] = [];
+      try {
+        lines = await withTimeout(
+          extractColumnAwarePageLines(pdfDoc, pageNum),
+          pageTimeoutMs,
+          `Page ${pageNum} timed out during abbreviation scan`
+        );
+        consecutiveFailures = 0;
+      } catch {
+        skippedPages.push(pageNum);
+        consecutiveFailures++;
+        return false;
+      }
+      if (lines.length === 0) return false;
+      textPageCount++;
 
-    if (
-      !isAbbreviationPageLikely(lines, {
-        isExplicitSection,
-        previousPageMatched,
-        isUserSelectedPage,
-      })
-    ) {
-      return false;
-    }
+      if (
+        !isAbbreviationPageLikely(lines, {
+          isExplicitSection,
+          previousPageMatched,
+          isUserSelectedPage,
+        })
+      ) {
+        return false;
+      }
 
-    prevLikelyPageNum = pageNum;
-    const pageEntries = parseAbbreviationLines(lines, 'pdf_extracted');
-    if (pageEntries.length > 0) {
-      matchedPages.push(pageNum);
-      allLines.push(...lines);
-    }
-    return true;
-  };
+      prevLikelyPageNum = pageNum;
+      const pageEntries = parseAbbreviationLines(lines, 'pdf_extracted');
+      if (pageEntries.length > 0) {
+        matchedPages.push(pageNum);
+        allLines.push(...lines);
+      }
+      return true;
+    };
 
-  try {
     for (let i = 0; i < candidatePages.length; i++) {
+      if (signal?.aborted) break;
       const pageNum = candidatePages[i];
-      if (i % 4 === 0) {
+      if (i === 0 || i % 2 === 0 || i === candidatePages.length - 1) {
         onProgress?.(`Scanning page ${pageNum} (${i + 1}/${candidatePages.length})...`);
       }
 
@@ -3818,16 +3997,27 @@ export async function extractBookAbbreviationsOffline(
         hasCustomPages
       );
 
+      if (consecutiveFailures >= 5) {
+        onProgress?.('Stopped early after 5 consecutive unreadable or stalled pages.');
+        break;
+      }
+
       // If an auto-detected abbreviation section sits at the end of a candidate range, follow continuation pages automatically
-      if (!hasCustomPages && matched && !candidateSet.has(pageNum + 1)) {
+      if (!signal?.aborted && !hasCustomPages && matched && !candidateSet.has(pageNum + 1)) {
         for (let offset = 1; offset <= 12; offset++) {
+          if (signal?.aborted || consecutiveFailures >= 5) break;
           const contPage = pageNum + offset;
           if (contPage > pdfDoc.numPages || candidateSet.has(contPage)) break;
           candidateSet.add(contPage);
+          onProgress?.(`Scanning continuation page ${contPage}...`);
           const contMatched = await scanSinglePage(contPage, false, true, false);
+          await new Promise((r) => setTimeout(r, 0));
           if (!contMatched) break;
         }
       }
+
+      // Cooperative yield so UI painting and Cancel clicks remain instant across 100+ pages
+      await new Promise((r) => setTimeout(r, 0));
     }
 
     const entries = parseAbbreviationLines(allLines, 'pdf_extracted');
@@ -3836,9 +4026,11 @@ export async function extractBookAbbreviationsOffline(
       scannedPages,
       matchedPages,
       textPageCount,
+      skippedPages,
+      aborted: Boolean(signal?.aborted),
     };
   } finally {
-    await destroy();
+    await safeDestroyPdfHandle(handle);
   }
 }
 
