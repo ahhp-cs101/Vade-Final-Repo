@@ -1260,5 +1260,131 @@ test('pdfReflowEngine handles pharmacology callout boxes, clinical = definitions
   assert.ok(figIdx > lastCalloutIdx, 'companion inset photo must follow the contiguous callout card instead of splitting it');
 });
 
+test('left-column-shaded 2-column clinical tables expand to full width and reflow natively without orphaned prose', () => {
+  const pageWidth = 612;
+  const pageHeight = 792;
+  const page = {
+    pageNumber: 2214,
+    pageWidth,
+    pageHeight,
+    spans: [
+      { str: 'ANESTHETIC CONSIDERATIONS', x: 54, y: 690, width: 170, height: 10, fontSize: 10, fontName: 'Helvetica-Bold', isSans: true, colorHex: '#C2743B' },
+      { str: 'PREOPERATIVE', x: 54, y: 672, width: 96, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true, colorHex: '#0F766E' },
+      { str: 'Typically, there are two patient populations for abdominoplasty: the generally healthy and the morbidly obese.', x: 54, y: 656, width: 490, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+
+      // Left column olive-shaded labels + right column white prose (>220 chars across 6 lines)
+      { str: 'Respiratory', x: 60, y: 580, width: 58, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+      { str: 'In the morbidly obese patient, findings include increased O2 consumption, CO2 production,', x: 186, y: 580, width: 355, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+      { str: 'restrictive lung disease, decreased FRC, ERV, VC, and PaO2. These changes are exacerbated', x: 186, y: 568, width: 352, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+      { str: 'by the supine position. Younger patients may show alveolar hyperventilation in response to', x: 186, y: 556, width: 356, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+      { str: 'hypoxemia; older patients may not and may therefore retain CO2. Obese patients are at high', x: 186, y: 544, width: 354, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+      { str: 'risk of pulmonary aspiration due to hiatal hernia, GERD, and gastric volumes >25 mL.', x: 186, y: 532, width: 342, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+      { str: 'Tests: Consider CXR, room-air ABG, and PFT (helpful, but may not predict complications).', x: 186, y: 520, width: 348, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+
+      { str: 'Cardiovascular', x: 60, y: 492, width: 70, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+      { str: 'Increased CO and blood volume lead to LVH. Chronic hypoxia and pulmonary compromise', x: 186, y: 492, width: 350, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+      { str: 'may produce right heart failure, decreased exercise tolerance, and pulmonary hypertension.', x: 186, y: 480, width: 348, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+    ],
+  };
+
+  const vectorPrimitives = [
+    // Full-width thin olive divider rules (top of Respiratory, between Respiratory & Cardiovascular)
+    { x1: 54, y1: 594, x2: 552, y2: 595.2, isRule: true, isFilled: true, fillHex: '#84A948' },
+    { x1: 54, y1: 506, x2: 552, y2: 507.2, isRule: true, isFilled: true, fillHex: '#84A948' },
+    // Stacked olive-green filled label boxes in column 0 only (~20% of page width)
+    { x1: 54, y1: 508, x2: 176, y2: 594, isFilled: true, fillHex: '#DCE8BC' },
+    { x1: 54, y1: 468, x2: 176, y2: 505, isFilled: true, fillHex: '#DCE8BC' },
+  ];
+
+  const visuals = classifyAndMergeVisualRegions({ page, rasterRects: [], vectorPrimitives });
+  assert.equal(visuals.length, 1, 'expected a single unified table region');
+  assert.equal(visuals[0].kind, 'table');
+  assert.ok(
+    visuals[0].rect.x2 >= 540,
+    `expected full-width table region covering right column, got x2=${visuals[0].rect.x2}`
+  );
+
+  const blocks = buildReflowBlocksFromPositionedPage(page, [
+    {
+      id: 'p2214-table-0',
+      pageNumber: 2214,
+      kind: 'table',
+      yFraction: (pageHeight - visuals[0].rect.y2) / pageHeight,
+      width: Math.round(visuals[0].rect.x2 - visuals[0].rect.x1),
+      height: Math.round(visuals[0].rect.y2 - visuals[0].rect.y1),
+      dataUrl: 'data:image/jpeg;base64,AA==',
+      pdfRect: visuals[0].rect,
+      suppressText: true,
+      hasRasterPhoto: false,
+    },
+  ]);
+
+  const tableBlock = blocks.find((b) => b.kind === 'table');
+  assert.ok(tableBlock?.tableData, 'expected native 2-column reflowed table');
+  assert.equal(tableBlock.tableData.columnCount, 2);
+  assert.equal(tableBlock.tableData.hasHeaderRow, false);
+  assert.equal(tableBlock.tableData.rows.length, 2);
+  assert.equal(tableBlock.tableData.rows[0][0].text, 'Respiratory');
+  assert.ok(tableBlock.tableData.rows[0][1].text.includes('increased O2 consumption'));
+  assert.ok(tableBlock.tableData.rows[0][1].text.includes('Consider CXR, room-air ABG'));
+  assert.equal(tableBlock.tableData.rows[1][0].text, 'Cardiovascular');
+  assert.ok(tableBlock.tableData.rows[1][1].text.includes('pulmonary hypertension'));
+
+  // Right-column prose must NOT leak outside the table as an orphaned paragraph
+  assert.equal(
+    blocks.some((b) => b.kind === 'paragraph' && b.text.includes('morbidly obese patient')),
+    false
+  );
+  // Preceding intro paragraph must remain untouched above the table
+  assert.equal(
+    blocks.some((b) => b.kind === 'paragraph' && b.text.includes('abdominoplasty')),
+    true
+  );
+});
+
+test('extractStructuredTableDataFromSpans keeps wrapped 2-line column-0 labels in the same row', () => {
+  const spans = [
+    { str: 'Incidence', x: 54, y: 740, width: 48, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Common in adults seeking body contouring after massive weight loss', x: 186, y: 740, width: 290, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+    { str: 'Associated', x: 54, y: 716, width: 54, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Obesity; post-gastric bypass', x: 186, y: 716, width: 140, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+    { str: 'conditions', x: 54, y: 704, width: 52, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+  ];
+
+  const data = extractStructuredTableDataFromSpans(spans, { x1: 44, y1: 695, x2: 520, y2: 755 });
+  assert.ok(data);
+  assert.equal(data.rows.length, 2, 'wrapped col-0 label must not split into an orphan empty-right-cell row');
+  assert.equal(data.rows[1][0].text, 'Associated conditions');
+  assert.equal(data.rows[1][1].text, 'Obesity; post-gastric bypass');
+});
+
+test('extractStructuredTableDataFromSpans handles headerless wrapped col-0 continuation rows across page break', () => {
+  const p2214Spans = [
+    { str: 'Respiratory', x: 60, y: 580, width: 58, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'In the morbidly obese patient, findings include increased O2 consumption and CO2 production.', x: 186, y: 580, width: 350, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+    { str: 'Cardiovascular', x: 60, y: 556, width: 70, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Increased CO and blood volume lead to LVH and chronic hypoxia.', x: 186, y: 556, width: 310, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+  ];
+  const p2215Spans = [
+    // Continuation of Cardiovascular from p. 2214 (empty col 0!)
+    { str: 'failure, decreased exercise tolerance, and pulmonary hypertension.', x: 186, y: 740, width: 300, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+    { str: 'Patients with LVH may have dysrhythmias.', x: 186, y: 728, width: 220, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+    { str: 'Metabolic', x: 60, y: 704, width: 48, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Increased incidence of diabetes and hypercholesterolemia.', x: 186, y: 704, width: 260, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+    { str: 'Hematologic', x: 60, y: 682, width: 60, height: 9.5, fontSize: 9.5, fontName: 'Helvetica-Bold', isSans: true },
+    { str: 'Polycythemia suggests chronic hypoxemia.', x: 186, y: 682, width: 210, height: 9.5, fontSize: 9.5, fontName: 'Helvetica' },
+  ];
+
+  const t1 = extractStructuredTableDataFromSpans(p2214Spans, { x1: 50, y1: 540, x2: 550, y2: 598 });
+  const t2 = extractStructuredTableDataFromSpans(p2215Spans, { x1: 50, y1: 668, x2: 550, y2: 758 });
+  assert.ok(t1 && t2);
+  assert.equal(t2.rows.length, 3);
+  assert.equal(t2.rows[0][0].text, '');
+  assert.ok(t2.rows[0][1].text.includes('Patients with LVH'));
+  assert.equal(t2.rows[1][0].text, 'Metabolic');
+  assert.equal(t2.rows[2][0].text, 'Hematologic');
+});
+
+
 
 

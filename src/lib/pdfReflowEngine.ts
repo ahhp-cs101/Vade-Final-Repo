@@ -264,6 +264,8 @@ export function classifyAndMergeVisualRegions(input: {
   const shadedBoxes = extractShadedBoxesFromVectors({ page, vectorPrimitives });
 
   // 1. Filter out edge rules, tiny fraction rules (saved for equation detector), bullet dots, margin tabs, and heading banners
+  // Save wide horizontal body rules separately so left-column-shaded 2-column clinical tables can expand to full width.
+  const wideHorizontalRules: ReflowPdfRect[] = [];
   const usableVectors = vectorPrimitives
     .filter((v) => !v.isBulletDot)
     .map((v) => ({
@@ -280,7 +282,10 @@ export function classifyAndMergeVisualRegions(input: {
       const yCenterFrac = 1 - ((v.y1 + v.y2) * 0.5) / pageHeight;
       if (h <= 3.5 && (yCenterFrac < 0.08 || yCenterFrac > 0.92)) return false;
       // Wide standalone horizontal section divider rule should not bridge adjacent diagrams/columns
-      if (v.isRule && h <= 3.5 && w >= pageWidth * 0.45) return false;
+      if (v.isRule && h <= 3.5 && w >= pageWidth * 0.45) {
+        wideHorizontalRules.push({ x1: v.x1, y1: v.y1, x2: v.x2, y2: v.y2 });
+        return false;
+      }
       // Short horizontal fraction bar rules (< 40pt) belong to equations, not tables/diagrams
       if (v.isRule && h <= 3.5 && w < 38) return false;
       // Margin thumb-index strip on left/right edge
@@ -316,6 +321,7 @@ export function classifyAndMergeVisualRegions(input: {
   interface VectorCluster {
     rect: ReflowPdfRect;
     shapeCount: number;
+    filledBoxCount: number;
     ruleCount: number;
   }
   const clusters: VectorCluster[] = [];
@@ -331,17 +337,20 @@ export function classifyAndMergeVisualRegions(input: {
       clusters.push({
         rect: { x1: prim.x1, y1: prim.y1, x2: prim.x2, y2: prim.y2 },
         shapeCount: prim.isRule ? 0 : 1,
+        filledBoxCount: !prim.isRule && prim.isFilled ? 1 : 0,
         ruleCount: prim.isRule ? 1 : 0,
       });
     } else {
       const primary = clusters[touchingIndices[0]];
       primary.rect = unionRects(primary.rect, prim);
       primary.shapeCount += prim.isRule ? 0 : 1;
+      primary.filledBoxCount += !prim.isRule && prim.isFilled ? 1 : 0;
       primary.ruleCount += prim.isRule ? 1 : 0;
       for (let k = touchingIndices.length - 1; k >= 1; k--) {
         const other = clusters[touchingIndices[k]];
         primary.rect = unionRects(primary.rect, other.rect);
         primary.shapeCount += other.shapeCount;
+        primary.filledBoxCount += other.filledBoxCount;
         primary.ruleCount += other.ruleCount;
         clusters.splice(touchingIndices[k], 1);
       }
@@ -385,11 +394,105 @@ export function classifyAndMergeVisualRegions(input: {
 
   // 3. Evaluate vector clusters (bordered/shaded tables, vector flowcharts/algorithms, charts)
   for (const cluster of clusters) {
-    const { rect, shapeCount, ruleCount } = cluster;
+    const { rect, shapeCount, filledBoxCount, ruleCount } = cluster;
     const w = rect.x2 - rect.x1;
     const h = rect.y2 - rect.y1;
     if (w < 68 || h < 46) continue;
     if ((w * h) / pageArea >= 0.84) continue;
+
+    // Detect left-column-shaded 2-column clinical tables (e.g. colored label column on left +
+    // white prose column on right separated by full-width thin horizontal rules).
+    // Expand the region across the full table width so the label column is never cropped alone.
+    const isNarrowLeftShadedSpine =
+      filledBoxCount >= 1 &&
+      rect.x1 <= pageWidth * 0.25 &&
+      w <= pageWidth * 0.45 &&
+      !candidates.some((c) => c.hasRasterPhoto && rectsOverlapOrNear(c.rect, rect, 12));
+
+    if (isNarrowLeftShadedSpine) {
+      const bandTop = rect.y2 + 12;
+      const bandBottom = rect.y1 - 12;
+      const matchingWideRules = wideHorizontalRules.filter((rule) => {
+        const rMidY = (rule.y1 + rule.y2) * 0.5;
+        return (
+          rMidY >= bandBottom &&
+          rMidY <= bandTop &&
+          rule.x1 <= rect.x1 + 24 &&
+          rule.x2 >= rect.x2 + Math.max(80, pageWidth * 0.22)
+        );
+      });
+
+      const leftSpansInBand = cleanSpans.filter((sp) => {
+        const cy = sp.y + sp.fontSize * 0.35;
+        const cx = sp.x + getEffectiveSpanWidth(sp) * 0.5;
+        return cy >= rect.y1 - 4 && cy <= rect.y2 + 4 && cx >= rect.x1 - 4 && cx <= rect.x2 + 2;
+      });
+      const rightSpansInBand = cleanSpans.filter((sp) => {
+        const cy = sp.y + sp.fontSize * 0.35;
+        const cx = sp.x + getEffectiveSpanWidth(sp) * 0.5;
+        return cy >= rect.y1 - 6 && cy <= rect.y2 + 6 && cx > rect.x2 + 2;
+      });
+
+      const leftRowsInBand = groupSpansIntoRows(leftSpansInBand);
+      const rightRowsInBand = groupSpansIntoRows(rightSpansInBand);
+      const leftRowsConcise =
+        leftRowsInBand.length >= 1 &&
+        leftRowsInBand.every((r) => r.text.split(/\s+/).filter(Boolean).length <= 5);
+      const rightRowsStartNearSpine = rightRowsInBand.filter(
+        (r) => r.xMin >= rect.x2 - 2 && r.xMin <= rect.x2 + 44
+      ).length;
+      const rightMaxX =
+        rightSpansInBand.length > 0
+          ? Math.max(...rightSpansInBand.map((s) => s.x + getEffectiveSpanWidth(s)))
+          : rect.x2;
+      const rightColumnSpansWide = rightMaxX >= rect.x2 + Math.max(80, pageWidth * 0.24);
+
+      const qualifiesLeftShadedTable =
+        rightSpansInBand.length >= 2 &&
+        rightRowsInBand.length >= 2 &&
+        rightColumnSpansWide &&
+        rightRowsStartNearSpine >= Math.ceil(rightRowsInBand.length * 0.6) &&
+        leftRowsConcise &&
+        (matchingWideRules.length >= 1 || (filledBoxCount >= 2 && leftRowsInBand.length >= 2));
+
+      if (qualifiesLeftShadedTable) {
+        const expandedRect = clampRect(
+          {
+            x1: Math.min(
+              rect.x1,
+              ...matchingWideRules.map((r) => r.x1),
+              ...leftSpansInBand.map((s) => s.x)
+            ),
+            x2: Math.max(
+              rect.x2,
+              ...matchingWideRules.map((r) => r.x2),
+              rightMaxX
+            ),
+            y1: Math.min(
+              rect.y1,
+              ...matchingWideRules.map((r) => r.y1),
+              ...rightSpansInBand.map((s) => s.y - Math.max(2, s.fontSize * 0.25))
+            ),
+            y2: Math.max(
+              rect.y2,
+              ...matchingWideRules.map((r) => r.y2),
+              ...rightSpansInBand.map((s) => s.y + Math.max(8, s.fontSize * 0.95))
+            ),
+          },
+          pageWidth,
+          pageHeight
+        );
+        const nearTableCap = findCaptionNearRect(rows, expandedRect, 'table');
+        candidates.push({
+          rect: expandedRect,
+          kind: 'table',
+          caption: nearTableCap,
+          suppressText: true,
+          hasRasterPhoto: false,
+        });
+        continue;
+      }
+    }
 
     const insideRows = rows.filter(
       (r) =>
@@ -452,8 +555,25 @@ export function classifyAndMergeVisualRegions(input: {
         (shapeCount + ruleCount >= 6 && h >= 72));
 
     if (isVectorTable) {
+      // If multi-column rows extend past the right edge of a narrow vector cluster, expand to avoid clipping
+      const extendingRows = insideRows.filter(
+        (r) => r.cells.length >= 2 && r.xMax > rect.x2 + 12 && r.xMin <= rect.x2 + 4
+      );
+      const effectiveRect =
+        !hasTableLabel && extendingRows.length >= 2 && w < pageWidth * 0.45
+          ? clampRect(
+              {
+                x1: Math.min(rect.x1, ...extendingRows.map((r) => r.xMin)),
+                y1: Math.min(rect.y1, ...extendingRows.map((r) => r.yMin)),
+                x2: Math.max(rect.x2, ...extendingRows.map((r) => r.xMax)),
+                y2: Math.max(rect.y2, ...extendingRows.map((r) => r.yMax)),
+              },
+              pageWidth,
+              pageHeight
+            )
+          : rect;
       candidates.push({
-        rect,
+        rect: effectiveRect,
         kind: 'table',
         caption: nearTableCap,
         suppressText: true,

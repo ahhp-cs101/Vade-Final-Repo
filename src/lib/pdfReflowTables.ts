@@ -343,6 +343,7 @@ export function extractStructuredTableDataFromSpans(
     slots: Array<PlacedGridCell | null>;
     coveredByColSpan: boolean[];
     yAvg: number;
+    lastLineY: number;
     maxFont: number;
     isBoldDominant: boolean;
   }
@@ -397,21 +398,38 @@ export function extractStructuredTableDataFromSpans(
     const placedList = slots.filter((s): s is PlacedGridCell => Boolean(s));
     const singleColCount = placedList.filter((s) => s.colSpan === 1).length;
     const prevRow = mappedRows[mappedRows.length - 1];
-    const vGap = prevRow ? prevRow.yAvg - r.yAvg : Infinity;
+    const vGap = prevRow ? prevRow.lastLineY - r.yAvg : Infinity;
 
     if (
       prevRow &&
-      mappedRows.length >= 2 &&
       placedList.length === 1 &&
       singleColCount === 1 &&
       vGap > 0 &&
-      vGap <= r.maxFont * 1.65 &&
-      !slots[0]
+      vGap <= Math.max(prevRow.maxFont, r.maxFont) * 1.65
     ) {
       const targetCol = placedList[0].startCol;
       const existing = prevRow.slots[targetCol];
       const cont = placedList[0].chunk;
-      if (existing && existing.colSpan === 1) {
+      const prevFilledOtherCol = prevRow.slots.some((s, idx) => idx !== targetCol && Boolean(s));
+      const contStartsLowerOrPunct = /^[a-z(\-,;]/.test(cont.text);
+      const prevEndsIncomplete =
+        Boolean(existing) &&
+        (/[-\u2010\u2011&,\/]$/.test(existing!.chunk.text) ||
+          /\b(?:of|and|or|for|with|in|to|by)$/i.test(existing!.chunk.text));
+      const sameBoldLabelStyle =
+        Boolean(existing) &&
+        existing!.chunk.isBold &&
+        cont.isBold &&
+        !prevRow.isBoldDominant;
+      const canMergeNonZeroCol =
+        targetCol > 0 &&
+        (mappedRows.length >= 2 || !prevRow.isBoldDominant || contStartsLowerOrPunct || prevEndsIncomplete);
+      const canMergeColZeroWrap =
+        targetCol === 0 &&
+        prevFilledOtherCol &&
+        (contStartsLowerOrPunct || prevEndsIncomplete || sameBoldLabelStyle);
+
+      if (existing && existing.colSpan === 1 && (canMergeNonZeroCol || canMergeColZeroWrap)) {
         existing.chunk.text = joinReflowLines([existing.chunk.text, cont.text]);
         existing.chunk.runs = normalizeInlineRuns([
           ...existing.chunk.runs,
@@ -420,15 +438,17 @@ export function extractStructuredTableDataFromSpans(
         ]);
         existing.chunk.isBold = existing.chunk.isBold && cont.isBold;
         existing.chunk.hasNumericUnit = existing.chunk.hasNumericUnit || cont.hasNumericUnit;
+        prevRow.lastLineY = r.yAvg;
         continue;
       }
     }
 
-    const boldPlaced = placedList.filter((p) => p.chunk.isBold || p.chunk.isSans).length;
+    const boldPlaced = placedList.filter((p) => p.chunk.isBold).length;
     mappedRows.push({
       slots,
       coveredByColSpan,
       yAvg: r.yAvg,
+      lastLineY: r.yAvg,
       maxFont: r.maxFont,
       isBoldDominant: placedList.length > 0 && boldPlaced >= Math.ceil(placedList.length * 0.7),
     });
@@ -440,7 +460,25 @@ export function extractStructuredTableDataFromSpans(
     return filledCols >= 2;
   }).length;
   if (effectiveDenseRows < Math.ceil(mappedRows.length * 0.6)) return null;
-  if (mappedRows.some((r) => r.slots.some((s) => s && s.chunk.text.length > 220))) return null;
+
+  // Allow longer right-column clinical prose cells in structured 2-column label/body tables
+  // (e.g. Respiratory / Cardiovascular perioperative considerations) while keeping the 220-char
+  // guard against misclassifying two-column textbook prose as a table.
+  const isConciseLabelProseTable =
+    colCount === 2 &&
+    mappedRows.every((r) => {
+      const left = r.slots[0];
+      if (!left) return true;
+      return left.colSpan === 1 && left.chunk.text.length <= 42 && left.chunk.text.split(/\s+/).filter(Boolean).length <= 5;
+    }) &&
+    mappedRows.some((r) => {
+      const right = r.slots[1];
+      return Boolean(right && right.chunk.text.length > 100);
+    });
+  const maxAllowedCellChars = isConciseLabelProseTable ? 1600 : 220;
+  if (mappedRows.some((r) => r.slots.some((s) => s && s.chunk.text.length > maxAllowedCellChars))) {
+    return null;
+  }
 
   const toTableCell = (
     chunk: RawTableChunk | null,
@@ -483,10 +521,15 @@ export function extractStructuredTableDataFromSpans(
   const firstConcise = firstPlaced.every((s) => s.chunk.text.split(/\s+/).length <= 5);
   const firstHasSpans = firstPlaced.some((s) => s.colSpan > 1);
 
+  const firstSansDominantHeader =
+    firstConcise &&
+    firstPlaced.every((s) => s.chunk.isSans) &&
+    bodyChunksAfter0.some((c) => !c.isSans);
   const hasSingleOrMultiHeader =
     mappedRows.length >= 2 &&
     (firstPlaced.length >= 2 || firstHasSpans) &&
-    ((mappedRows[0].isBoldDominant && bodyChunksAfter0.some((c) => !c.isBold)) ||
+    ((mappedRows[0].isBoldDominant && firstConcise && bodyChunksAfter0.some((c) => !c.isBold)) ||
+      firstSansDominantHeader ||
       (firstNumericCount === 0 && bodyNumericCount > 0 && firstConcise) ||
       (Boolean(resolvedCaption) && firstNumericCount === 0 && firstConcise) ||
       (firstHasSpans && firstNumericCount === 0));
