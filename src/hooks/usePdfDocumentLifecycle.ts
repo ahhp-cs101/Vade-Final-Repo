@@ -24,6 +24,7 @@ import {
   savePageTextEntries,
 } from '../lib/vadeStorage';
 import { isNativeAndroid } from '../lib/nativeSafBridge';
+import { isStrictEinkActiveInDom } from '../lib/displayTheme';
 import { withTimeout } from '../lib/jobResilience';
 import { computeSafeCanvasDpr } from '../lib/pdfZoom';
 import type { PositionedPdfTextItem } from '../lib/pdfTextExtract';
@@ -609,7 +610,7 @@ export function usePdfDocumentLifecycle({
                 ignoreScrollHideUntilRef.current = Date.now() + 750;
                 scrollContainerRef.current.scrollTo({
                   top: Math.max(0, frac * entry.viewportHeight - 24),
-                  behavior: isEinkReader ? 'auto' : 'smooth',
+                  behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
                 });
               }
             }
@@ -817,7 +818,7 @@ export function usePdfDocumentLifecycle({
               ignoreScrollHideUntilRef.current = Date.now() + 750;
               scrollContainerRef.current.scrollTo({
                 top: Math.max(0, computedFrac * paintedEntry.viewportHeight - 36),
-                behavior: isEinkReader ? 'auto' : 'smooth',
+                behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
               });
             }
           }
@@ -839,7 +840,7 @@ export function usePdfDocumentLifecycle({
                 ignoreScrollHideUntilRef.current = Date.now() + 750;
                 scrollContainerRef.current.scrollTo({
                   top: Math.max(0, targetYFraction * paintedEntry.viewportHeight - 36),
-                  behavior: isEinkReader ? 'auto' : 'smooth',
+                  behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
                 });
               }
             }

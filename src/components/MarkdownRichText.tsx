@@ -39,6 +39,7 @@ import {
 import { createGlidingHighlightController } from '../lib/glidingHighlightOverlay';
 import type { WordHighlightStyle } from '../lib/speechPreferences';
 import type { PacerCursorStore } from '../lib/pacerCursorStore';
+import { isStrictEinkActiveInDom } from '../lib/displayTheme';
 import type { DisplayTheme, ReaderPaperMode, StudyNoteMediaMeta } from '../types/vade';
 import { MathJaxFormula } from './MathJaxFormula';
 import { NoteMediaRenderer } from './NoteMediaRenderer';
@@ -2198,7 +2199,7 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         if (shouldScroll && activeTargetEl) {
           activeTargetEl.scrollIntoView({
             block: 'center',
-            behavior: isEinkMode ? 'auto' : 'smooth',
+            behavior: isEinkMode && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
           });
         }
       };

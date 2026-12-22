@@ -7,8 +7,11 @@ import {
   Loader2,
   Minus,
   NotebookPen,
+  PenTool,
   Plus,
   RotateCcw,
+  Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import type { ReaderPaperMode } from '../../types/vade';
@@ -17,6 +20,14 @@ import { renderPdfPageRegionDataUrl } from '../../lib/pdfReaderEngine';
 import { useBackHandler } from '../../lib/backNavigation';
 import { useDialogFocus } from '../../lib/focusManagement';
 import { useScrollLock } from '../../lib/scrollLock';
+import {
+  clampUnit,
+  compositeImageWithInk,
+  INK_COLORS,
+  normalizeInkPressure,
+  renderInkStrokesToContext,
+  type InkStroke,
+} from '../../lib/lightboxInk';
 
 export interface ActiveReflowLightboxMedia {
   mode: 'crop' | 'full-page';
@@ -90,6 +101,100 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
   const [showOriginalColors, setShowOriginalColors] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
+  const [drawMode, setDrawMode] = useState<boolean>(false);
+  const [inkColor, setInkColor] = useState<string>(INK_COLORS[0].hex);
+  const [inkStrokes, setInkStrokes] = useState<InkStroke[]>([]);
+  const inkCanvasRef = useRef<HTMLCanvasElement>(null);
+  const activeStrokeRef = useRef<InkStroke | null>(null);
+  const inkStrokesRef = useRef<InkStroke[]>([]);
+  inkStrokesRef.current = inkStrokes;
+
+  const paintInkCanvas = useCallback((strokesToDraw: ReadonlyArray<InkStroke>) => {
+    const canvas = inkCanvasRef.current;
+    const img = imgRef.current;
+    if (!canvas || !img) return;
+    const rect = img.getBoundingClientRect();
+    const cssW = Math.max(1, Math.round(rect.width));
+    const cssH = Math.max(1, Math.round(rect.height));
+    const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    renderInkStrokesToContext(ctx, strokesToDraw, cssW, cssH, 1);
+  }, []);
+
+  useEffect(() => {
+    paintInkCanvas(inkStrokes);
+  }, [inkStrokes, zoom, baseSize, paintInkCanvas]);
+
+  useEffect(() => {
+    setInkStrokes([]);
+    activeStrokeRef.current = null;
+    setDrawMode(false);
+  }, [media.pageNumber, media.title, media.mode]);
+
+  const handleInkPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawMode) return;
+    e.stopPropagation();
+    const canvas = inkCanvasRef.current;
+    if (!canvas) return;
+    canvas.setPointerCapture(e.pointerId);
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const stroke: InkStroke = {
+      id: `ink_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      color: inkColor,
+      widthPx: e.pointerType === 'pen' ? 2.4 : 3,
+      points: [
+        {
+          x: clampUnit((e.clientX - rect.left) / rect.width),
+          y: clampUnit((e.clientY - rect.top) / rect.height),
+          pressure: normalizeInkPressure(e.pressure, e.pointerType),
+        },
+      ],
+    };
+    activeStrokeRef.current = stroke;
+    paintInkCanvas([...inkStrokesRef.current, stroke]);
+  };
+
+  const handleInkPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const active = activeStrokeRef.current;
+    if (!drawMode || !active) return;
+    e.stopPropagation();
+    const canvas = inkCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    active.points.push({
+      x: clampUnit((e.clientX - rect.left) / rect.width),
+      y: clampUnit((e.clientY - rect.top) / rect.height),
+      pressure: normalizeInkPressure(e.pressure, e.pointerType),
+    });
+    paintInkCanvas([...inkStrokesRef.current, active]);
+  };
+
+  const finishInkStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const active = activeStrokeRef.current;
+    if (!active) return;
+    e.stopPropagation();
+    activeStrokeRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture already released
+    }
+    setInkStrokes((prev) => [...prev, active]);
+  };
+
+  const exportImageWithInk = (fallbackUrl: string): string => {
+    if (inkStrokes.length === 0 || !imgRef.current) return fallbackUrl;
+    return compositeImageWithInk(imgRef.current, inkStrokes, fallbackUrl);
+  };
 
   zoomRef.current = zoom;
   baseWidthRef.current = baseSize?.width ?? null;
@@ -541,13 +646,19 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
           e.stopPropagation();
           if (e.target === e.currentTarget) onClose();
         }}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        style={{ touchAction: 'pan-x pan-y' }}
+        onMouseDown={drawMode ? undefined : handleMouseDown}
+        onMouseMove={drawMode ? undefined : handleMouseMove}
+        onMouseUp={drawMode ? undefined : handleMouseUp}
+        onMouseLeave={drawMode ? undefined : handleMouseUp}
+        style={{ touchAction: drawMode ? 'none' : 'pan-x pan-y' }}
         className={`flex-1 min-h-0 overflow-auto overscroll-contain p-4 sm:p-6 flex ${
-          isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
+          drawMode
+            ? 'cursor-crosshair'
+            : isZoomed
+            ? isDragging
+              ? 'cursor-grabbing'
+              : 'cursor-grab'
+            : 'cursor-zoom-in'
         }`}
       >
         {activeImageSrc && !imgFailed ? (
@@ -560,7 +671,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
             }
           >
             <div
-              className={`rounded-xl overflow-hidden border ${isZoomed ? 'w-full' : ''} ${
+              className={`relative rounded-xl overflow-hidden border ${isZoomed ? 'w-full' : ''} ${
                 isEinkDark
                   ? 'border-white bg-black'
                   : isEinkLight
@@ -576,8 +687,11 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
                 alt={media.caption || media.title}
                 referrerPolicy="no-referrer"
                 draggable={false}
-                onLoad={refreshBaseSize}
-                onClick={handleImageClick}
+                onLoad={() => {
+                  refreshBaseSize();
+                  paintInkCanvas(inkStrokesRef.current);
+                }}
+                onClick={drawMode ? undefined : handleImageClick}
                 onError={() => setImgFailed(true)}
                 data-testid="lightbox-image"
                 className={`block select-none transition-opacity duration-150 ${imageFilterClass}`}
@@ -596,6 +710,19 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
                         height: 'auto',
                       }
                 }
+              />
+              <canvas
+                ref={inkCanvasRef}
+                data-testid="lightbox-ink-canvas"
+                aria-label="Freehand diagram annotation canvas"
+                onPointerDown={handleInkPointerDown}
+                onPointerMove={handleInkPointerMove}
+                onPointerUp={finishInkStroke}
+                onPointerCancel={finishInkStroke}
+                style={{ touchAction: drawMode ? 'none' : 'auto' }}
+                className={`absolute inset-0 w-full h-full ${
+                  drawMode ? 'pointer-events-auto cursor-crosshair' : 'pointer-events-none'
+                }`}
               />
             </div>
 
@@ -711,18 +838,76 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
               <span>Original Colors</span>
             </button>
           )}
+
+          {activeImageSrc && !imgFailed && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                data-testid="lightbox-ink-toggle"
+                aria-pressed={drawMode}
+                onClick={() => setDrawMode((v) => !v)}
+                aria-label={drawMode ? 'Exit stylus markup mode' : 'Annotate diagram with stylus ink'}
+                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                  drawMode ? primaryBtnClass : subtleBtnClass
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{drawMode ? 'Drawing' : 'Ink'}</span>
+              </button>
+              {drawMode && (
+                <>
+                  {INK_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      data-testid={`lightbox-ink-color-${c.id}`}
+                      aria-label={c.label}
+                      aria-pressed={inkColor === c.hex}
+                      onClick={() => setInkColor(c.hex)}
+                      style={{ backgroundColor: c.hex }}
+                      className={`w-6 h-6 rounded-full border-2 shrink-0 transition-transform ${
+                        inkColor === c.hex
+                          ? 'scale-110 border-white ring-2 ring-slate-400'
+                          : 'border-white/50 opacity-75 hover:opacity-100'
+                      }`}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    data-testid="lightbox-ink-undo"
+                    disabled={inkStrokes.length === 0}
+                    onClick={() => setInkStrokes((prev) => prev.slice(0, -1))}
+                    aria-label="Undo last ink stroke"
+                    className={`min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center disabled:opacity-35 ${subtleBtnClass}`}
+                  >
+                    <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="lightbox-ink-clear"
+                    disabled={inkStrokes.length === 0}
+                    onClick={() => setInkStrokes([])}
+                    aria-label="Clear ink strokes"
+                    className={`min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center disabled:opacity-35 ${subtleBtnClass}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 ml-auto">
           <span className="hidden md:inline text-[11px] opacity-65 whitespace-nowrap mr-1">
-            Double-tap to zoom · Drag to pan
+            {drawMode ? 'Stylus or finger to draw' : 'Double-tap to zoom · Drag to pan'}
           </span>
           {media.mode === 'crop' && activeImageSrc && !imgFailed && onSendCropToStudyNote && (
             <button
               type="button"
               data-testid="lightbox-send-to-note"
               onClick={() => {
-                const src = activeImageSrc;
+                const src = exportImageWithInk(activeImageSrc);
                 onClose();
                 onSendCropToStudyNote(src);
               }}
@@ -737,7 +922,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
               type="button"
               data-testid="lightbox-create-occlusion"
               onClick={() => {
-                const src = activeImageSrc;
+                const src = exportImageWithInk(activeImageSrc);
                 onClose();
                 onCreateOcclusionFromCrop(src);
               }}

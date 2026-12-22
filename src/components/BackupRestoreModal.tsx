@@ -57,6 +57,8 @@ import {
   loadSyncProviderConfig,
   runWebDavIncrementalSync,
   saveSyncProviderConfig,
+  type SyncConflictStrategy,
+  type SyncMergeSummary,
   type SyncProviderConfig,
 } from '../lib/syncProvider';
 import { buildVadeBackupPayload } from '../lib/backupRestore';
@@ -208,6 +210,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [syncConfig, setSyncConfig] = useState<SyncProviderConfig>(() => loadSyncProviderConfig());
   const [syncBusy, setSyncBusy] = useState(false);
+  const [lastSyncSummary, setLastSyncSummary] = useState<SyncMergeSummary | null>(null);
 
   const handleRunWebDavSync = async () => {
     setErrorMsg(null);
@@ -237,8 +240,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         setErrorMsg(result.message);
         return;
       }
+      if (result.mergeSummary) {
+        setLastSyncSummary(result.mergeSummary);
+      }
       if (result.mergedPayload) {
-        await onRestoreBackup(result.mergedPayload, 'merge');
+        await onRestoreBackup(result.mergedPayload, 'replace');
       }
       const nextCfg = saveSyncProviderConfig({
         ...savedCfg,
@@ -1240,16 +1246,52 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     />
                     <span>Remember password on this device</span>
                   </label>
-                  <button
-                    type="button"
-                    disabled={syncBusy || busy || !syncConfig.endpointUrl.trim()}
-                    data-testid="webdav-sync-now-btn"
-                    onClick={() => void handleRunWebDavSync()}
-                    className="vade-btn-secondary text-xs font-semibold text-[var(--vade-accent-text)] disabled:opacity-50"
-                  >
-                    {syncBusy ? 'Syncing…' : 'Sync Now'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="WebDAV conflict resolution strategy"
+                      data-testid="webdav-conflict-strategy"
+                      value={syncConfig.conflictStrategy ?? 'prefer_newest'}
+                      onChange={(e) =>
+                        setSyncConfig((prev) => ({
+                          ...prev,
+                          conflictStrategy: e.target.value as SyncConflictStrategy,
+                        }))
+                      }
+                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-[11px] text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
+                    >
+                      <option value="prefer_newest">Conflicts: Keep newest</option>
+                      <option value="prefer_local">Conflicts: Keep this device</option>
+                      <option value="prefer_remote">Conflicts: Keep remote</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={syncBusy || busy || !syncConfig.endpointUrl.trim()}
+                      data-testid="webdav-sync-now-btn"
+                      onClick={() => void handleRunWebDavSync()}
+                      className="vade-btn-secondary text-xs font-semibold text-[var(--vade-accent-text)] disabled:opacity-50"
+                    >
+                      {syncBusy ? 'Syncing…' : 'Sync Now'}
+                    </button>
+                  </div>
                 </div>
+                {lastSyncSummary && lastSyncSummary.conflictCount > 0 && (
+                  <div
+                    data-testid="webdav-conflict-summary"
+                    className="rounded-lg border border-amber-300/70 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/25 px-3 py-2 text-[11px] text-amber-950 dark:text-amber-100 space-y-1"
+                  >
+                    <p className="font-semibold">
+                      Resolved {lastSyncSummary.conflictCount} edit conflict
+                      {lastSyncSummary.conflictCount === 1 ? '' : 's'} by item timestamp:
+                    </p>
+                    <ul className="space-y-0.5 opacity-90">
+                      {lastSyncSummary.conflicts.slice(0, 4).map((c) => (
+                        <li key={`${c.entityType}:${c.id}`} className="truncate">
+                          {c.entityType}: {c.label} ({c.resolution})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </section>
             </>
           ) : (

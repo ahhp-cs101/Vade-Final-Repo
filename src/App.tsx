@@ -1308,6 +1308,8 @@ export default function App() {
             onClose={handleClosePrefs}
             displayTheme={workspace.displayTheme}
             onChangeDisplayTheme={workspace.handleChangeDisplayTheme}
+            einkSmoothMotion={workspace.einkSmoothMotion}
+            onChangeEinkSmoothMotion={workspace.handleChangeEinkSmoothMotion}
             md3ColorPreset={workspace.md3ColorPreset}
             onChangeMd3ColorPreset={workspace.handleChangeMd3ColorPreset}
             nativeDynamicPalette={workspace.nativeDynamicPalette}

@@ -21,6 +21,11 @@ import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
+import {
+  isAnyOcrRuntimeAvailable,
+  loadOcrIndexingEnabled,
+  saveOcrIndexingEnabled,
+} from '../lib/ocrPreferences';
 
 interface BookAbbreviationsModalProps {
   open: boolean;
@@ -71,7 +76,9 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
   const [pageRangeInput, setPageRangeInput] = useState('');
   const [scanning, setScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState<string | null>(null);
+  const [ocrEnabled, setOcrEnabled] = useState<boolean>(() => loadOcrIndexingEnabled());
   const [formError, setFormError] = useState('');
+  const ocrSupported = useMemo(() => isAnyOcrRuntimeAvailable(), []);
 
   useScrollLock(open && Boolean(book));
   useDialogFocus(open && Boolean(book), { containerRef: modalRef });
@@ -197,7 +204,8 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
         {
           signal: controller.signal,
           openTimeoutMs: 25_000,
-          pageTimeoutMs: 15_000,
+          pageTimeoutMs: ocrEnabled ? 30_000 : 15_000,
+          enableOcr: ocrEnabled,
         }
       );
       if (isStale() || result.aborted) {
@@ -226,7 +234,9 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
           removedCount > 0
             ? `No dedicated Abbreviations section found — removed ${removedCount} non-abbreviation PDF entries.${skippedNote}`
             : result.scannedPages.length > 0 && result.textPageCount === 0
-              ? `Scanned ${result.scannedPages.length} candidate pages, but this PDF has no selectable text layer (image scan) — use Import LLM Template instead.${skippedNote}`
+              ? ocrEnabled
+                ? `Scanned ${result.scannedPages.length} image pages with OCR, but no readable abbreviations were detected — try Import LLM Template.${skippedNote}`
+                : `Scanned ${result.scannedPages.length} candidate pages, but this PDF has no selectable text layer (image scan) — enable OCR above or use Import LLM Template.${skippedNote}`
               : result.scannedPages.length > 0
                 ? `No dedicated Abbreviations section found in this textbook. Enter page numbers (e.g. 9-12) or import an LLM template.${skippedNote}`
                 : 'No candidate abbreviation pages found.';
@@ -239,11 +249,15 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
         result.matchedPages.length > 0
           ? ` from p. ${result.matchedPages.slice(0, 4).join(', ')}${result.matchedPages.length > 4 ? '…' : ''}`
           : '';
+      const ocrNote =
+        result.ocrPages && result.ocrPages.length > 0
+          ? ` · OCR on ${result.ocrPages.length} page${result.ocrPages.length === 1 ? '' : 's'}`
+          : '';
       const skippedNote =
         result.skippedPages.length > 0
           ? ` (${result.skippedPages.length} page${result.skippedPages.length === 1 ? '' : 's'} skipped)`
           : '';
-      const summaryMsg = `Saved ${addedCount} abbreviation${addedCount === 1 ? '' : 's'}${pagesNote}${skippedNote}.`;
+      const summaryMsg = `Saved ${addedCount} abbreviation${addedCount === 1 ? '' : 's'}${pagesNote}${ocrNote}${skippedNote}.`;
       setScanStatus(summaryMsg);
       onNotify?.({ message: summaryMsg, tone: addedCount > 0 ? 'success' : 'info' });
     } catch (err) {
@@ -459,6 +473,24 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
                 </button>
               )}
             </div>
+            <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-testid="book-abbr-ocr-toggle"
+                checked={ocrEnabled}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setOcrEnabled(next);
+                  saveOcrIndexingEnabled(next);
+                }}
+                disabled={scanning}
+                className="rounded border-slate-300 accent-[var(--vade-accent)]"
+              />
+              <span>
+                Use OCR on image-only pages during scans &amp; indexing
+                {!ocrSupported ? ' (requires native OCR or TextDetector browser)' : ''}
+              </span>
+            </label>
           </div>
 
           {/* Quick Manual Add Form */}

@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ReaderPaperMode } from '../../types/vade';
+import { isStrictEinkActiveInDom } from '../../lib/displayTheme';
 import type { ReaderHandedness } from '../../lib/ergonomicsPreferences';
 import {
   computeRulerBounds,
@@ -437,8 +438,8 @@ export const ReaderFocusRuler: React.FC<ReaderFocusRulerProps> = React.memo(({
           >
             <span
               className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 ${clipFlushClass} ${chromeCardClass} ${
-                isDragging && !isEink ? 'scale-105' : ''
-              } ${isEink ? '' : 'transition-transform duration-100'}`}
+                isDragging && !(isEink && isStrictEinkActiveInDom()) ? 'scale-105' : ''
+              } ${isEink && isStrictEinkActiveInDom() ? '' : 'transition-transform duration-100'}`}
             >
               {config.locked ? (
                 <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />

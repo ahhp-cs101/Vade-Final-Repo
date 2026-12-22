@@ -36,6 +36,7 @@ import {
   subscribeNativeIndexingCancel,
   updateNativeForegroundIndexing,
 } from '../lib/nativeSearchBridge';
+import { loadOcrIndexingEnabled } from '../lib/ocrPreferences';
 
 export interface UseIndexingControllerOptions {
   loading: boolean;
@@ -405,6 +406,7 @@ export function useIndexingController({
           signal: controller.signal,
           concurrency: 1,
           batchSize: 10,
+          enableOcr: loadOcrIndexingEnabled(),
           onDetailedProgress: (p) => {
             if (unmountedRef.current || controller.signal.aborted) return;
             const pct = p.totalPages > 0 ? Math.round((p.indexedCount / p.totalPages) * 100) : 0;
@@ -504,6 +506,7 @@ export function useIndexingController({
             signal: controller.signal,
             forceReindex: options?.forceReindex,
             upgradeLegacyOnly: options?.upgradeLegacyOnly,
+            enableOcr: loadOcrIndexingEnabled(),
             onDetailedProgress: (p) => {
               const ratePart = p.pagesPerSec > 0 ? ` · ${p.pagesPerSec} p/s` : '';
               const etaPart =
@@ -663,6 +666,7 @@ export function useIndexingController({
             const res = await indexBookFullTextOffline(book.id, source, {
               signal: controller.signal,
               upgradeLegacyOnly: options?.upgradeLegacyOnly,
+              enableOcr: loadOcrIndexingEnabled(),
               onDetailedProgress: (p) => {
                 const ratePart = p.pagesPerSec > 0 ? ` · ${p.pagesPerSec} p/s` : '';
                 const etaPart =

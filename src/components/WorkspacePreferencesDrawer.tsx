@@ -71,6 +71,8 @@ interface WorkspacePreferencesDrawerProps {
   onClose: () => void;
   displayTheme: DisplayTheme;
   onChangeDisplayTheme: (theme: DisplayTheme) => void;
+  einkSmoothMotion?: boolean;
+  onChangeEinkSmoothMotion?: (enabled: boolean) => void;
   md3ColorPreset?: Md3ColorPreset;
   onChangeMd3ColorPreset?: (preset: Md3ColorPreset) => void;
   nativeDynamicPalette?: NativeDynamicThemePalette | null;
@@ -94,6 +96,8 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   onClose,
   displayTheme,
   onChangeDisplayTheme,
+  einkSmoothMotion = true,
+  onChangeEinkSmoothMotion,
   md3ColorPreset = 'system',
   onChangeMd3ColorPreset,
   nativeDynamicPalette = null,
@@ -337,6 +341,36 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 );
               })}
             </div>
+
+            {isAnyEinkTheme(displayTheme) && onChangeEinkSmoothMotion && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={einkSmoothMotion}
+                data-testid="eink-smooth-motion-toggle"
+                onClick={() => onChangeEinkSmoothMotion(!einkSmoothMotion)}
+                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg border-[1.5px] border-black dark:border-white bg-white dark:bg-black text-black dark:text-white flex items-center justify-between gap-3 text-left transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900"
+              >
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold">Smooth animations</span>
+                  <span className="block text-[10px] leading-snug opacity-75">
+                    {einkSmoothMotion
+                      ? 'Fluid scrolling & transitions for phones and tablets'
+                      : 'Reduced motion to prevent ghosting on real E-Ink screens'}
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`shrink-0 px-2 py-0.5 rounded border text-[10px] font-bold tracking-wide ${
+                    einkSmoothMotion
+                      ? 'bg-black text-white border-black dark:bg-white dark:text-black dark:border-white'
+                      : 'bg-white text-black border-black dark:bg-black dark:text-white dark:border-white'
+                  }`}
+                >
+                  {einkSmoothMotion ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            )}
 
             {/* Material Design 3 Color Palette (Phones & Tablets only; E-Ink stays pure monochrome) */}
             {isMobileOrTablet && onChangeMd3ColorPreset && (

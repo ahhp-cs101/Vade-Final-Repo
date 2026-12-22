@@ -86,26 +86,37 @@
 
         try {
           var saved = localStorage.getItem('vade_theme');
+          var savedSmooth = localStorage.getItem('vade_eink_smooth_motion');
+          var ua = navigator && navigator.userAgent ? navigator.userAgent : '';
+          var isEinkHw = /\b(boox|onyx|bigme|supernote|ratta|meebook|likebook|boyue|hisense|pocketbook|tolino|kobo|remarkable|dasung|inkpalm|moaan|ireader|hanvon|kindle|nook|ebook)\b/i.test(ua);
+          var smoothMotion =
+            savedSmooth === 'true' || savedSmooth === '1'
+              ? true
+              : savedSmooth === 'false' || savedSmooth === '0'
+              ? false
+              : !isEinkHw;
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var meta = document.querySelector('meta[name="theme-color"]');
           var fav = document.getElementById('vade-dynamic-favicon');
           if (saved === 'eink-dark') {
             document.documentElement.classList.add('dark', 'eink-dark');
             document.documentElement.classList.remove('eink');
+            document.documentElement.classList.toggle('eink-strict', !smoothMotion);
             if (meta) meta.setAttribute('content', '#000000');
             if (fav) fav.setAttribute('href', '/vade-icon-dark.png');
           } else if (saved === 'eink') {
             document.documentElement.classList.add('eink');
             document.documentElement.classList.remove('dark', 'eink-dark');
+            document.documentElement.classList.toggle('eink-strict', !smoothMotion);
             if (meta) meta.setAttribute('content', '#FFFFFF');
             if (fav) fav.setAttribute('href', '/vade-icon-light.png');
           } else if (saved === 'dark' || (!saved && prefersDark)) {
             document.documentElement.classList.add('dark');
-            document.documentElement.classList.remove('eink', 'eink-dark');
+            document.documentElement.classList.remove('eink', 'eink-dark', 'eink-strict');
             if (meta) meta.setAttribute('content', '#0B0E11');
             if (fav) fav.setAttribute('href', '/vade-icon-dark.png');
           } else {
-            document.documentElement.classList.remove('dark', 'eink', 'eink-dark');
+            document.documentElement.classList.remove('dark', 'eink', 'eink-dark', 'eink-strict');
             if (meta) meta.setAttribute('content', '#1E4D45');
             if (fav) fav.setAttribute('href', '/vade-icon-light.png');
           }

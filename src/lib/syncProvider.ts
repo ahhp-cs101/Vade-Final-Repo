@@ -17,6 +17,32 @@ import {
 const SYNC_CONFIG_STORAGE_KEY = 'vade_sync_provider_config_v1';
 
 export type SyncProviderMode = 'none' | 'webdav';
+export type SyncConflictStrategy = 'prefer_newest' | 'prefer_local' | 'prefer_remote';
+export type SyncEntityType =
+  | 'book'
+  | 'annotation'
+  | 'card'
+  | 'log'
+  | 'notebook'
+  | 'folder'
+  | 'note';
+
+export interface SyncConflictItem {
+  entityType: SyncEntityType;
+  id: string;
+  label: string;
+  localUpdatedAt: number;
+  remoteUpdatedAt: number;
+  resolution: 'local' | 'remote';
+}
+
+export interface SyncMergeSummary {
+  addedCount: number;
+  updatedCount: number;
+  unchangedCount: number;
+  conflictCount: number;
+  conflicts: SyncConflictItem[];
+}
 
 export interface SyncProviderConfig {
   mode: SyncProviderMode;
@@ -25,6 +51,7 @@ export interface SyncProviderConfig {
   /** Stored only locally on the user's device when explicitly opted in */
   password: string;
   rememberCredentials: boolean;
+  conflictStrategy?: SyncConflictStrategy;
   lastSyncedAt?: number;
   lastSyncChecksum?: string;
   lastSyncError?: string;
@@ -50,7 +77,13 @@ export const DEFAULT_SYNC_CONFIG: SyncProviderConfig = {
   username: '',
   password: '',
   rememberCredentials: false,
+  conflictStrategy: 'prefer_newest',
 };
+
+function sanitizeConflictStrategy(raw: unknown): SyncConflictStrategy {
+  if (raw === 'prefer_local' || raw === 'prefer_remote') return raw;
+  return 'prefer_newest';
+}
 
 export function loadSyncProviderConfig(): SyncProviderConfig {
   try {
@@ -66,6 +99,7 @@ export function loadSyncProviderConfig(): SyncProviderConfig {
           ? parsed.password
           : '',
       rememberCredentials: Boolean(parsed.rememberCredentials),
+      conflictStrategy: sanitizeConflictStrategy(parsed.conflictStrategy),
       lastSyncedAt: typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : undefined,
       lastSyncChecksum:
         typeof parsed.lastSyncChecksum === 'string' ? parsed.lastSyncChecksum : undefined,
@@ -81,6 +115,7 @@ export function saveSyncProviderConfig(config: SyncProviderConfig): SyncProvider
     ...config,
     endpointUrl: config.endpointUrl.trim(),
     password: config.rememberCredentials ? config.password : '',
+    conflictStrategy: sanitizeConflictStrategy(config.conflictStrategy),
   };
   try {
     localStorage.setItem(SYNC_CONFIG_STORAGE_KEY, JSON.stringify(sanitized));
@@ -166,17 +201,241 @@ function validateSyncEndpointUrl(rawUrl: string): string {
   return parsed.toString().replace(/\/+$/, '');
 }
 
+function stableEntitySignature(item: unknown): string {
+  try {
+    if (!item || typeof item !== 'object') return String(item);
+    const obj = item as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(obj).sort()) {
+      // Ignore device-local SAF handles and volatile sync counters during content diffing
+      if (key === 'nativeSafUri' || key === 'nativeSafWritable' || key === 'unsavedAnnotationCount') {
+        continue;
+      }
+      sorted[key] = obj[key];
+    }
+    return JSON.stringify(sorted);
+  } catch {
+    return '';
+  }
+}
+
+function mergeEntityCollection<T extends { id: string }>(opts: {
+  entityType: SyncEntityType;
+  localItems: ReadonlyArray<T>;
+  remoteItems: ReadonlyArray<T>;
+  getTimestamp: (item: T) => number;
+  getLabel: (item: T) => string;
+  strategy: SyncConflictStrategy;
+  lastSyncedAt?: number;
+  preserveLocalFields?: (localItem: T, winner: T) => T;
+  summary: SyncMergeSummary;
+}): T[] {
+  const {
+    entityType,
+    localItems,
+    remoteItems,
+    getTimestamp,
+    getLabel,
+    strategy,
+    lastSyncedAt,
+    preserveLocalFields,
+    summary,
+  } = opts;
+  const map = new Map<string, T>(localItems.map((item) => [item.id, item]));
+
+  for (const remoteItem of remoteItems) {
+    const localItem = map.get(remoteItem.id);
+    if (!localItem) {
+      map.set(remoteItem.id, remoteItem);
+      summary.addedCount += 1;
+      continue;
+    }
+
+    const localSig = stableEntitySignature(localItem);
+    const remoteSig = stableEntitySignature(remoteItem);
+    if (localSig === remoteSig) {
+      summary.unchangedCount += 1;
+      continue;
+    }
+
+    const localTs = getTimestamp(localItem);
+    const remoteTs = getTimestamp(remoteItem);
+
+    // Pick winner deterministically based on configured strategy + per-item timestamp
+    let winnerSide: 'local' | 'remote';
+    if (strategy === 'prefer_local') {
+      winnerSide = 'local';
+    } else if (strategy === 'prefer_remote') {
+      winnerSide = 'remote';
+    } else {
+      winnerSide = remoteTs >= localTs ? 'remote' : 'local';
+    }
+
+    const bothModifiedSinceSync =
+      typeof lastSyncedAt === 'number' &&
+      lastSyncedAt > 0 &&
+      localTs > lastSyncedAt &&
+      remoteTs > lastSyncedAt;
+    const isAmbiguousTie = localTs === remoteTs;
+
+    if (bothModifiedSinceSync || isAmbiguousTie) {
+      summary.conflicts.push({
+        entityType,
+        id: remoteItem.id,
+        label: getLabel(winnerSide === 'remote' ? remoteItem : localItem),
+        localUpdatedAt: localTs,
+        remoteUpdatedAt: remoteTs,
+        resolution: winnerSide,
+      });
+    }
+
+    const chosen = winnerSide === 'remote' ? remoteItem : localItem;
+    map.set(remoteItem.id, preserveLocalFields ? preserveLocalFields(localItem, chosen) : chosen);
+    if (winnerSide === 'remote') {
+      summary.updatedCount += 1;
+    } else {
+      summary.unchangedCount += 1;
+    }
+  }
+
+  return Array.from(map.values());
+}
+
+/**
+ * Performs a deterministic, per-entity sync merge across notes, folders, notebooks,
+ * highlights/annotations, flashcards, reading logs, and textbook metadata without
+ * overwriting non-conflicting edits from either device.
+ */
+export function mergeVadePayloadsWithConflicts(
+  local: VadeBackupPayload,
+  remote: VadeBackupPayload,
+  strategy: SyncConflictStrategy = 'prefer_newest',
+  lastSyncedAt?: number
+): { merged: VadeBackupPayload; summary: SyncMergeSummary } {
+  const summary: SyncMergeSummary = {
+    addedCount: 0,
+    updatedCount: 0,
+    unchangedCount: 0,
+    conflictCount: 0,
+    conflicts: [],
+  };
+
+  // Start from mergeVadeBackup to inherit speech rules, cardImages, noteMedia, and unsaved count reconciliation
+  const baseMerged = mergeVadeBackup(local, remote, 'merge');
+
+  const books = mergeEntityCollection({
+    entityType: 'book',
+    localItems: local.books,
+    remoteItems: remote.books,
+    getTimestamp: (b) => b.lastOpenedAt ?? b.addedAt ?? 0,
+    getLabel: (b) => b.title || b.fileName || b.id,
+    strategy,
+    lastSyncedAt,
+    preserveLocalFields: (localBook, winner) =>
+      localBook.nativeSafUri
+        ? {
+            ...winner,
+            nativeSafUri: localBook.nativeSafUri,
+            nativeSafWritable: localBook.nativeSafWritable,
+          }
+        : winner,
+    summary,
+  });
+
+  const annotations = mergeEntityCollection({
+    entityType: 'annotation',
+    localItems: local.annotations,
+    remoteItems: remote.annotations,
+    getTimestamp: (a) => a.updatedAt ?? a.createdAt ?? 0,
+    getLabel: (a) => (a.noteText || a.selectedText || `Page ${a.pageNumber}`).slice(0, 60),
+    strategy,
+    lastSyncedAt,
+    summary,
+  });
+
+  const cards = mergeEntityCollection({
+    entityType: 'card',
+    localItems: local.cards,
+    remoteItems: remote.cards,
+    getTimestamp: (c) => c.lastReviewedAt ?? c.createdAt ?? 0,
+    getLabel: (c) => (c.front || c.id).slice(0, 60),
+    strategy,
+    lastSyncedAt,
+    summary,
+  });
+
+  const logs = mergeEntityCollection({
+    entityType: 'log',
+    localItems: local.logs,
+    remoteItems: remote.logs,
+    getTimestamp: (l) => l.completedAt ?? 0,
+    getLabel: (l) => `${l.topicTitle || l.bookTitle} (${l.pageRange})`,
+    strategy,
+    lastSyncedAt,
+    summary,
+  });
+
+  const studyNotebooks = mergeEntityCollection({
+    entityType: 'notebook',
+    localItems: local.studyNotebooks ?? [],
+    remoteItems: remote.studyNotebooks ?? [],
+    getTimestamp: (nb) => nb.updatedAt ?? nb.createdAt ?? 0,
+    getLabel: (nb) => nb.name || nb.id,
+    strategy,
+    lastSyncedAt,
+    summary,
+  });
+
+  const studyNoteFolders = mergeEntityCollection({
+    entityType: 'folder',
+    localItems: local.studyNoteFolders ?? [],
+    remoteItems: remote.studyNoteFolders ?? [],
+    getTimestamp: (f) => f.updatedAt ?? f.createdAt ?? 0,
+    getLabel: (f) => f.name || f.id,
+    strategy,
+    lastSyncedAt,
+    summary,
+  });
+
+  const studyNotes = mergeEntityCollection({
+    entityType: 'note',
+    localItems: local.studyNotes ?? [],
+    remoteItems: remote.studyNotes ?? [],
+    getTimestamp: (n) => n.updatedAt ?? n.createdAt ?? 0,
+    getLabel: (n) => n.title || n.id,
+    strategy,
+    lastSyncedAt,
+    summary,
+  });
+
+  summary.conflictCount = summary.conflicts.length;
+
+  const merged = buildVadeBackupPayload({
+    ...baseMerged,
+    books,
+    annotations,
+    cards,
+    logs,
+    ...(studyNotebooks.length > 0 ? { studyNotebooks } : {}),
+    ...(studyNoteFolders.length > 0 ? { studyNoteFolders } : {}),
+    ...(studyNotes.length > 0 ? { studyNotes } : {}),
+  });
+
+  return { merged, summary };
+}
+
 export interface SyncRunResult {
   ok: boolean;
   action: 'pushed' | 'pulled_and_merged' | 'up_to_date' | 'error';
   message: string;
   mergedPayload?: VadeBackupPayload;
+  mergeSummary?: SyncMergeSummary;
   checksum?: string;
   syncedAt?: number;
 }
 
 /**
- * Performs an incremental pull -> checksum compare -> LWW merge -> push cycle
+ * Performs an incremental pull -> checksum compare -> per-entity timestamp merge -> push cycle
  * against a user-configured WebDAV endpoint (`vade-sync.json` + `vade-sync-manifest.json`).
  */
 export async function runWebDavIncrementalSync(
@@ -189,6 +448,7 @@ export async function runWebDavIncrementalSync(
     const headers = buildAuthHeaders(config);
     const dataUrl = `${baseUrl}/vade-sync.json`;
     const manifestUrl = `${baseUrl}/vade-sync-manifest.json`;
+    const strategy = sanitizeConflictStrategy(config.conflictStrategy);
 
     const localJson = serializeLightweightSyncPackage(localPayload);
     const localChecksum = computeSyncChecksum(localJson);
@@ -214,6 +474,7 @@ export async function runWebDavIncrementalSync(
     }
 
     let finalPayload: VadeBackupPayload = localPayload;
+    let mergeSummary: SyncMergeSummary | undefined;
     let mergedFromRemote = false;
 
     const getRes = await fetchImpl(dataUrl, { method: 'GET', headers });
@@ -221,9 +482,14 @@ export async function runWebDavIncrementalSync(
       const remoteText = await getRes.text();
       if (remoteText.trim().length > 0) {
         const remotePayload = parseAndValidateVadeBackup(remoteText);
-        finalPayload = buildVadeBackupPayload(
-          mergeVadeBackup(localPayload, remotePayload, 'merge')
+        const mergeResult = mergeVadePayloadsWithConflicts(
+          localPayload,
+          remotePayload,
+          strategy,
+          config.lastSyncedAt
         );
+        finalPayload = mergeResult.merged;
+        mergeSummary = mergeResult.summary;
         mergedFromRemote = true;
       }
     } else if (getRes.status === 401 || getRes.status === 403) {
@@ -262,13 +528,19 @@ export async function runWebDavIncrementalSync(
       body: JSON.stringify(outgoingManifest),
     }).catch(() => undefined);
 
+    const conflictNote =
+      mergeSummary && mergeSummary.conflictCount > 0
+        ? ` · resolved ${mergeSummary.conflictCount} conflict${mergeSummary.conflictCount === 1 ? '' : 's'} (${strategy.replace('prefer_', '')})`
+        : '';
+
     return {
       ok: true,
       action: mergedFromRemote ? 'pulled_and_merged' : 'pushed',
       message: mergedFromRemote
-        ? `Synced & merged (${finalPayload.studyNotes?.length ?? 0} notes, ${finalPayload.cards.length} cards, ${finalPayload.annotations.length} highlights).`
+        ? `Synced & merged (${finalPayload.studyNotes?.length ?? 0} notes, ${finalPayload.cards.length} cards, ${finalPayload.annotations.length} highlights${conflictNote}).`
         : `Uploaded initial sync snapshot (${finalPayload.studyNotes?.length ?? 0} notes, ${finalPayload.cards.length} cards).`,
       mergedPayload: mergedFromRemote ? finalPayload : undefined,
+      mergeSummary,
       checksum: outgoingManifest.checksum,
       syncedAt: outgoingManifest.updatedAt,
     };

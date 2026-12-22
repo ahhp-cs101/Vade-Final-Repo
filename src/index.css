@@ -562,21 +562,27 @@ html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-text-layer ::selectio
 /* Subtle dark-mode PDF reading tint option for OLED comfort */
 .vade-pdf-night-paper {
   filter: invert(0.89) hue-rotate(180deg) contrast(0.95) brightness(0.96);
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 /* Hardware-grade Light E-Ink PDF ink enhancement: crisp monochrome text & diagrams with pure white paper */
 .vade-pdf-eink-paper {
   filter: grayscale(1) contrast(1.22) brightness(1.03);
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 /* Hardware-grade Dark E-Ink PDF paper: true inverted high-contrast monochrome (pure black paper, white ink) */
 .vade-pdf-eink-dark-paper {
   filter: invert(1) grayscale(1) contrast(1.38) brightness(1.04);
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 /*
- * GPU-composited horizontal page-flip transitions for Light & Dark modes.
- * Automatically suppressed on E-Ink / E-Ink Dark (zero ghosting) and prefers-reduced-motion.
+ * GPU-composited horizontal page-flip transitions for Light, Dark, and LCD/OLED E-Ink modes.
+ * Automatically suppressed on strict hardware E-Ink (.eink-strict) and prefers-reduced-motion.
  */
 @keyframes vadePageFlipNext {
   0% {
@@ -755,22 +761,28 @@ html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-pdf-text-layer ::selectio
 
 /*
  * E-Ink Display Modes (Light E-Ink & Dark E-Ink):
- * - Disables animations, transitions, and smooth scrolling to eliminate partial-refresh ghosting.
- * - Removes soft drop shadows and translucent backdrop blurs that cause dithering artifacts.
- * - Preserves pure high-contrast monochrome ink on pure white or pure black surfaces.
+ * - Removes soft drop shadows and translucent backdrop blurs to preserve crisp flat monochrome contrast
+ *   and keep Android WebView GPU compositing fast.
+ * - Full 0ms animation/transition/smooth-scroll suppression is scoped strictly to `html.eink-strict`
+ *   (dedicated E-Ink hardware panels or user-disabled smooth motion) so LCD/OLED phones and tablets
+ *   retain fluid 60–120Hz motion, eased sheets/drawers, page flips, and smooth scrolling.
  */
 html.eink,
 html.eink *,
 html.eink-dark,
 html.eink-dark * {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.eink-strict,
+html.eink-strict * {
   transition-duration: 0ms !important;
   transition-delay: 0ms !important;
   animation-duration: 0ms !important;
   animation-delay: 0ms !important;
   scroll-behavior: auto !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
 }
 
 html.eink body {
@@ -880,7 +892,6 @@ html.eink [data-pacer-highlight-style='contrast'] .vade-pacer-word[data-pacer-ac
   color: #FFFFFF !important;
   box-shadow: none;
   border-radius: 2px;
-  transition: none;
 }
 
 [data-paper-mode='eink-dark'] [data-pacer-highlight-style='contrast'] .vade-pacer-word[data-pacer-active='true'],
@@ -890,13 +901,10 @@ html.eink-dark [data-pacer-highlight-style='contrast'] .vade-pacer-word[data-pac
   color: #000000 !important;
   box-shadow: none;
   border-radius: 2px;
-  transition: none;
 }
 
-[data-paper-mode='eink'] .vade-pacer-word,
-[data-paper-mode='eink-dark'] .vade-pacer-word,
-html.eink .vade-pacer-word,
-html.eink-dark .vade-pacer-word {
+html.eink-strict .vade-pacer-word,
+html.eink-strict [data-pacer-highlight-style='contrast'] .vade-pacer-word[data-pacer-active='true'] {
   transition: none;
 }
 
@@ -927,6 +935,10 @@ html.eink-dark .vade-pacer-word {
 html.eink [data-md-spotlight='true'][data-speech-spotlight='true'] > *:not([data-speech-spotlight-focus='true']),
 html.eink-dark [data-md-spotlight='true'][data-speech-spotlight='true'] > *:not([data-speech-spotlight-focus='true']) {
   opacity: 0.56;
+}
+
+html.eink-strict [data-speech-spotlight='true'] [data-reflow-block-id]:not([data-speech-spotlight-focus='true']),
+html.eink-strict [data-md-spotlight='true'][data-speech-spotlight='true'] > *:not([data-speech-spotlight-focus='true']) {
   transition: none;
 }
 

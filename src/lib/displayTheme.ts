@@ -1,6 +1,78 @@
 import type { DisplayTheme, HighlightColor, ReaderPaperMode } from '../types/vade';
 
 export const THEME_STORAGE_KEY = 'vade_theme';
+export const EINK_SMOOTH_MOTION_STORAGE_KEY = 'vade_eink_smooth_motion';
+
+const EINK_HARDWARE_UA_RE =
+  /\b(boox|onyx|bigme|supernote|ratta|meebook|likebook|boyue|hisense|pocketbook|tolino|kobo|remarkable|dasung|inkpalm|moaan|ireader|hanvon|kindle|nook|ebook)\b/i;
+
+/**
+ * Best-effort detection for dedicated Android/Linux E-Ink hardware readers.
+ * Standard LCD/OLED phones, tablets, and desktops return false.
+ */
+export function isLikelyEinkHardware(userAgent?: string): boolean {
+  const ua =
+    userAgent !== undefined
+      ? userAgent
+      : typeof navigator !== 'undefined'
+      ? navigator.userAgent || ''
+      : '';
+  return EINK_HARDWARE_UA_RE.test(ua);
+}
+
+/**
+ * Resolves whether E-Ink modes should keep GPU-composited animations and smooth scrolling.
+ * Defaults to ON for standard LCD/OLED Android phones/tablets/desktops so UI stays fluid,
+ * and OFF on detected dedicated E-Ink hardware to prevent partial-refresh ghosting.
+ */
+export function parseSavedEinkSmoothMotion(
+  raw: string | null | undefined,
+  userAgent?: string
+): boolean {
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  return !isLikelyEinkHardware(userAgent);
+}
+
+export function loadEinkSmoothMotion(): boolean {
+  try {
+    const raw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem(EINK_SMOOTH_MOTION_STORAGE_KEY)
+        : null;
+    return parseSavedEinkSmoothMotion(raw);
+  } catch {
+    return !isLikelyEinkHardware();
+  }
+}
+
+export function saveEinkSmoothMotion(enabled: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(EINK_SMOOTH_MOTION_STORAGE_KEY, enabled ? 'true' : 'false');
+    }
+  } catch {
+    // Ignore storage quota / private-browsing errors
+  }
+}
+
+/**
+ * True only when E-Ink mode is active AND strict zero-animation hardware mode is requested.
+ */
+export function isStrictEinkMotion(
+  theme: DisplayTheme | ReaderPaperMode,
+  smoothMotion: boolean
+): boolean {
+  return isAnyEinkTheme(theme) && !smoothMotion;
+}
+
+/**
+ * Runtime DOM check for strict zero-animation E-Ink hardware mode (`html.eink-strict`).
+ */
+export function isStrictEinkActiveInDom(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.classList.contains('eink-strict');
+}
 
 /**
  * Safely parse persisted theme preference with graceful fallback to OS dark mode.
@@ -26,7 +98,8 @@ export function isAnyEinkTheme(theme: DisplayTheme | ReaderPaperMode): boolean {
  * Computes HTML root classes so `.dark`, `.eink`, and `.eink-dark` behave deterministically.
  * Note: `eink-dark` intentionally activates BOTH `.dark` and `.eink-dark` so all dark:*
  * surface/text utilities apply universally without split-brain contrast, while `.eink-dark`
- * enforces pure #000000/#FFFFFF high-contrast styling and zero animations/shadows.
+ * enforces pure #000000/#FFFFFF high-contrast styling. Strict 0ms animation suppression is
+ * applied separately via `.eink-strict` so LCD/OLED devices remain silky smooth.
  */
 export function getThemeHtmlClasses(theme: DisplayTheme): {
   dark: boolean;

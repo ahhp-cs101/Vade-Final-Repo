@@ -78,7 +78,13 @@ interface SafPdfPluginInterface {
   getPendingExternalPdf(): Promise<{ pdf?: SafPickedPdf }>;
   getPendingLaunchTab(): Promise<{ tab?: string }>;
   updateStudyWidget(options: StudyWidgetSnapshot): Promise<void>;
-  readRange(options: { uri: string; offset: number; length: number }): Promise<{ base64: string; bytesRead: number }>;
+  readRange(options: {
+    uri: string;
+    offset: number;
+    length: number;
+    cancelGroup?: string;
+  }): Promise<{ base64: string; bytesRead: number }>;
+  cancelReadGroup?(options: { cancelGroup: string }): Promise<{ cancelled: boolean }>;
   beginWriteSession(options: { uri: string }): Promise<{ sessionId: string }>;
   appendWriteChunk(options: { sessionId: string; base64: string }): Promise<void>;
   commitWriteSession(options: { sessionId: string; uri: string }): Promise<{ bytesWritten: number }>;
@@ -313,10 +319,28 @@ export async function checkNativeSafUriAccessible(uri: string): Promise<boolean>
 export async function readPdfRangeFromNativeSaf(
   uri: string,
   offset: number,
-  length: number
+  length: number,
+  cancelGroup?: string
 ): Promise<Uint8Array> {
-  const res = await SafPdfPlugin.readRange({ uri, offset, length });
+  const res = await SafPdfPlugin.readRange(
+    cancelGroup ? { uri, offset, length, cancelGroup } : { uri, offset, length }
+  );
   return base64ToUint8Array(res.base64);
+}
+
+/**
+ * Cooperatively cancels any queued or in-flight Android SAF byte-range reads
+ * associated with the given transport group ID so aborted scans free SAF threads immediately.
+ */
+export async function cancelSafReadGroup(cancelGroup: string): Promise<boolean> {
+  if (!cancelGroup || !isNativeAndroid()) return false;
+  try {
+    if (typeof SafPdfPlugin.cancelReadGroup !== 'function') return false;
+    const res = await SafPdfPlugin.cancelReadGroup({ cancelGroup });
+    return Boolean(res?.cancelled);
+  } catch {
+    return false;
+  }
 }
 
 /**

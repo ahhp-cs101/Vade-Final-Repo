@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   evaluateEinkTapZone,
   getAppIconSrc,
@@ -8,8 +9,11 @@ import {
   getThemeHtmlClasses,
   getThemeMetaColor,
   isAnyEinkTheme,
+  isLikelyEinkHardware,
+  isStrictEinkMotion,
   mapHardwareKeyToPageAction,
   parseSavedDisplayTheme,
+  parseSavedEinkSmoothMotion,
 } from './displayTheme';
 import type { HighlightColor } from '../types/vade';
 
@@ -82,4 +86,65 @@ test('mapHardwareKeyToPageAction supports E-Ink hardware volume and page keys', 
   assert.equal(mapHardwareKeyToPageAction('AudioVolumeUp'), 'prev');
   assert.equal(mapHardwareKeyToPageAction('ArrowLeft'), 'prev');
   assert.equal(mapHardwareKeyToPageAction('Enter'), null);
+});
+
+test('isLikelyEinkHardware distinguishes standard Android phones/tablets from E-Ink panels', () => {
+  const pixelUa =
+    'Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+  const galaxyTabUa =
+    'Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  const booxUa =
+    'Mozilla/5.0 (Linux; Android 12; BOOX NoteAir3C) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  const bigmeUa =
+    'Mozilla/5.0 (Linux; Android 11; Bigme inkNote) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
+  const supernoteUa = 'Mozilla/5.0 (Linux; Android 11; Supernote A5 X2) AppleWebKit/537.36';
+
+  assert.equal(isLikelyEinkHardware(pixelUa), false);
+  assert.equal(isLikelyEinkHardware(galaxyTabUa), false);
+  assert.equal(isLikelyEinkHardware(booxUa), true);
+  assert.equal(isLikelyEinkHardware(bigmeUa), true);
+  assert.equal(isLikelyEinkHardware(supernoteUa), true);
+});
+
+test('parseSavedEinkSmoothMotion defaults smoothly on LCD/OLED devices and honors overrides', () => {
+  const phoneUa = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36';
+  const booxUa = 'Mozilla/5.0 (Linux; Android 12; ONYX BOOX Go 10.3) AppleWebKit/537.36';
+
+  assert.equal(parseSavedEinkSmoothMotion(null, phoneUa), true);
+  assert.equal(parseSavedEinkSmoothMotion(undefined, phoneUa), true);
+  assert.equal(parseSavedEinkSmoothMotion(null, booxUa), false);
+
+  // Explicit user overrides always win
+  assert.equal(parseSavedEinkSmoothMotion('false', phoneUa), false);
+  assert.equal(parseSavedEinkSmoothMotion('0', phoneUa), false);
+  assert.equal(parseSavedEinkSmoothMotion('true', booxUa), true);
+  assert.equal(parseSavedEinkSmoothMotion('1', booxUa), true);
+
+  assert.equal(isStrictEinkMotion('eink', true), false);
+  assert.equal(isStrictEinkMotion('eink-dark', true), false);
+  assert.equal(isStrictEinkMotion('eink', false), true);
+  assert.equal(isStrictEinkMotion('eink-dark', false), true);
+  assert.equal(isStrictEinkMotion('light', false), false);
+  assert.equal(isStrictEinkMotion('dark', false), false);
+});
+
+test('index.css scopes 0ms animation suppression strictly to html.eink-strict and GPU-promotes filtered PDF canvases', () => {
+  const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+  const flatMatch = css.match(/html\.eink,[\s\S]*?\{([\s\S]*?)\}/);
+  assert.ok(flatMatch, 'expected flat E-Ink rule block');
+  assert.ok(flatMatch[1].includes('box-shadow: none !important'));
+  assert.ok(flatMatch[1].includes('backdrop-filter: none !important'));
+  assert.equal(flatMatch[1].includes('transition-duration: 0ms'), false);
+  assert.equal(flatMatch[1].includes('animation-duration: 0ms'), false);
+
+  const strictMatch = css.match(/html\.eink-strict,[\s\S]*?\{([\s\S]*?)\}/);
+  assert.ok(strictMatch, 'expected html.eink-strict rule block');
+  assert.ok(strictMatch[1].includes('transition-duration: 0ms !important'));
+  assert.ok(strictMatch[1].includes('animation-duration: 0ms !important'));
+  assert.ok(strictMatch[1].includes('scroll-behavior: auto !important'));
+
+  const einkPaperMatch = css.match(/\.vade-pdf-eink-paper\s*\{([\s\S]*?)\}/);
+  assert.ok(einkPaperMatch && einkPaperMatch[1].includes('transform: translateZ(0)'));
+  const einkDarkPaperMatch = css.match(/\.vade-pdf-eink-dark-paper\s*\{([\s\S]*?)\}/);
+  assert.ok(einkDarkPaperMatch && einkDarkPaperMatch[1].includes('transform: translateZ(0)'));
 });

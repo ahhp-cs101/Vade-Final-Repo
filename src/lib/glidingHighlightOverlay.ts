@@ -1,5 +1,6 @@
 import type { ReaderPaperMode } from '../types/vade';
 import { getWordGlowThemeSpec } from './bionicReading';
+import { isStrictEinkActiveInDom } from './displayTheme';
 import type { WordHighlightStyle } from './speechPreferences';
 
 export interface HighlightLineBox {
@@ -224,6 +225,7 @@ export function createGlidingHighlightController(): GlidingHighlightController {
       : paperMode === 'night'
       ? 'screen'
       : 'multiply';
+    const strictEinkMotion = spec.isEink && isStrictEinkActiveInDom();
     const sentenceNodes = syncBoxPool(
       sentenceLayer,
       sentenceBoxes.length,
@@ -232,7 +234,7 @@ export function createGlidingHighlightController(): GlidingHighlightController {
     for (let i = 0; i < sentenceBoxes.length; i++) {
       const box = sentenceBoxes[i];
       const node = sentenceNodes[i];
-      node.style.transition = spec.isEink ? 'none' : 'opacity 140ms ease';
+      node.style.transition = strictEinkMotion ? 'none' : 'opacity 140ms ease';
       node.style.transform = `translate3d(${(box.left - 2).toFixed(1)}px, ${(box.top - 0.5).toFixed(1)}px, 0)`;
       node.style.width = `${(box.width + 4).toFixed(1)}px`;
       node.style.height = `${(box.height + 1).toFixed(1)}px`;
@@ -244,7 +246,7 @@ export function createGlidingHighlightController(): GlidingHighlightController {
     // Active Gliding Word Layer
     const leadBox = activeBoxes[0];
     const sameLineAsPrev =
-      !spec.isEink &&
+      !strictEinkMotion &&
       prevPrimaryTop !== null &&
       prevPrimaryHeight !== null &&
       Math.abs(leadBox.top - prevPrimaryTop) <=

@@ -30,6 +30,7 @@ import type {
 } from '../types/vade';
 import {
   getDefaultReaderPaperMode,
+  isStrictEinkActiveInDom,
   mapHardwareKeyToPageAction,
 } from '../lib/displayTheme';
 import {
@@ -1187,7 +1188,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       scrollContainerRef.current.scrollTo({
         top: targetScroll.scrollTop,
         left: targetScroll.scrollLeft,
-        behavior: isEinkReader ? 'auto' : 'smooth',
+        behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
       });
     } else {
       setPageNumber(entry.pageNumber);
@@ -1259,7 +1260,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             ignoreScrollHideUntilRef.current = Date.now() + 750;
             container.scrollTo({
               top: Math.max(0, frac * pageViewport.height - 36),
-              behavior: isEinkReader ? 'auto' : 'smooth',
+              behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
             });
           }
           flashNotice(`Jumped within p. ${target}`);
@@ -1290,7 +1291,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     const el = pageFlipContainerRef.current;
     if (!el) return;
     el.classList.remove('vade-page-flip-next', 'vade-page-flip-prev');
-    if (isEinkReader || !pageFlipAnim) return;
+    if ((isEinkReader && isStrictEinkActiveInDom()) || !pageFlipAnim) return;
     // Force a single style flush so consecutive flips in the same direction replay smoothly
     void el.offsetWidth;
     el.classList.add(pageFlipAnim.dir === 'next' ? 'vade-page-flip-next' : 'vade-page-flip-prev');
@@ -1658,7 +1659,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         container.scrollTo({
           top: Math.max(0, container.scrollTop + deltaTop),
           left: Math.max(0, container.scrollLeft + deltaLeft),
-          behavior: isEinkReader ? 'auto' : 'smooth',
+          behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
         });
       }
     };
@@ -2401,7 +2402,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         flushPendingPagePersistence();
       }, 1350);
 
-      if (!reflowMode && scrollMode === 'horizontal' && !isEinkReader) {
+      if (!reflowMode && scrollMode === 'horizontal' && !(isEinkReader && isStrictEinkActiveInDom())) {
         setPageFlipAnim({
           dir: pageNumber > prevPage ? 'next' : 'prev',
           nonce: Date.now(),

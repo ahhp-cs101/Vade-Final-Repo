@@ -86,26 +86,37 @@
 
         try {
           var saved = localStorage.getItem('vade_theme');
+          var savedSmooth = localStorage.getItem('vade_eink_smooth_motion');
+          var ua = navigator && navigator.userAgent ? navigator.userAgent : '';
+          var isEinkHw = /\b(boox|onyx|bigme|supernote|ratta|meebook|likebook|boyue|hisense|pocketbook|tolino|kobo|remarkable|dasung|inkpalm|moaan|ireader|hanvon|kindle|nook|ebook)\b/i.test(ua);
+          var smoothMotion =
+            savedSmooth === 'true' || savedSmooth === '1'
+              ? true
+              : savedSmooth === 'false' || savedSmooth === '0'
+              ? false
+              : !isEinkHw;
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var meta = document.querySelector('meta[name="theme-color"]');
           var fav = document.getElementById('vade-dynamic-favicon');
           if (saved === 'eink-dark') {
             document.documentElement.classList.add('dark', 'eink-dark');
             document.documentElement.classList.remove('eink');
+            document.documentElement.classList.toggle('eink-strict', !smoothMotion);
             if (meta) meta.setAttribute('content', '#000000');
             if (fav) fav.setAttribute('href', '/vade-icon-dark.png');
           } else if (saved === 'eink') {
             document.documentElement.classList.add('eink');
             document.documentElement.classList.remove('dark', 'eink-dark');
+            document.documentElement.classList.toggle('eink-strict', !smoothMotion);
             if (meta) meta.setAttribute('content', '#FFFFFF');
             if (fav) fav.setAttribute('href', '/vade-icon-light.png');
           } else if (saved === 'dark' || (!saved && prefersDark)) {
             document.documentElement.classList.add('dark');
-            document.documentElement.classList.remove('eink', 'eink-dark');
+            document.documentElement.classList.remove('eink', 'eink-dark', 'eink-strict');
             if (meta) meta.setAttribute('content', '#0B0E11');
             if (fav) fav.setAttribute('href', '/vade-icon-dark.png');
           } else {
-            document.documentElement.classList.remove('dark', 'eink', 'eink-dark');
+            document.documentElement.classList.remove('dark', 'eink', 'eink-dark', 'eink-strict');
             if (meta) meta.setAttribute('content', '#1E4D45');
             if (fav) fav.setAttribute('href', '/vade-icon-light.png');
           }
@@ -194,46 +205,46 @@
         }, 6000);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-C0QNp1zE.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-K-lb0aDH.js">
-    <link rel="modulepreload" crossorigin href="/assets/react-vendor-ro3GQ3kI.js">
-    <link rel="modulepreload" crossorigin href="/assets/ui-vendor-S7WlESxh.js">
-    <link rel="modulepreload" crossorigin href="/assets/topicEngine-BnDk3IgS.js">
-    <link rel="modulepreload" crossorigin href="/assets/clinicalNotebook-DxPe0Xj1.js">
-    <link rel="modulepreload" crossorigin href="/assets/readerBookmarks-BPbOgesR.js">
-    <link rel="modulepreload" crossorigin href="/assets/bidiText-BX-HKPo9.js">
-    <link rel="modulepreload" crossorigin href="/assets/searchIndexEngine-DLcF6byw.js">
-    <link rel="modulepreload" crossorigin href="/assets/crossTextbookLookup-JkoE8SVn.js">
-    <link rel="modulepreload" crossorigin href="/assets/noteMedia-B-tOWgfI.js">
-    <link rel="modulepreload" crossorigin href="/assets/markdownEngine-De9NrvFr.js">
-    <link rel="modulepreload" crossorigin href="/assets/studyNotesVault-DYC81Lt0.js">
-    <link rel="modulepreload" crossorigin href="/assets/vadeStorage-Dpz6i8gw.js">
-    <link rel="modulepreload" crossorigin href="/assets/dist-Cgdejvvw.js">
-    <link rel="modulepreload" crossorigin href="/assets/nativeSafBridge-ppJWPGuJ.js">
-    <link rel="modulepreload" crossorigin href="/assets/textTokenizer-CqsGLZhi.js">
-    <link rel="modulepreload" crossorigin href="/assets/intelligenceClient-Bpf_MdTS.js">
-    <link rel="modulepreload" crossorigin href="/assets/scrollLock-CBYFY5sg.js">
-    <link rel="modulepreload" crossorigin href="/assets/viewSessionState-PrX9xi4f.js">
-    <link rel="modulepreload" crossorigin href="/assets/displayTheme-D3SycDr2.js">
-    <link rel="modulepreload" crossorigin href="/assets/md3Theme-CTdy892A.js">
-    <link rel="modulepreload" crossorigin href="/assets/reviewArchiveFilter-CyFdDtgP.js">
-    <link rel="modulepreload" crossorigin href="/assets/bookMetadata-xNxWy9xN.js">
-    <link rel="modulepreload" crossorigin href="/assets/noteMediaCache-DBgfGIRv.js">
-    <link rel="modulepreload" crossorigin href="/assets/chapterDistiller-Dqe2NlR3.js">
-    <link rel="modulepreload" crossorigin href="/assets/ergonomicsPreferences-DpiRyrOt.js">
-    <link rel="modulepreload" crossorigin href="/assets/speechPreferences-Dslj1Po-.js">
-    <link rel="modulepreload" crossorigin href="/assets/firstRunSetup-mlr1W-VM.js">
-    <link rel="modulepreload" crossorigin href="/assets/pdfZoom-CyknO6e8.js">
-    <link rel="modulepreload" crossorigin href="/assets/pdfEngineAdapter-jIAe3-Mi.js">
-    <link rel="modulepreload" crossorigin href="/assets/preload-helper-DdBB-4Xk.js">
-    <link rel="modulepreload" crossorigin href="/assets/bionicReading-CUrE7Ndt.js">
-    <link rel="modulepreload" crossorigin href="/assets/reflowWorkerClient-aYkigXv9.js">
-    <link rel="modulepreload" crossorigin href="/assets/noteAppearance-BKzvHR6z.js">
-    <link rel="modulepreload" crossorigin href="/assets/backupRestore-CWQfAIf0.js">
-    <link rel="modulepreload" crossorigin href="/assets/cardImageCodec-j1jU9Wgr.js">
-    <link rel="modulepreload" crossorigin href="/assets/backNavigation-CNxDADMC.js">
-    <link rel="modulepreload" crossorigin href="/assets/hybridSpeechEngine-8uXDttJo.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-nSvMopGp.css">
+    <script type="module" crossorigin src="/assets/index-pwPCMGGz.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-CdJHXlWv.js">
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-EPqYEHRJ.js">
+    <link rel="modulepreload" crossorigin href="/assets/ui-vendor-CY2dek4P.js">
+    <link rel="modulepreload" crossorigin href="/assets/topicEngine-DOO-oYna.js">
+    <link rel="modulepreload" crossorigin href="/assets/clinicalNotebook-ZF-Smmrl.js">
+    <link rel="modulepreload" crossorigin href="/assets/readerBookmarks-C0lBJw07.js">
+    <link rel="modulepreload" crossorigin href="/assets/bidiText-BFFkHQ0W.js">
+    <link rel="modulepreload" crossorigin href="/assets/searchIndexEngine-bytkmBwh.js">
+    <link rel="modulepreload" crossorigin href="/assets/crossTextbookLookup-CREc_BZ7.js">
+    <link rel="modulepreload" crossorigin href="/assets/noteMedia-B0nIVLRh.js">
+    <link rel="modulepreload" crossorigin href="/assets/markdownEngine-V6dI1S59.js">
+    <link rel="modulepreload" crossorigin href="/assets/studyNotesVault-hZbDwfho.js">
+    <link rel="modulepreload" crossorigin href="/assets/vadeStorage-DfRNnXYg.js">
+    <link rel="modulepreload" crossorigin href="/assets/dist-BsfMueFZ.js">
+    <link rel="modulepreload" crossorigin href="/assets/nativeSafBridge-Cyzr51NX.js">
+    <link rel="modulepreload" crossorigin href="/assets/textTokenizer-9GBp8VT3.js">
+    <link rel="modulepreload" crossorigin href="/assets/intelligenceClient-L13jhDkB.js">
+    <link rel="modulepreload" crossorigin href="/assets/scrollLock-DQ9Cnjho.js">
+    <link rel="modulepreload" crossorigin href="/assets/viewSessionState-BDumEm5L.js">
+    <link rel="modulepreload" crossorigin href="/assets/displayTheme-DLCqsuDr.js">
+    <link rel="modulepreload" crossorigin href="/assets/md3Theme-CQVo-QRF.js">
+    <link rel="modulepreload" crossorigin href="/assets/reviewArchiveFilter-QRFamN2E.js">
+    <link rel="modulepreload" crossorigin href="/assets/bookMetadata-CndXFhVS.js">
+    <link rel="modulepreload" crossorigin href="/assets/noteMediaCache-DzqslpVQ.js">
+    <link rel="modulepreload" crossorigin href="/assets/chapterDistiller-5NW1UWgj.js">
+    <link rel="modulepreload" crossorigin href="/assets/ergonomicsPreferences-DzUkjaSL.js">
+    <link rel="modulepreload" crossorigin href="/assets/speechPreferences-DyIPaLSp.js">
+    <link rel="modulepreload" crossorigin href="/assets/firstRunSetup-CZ3BBkam.js">
+    <link rel="modulepreload" crossorigin href="/assets/pdfZoom-DqzX4K-s.js">
+    <link rel="modulepreload" crossorigin href="/assets/pdfEngineAdapter-BWxLnv-h.js">
+    <link rel="modulepreload" crossorigin href="/assets/bionicReading-CnG4aG1j.js">
+    <link rel="modulepreload" crossorigin href="/assets/preload-helper-DCCMlpyX.js">
+    <link rel="modulepreload" crossorigin href="/assets/reflowWorkerClient-C7InSw7m.js">
+    <link rel="modulepreload" crossorigin href="/assets/noteAppearance-B46F5IEj.js">
+    <link rel="modulepreload" crossorigin href="/assets/backupRestore-BC5Q-iq8.js">
+    <link rel="modulepreload" crossorigin href="/assets/cardImageCodec-B2cUNiXE.js">
+    <link rel="modulepreload" crossorigin href="/assets/backNavigation-Dy65qZnq.js">
+    <link rel="modulepreload" crossorigin href="/assets/hybridSpeechEngine-CdmGEDI6.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-D1E4c9Fx.css">
   <link rel="manifest" href="/manifest.webmanifest"></head>
   <body class="bg-[#F7F8FA] text-[#14191F] dark:bg-[#0B0E11] dark:text-[#E8EDF2] eink:bg-white eink:text-black eink-dark:bg-black eink-dark:text-white antialiased selection:bg-[#1E4D45]/20 dark:selection:bg-[#4DA897]/30 eink:selection:bg-black/20 eink-dark:selection:bg-white/25">
     <div id="root"></div>

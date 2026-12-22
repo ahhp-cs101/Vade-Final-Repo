@@ -18,7 +18,10 @@ import {
   getAppIconSrc,
   getThemeHtmlClasses,
   getThemeMetaColor,
+  isStrictEinkMotion,
+  loadEinkSmoothMotion,
   parseSavedDisplayTheme,
+  saveEinkSmoothMotion,
   THEME_STORAGE_KEY,
 } from '../lib/displayTheme';
 import {
@@ -235,6 +238,9 @@ export function useStudyWorkspace() {
       return 'light';
     }
   });
+  const [einkSmoothMotion, setEinkSmoothMotion] = useState<boolean>(() =>
+    loadEinkSmoothMotion()
+  );
   const [md3ColorPreset, setMd3ColorPreset] = useState<Md3ColorPreset>(() =>
     loadMd3ColorPreset()
   );
@@ -313,6 +319,10 @@ export function useStudyWorkspace() {
     document.documentElement.classList.toggle('dark', classes.dark);
     document.documentElement.classList.toggle('eink', classes.eink);
     document.documentElement.classList.toggle('eink-dark', classes.einkDark);
+    document.documentElement.classList.toggle(
+      'eink-strict',
+      isStrictEinkMotion(displayTheme, einkSmoothMotion)
+    );
 
     const resolvedMd3 = resolveActiveMd3Tokens({
       displayTheme,
@@ -357,7 +367,7 @@ export function useStudyWorkspace() {
         });
       }
     }
-  }, [displayTheme, md3ColorPreset, nativeDynamicPalette, isMobileOrTablet]);
+  }, [displayTheme, einkSmoothMotion, md3ColorPreset, nativeDynamicPalette, isMobileOrTablet]);
 
   useEffect(() => {
     applyUiTextScaleToDocument(uiTextScale);
@@ -366,6 +376,11 @@ export function useStudyWorkspace() {
 
   const handleChangeDisplayTheme = useCallback((next: DisplayTheme) => {
     setDisplayTheme(next);
+  }, []);
+
+  const handleChangeEinkSmoothMotion = useCallback((enabled: boolean) => {
+    setEinkSmoothMotion(enabled);
+    saveEinkSmoothMotion(enabled);
   }, []);
 
   const handleChangeMd3ColorPreset = useCallback((next: Md3ColorPreset) => {
@@ -1903,6 +1918,8 @@ export function useStudyWorkspace() {
     // Display & Ergonomics
     displayTheme,
     handleChangeDisplayTheme,
+    einkSmoothMotion,
+    handleChangeEinkSmoothMotion,
     md3ColorPreset,
     nativeDynamicPalette,
     hasNativeDynamicColors: Boolean(nativeDynamicPalette?.supported),

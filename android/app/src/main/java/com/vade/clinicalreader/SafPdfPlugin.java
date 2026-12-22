@@ -68,9 +68,32 @@ public class SafPdfPlugin extends Plugin {
     volatile String pendingSaveSessionId = null;
 
     private static final int MAX_CACHED_READ_FDS = 2;
+    private static final int MAX_CANCELLED_READ_GROUPS = 256;
     private final Object readChannelLock = new Object();
     private final java.util.LinkedHashMap<String, CachedReadHandle> cachedReadHandles =
         new java.util.LinkedHashMap<>(4, 0.75f, true);
+    private final java.util.LinkedHashMap<String, Long> cancelledReadGroups =
+        new java.util.LinkedHashMap<>(32, 0.75f, true);
+
+    private boolean isReadGroupCancelled(String cancelGroup) {
+        if (cancelGroup == null || cancelGroup.isEmpty()) return false;
+        synchronized (cancelledReadGroups) {
+            return cancelledReadGroups.containsKey(cancelGroup);
+        }
+    }
+
+    private void markReadGroupCancelled(String cancelGroup) {
+        if (cancelGroup == null || cancelGroup.isEmpty()) return;
+        synchronized (cancelledReadGroups) {
+            cancelledReadGroups.put(cancelGroup, System.currentTimeMillis());
+            while (cancelledReadGroups.size() > MAX_CANCELLED_READ_GROUPS) {
+                java.util.Iterator<String> it = cancelledReadGroups.keySet().iterator();
+                if (!it.hasNext()) break;
+                it.next();
+                it.remove();
+            }
+        }
+    }
 
     private static final class CachedReadHandle {
         final ParcelFileDescriptor pfd;
@@ -1757,13 +1780,35 @@ public class SafPdfPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void cancelReadGroup(PluginCall call) {
+        String cancelGroup = call.getString("cancelGroup");
+        if (cancelGroup == null || cancelGroup.trim().isEmpty()) {
+            call.reject("Missing cancelGroup");
+            return;
+        }
+        markReadGroupCancelled(cancelGroup.trim());
+        JSObject ret = new JSObject();
+        ret.put("cancelled", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void readRange(PluginCall call) {
         String uriStr = call.getString("uri");
+        String rawCancelGroup = call.getString("cancelGroup");
+        final String cancelGroup = (rawCancelGroup != null && !rawCancelGroup.trim().isEmpty())
+            ? rawCancelGroup.trim()
+            : null;
         Object rawOffset = call.getData().opt("offset");
         Object rawLength = call.getData().opt("length");
 
         if (uriStr == null || !(rawOffset instanceof Number) || !(rawLength instanceof Number)) {
             call.reject("Missing uri, offset, or length");
+            return;
+        }
+
+        if (isReadGroupCancelled(cancelGroup)) {
+            call.reject("SAF read cancelled", "CANCELLED");
             return;
         }
 
@@ -1773,16 +1818,28 @@ public class SafPdfPlugin extends Plugin {
         final ContentResolver resolver = getContext().getContentResolver();
 
         ioExecutor.execute(() -> {
+            if (isReadGroupCancelled(cancelGroup)) {
+                call.reject("SAF read cancelled", "CANCELLED");
+                return;
+            }
             try {
                 byte[] buf = new byte[length];
                 int totalRead = 0;
                 IOException lastIoErr = null;
                 for (int attempt = 0; attempt < 2; attempt++) {
+                    if (isReadGroupCancelled(cancelGroup)) {
+                        call.reject("SAF read cancelled", "CANCELLED");
+                        return;
+                    }
                     try {
                         CachedReadHandle handle = acquireCachedReadHandle(resolver, uriStr, uri);
                         ByteBuffer buffer = ByteBuffer.wrap(buf);
                         totalRead = 0;
                         while (totalRead < length) {
+                            if (isReadGroupCancelled(cancelGroup)) {
+                                call.reject("SAF read cancelled", "CANCELLED");
+                                return;
+                            }
                             // Positional pread does not mutate shared channel position and avoids reopening Binder FDs
                             int n = handle.channel.read(buffer, offset + totalRead);
                             if (n <= 0) break;
@@ -1804,6 +1861,10 @@ public class SafPdfPlugin extends Plugin {
                         long remainingToSkip = offset;
                         byte[] skipBuf = new byte[16 * 1024];
                         while (remainingToSkip > 0) {
+                            if (isReadGroupCancelled(cancelGroup)) {
+                                call.reject("SAF read cancelled", "CANCELLED");
+                                return;
+                            }
                             int toSkip = (int) Math.min(skipBuf.length, remainingToSkip);
                             int skipped = in.read(skipBuf, 0, toSkip);
                             if (skipped <= 0) break;
@@ -1812,6 +1873,10 @@ public class SafPdfPlugin extends Plugin {
                         totalRead = 0;
                         if (remainingToSkip == 0) {
                             while (totalRead < length) {
+                                if (isReadGroupCancelled(cancelGroup)) {
+                                    call.reject("SAF read cancelled", "CANCELLED");
+                                    return;
+                                }
                                 int n = in.read(buf, totalRead, length - totalRead);
                                 if (n <= 0) break;
                                 totalRead += n;
@@ -1820,6 +1885,10 @@ public class SafPdfPlugin extends Plugin {
                     } catch (Exception fallbackErr) {
                         throw lastIoErr;
                     }
+                }
+                if (isReadGroupCancelled(cancelGroup)) {
+                    call.reject("SAF read cancelled", "CANCELLED");
+                    return;
                 }
                 byte[] outBytes = totalRead == length ? buf : Arrays.copyOf(buf, totalRead);
 
