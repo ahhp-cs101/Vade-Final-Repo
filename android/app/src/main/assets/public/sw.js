@@ -93,7 +93,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "8841af8d647d71fecca8f783e1e35f8b"
   }, {
     "url": "index.html",
-    "revision": "3fb05d0379da168d1e888026f2225816"
+    "revision": "d8878398fb000422bb2d36b5ba8ebf2b"
   }, {
     "url": "icon.svg",
     "revision": "96f47408bd0f889ff9a7180cdab2139f"
@@ -221,10 +221,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/intelligenceClient-Bpf_MdTS.js",
     "revision": null
   }, {
-    "url": "assets/index-xKR92V1I.js",
+    "url": "assets/index-nSvMopGp.css",
     "revision": null
   }, {
-    "url": "assets/index-nSvMopGp.css",
+    "url": "assets/index-C0QNp1zE.js",
     "revision": null
   }, {
     "url": "assets/hybridSpeechEngine-8uXDttJo.js",
@@ -353,7 +353,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/ReaderSpeechRuleModal-D56x5d_u.js",
     "revision": null
   }, {
-    "url": "assets/ReaderReflowView-saUt-Eil.js",
+    "url": "assets/ReaderReflowView-i_TcmUQR.js",
     "revision": null
   }, {
     "url": "assets/ReaderPdfWordGlowOverlay-ChypfZVi.js",
@@ -368,7 +368,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/ReaderAnnotationInspector-DygLyI3l.js",
     "revision": null
   }, {
-    "url": "assets/PdfReaderView-CJR_OXBG.js",
+    "url": "assets/PdfReaderView-C_tRE1wS.js",
     "revision": null
   }, {
     "url": "assets/ObsidianImportModal-BchnZGAW.js",

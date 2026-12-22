@@ -42,8 +42,8 @@ interface ReaderMediaLightboxProps {
 }
 
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 3;
-const ZOOM_STEPS = [1, 1.5, 2, 2.5, 3];
+const MAX_ZOOM = 4;
+const ZOOM_STEPS = [1, 1.5, 2, 2.5, 3, 4];
 
 export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
   media,
@@ -58,9 +58,24 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const dragStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    scrollLeft: number;
+    scrollTop: number;
+    moved: boolean;
+  } | null>(null);
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const lastTapAtRef = useRef<number>(0);
+  const zoomRef = useRef<number>(1);
+  const baseWidthRef = useRef<number | null>(null);
+  const pendingScrollRef = useRef<{
+    fracX: number;
+    fracY: number;
+    viewX: number;
+    viewY: number;
+  } | null>(null);
 
   const [hiResUrl, setHiResUrl] = useState<string | null>(() =>
     media.mode === 'full-page' && cachedFullPageUrl ? cachedFullPageUrl : null
@@ -71,9 +86,13 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
   const [renderError, setRenderError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [zoom, setZoom] = useState<number>(1);
+  const [baseSize, setBaseSize] = useState<{ width: number; height: number } | null>(null);
   const [showOriginalColors, setShowOriginalColors] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
+
+  zoomRef.current = zoom;
+  baseWidthRef.current = baseSize?.width ?? null;
 
   const isEinkLight = paperMode === 'eink';
   const isEinkDark = paperMode === 'eink-dark';
@@ -85,19 +104,146 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
     return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(next * 100) / 100));
   }, []);
 
+  /**
+   * Computes the exact fitted 100% display size of the image inside the viewport
+   * so zooming scales linearly (100% -> 150% -> 200% -> 300% -> 400%) on both
+   * narrow mobile screens and wide desktop monitors without flexbox shrink bugs.
+   */
+  const measureFittedBaseSize = useCallback(() => {
+    const vp = viewportRef.current;
+    const img = imgRef.current;
+    if (!vp || !img || !img.naturalWidth || !img.naturalHeight) return null;
+
+    const styles = window.getComputedStyle(vp);
+    const padX =
+      (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+    const padY =
+      (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
+    const availW = Math.max(120, Math.min(960, vp.clientWidth - padX - 2));
+    const availH = Math.max(120, vp.clientHeight - padY - 2);
+
+    const scale = Math.min(availW / img.naturalWidth, availH / img.naturalHeight, 1);
+    const fittedW = Math.max(120, Math.round(img.naturalWidth * scale));
+    const fittedH = Math.max(80, Math.round(img.naturalHeight * scale));
+    return { width: fittedW, height: fittedH };
+  }, []);
+
+  const refreshBaseSize = useCallback(() => {
+    const measured = measureFittedBaseSize();
+    if (measured) {
+      baseWidthRef.current = measured.width;
+      setBaseSize(measured);
+    }
+  }, [measureFittedBaseSize]);
+
+  const applyZoom = useCallback(
+    (nextRaw: number, focalClientX?: number, focalClientY?: number) => {
+      const prevZoom = zoomRef.current;
+      const nextZoom = clampZoom(nextRaw);
+      if (Math.abs(nextZoom - prevZoom) < 0.005) return;
+
+      if (!baseWidthRef.current) {
+        const measured = measureFittedBaseSize();
+        if (measured) {
+          baseWidthRef.current = measured.width;
+          setBaseSize(measured);
+        }
+      }
+
+      const vp = viewportRef.current;
+      const img = imgRef.current;
+      if (vp && img && nextZoom > 1.01) {
+        const vpRect = vp.getBoundingClientRect();
+        const imgRect = img.getBoundingClientRect();
+        const viewX =
+          typeof focalClientX === 'number' ? focalClientX - vpRect.left : vpRect.width / 2;
+        const viewY =
+          typeof focalClientY === 'number' ? focalClientY - vpRect.top : vpRect.height / 2;
+        const focalClientPosX = vpRect.left + viewX;
+        const focalClientPosY = vpRect.top + viewY;
+
+        const fracX =
+          imgRect.width > 0
+            ? Math.max(0, Math.min(1, (focalClientPosX - imgRect.left) / imgRect.width))
+            : 0.5;
+        const fracY =
+          imgRect.height > 0
+            ? Math.max(0, Math.min(1, (focalClientPosY - imgRect.top) / imgRect.height))
+            : 0.5;
+        pendingScrollRef.current = { fracX, fracY, viewX, viewY };
+      } else {
+        pendingScrollRef.current = null;
+      }
+
+      zoomRef.current = nextZoom;
+      setZoom(nextZoom);
+    },
+    [clampZoom, measureFittedBaseSize]
+  );
+
   const stepZoom = useCallback(
     (direction: -1 | 1) => {
-      setZoom((prev) => {
-        if (direction > 0) {
-          const nextStep = ZOOM_STEPS.find((s) => s > prev + 0.05);
-          return nextStep ?? MAX_ZOOM;
-        }
+      const prev = zoomRef.current;
+      if (direction > 0) {
+        const nextStep = ZOOM_STEPS.find((s) => s > prev + 0.05);
+        applyZoom(nextStep ?? MAX_ZOOM);
+      } else {
         const prevSteps = ZOOM_STEPS.filter((s) => s < prev - 0.05);
-        return prevSteps.length > 0 ? prevSteps[prevSteps.length - 1] : MIN_ZOOM;
-      });
+        applyZoom(prevSteps.length > 0 ? prevSteps[prevSteps.length - 1] : MIN_ZOOM);
+      }
     },
-    []
+    [applyZoom]
   );
+
+  // Apply focal-point scroll preservation immediately after zoom layout updates
+  useEffect(() => {
+    const vp = viewportRef.current;
+    const img = imgRef.current;
+    if (!vp) return;
+    if (zoom <= 1.01) {
+      pendingScrollRef.current = null;
+      vp.scrollLeft = 0;
+      vp.scrollTop = 0;
+      return;
+    }
+    const target = pendingScrollRef.current;
+    if (!target || !img) return;
+    pendingScrollRef.current = null;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const curVp = viewportRef.current;
+      const curImg = imgRef.current;
+      if (!curVp || !curImg) return;
+      const vpRect = curVp.getBoundingClientRect();
+      const imgRect = curImg.getBoundingClientRect();
+      const desiredLeft =
+        curVp.scrollLeft + (imgRect.left - vpRect.left) + target.fracX * imgRect.width - target.viewX;
+      const desiredTop =
+        curVp.scrollTop + (imgRect.top - vpRect.top) + target.fracY * imgRect.height - target.viewY;
+      curVp.scrollLeft = Math.max(0, desiredLeft);
+      curVp.scrollTop = Math.max(0, desiredTop);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [zoom, baseSize]);
+
+  // Reset zoom and re-measure fitted base size when media changes
+  useEffect(() => {
+    setZoom(1);
+    zoomRef.current = 1;
+    setBaseSize(null);
+    baseWidthRef.current = null;
+  }, [media.mode, media.pageNumber, media.pdfRect]);
+
+  // Track viewport resizes (e.g., phone rotation) so 100% fitted base size stays accurate
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      refreshBaseSize();
+    });
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, [refreshBaseSize]);
 
   // Load on-demand high-DPI crop or full original page render
   useEffect(() => {
@@ -173,12 +319,71 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
         stepZoom(-1);
       } else if (e.key === '0') {
         e.preventDefault();
-        setZoom(1);
+        applyZoom(1);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [stepZoom]);
+  }, [applyZoom, stepZoom]);
+
+  // Non-passive native wheel & two-finger pinch listeners so browsers/WebViews
+  // never swallow preventDefault() or fight lightbox pinch zoom
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.25 : -0.25;
+        applyZoom(zoomRef.current + delta, e.clientX, e.clientY);
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        pinchStartRef.current = { dist: Math.max(1, dist), zoom: zoomRef.current };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchStartRef.current) {
+        e.preventDefault();
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const scaleRatio = dist / pinchStartRef.current.dist;
+        applyZoom(pinchStartRef.current.zoom * scaleRatio, midX, midY);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        pinchStartRef.current = null;
+      }
+    };
+
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    vp.addEventListener('touchstart', onTouchStart, { passive: true });
+    vp.addEventListener('touchmove', onTouchMove, { passive: false });
+    vp.addEventListener('touchend', onTouchEnd, { passive: true });
+    vp.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    return () => {
+      vp.removeEventListener('wheel', onWheel);
+      vp.removeEventListener('touchstart', onTouchStart);
+      vp.removeEventListener('touchmove', onTouchMove);
+      vp.removeEventListener('touchend', onTouchEnd);
+      vp.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [applyZoom]);
 
   const activeImageSrc = hiResUrl ?? media.previewUrl ?? null;
 
@@ -194,30 +399,28 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
 
   const handleImageClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (dragStartRef.current?.moved) return;
     const now = Date.now();
-    if (now - lastTapAtRef.current <= 300) {
+    if (now - lastTapAtRef.current <= 320) {
       lastTapAtRef.current = 0;
-      setZoom((z) => (z > 1.15 ? 1 : 2));
+      if (zoomRef.current > 1.15) {
+        applyZoom(1);
+      } else {
+        applyZoom(2, e.clientX, e.clientY);
+      }
     } else {
       lastTapAtRef.current = now;
     }
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.25 : -0.25;
-      setZoom((prev) => clampZoom(prev + delta));
-    }
-  };
-
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (zoom <= 1.01 || !viewportRef.current) return;
+    if (zoomRef.current <= 1.01 || !viewportRef.current) return;
     dragStartRef.current = {
       x: e.clientX,
       y: e.clientY,
       scrollLeft: viewportRef.current.scrollLeft,
       scrollTop: viewportRef.current.scrollTop,
+      moved: false,
     };
     setIsDragging(true);
   };
@@ -226,39 +429,30 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
     if (!dragStartRef.current || !viewportRef.current) return;
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      dragStartRef.current.moved = true;
+    }
     viewportRef.current.scrollLeft = dragStartRef.current.scrollLeft - dx;
     viewportRef.current.scrollTop = dragStartRef.current.scrollTop - dy;
   };
 
   const handleMouseUp = () => {
-    dragStartRef.current = null;
+    const start = dragStartRef.current;
     setIsDragging(false);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      pinchStartRef.current = { dist: Math.max(1, dist), zoom };
+    if (start) {
+      window.setTimeout(() => {
+        if (dragStartRef.current === start) {
+          dragStartRef.current = null;
+        }
+      }, 0);
     }
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && pinchStartRef.current) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      const scaleRatio = dist / pinchStartRef.current.dist;
-      setZoom(clampZoom(pinchStartRef.current.zoom * scaleRatio));
-    }
-  };
-
-  const handleTouchEnd = () => {
-    pinchStartRef.current = null;
-  };
+  const isZoomed = zoom > 1.01;
+  const fallbackBaseW =
+    baseSize?.width ??
+    (viewportRef.current ? Math.max(200, viewportRef.current.clientWidth - 32) : 320);
+  const zoomedWidthPx = Math.round(fallbackBaseW * zoom);
 
   const chromeBarClass = isEinkDark
     ? 'bg-black text-white border-white'
@@ -347,28 +541,26 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
           e.stopPropagation();
           if (e.target === e.currentTarget) onClose();
         }}
-        onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        className={`flex-1 min-h-0 overflow-auto overscroll-contain p-4 sm:p-6 flex items-center justify-center ${
-          zoom > 1.01 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
+        style={{ touchAction: 'pan-x pan-y' }}
+        className={`flex-1 min-h-0 overflow-auto overscroll-contain p-4 sm:p-6 flex ${
+          isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
         }`}
       >
         {activeImageSrc && !imgFailed ? (
           <div
-            className="m-auto flex flex-col items-center"
-            style={{
-              width: zoom > 1 ? `${Math.round(zoom * 100)}%` : 'auto',
-              maxWidth: zoom > 1 ? 'none' : '100%',
-            }}
+            className="m-auto shrink-0 flex flex-col items-center"
+            style={
+              isZoomed
+                ? { width: `${zoomedWidthPx}px`, maxWidth: 'none' }
+                : { width: 'auto', maxWidth: '100%' }
+            }
           >
             <div
-              className={`rounded-xl overflow-hidden border ${
+              className={`rounded-xl overflow-hidden border ${isZoomed ? 'w-full' : ''} ${
                 isEinkDark
                   ? 'border-white bg-black'
                   : isEinkLight
@@ -379,20 +571,31 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
               }`}
             >
               <img
+                ref={imgRef}
                 src={activeImageSrc}
                 alt={media.caption || media.title}
                 referrerPolicy="no-referrer"
                 draggable={false}
+                onLoad={refreshBaseSize}
                 onClick={handleImageClick}
                 onError={() => setImgFailed(true)}
                 data-testid="lightbox-image"
                 className={`block select-none transition-opacity duration-150 ${imageFilterClass}`}
-                style={{
-                  width: zoom > 1 ? '100%' : 'auto',
-                  maxWidth: zoom > 1 ? 'none' : 'min(100%, 960px)',
-                  maxHeight: zoom > 1 ? 'none' : 'calc(100dvh - 190px)',
-                  height: 'auto',
-                }}
+                style={
+                  isZoomed
+                    ? {
+                        width: '100%',
+                        maxWidth: 'none',
+                        maxHeight: 'none',
+                        height: 'auto',
+                      }
+                    : {
+                        width: 'auto',
+                        maxWidth: 'min(100%, 960px)',
+                        maxHeight: 'calc(100dvh - 190px)',
+                        height: 'auto',
+                      }
+                }
               />
             </div>
 
@@ -476,7 +679,7 @@ export const ReaderMediaLightbox: React.FC<ReaderMediaLightboxProps> = ({
           <button
             type="button"
             data-testid="lightbox-zoom-reset"
-            onClick={() => setZoom(1)}
+            onClick={() => applyZoom(1)}
             aria-label="Reset zoom to fit"
             className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-mono-num font-semibold whitespace-nowrap shrink-0 transition-colors ${subtleBtnClass}`}
           >
