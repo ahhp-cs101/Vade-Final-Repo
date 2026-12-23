@@ -35,6 +35,7 @@ export interface NativeTtsSpeakOptions {
   rate: number;
   pitch?: number;
   voiceId?: string | null;
+  lang?: string | null;
   enginePackage?: string | null;
   title?: string;
   subtitle?: string;
@@ -68,6 +69,7 @@ interface NativeTtsPluginInterface {
     rate: number;
     pitch?: number;
     voiceId?: string;
+    lang?: string;
     enginePackage?: string;
     title?: string;
     subtitle?: string;
@@ -177,6 +179,7 @@ export async function nativeTtsSpeak(
       rate: number;
       pitch?: number;
       voiceId?: string;
+      lang?: string;
       enginePackage?: string;
       title?: string;
       subtitle?: string;
@@ -190,6 +193,9 @@ export async function nativeTtsSpeak(
     };
     if (options.voiceId) {
       payload.voiceId = options.voiceId;
+    }
+    if (options.lang) {
+      payload.lang = options.lang;
     }
     if (options.enginePackage !== undefined) {
       payload.enginePackage = options.enginePackage ?? '';

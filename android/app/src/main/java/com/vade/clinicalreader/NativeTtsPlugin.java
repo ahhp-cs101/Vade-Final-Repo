@@ -63,6 +63,12 @@ public class NativeTtsPlugin extends Plugin {
     private float pendingRate = 1.0f;
     private float pendingPitch = 1.0f;
     private String pendingVoiceId = null;
+    private String pendingLang = null;
+
+    private static final java.util.regex.Pattern ARABIC_SCRIPT_PATTERN =
+        java.util.regex.Pattern.compile("[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]");
+    private static final java.util.regex.Pattern LATIN_LETTER_PATTERN =
+        java.util.regex.Pattern.compile("[A-Za-z\\u00C0-\\u024F]");
 
     public static void emitMediaActionFromService(String action) {
         NativeTtsPlugin plugin = activePluginRef.get();
@@ -173,6 +179,7 @@ public class NativeTtsPlugin extends Plugin {
         float queuedRate = 1.0f;
         float queuedPitch = 1.0f;
         String queuedVoiceId = null;
+        String queuedLang = null;
         String failedPendingId = null;
         String failedReason = null;
         boolean canSpeakNow = false;
@@ -184,7 +191,7 @@ public class NativeTtsPlugin extends Plugin {
             ttsInitialized = true;
             if (status == TextToSpeech.SUCCESS && tts != null) {
                 configureProgressListener(tts);
-                boolean configured = configureLanguageAndVoiceLocked(tts, pendingVoiceId);
+                boolean configured = configureLanguageAndVoiceLocked(tts, pendingVoiceId, pendingLang);
                 ttsAvailable = configured;
                 needsTtsSetup = !configured;
                 if (!configured) {
@@ -200,6 +207,7 @@ public class NativeTtsPlugin extends Plugin {
                     queuedRate = pendingRate;
                     queuedPitch = pendingPitch;
                     queuedVoiceId = pendingVoiceId;
+                    queuedLang = pendingLang;
                     canSpeakNow = true;
                 } else if (!ttsAvailable && pendingUtteranceId != null) {
                     failedPendingId = pendingUtteranceId;
@@ -208,6 +216,7 @@ public class NativeTtsPlugin extends Plugin {
                 pendingUtteranceId = null;
                 pendingText = null;
                 pendingVoiceId = null;
+                pendingLang = null;
             } else {
                 ttsAvailable = false;
                 needsTtsSetup = true;
@@ -218,13 +227,14 @@ public class NativeTtsPlugin extends Plugin {
                 pendingUtteranceId = null;
                 pendingText = null;
                 pendingVoiceId = null;
+                pendingLang = null;
             }
         }
 
         flushPendingCapabilityCalls();
 
         if (canSpeakNow && queuedId != null && queuedText != null) {
-            boolean started = speakInternal(queuedId, queuedText, queuedRate, queuedPitch, queuedVoiceId);
+            boolean started = speakInternal(queuedId, queuedText, queuedRate, queuedPitch, queuedVoiceId, queuedLang);
             if (!started) {
                 JSObject ev = new JSObject();
                 ev.put("utteranceId", queuedId);
@@ -302,8 +312,118 @@ public class NativeTtsPlugin extends Plugin {
         return code >= TextToSpeech.LANG_AVAILABLE;
     }
 
-    private boolean configureLanguageAndVoiceLocked(TextToSpeech instance, String preferredVoiceId) {
+    private boolean configureArabicVoiceOrLocaleLocked(TextToSpeech instance, String preferredVoiceId) {
         if (instance == null) return false;
+        String cleanVoiceId = normalizeOptionalString(preferredVoiceId);
+
+        // 1. Honor preferredVoiceId if it is an installed Arabic voice
+        if (cleanVoiceId != null) {
+            try {
+                Set<Voice> voices = instance.getVoices();
+                if (voices != null) {
+                    for (Voice v : voices) {
+                        if (v == null || !cleanVoiceId.equals(v.getName())) continue;
+                        Locale vLoc = v.getLocale();
+                        if (vLoc != null && "ar".equalsIgnoreCase(vLoc.getLanguage())
+                            && isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
+                            if (instance.setVoice(v) == TextToSpeech.SUCCESS) {
+                                activeVoiceId = v.getName();
+                                activeLocaleTag = vLoc.toLanguageTag();
+                                return true;
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Fall through to automatic Arabic voice lookup
+            }
+        }
+
+        // 2. Keep current voice if it is already Arabic
+        if (activeLocaleTag != null && activeLocaleTag.toLowerCase(Locale.US).startsWith("ar")) {
+            return true;
+        }
+
+        // 3. Pick best usable installed Arabic voice (offline first, highest quality first)
+        try {
+            Set<Voice> voices = instance.getVoices();
+            if (voices != null && !voices.isEmpty()) {
+                List<Voice> arVoices = new ArrayList<>();
+                for (Voice v : voices) {
+                    if (v == null || v.getName() == null) continue;
+                    Locale vLoc = v.getLocale();
+                    if (vLoc == null || !"ar".equalsIgnoreCase(vLoc.getLanguage())) continue;
+                    try {
+                        if (isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
+                            arVoices.add(v);
+                        }
+                    } catch (Throwable ignored) {
+                        // Skip unusable voice
+                    }
+                }
+                Collections.sort(arVoices, (a, b) -> {
+                    if (a.isNetworkConnectionRequired() != b.isNetworkConnectionRequired()) {
+                        return a.isNetworkConnectionRequired() ? 1 : -1;
+                    }
+                    int qCmp = Integer.compare(b.getQuality(), a.getQuality());
+                    if (qCmp != 0) return qCmp;
+                    return a.getName().compareToIgnoreCase(b.getName());
+                });
+                for (Voice v : arVoices) {
+                    if (instance.setVoice(v) == TextToSpeech.SUCCESS) {
+                        activeVoiceId = v.getName();
+                        activeLocaleTag = v.getLocale() != null ? v.getLocale().toLanguageTag() : "ar";
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // Fall through to locale fallback
+        }
+
+        // 4. Fallback to setLanguage across common Arabic regions
+        Locale[] arLocales = new Locale[] {
+            new Locale("ar", "SA"),
+            new Locale("ar", "EG"),
+            new Locale("ar", "AE"),
+            new Locale("ar", "JO"),
+            new Locale("ar", "KW"),
+            new Locale("ar", "QA"),
+            new Locale("ar")
+        };
+        for (Locale loc : arLocales) {
+            try {
+                if (isLanguageCodeUsable(instance.isLanguageAvailable(loc))) {
+                    int setRes = instance.setLanguage(loc);
+                    if (isLanguageCodeUsable(setRes)) {
+                        Voice currentVoice = safeGetCurrentVoice(instance);
+                        activeVoiceId = currentVoice != null ? currentVoice.getName() : null;
+                        activeLocaleTag = currentVoice != null && currentVoice.getLocale() != null
+                            ? currentVoice.getLocale().toLanguageTag()
+                            : loc.toLanguageTag();
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Try next Arabic region
+            }
+        }
+
+        return false;
+    }
+
+    private boolean configureLanguageAndVoiceLocked(
+        TextToSpeech instance,
+        String preferredVoiceId,
+        String langHint
+    ) {
+        if (instance == null) return false;
+
+        if (langHint != null && langHint.toLowerCase(Locale.US).startsWith("ar")) {
+            if (configureArabicVoiceOrLocaleLocked(instance, preferredVoiceId)) {
+                return true;
+            }
+        }
 
         // 1. Honor explicit user-selected Voice if installed and usable
         String cleanVoiceId = normalizeOptionalString(preferredVoiceId);
@@ -482,9 +602,9 @@ public class NativeTtsPlugin extends Plugin {
             String langA = la != null ? la.getLanguage() : "";
             String langB = lb != null ? lb.getLanguage() : "";
 
-            // Prioritize English & device default language
-            int prioA = "en".equalsIgnoreCase(langA) ? 0 : (defLang.equalsIgnoreCase(langA) ? 1 : 2);
-            int prioB = "en".equalsIgnoreCase(langB) ? 0 : (defLang.equalsIgnoreCase(langB) ? 1 : 2);
+            // Prioritize English, then Arabic & device default language so Arabic voices stay visible
+            int prioA = "en".equalsIgnoreCase(langA) ? 0 : ("ar".equalsIgnoreCase(langA) || defLang.equalsIgnoreCase(langA) ? 1 : 2);
+            int prioB = "en".equalsIgnoreCase(langB) ? 0 : ("ar".equalsIgnoreCase(langB) || defLang.equalsIgnoreCase(langB) ? 1 : 2);
             if (prioA != prioB) return Integer.compare(prioA, prioB);
 
             // Offline voices ahead of network-only voices
@@ -639,13 +759,20 @@ public class NativeTtsPlugin extends Plugin {
         String text,
         float rate,
         float pitch,
-        String voiceId
+        String voiceId,
+        String langHint
     ) {
+        String effectiveLang = normalizeOptionalString(langHint);
+        if (effectiveLang == null && text != null
+            && ARABIC_SCRIPT_PATTERN.matcher(text).find()
+            && !LATIN_LETTER_PATTERN.matcher(text).find()) {
+            effectiveLang = "ar";
+        }
         TextToSpeech localTts;
         synchronized (ttsLock) {
             if (tts == null || !ttsAvailable) return false;
             localTts = tts;
-            configureLanguageAndVoiceLocked(localTts, voiceId);
+            configureLanguageAndVoiceLocked(localTts, voiceId, effectiveLang);
         }
         try {
             float safeRate = Math.max(0.5f, Math.min(2.5f, rate));
@@ -758,6 +885,7 @@ public class NativeTtsPlugin extends Plugin {
         Double rawRate = call.getDouble("rate", 1.0);
         Double rawPitch = call.getDouble("pitch", 1.0);
         String voiceId = normalizeOptionalString(call.getString("voiceId", null));
+        String langHint = normalizeOptionalString(call.getString("lang", null));
         String enginePkg = call.hasOption("enginePackage")
             ? call.getString("enginePackage", "")
             : null;
@@ -792,6 +920,7 @@ public class NativeTtsPlugin extends Plugin {
                 pendingRate = rate;
                 pendingPitch = pitch;
                 pendingVoiceId = voiceId;
+                pendingLang = langHint;
                 shouldQueuePending = true;
             } else {
                 shouldQueuePending = false;
@@ -806,7 +935,7 @@ public class NativeTtsPlugin extends Plugin {
             return;
         }
 
-        boolean started = speakInternal(utteranceId, text, rate, pitch, voiceId);
+        boolean started = speakInternal(utteranceId, text, rate, pitch, voiceId, langHint);
         JSObject ret = new JSObject();
         ret.put("started", started);
         ret.put("needsTtsSetup", !started && needsTtsSetup);
@@ -823,6 +952,7 @@ public class NativeTtsPlugin extends Plugin {
             pendingUtteranceId = null;
             pendingText = null;
             pendingVoiceId = null;
+            pendingLang = null;
             localTts = tts;
         }
         if (localTts != null) {
@@ -877,6 +1007,7 @@ public class NativeTtsPlugin extends Plugin {
             pendingUtteranceId = null;
             pendingText = null;
             pendingVoiceId = null;
+            pendingLang = null;
             ttsInitialized = false;
             ttsAvailable = false;
             localTts = tts;

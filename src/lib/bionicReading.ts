@@ -76,11 +76,16 @@ export const DEFAULT_WORD_PACER_CONFIG: WordPacerConfig = {
   punctuationPauses: true,
 };
 
-const READABLE_CHAR_RE = /[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]/;
-const LEADING_PUNCT_RE = /^[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]+/;
-const TRAILING_PUNCT_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]+$/;
-const SENTENCE_END_RE = /[.!?]["'”’)\]]*$/;
-const CLAUSE_END_RE = /[,;:—–]["')\]]*$/;
+const READABLE_CHAR_RE =
+  /[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const LEADING_PUNCT_RE =
+  /^[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/;
+const TRAILING_PUNCT_RE =
+  /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+$/;
+const ARABIC_SCRIPT_RE =
+  /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const SENTENCE_END_RE = /[.!?؟]["'”’)\]]*$/;
+const CLAUSE_END_RE = /[,;:،؛—–]["')\]]*$/;
 
 export function clampPacerWpm(wpm: number): number {
   if (!Number.isFinite(wpm)) return DEFAULT_PACER_WPM;
@@ -276,7 +281,9 @@ export function computeBionicSplit(
   for (let i = 0; i < parts.length; i += 2) {
     const sub = parts[i] ?? '';
     const sep = parts[i + 1] ?? '';
-    const fixLen = computeFixationLength(sub.length, strength);
+    const fixLen = ARABIC_SCRIPT_RE.test(sub)
+      ? 0
+      : computeFixationLength(sub.length, strength);
     segments.push({
       prefix: sub.slice(0, fixLen),
       suffix: sub.slice(fixLen),
@@ -628,7 +635,10 @@ export function computePacerChunkDwellMs(
   if (punctuationPauses && wordsChunk.length > 0) {
     let longWordBonus = 0;
     for (const raw of wordsChunk) {
-      const alphaLen = raw.replace(/[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF]/g, '').length;
+      const alphaLen = raw.replace(
+        /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g,
+        ''
+      ).length;
       if (alphaLen >= 10) {
         longWordBonus += 0.16;
       }

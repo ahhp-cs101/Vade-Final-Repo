@@ -107,9 +107,24 @@ export function splitTextByBidiScript(text: string): BidiSpeechSegment[] {
     return [{ text: trimmed, lang: 'ar' }];
   }
 
-  // Tokenize on whitespace while keeping punctuation attached to its owning run.
+  // Tokenize on whitespace while splitting glued mixed-script tokens (e.g. "Propofol(بروبوفول)")
+  // so neither script is misrouted to the wrong language TTS voice.
   const words = trimmed.split(/(\s+)/);
   const rawSegments: Array<{ text: string; lang: 'ar' | 'en' | 'neutral' }> = [];
+
+  const pushRawPiece = (piece: string, addTrailingSpace = false) => {
+    if (!piece) return;
+    const arCount = (piece.match(ARABIC_CHAR_GLOBAL_RE) ?? []).length;
+    const latCount = (piece.match(LATIN_LETTER_GLOBAL_RE) ?? []).length;
+    const lang: 'ar' | 'en' | 'neutral' =
+      arCount > 0 && arCount >= latCount ? 'ar' : latCount > 0 ? 'en' : 'neutral';
+    const prev = rawSegments[rawSegments.length - 1];
+    if (prev && prev.lang === lang) {
+      prev.text += piece + (addTrailingSpace ? ' ' : '');
+    } else {
+      rawSegments.push({ text: piece + (addTrailingSpace ? ' ' : ''), lang });
+    }
+  };
 
   for (const part of words) {
     if (!part) continue;
@@ -121,14 +136,16 @@ export function splitTextByBidiScript(text: string): BidiSpeechSegment[] {
     }
     const arCount = (part.match(ARABIC_CHAR_GLOBAL_RE) ?? []).length;
     const latCount = (part.match(LATIN_LETTER_GLOBAL_RE) ?? []).length;
-    const lang: 'ar' | 'en' | 'neutral' =
-      arCount > 0 && arCount >= latCount ? 'ar' : latCount > 0 ? 'en' : 'neutral';
-
-    const prev = rawSegments[rawSegments.length - 1];
-    if (prev && prev.lang === lang) {
-      prev.text += part;
+    if (arCount > 0 && latCount > 0) {
+      const subRuns =
+        part.match(
+          /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+|[A-Za-z\u00C0-\u024F]+|[^\s\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z\u00C0-\u024F]+/g
+        ) ?? [part];
+      for (const sub of subRuns) {
+        pushRawPiece(sub);
+      }
     } else {
-      rawSegments.push({ text: part, lang });
+      pushRawPiece(part);
     }
   }
 

@@ -11,6 +11,7 @@
  */
 
 import type { BookAbbreviationEntry } from '../types/vade';
+import { normalizeArabicPresentationForms } from './bidiText';
 import {
   isPacerBodyWord,
   type PacerWordTokenLike,
@@ -529,7 +530,9 @@ export function normalizeClinicalTextForSpeech(
   } = options;
 
   let text = repairLineBrokenHyphenationForSpeech(
-    normalizeClozeForSpeech(rawText, maskCloze).replace(/\u00A0/g, ' ')
+    normalizeArabicPresentationForms(
+      normalizeClozeForSpeech(rawText, maskCloze).replace(/\u00A0/g, ' ')
+    )
   )
     .replace(/\s+/g, ' ')
     .trim();
@@ -805,7 +808,7 @@ export function normalizeClinicalTextForSpeech(
     .trim();
 }
 
-const SENTENCE_TERMINATOR_RE = /[.!?]["')\]]*$/;
+const SENTENCE_TERMINATOR_RE = /[.!?؟]["')\]]*$/;
 const MAX_WORDS_PER_TTS_CHUNK = 28;
 const MAX_CHARS_PER_TTS_CHUNK = 240;
 
@@ -873,7 +876,7 @@ export function isSentenceTerminalToken(
 
   // Strip trailing closing quotes/brackets
   const withoutClose = trimmed.replace(/["')\]]+$/, '');
-  if (/[!?]$/.test(withoutClose)) return true;
+  if (/[!?؟]$/.test(withoutClose)) return true;
   if (!withoutClose.endsWith('.')) return false;
 
   const withoutDot = withoutClose.slice(0, -1).replace(/^["'(\[]+/, '');
@@ -1062,7 +1065,7 @@ function computeChunkWordWeights(
         );
         const punctBonus = isSentenceTerminalToken(fullGroupText, prevText, nextText)
           ? 5
-          : /[,;:—–]$/.test(fullGroupText)
+          : /[,;:،؛—–]$/.test(fullGroupText)
           ? 2.5
           : 0;
         metric = {
@@ -1095,7 +1098,7 @@ function computeChunkWordWeights(
     );
     const punctBonus = isSentenceTerminalToken(b.text, prevText, nextText)
       ? 5
-      : /[,;:—–]$/.test(b.text)
+      : /[,;:،؛—–]$/.test(b.text)
       ? 2.5
       : 0;
     return {
@@ -1313,7 +1316,7 @@ export function buildPageSpeechChunks(
     const hitSoftMax =
       bucket.length >= MAX_WORDS_PER_TTS_CHUNK || bucketChars >= MAX_CHARS_PER_TTS_CHUNK;
     const isSoftBreak =
-      hitSoftMax && (/[,;:—–]$/.test(entry.text) || bucket.length >= MAX_WORDS_PER_TTS_CHUNK + 10);
+      hitSoftMax && (/[,;:،؛—–]$/.test(entry.text) || bucket.length >= MAX_WORDS_PER_TTS_CHUNK + 10);
     const hitBlockEnd =
       Boolean(entry.blockId && nextEntry && nextEntry.blockId !== entry.blockId);
     const splitsWrappedWord =
