@@ -24,6 +24,7 @@ export interface OcrPageResult {
   provider: 'android-mlkit' | 'unavailable';
   fullText: string;
   lines: OcrLineBox[];
+  arabicBundled?: boolean;
   message?: string;
 }
 
@@ -32,8 +33,10 @@ interface NativeOcrBridge {
     imageDataUrl?: string;
     nativeSafUri?: string;
     pageNumber: number;
+    script?: 'auto' | 'latin' | 'arabic';
   }) => Promise<{
     text?: string;
+    arabicBundled?: boolean;
     lines?: Array<{
       text: string;
       x: number;
@@ -42,6 +45,12 @@ interface NativeOcrBridge {
       height: number;
       confidence?: number;
     }>;
+  }>;
+  getCapabilities?: () => Promise<{
+    available?: boolean;
+    provider?: string;
+    supportedScripts?: string[];
+    arabicBundled?: boolean;
   }>;
 }
 
@@ -68,6 +77,7 @@ export async function runScannedPageOcr(input: {
   pageNumber: number;
   imageDataUrl?: string;
   nativeSafUri?: string;
+  script?: 'auto' | 'latin' | 'arabic';
 }): Promise<OcrPageResult> {
   const native = getNativeOcrPlugin();
   if (!native) {
@@ -86,6 +96,7 @@ export async function runScannedPageOcr(input: {
       pageNumber: input.pageNumber,
       imageDataUrl: input.imageDataUrl,
       nativeSafUri: input.nativeSafUri,
+      script: input.script ?? 'auto',
     });
     const lines: OcrLineBox[] = (res.lines ?? [])
       .filter((l) => l && typeof l.text === 'string' && l.text.trim().length > 0)
@@ -98,12 +109,22 @@ export async function runScannedPageOcr(input: {
         confidence: typeof l.confidence === 'number' ? l.confidence : undefined,
       }));
     const fullText = (res.text ?? lines.map((l) => l.text).join('\n')).trim();
+    const arabicNote =
+      input.script === 'arabic' && res.arabicBundled === false
+        ? ' Arabic script OCR is not yet bundled in the offline Android ML Kit model.'
+        : '';
     return {
       ok: fullText.length > 0,
       provider: 'android-mlkit',
       fullText,
       lines,
-      message: fullText.length === 0 ? 'No readable text detected on this scanned page.' : undefined,
+      arabicBundled: res.arabicBundled,
+      message:
+        fullText.length === 0
+          ? `No readable text detected on this scanned page.${arabicNote}`
+          : arabicNote
+            ? arabicNote.trim()
+            : undefined,
     };
   } catch (err) {
     return {

@@ -277,7 +277,10 @@ export const ReaderSelectionActionBar: React.FC<ReaderSelectionActionBarProps> =
                 <ChevronLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Actions</span>
               </button>
-              <p className="text-[11px] text-[var(--vade-ink-muted)] eink:text-neutral-800 eink-dark:text-neutral-300 truncate min-w-0">
+              <p
+                dir="auto"
+                className="text-[11px] text-[var(--vade-ink-muted)] eink:text-neutral-800 eink-dark:text-neutral-300 truncate min-w-0 text-start"
+              >
                 {selectedText}
               </p>
             </div>

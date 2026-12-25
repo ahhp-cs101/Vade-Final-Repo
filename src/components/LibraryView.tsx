@@ -74,7 +74,7 @@ interface LibraryViewProps {
   onAutoRelinkMissingPdfs: (mode?: 'saved_or_pick' | 'pick_new') => void;
   onIndexBookOffline: (
     bookId: string,
-    options?: { forceReindex?: boolean }
+    options?: { forceReindex?: boolean; ocrScannedOnly?: boolean }
   ) => void;
   onIndexRemainingBooks?: () => void;
   onCancelIndexing: () => void;
@@ -775,7 +775,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-display vade-fluid-card-title font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words">
+                    <h2
+                      dir="auto"
+                      className="font-display vade-fluid-card-title font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words text-start"
+                    >
                       {book.title}
                     </h2>
                     {byline && (
@@ -1056,7 +1059,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <div className="min-w-0">
                   <h2
                     id="book-actions-sheet-title"
-                    className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
+                    dir="auto"
+                    className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate text-start"
                   >
                     {actionSheetBook.title}
                   </h2>
@@ -1186,6 +1190,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         {indexedPct}%
                       </span>
                     </button>
+
+                    {indexedPages > 0 && !isIndexingThis && (
+                      <button
+                        type="button"
+                        disabled={Boolean(indexingBookId)}
+                        data-testid={`sheet-reocr-book-${actionSheetBook.id}`}
+                        onClick={() => {
+                          const id = actionSheetBook.id;
+                          closeSheet();
+                          onIndexBookOffline(id, { ocrScannedOnly: true });
+                        }}
+                        className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] disabled:opacity-50"
+                      >
+                        <ScanText className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                        <span className="truncate">Re-OCR Scanned Pages</span>
+                      </button>
+                    )}
                   </>
                 )}
 
@@ -1426,7 +1447,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             className="min-w-0 flex-1 text-left group py-1"
                           >
                             <p
-                              className={`text-xs sm:text-sm truncate group-hover:text-[var(--vade-accent-muted)] ${
+                              dir="auto"
+                              className={`text-xs sm:text-sm truncate group-hover:text-[var(--vade-accent-muted)] text-start ${
                                 isContainer
                                   ? 'font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white'
                                   : 'font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white'
@@ -1490,7 +1512,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/50 dark:bg-[#0E1217]/50 eink:bg-white eink-dark:bg-black"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-through truncate">
+                          <p
+                            dir="auto"
+                            className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-through truncate text-start"
+                          >
                             {topic.title}
                           </p>
                           <p className="text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-600 eink-dark:text-neutral-400 truncate">

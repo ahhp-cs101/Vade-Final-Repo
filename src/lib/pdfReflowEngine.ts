@@ -1294,7 +1294,16 @@ function buildOrderedLinesForPage(
         idx++;
       }
       const thisBand = bandIndex++;
-      for (let c = 0; c < colBuckets.length; c++) {
+      const bandIsRtl = isRtlDominant(
+        colBuckets
+          .flat()
+          .map((sp) => sp.str)
+          .join(' ')
+      );
+      const columnOrder = bandIsRtl
+        ? Array.from({ length: colBuckets.length }, (_, k) => colBuckets.length - 1 - k)
+        : Array.from({ length: colBuckets.length }, (_, k) => k);
+      for (const c of columnOrder) {
         if (colBuckets[c].length === 0) continue;
         const colTag =
           colBuckets.length === 2

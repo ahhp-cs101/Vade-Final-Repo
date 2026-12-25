@@ -739,7 +739,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <p
-                        className={`text-sm font-medium truncate min-w-0 ${
+                        dir="auto"
+                        className={`text-sm font-medium truncate min-w-0 text-start ${
                           isActive
                             ? 'text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
                             : 'text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white group-hover:text-[var(--vade-accent-muted)]'
@@ -753,10 +754,16 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           : `${renderKindLabel(item.kind)} · p. ${item.pageNumber}`}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2 leading-relaxed break-words">
+                    <p
+                      dir="auto"
+                      className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2 leading-relaxed break-words text-start"
+                    >
                       {item.snippet}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 truncate">
+                    <p
+                      dir="auto"
+                      className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 truncate text-start"
+                    >
                       {item.bookTitle}
                     </p>
                   </div>

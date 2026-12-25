@@ -8,6 +8,7 @@ import {
   normalizeArabicPresentationForms,
   orderRowSpansForReading,
   splitTextByBidiScript,
+  splitTextByBidiScriptWithOffsets,
 } from './bidiText';
 import { normalizeSearchToken, tokenizeForSearchIndex } from './textTokenizer';
 import { sanitizeFtsToken } from './nativeSqliteBackend';
@@ -22,6 +23,7 @@ import {
   buildPageSpeechChunks,
   normalizeClinicalTextForSpeech,
 } from './clinicalSpeechNormalizer';
+import { buildReadingOrderWords } from './pdfWordSelection';
 
 test('Arabic normalization unifies presentation forms, diacritics, alef/ya/ta-marbuta variants, and digits', () => {
   // Arabic Presentation Form "م" + diacritics + variant alefs + ta marbuta + Arabic-Indic digits
@@ -199,5 +201,59 @@ test('bilingual Arabic + English TTS keeps all Arabic words, normalizes presenta
   }
   assert.ok(joinedSpoken.includes('Propofol'));
   assert.ok(joinedSpoken.includes('milligrams per kilogram'));
+});
+
+test('mixed RTL/LTR ordering keeps embedded phrases intact and TTS offsets stay exact without voice ping-pong', () => {
+  // Neutral connectors ("-", ",", "/") bridging LTR tokens inside an RTL line must not reverse the English phrase
+  const spans: PositionedSpan[] = [
+    { str: 'وريدياً', x: 40, y: 700, width: 38, height: 10, fontSize: 10 },
+    { str: 'Propofol', x: 96, y: 700, width: 42, height: 10, fontSize: 10 },
+    { str: '-', x: 142, y: 700, width: 6, height: 10, fontSize: 10 },
+    { str: '2', x: 152, y: 700, width: 8, height: 10, fontSize: 10 },
+    { str: 'mg/kg', x: 164, y: 700, width: 30, height: 10, fontSize: 10 },
+    { str: 'يعطى', x: 210, y: 700, width: 32, height: 10, fontSize: 10 },
+  ];
+  const ordered = orderRowSpansForReading(spans);
+  assert.equal(ordered.isRtl, true);
+  assert.deepEqual(
+    ordered.spans.map((s) => s.str),
+    ['يعطى', 'Propofol', '-', '2', 'mg/kg', 'وريدياً']
+  );
+
+  // Page View word reading order must follow RTL + embedded LTR runs (not raw left-to-right x1)
+  const pdfWords = buildReadingOrderWords(
+    [
+      { str: 'وريدياً', x1: 40, y1: 690, x2: 78, y2: 702 },
+      { str: 'Propofol', x1: 96, y1: 690, x2: 138, y2: 702 },
+      { str: '2', x1: 146, y1: 690, x2: 154, y2: 702 },
+      { str: 'mg/kg', x1: 160, y1: 690, x2: 192, y2: 702 },
+      { str: 'يعطى', x1: 210, y1: 690, x2: 242, y2: 702 },
+    ],
+    595
+  );
+  assert.deepEqual(
+    pdfWords.map((w) => w.text),
+    ['يعطى', 'Propofol', '2', 'mg/kg', 'وريدياً']
+  );
+
+  // Exact-offset segmentation must stay monotonically increasing even with glued scripts
+  const gluedSentence = 'يعطى Propofol(بروبوفول) أو Propofol بجرعة 2 mg/kg وريدياً';
+  const offsetSegs = splitTextByBidiScriptWithOffsets(gluedSentence);
+  assert.ok(offsetSegs.length >= 3);
+  for (let i = 0; i < offsetSegs.length; i++) {
+    const seg = offsetSegs[i];
+    assert.ok(seg.start >= 0 && seg.end > seg.start && seg.end <= gluedSentence.length);
+    if (i > 0) {
+      assert.ok(seg.start >= offsetSegs[i - 1].end, 'Segment offsets must be strictly non-overlapping and monotonic');
+    }
+  }
+
+  // If user selects an Arabic primary voice, English segments must still resolve an English voice
+  const voices = [
+    { name: 'English US', lang: 'en-US', voiceURI: 'en-us-1', localService: true },
+    { name: 'Arabic SA', lang: 'ar-SA', voiceURI: 'ar-sa-1', localService: true },
+  ];
+  assert.equal(resolveVoiceForBidiSegment(voices, 'en', 'ar-sa-1', 'en-US').voice?.voiceURI, 'en-us-1');
+  assert.equal(resolveVoiceForBidiSegment(voices, 'ar', 'ar-sa-1', 'en-US').voice?.voiceURI, 'ar-sa-1');
 });
 

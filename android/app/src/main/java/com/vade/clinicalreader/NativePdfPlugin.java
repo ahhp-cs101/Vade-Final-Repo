@@ -188,6 +188,24 @@ public class NativePdfPlugin extends Plugin {
         }
 
         Uri uri = Uri.parse(uriString);
+        String scheme = uri.getScheme();
+        if ("file".equalsIgnoreCase(scheme)) {
+            if (uri.getPath() == null) {
+                throw new IOException("Invalid file URI for PDF");
+            }
+            File target = new File(uri.getPath()).getCanonicalFile();
+            File importedRoot = new File(getContext().getFilesDir(), "imported_pdfs").getCanonicalFile();
+            File cacheRoot = getContext().getCacheDir().getCanonicalFile();
+            String targetPath = target.getPath();
+            boolean allowed =
+                targetPath.startsWith(importedRoot.getPath() + File.separator) ||
+                targetPath.startsWith(cacheRoot.getPath() + File.separator);
+            if (!allowed) {
+                throw new IOException("File URI is outside app-private PDF storage");
+            }
+        } else if (!"content".equalsIgnoreCase(scheme)) {
+            throw new IOException("Unsupported URI scheme for PDF");
+        }
         ContentResolver resolver = getContext().getContentResolver();
         ParcelFileDescriptor pfd = resolver.openFileDescriptor(uri, "r");
         if (pfd == null) {

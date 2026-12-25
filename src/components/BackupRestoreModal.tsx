@@ -54,13 +54,17 @@ import {
 import { blobToDataUrl } from '../lib/cardImageCodec';
 import { loadSpeechPreferences } from '../lib/speechPreferences';
 import {
+  applyConflictResolution,
   loadSyncProviderConfig,
+  pushWebDavSnapshot,
   runWebDavIncrementalSync,
   saveSyncProviderConfig,
+  type SyncConflictItem,
   type SyncConflictStrategy,
   type SyncMergeSummary,
   type SyncProviderConfig,
 } from '../lib/syncProvider';
+import { SyncConflictPickerModal } from './SyncConflictPickerModal';
 import { buildVadeBackupPayload } from '../lib/backupRestore';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
@@ -211,6 +215,68 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   const [syncConfig, setSyncConfig] = useState<SyncProviderConfig>(() => loadSyncProviderConfig());
   const [syncBusy, setSyncBusy] = useState(false);
   const [lastSyncSummary, setLastSyncSummary] = useState<SyncMergeSummary | null>(null);
+  const [lastSyncMergedPayload, setLastSyncMergedPayload] = useState<VadeBackupPayload | null>(null);
+  const [conflictPickerOpen, setConflictPickerOpen] = useState(false);
+
+  const handleApplyConflictChoices = async (choices: Record<string, 'local' | 'remote'>) => {
+    if (!lastSyncMergedPayload || !lastSyncSummary) {
+      setConflictPickerOpen(false);
+      return;
+    }
+    setSyncBusy(true);
+    try {
+      let updatedPayload = lastSyncMergedPayload;
+      let overriddenCount = 0;
+      const updatedConflicts: SyncConflictItem[] = lastSyncSummary.conflicts.map((conflict) => {
+        const key = `${conflict.entityType}:${conflict.id}`;
+        const picked = choices[key];
+        if (picked && picked !== conflict.resolution) {
+          updatedPayload = applyConflictResolution(updatedPayload, conflict, picked);
+          overriddenCount += 1;
+          return { ...conflict, resolution: picked };
+        }
+        return conflict;
+      });
+      await onRestoreBackup(updatedPayload, 'replace');
+      setLastSyncMergedPayload(updatedPayload);
+      setLastSyncSummary({
+        ...lastSyncSummary,
+        conflicts: updatedConflicts,
+      });
+      setConflictPickerOpen(false);
+      if (overriddenCount > 0 && syncConfig.endpointUrl.trim()) {
+        const pushRes = await pushWebDavSnapshot(syncConfig, updatedPayload);
+        if (pushRes.ok) {
+          const nextCfg = saveSyncProviderConfig({
+            ...syncConfig,
+            lastSyncedAt: pushRes.syncedAt ?? Date.now(),
+            lastSyncChecksum: pushRes.checksum,
+            lastSyncError: undefined,
+          });
+          setSyncConfig(nextCfg);
+          setSuccessMsg(
+            `Applied ${overriddenCount} conflict choice${overriddenCount === 1 ? '' : 's'} and updated WebDAV.`
+          );
+        } else {
+          setSuccessMsg(
+            `Applied ${overriddenCount} conflict choice${overriddenCount === 1 ? '' : 's'} locally. Run Sync Now when online to upload.`
+          );
+        }
+      } else {
+        setSuccessMsg(
+          overriddenCount > 0
+            ? `Applied ${overriddenCount} conflict choice${overriddenCount === 1 ? '' : 's'} to your workspace.`
+            : 'Kept current conflict resolutions.'
+        );
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to apply conflict choices.'
+      );
+    } finally {
+      setSyncBusy(false);
+    }
+  };
 
   const handleRunWebDavSync = async () => {
     setErrorMsg(null);
@@ -237,14 +303,28 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
           lastSyncError: result.message,
         });
         setSyncConfig(failedCfg);
+        setLastSyncSummary(null);
+        setLastSyncMergedPayload(null);
+        setConflictPickerOpen(false);
         setErrorMsg(result.message);
         return;
       }
-      if (result.mergeSummary) {
-        setLastSyncSummary(result.mergeSummary);
-      }
-      if (result.mergedPayload) {
-        await onRestoreBackup(result.mergedPayload, 'replace');
+      if (result.action === 'up_to_date') {
+        setLastSyncSummary(null);
+        setLastSyncMergedPayload(null);
+        setConflictPickerOpen(false);
+      } else {
+        setLastSyncSummary(result.mergeSummary ?? null);
+        setLastSyncMergedPayload(result.mergedPayload ?? null);
+        if (
+          result.mergedPayload &&
+          (!result.mergeSummary ||
+            result.mergeSummary.addedCount > 0 ||
+            result.mergeSummary.updatedCount > 0 ||
+            result.mergeSummary.conflictCount > 0)
+        ) {
+          await onRestoreBackup(result.mergedPayload, 'replace');
+        }
       }
       const nextCfg = saveSyncProviderConfig({
         ...savedCfg,
@@ -289,6 +369,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       setRestoreMode('merge');
       setIndexRestoreMode('merge');
       setModalTab('sync');
+      setLastSyncSummary(null);
+      setLastSyncMergedPayload(null);
+      setConflictPickerOpen(false);
     } else {
       setModalTab(initialTab);
       setLastBackupAt(readStoredLastBackupAt());
@@ -1277,15 +1360,27 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 {lastSyncSummary && lastSyncSummary.conflictCount > 0 && (
                   <div
                     data-testid="webdav-conflict-summary"
-                    className="rounded-lg border border-amber-300/70 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/25 px-3 py-2 text-[11px] text-amber-950 dark:text-amber-100 space-y-1"
+                    className="rounded-lg border border-amber-300/70 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/25 px-3 py-2 text-[11px] text-amber-950 dark:text-amber-100 space-y-1.5"
                   >
-                    <p className="font-semibold">
-                      Resolved {lastSyncSummary.conflictCount} edit conflict
-                      {lastSyncSummary.conflictCount === 1 ? '' : 's'} by item timestamp:
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-semibold">
+                        Resolved {lastSyncSummary.conflictCount} edit conflict
+                        {lastSyncSummary.conflictCount === 1 ? '' : 's'} by item timestamp:
+                      </p>
+                      {lastSyncMergedPayload && (
+                        <button
+                          type="button"
+                          data-testid="webdav-review-conflicts-btn"
+                          onClick={() => setConflictPickerOpen(true)}
+                          className="vade-btn-secondary text-[11px] font-semibold min-h-[30px] px-2.5 py-1"
+                        >
+                          Review &amp; Resolve
+                        </button>
+                      )}
+                    </div>
                     <ul className="space-y-0.5 opacity-90">
                       {lastSyncSummary.conflicts.slice(0, 4).map((c) => (
-                        <li key={`${c.entityType}:${c.id}`} className="truncate">
+                        <li key={`${c.entityType}:${c.id}`} dir="auto" className="truncate text-start">
                           {c.entityType}: {c.label} ({c.resolution})
                         </li>
                       ))}
@@ -1675,6 +1770,13 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
           )}
         </div>
       </div>
+
+      <SyncConflictPickerModal
+        open={conflictPickerOpen}
+        conflicts={lastSyncSummary?.conflicts ?? []}
+        onApply={(choices) => void handleApplyConflictChoices(choices)}
+        onClose={() => setConflictPickerOpen(false)}
+      />
     </div>
   );
 };

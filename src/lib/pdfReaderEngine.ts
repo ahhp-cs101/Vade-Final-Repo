@@ -122,6 +122,7 @@ import {
 import {
   getIndexedPageEntry,
   getIndexedPagesForBook,
+  getIndexedPageTextStatsForBook,
   getIndexedPageVersionsForBook,
   savePageTextEntries,
 } from './vadeStorage';
@@ -1516,6 +1517,8 @@ export async function indexBookFullTextOffline(
     upgradeLegacyOnly?: boolean;
     /** Opt-in OCR fallback for image-only pages (< 24 chars). Defaults to false. */
     enableOcr?: boolean;
+    /** Re-scan only unindexed or low-text (< 24 non-space chars) pages with OCR enabled. */
+    ocrScannedOnly?: boolean;
     /** Optional OCR hook for testing or custom OCR engines. */
     ocrPageFn?: (pdfDoc: PDFDocumentProxy, pageNumber: number) => Promise<string>;
     onProgress?: (indexedCount: number, totalPages: number) => void;
@@ -1539,29 +1542,43 @@ export async function indexBookFullTextOffline(
   const pageTimeoutMs = Math.max(5_000, options?.pageTimeoutMs ?? 20_000);
   const forceReindex = Boolean(options?.forceReindex);
   const upgradeLegacyOnly = Boolean(options?.upgradeLegacyOnly);
-  const enableOcr = Boolean(options?.enableOcr);
+  const ocrScannedOnly = Boolean(options?.ocrScannedOnly);
+  const enableOcr = Boolean(options?.enableOcr) || ocrScannedOnly;
   const ocrPages: number[] = [];
   // Recycle the PDF.js worker document every ~350 pages so XRef/stream/font caches stay flat on 4,000+ page textbooks
   const recycleHandleEveryPages = 350;
 
   // Pages already satisfying the requested quality threshold do not need re-extraction.
-  // Use a lightweight cursor returning only pageNumber -> indexVersion so huge books never
+  // Use a lightweight cursor returning only metadata so huge books never
   // deserialize tens of megabytes of text into RAM just to resume indexing.
   const satisfiedSet = new Set<number>();
   if (!forceReindex) {
     try {
-      const versionMap = await withTimeout(
-        getIndexedPageVersionsForBook(bookId),
-        12_000,
-        'Timed out reading existing index metadata'
-      );
-      for (const [pageNumber, indexVersion] of versionMap.entries()) {
-        if (upgradeLegacyOnly) {
-          if (indexVersion >= CURRENT_INDEX_VERSION) {
+      if (ocrScannedOnly) {
+        const stats = await withTimeout(
+          getIndexedPageTextStatsForBook(bookId, 24),
+          12_000,
+          'Timed out reading existing index metadata'
+        );
+        for (const pageNumber of stats.versions.keys()) {
+          if (!stats.lowTextPages.has(pageNumber)) {
             satisfiedSet.add(pageNumber);
           }
-        } else {
-          satisfiedSet.add(pageNumber);
+        }
+      } else {
+        const versionMap = await withTimeout(
+          getIndexedPageVersionsForBook(bookId),
+          12_000,
+          'Timed out reading existing index metadata'
+        );
+        for (const [pageNumber, indexVersion] of versionMap.entries()) {
+          if (upgradeLegacyOnly) {
+            if (indexVersion >= CURRENT_INDEX_VERSION) {
+              satisfiedSet.add(pageNumber);
+            }
+          } else {
+            satisfiedSet.add(pageNumber);
+          }
         }
       }
     } catch {

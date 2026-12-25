@@ -44,3 +44,29 @@ test('buildBlocksFromIndexedText splits multi-paragraph OCR text into clean refl
   assert.match(blocks[1].text, /dantrolene 2\.5 mg\/kg/i);
   assert.equal(blocks[2].kind, 'paragraph');
 });
+
+test('buildBlocksFromIndexedText normalizes Arabic presentation forms, splits on ؟, and tags RTL blocks', () => {
+  const longQuestion =
+    'ما هي الجرعة الأولية المناسبة لدواء الباراسيتامول عند الأطفال الذين يعانون من ارتفاع الحرارة الحاد في قسم الطوارئ السريرية مع مراعاة الوزن الفعلي للمريض وتكرار الجرعة كل ست ساعات حسب الاستجابة؟';
+  const followUp =
+    'الجرعة المعتادة هي 10 إلى 15 mg/kg كل 6 ساعات مع عدم تجاوز الحد الأقصى اليومي الآمن للحفاظ على سلامة الكبد.';
+  const raw = `ملاحظة سريرية مهمة\n${longQuestion}\n${followUp}`;
+
+  const blocks = buildBlocksFromIndexedText(21, raw);
+  assert.equal(blocks.length, 3);
+  assert.equal(blocks[0].kind, 'heading');
+  assert.equal(blocks[0].dir, 'rtl');
+  assert.equal(blocks[1].kind, 'paragraph');
+  assert.equal(blocks[1].dir, 'rtl');
+  assert.ok(blocks[1].text.endsWith('؟'));
+  assert.equal(blocks[2].dir, 'rtl');
+  assert.match(blocks[2].text, /10 إلى 15 mg\/kg/);
+
+  // Presentation forms (isolated/final glyph codes) normalize to logical Unicode Arabic
+  const pfBlocks = buildBlocksFromIndexedText(22, 'ﺍﻟﺘﺸﺨﻴﺺ ﺍﻟﺴﺮﻳﺮﻱ\n\nﻋﻼﺝ ﺣﺎﻟﺔ الطوارئ 2 mg/kg.');
+  assert.equal(pfBlocks[0].text, 'التشخيص السريري');
+  assert.equal(pfBlocks[0].dir, 'rtl');
+  assert.equal(pfBlocks[1].dir, 'rtl');
+  assert.match(pfBlocks[1].text, /علاج حالة الطوارئ 2 mg\/kg/);
+});
+

@@ -265,8 +265,9 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           Recall Preview (Before Reveal)
         </div>
         <div
+          dir="auto"
           data-testid="cloze-front-preview"
-          className="text-xs sm:text-sm leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white min-w-0"
+          className="text-xs sm:text-sm leading-relaxed text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white min-w-0 text-start"
         >
           <MarkdownRichText
             text={effectiveFront}
@@ -289,9 +290,10 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
           {duplicateWarnings.map((w) => (
             <p
               key={w.card.id}
-              className="text-[11px] text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2"
+              dir="auto"
+              className="text-[11px] text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2 text-start"
             >
-              <span className="font-mono-num font-semibold">{w.overlapPercent}% match:</span>{' '}
+              <span className="font-mono-num font-semibold [unicode-bidi:isolate]">{w.overlapPercent}% match:</span>{' '}
               {w.card.front}
             </p>
           ))}

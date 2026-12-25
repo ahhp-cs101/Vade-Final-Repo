@@ -9,7 +9,7 @@
  */
 
 import type { BookAbbreviationEntry } from '../types/vade';
-import { splitTextByBidiScript } from './bidiText';
+import { splitTextByBidiScriptWithOffsets } from './bidiText';
 import {
   isSentenceTerminalToken,
   normalizeClinicalTextForSpeech,
@@ -226,6 +226,14 @@ export function resolveVoiceForBidiSegment<T extends WebVoiceLike>(
     return { voice: null, lang: 'ar-SA' };
   }
 
+  if (preferredVoiceId) {
+    const exact = voices.find(
+      (v) => (v.voiceURI && v.voiceURI === preferredVoiceId) || v.name === preferredVoiceId
+    );
+    if (exact && /^ar(?:-|_| |$)/i.test(exact.lang ?? '')) {
+      return resolveWebSpeechVoiceAndLang(voices, undefined, navigatorLang);
+    }
+  }
   return resolveWebSpeechVoiceAndLang(voices, preferredVoiceId, navigatorLang);
 }
 
@@ -645,34 +653,83 @@ export function startHybridSpeechSession(params: {
   let notationDirty = false;
   let sessionForceDevice = false;
   let neuralFallbackNotice: string | undefined = undefined;
-  let androidArabicVoiceCache: { engineKey: string; voiceId: string | null } | null = null;
+  let androidBidiVoiceCache: {
+    engineKey: string;
+    preferredKey: string;
+    arabicVoiceId: string | null;
+    englishVoiceId: string | null;
+  } | null = null;
 
-  const resolveAndroidArabicVoiceId = async (): Promise<string | null> => {
+  const resolveAndroidBidiVoices = async (): Promise<{
+    arabicVoiceId: string | null;
+    englishVoiceId: string | null;
+  }> => {
     const engineKey = currentPrefs.androidEnginePackage ?? '__default__';
-    if (androidArabicVoiceCache && androidArabicVoiceCache.engineKey === engineKey) {
-      return androidArabicVoiceCache.voiceId;
+    const preferredKey = currentPrefs.voiceId ?? '__auto__';
+    if (
+      androidBidiVoiceCache &&
+      androidBidiVoiceCache.engineKey === engineKey &&
+      androidBidiVoiceCache.preferredKey === preferredKey
+    ) {
+      return {
+        arabicVoiceId: androidBidiVoiceCache.arabicVoiceId,
+        englishVoiceId: androidBidiVoiceCache.englishVoiceId,
+      };
     }
     try {
       const caps = await nativeTtsGetCapabilities();
-      const arVoice = caps
-        ? resolveVoiceForBidiSegment(
-            caps.voices.map((v) => ({
-              voiceURI: v.id,
-              name: v.name,
-              lang: v.locale,
-              localService: !v.requiresNetwork,
-            })),
-            'ar',
-            currentPrefs.voiceId,
-            'ar-SA'
-          ).voice
-        : null;
-      const resolvedId = arVoice?.voiceURI ?? null;
-      androidArabicVoiceCache = { engineKey, voiceId: resolvedId };
-      return resolvedId;
+      const mappedVoices = caps
+        ? caps.voices.map((v) => ({
+            voiceURI: v.id,
+            name: v.name,
+            lang: v.locale,
+            localService: !v.requiresNetwork,
+          }))
+        : [];
+      const preferredEntry = currentPrefs.voiceId
+        ? mappedVoices.find(
+            (v) => v.voiceURI === currentPrefs.voiceId || v.name === currentPrefs.voiceId
+          )
+        : undefined;
+      const preferredIsArabic = Boolean(
+        preferredEntry && /^ar(?:-|_| |$)/i.test(preferredEntry.lang ?? '')
+      );
+      const arVoice =
+        mappedVoices.length > 0
+          ? resolveVoiceForBidiSegment(mappedVoices, 'ar', currentPrefs.voiceId, 'ar-SA').voice
+          : null;
+      const enVoice =
+        mappedVoices.length > 0
+          ? resolveVoiceForBidiSegment(
+              mappedVoices,
+              'en',
+              preferredIsArabic ? undefined : currentPrefs.voiceId,
+              'en-US'
+            ).voice
+          : null;
+      const result = {
+        arabicVoiceId: arVoice?.voiceURI ?? null,
+        englishVoiceId: enVoice?.voiceURI ?? (preferredIsArabic ? null : currentPrefs.voiceId ?? null),
+      };
+      androidBidiVoiceCache = {
+        engineKey,
+        preferredKey,
+        arabicVoiceId: result.arabicVoiceId,
+        englishVoiceId: result.englishVoiceId,
+      };
+      return result;
     } catch {
-      androidArabicVoiceCache = { engineKey, voiceId: null };
-      return null;
+      const fallback = {
+        arabicVoiceId: null,
+        englishVoiceId: currentPrefs.voiceId ?? null,
+      };
+      androidBidiVoiceCache = {
+        engineKey,
+        preferredKey,
+        arabicVoiceId: fallback.arabicVoiceId,
+        englishVoiceId: fallback.englishVoiceId,
+      };
+      return fallback;
     }
   };
 
@@ -901,29 +958,61 @@ export function startHybridSpeechSession(params: {
     // 1. Native Android TextToSpeech offline engine (with bilingual Arabic/English voice switching)
     if (isAndroidNativeTtsSupported()) {
       return new Promise((resolve) => {
-        const bidiSegments = splitTextByBidiScript(textToSpeak);
+        const bidiSegments = splitTextByBidiScriptWithOffsets(textToSpeak);
         const effectiveSegments =
-          bidiSegments.length > 0 ? bidiSegments : [{ text: textToSpeak, lang: 'en' as const }];
+          bidiSegments.length > 0
+            ? bidiSegments
+            : [{ text: textToSpeak, lang: 'en' as const, start: 0, end: textToSpeak.length }];
         const isMultiLangChunk = effectiveSegments.length > 1;
         const hasArabicSeg = effectiveSegments.some((s) => s.lang === 'ar');
+        const hasEnglishSeg = effectiveSegments.some((s) => s.lang === 'en');
 
         let speechStartedAt = 0;
+        let segStartedAt = 0;
+        let segEstDurationMs = Math.max(400, estDurationMs);
         let lastProgressAt = 0;
         let lastProgressChar = -1;
         let progressCount = 0;
         let hasReliableProgress = false;
         let settled = false;
         let startFallbackTimer: number | null = null;
+        let segmentWatchdogTimer: number | null = null;
+        let segmentAdvanceTimer: number | null = null;
         let unsubLocal: (() => void) | null = null;
         let segIdx = 0;
-        let segCharBase = 0;
         let activeUttId = '';
         let activeSegFinished = false;
         let androidArabicVoiceId: string | null = null;
+        let androidEnglishVoiceId: string | null = currentPrefs.voiceId ?? null;
+        let maxEmittedWordIdx = chunk.startWordIndex;
+
+        const clearSegmentTimers = () => {
+          if (segmentWatchdogTimer !== null && typeof window !== 'undefined') {
+            window.clearTimeout(segmentWatchdogTimer);
+            segmentWatchdogTimer = null;
+          }
+          if (segmentAdvanceTimer !== null && typeof window !== 'undefined') {
+            window.clearTimeout(segmentAdvanceTimer);
+            segmentAdvanceTimer = null;
+          }
+        };
+
+        const emitWordProgress = (wordIdx: number) => {
+          const clampedIdx = isMultiLangChunk ? Math.max(maxEmittedWordIdx, wordIdx) : wordIdx;
+          if (clampedIdx > maxEmittedWordIdx) {
+            maxEmittedWordIdx = clampedIdx;
+          }
+          if (clampedIdx !== lastWordIdx) {
+            lastWordIdx = clampedIdx;
+            callbacks.onWordChange?.(chunk.pageNumber, clampedIdx);
+            emitStatus('playing', 'device', clampedIdx);
+          }
+        };
 
         const finish = (res: 'completed' | 'cancelled' | 'unavailable') => {
           if (settled) return;
           settled = true;
+          clearSegmentTimers();
           if (startFallbackTimer !== null && typeof window !== 'undefined') {
             window.clearTimeout(startFallbackTimer);
             startFallbackTimer = null;
@@ -939,7 +1028,31 @@ export function startHybridSpeechSession(params: {
 
         activeChunkAbort = () => finish('cancelled');
 
+        const advanceNativeSegment = () => {
+          if (settled || sessionRunToken.cancelled) {
+            finish('cancelled');
+            return;
+          }
+          if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
+            segIdx += 1;
+            clearSegmentTimers();
+            // Brief handoff avoids racing QUEUE_FLUSH/setVoice against finishing engine callbacks
+            if (typeof window !== 'undefined') {
+              segmentAdvanceTimer = window.setTimeout(() => {
+                segmentAdvanceTimer = null;
+                speakCurrentNativeSegment();
+              }, 16);
+            } else {
+              speakCurrentNativeSegment();
+            }
+            return;
+          }
+          recordCompletedDuration(speechStartedAt);
+          finish('completed');
+        };
+
         const speakCurrentNativeSegment = () => {
+          clearSegmentTimers();
           if (settled || sessionRunToken.cancelled) {
             finish('cancelled');
             return;
@@ -950,14 +1063,46 @@ export function startHybridSpeechSession(params: {
             finish('completed');
             return;
           }
-          const segPos = textToSpeak.indexOf(seg.text, segCharBase);
-          const currentBase = segPos >= 0 ? segPos : segCharBase;
-          segCharBase = currentBase;
           activeSegFinished = false;
+          hasReliableProgress = false;
+          progressCount = 0;
+          lastProgressAt = 0;
+          segStartedAt = Date.now();
+          segEstDurationMs = estimateUtteranceDurationMs(
+            seg.text,
+            currentPrefs.rate,
+            observedDeviceRateScale
+          );
           activeUttId = `vade_utt_${Date.now()}_${chunk.chunkIndex}_${segIdx}`;
 
+          // Anchor cursor at the start of the active segment (never backwards in mixed text)
+          if (isMultiLangChunk) {
+            const segStartWord = resolveChunkWordIndexAtCharOffset(
+              chunk,
+              seg.start,
+              textToSpeak.length
+            );
+            emitWordProgress(segStartWord);
+          }
+
           const segVoiceId =
-            seg.lang === 'ar' ? androidArabicVoiceId ?? undefined : currentPrefs.voiceId;
+            seg.lang === 'ar'
+              ? androidArabicVoiceId ?? undefined
+              : hasArabicSeg && hasEnglishSeg
+                ? androidEnglishVoiceId ?? undefined
+                : currentPrefs.voiceId;
+
+          if (typeof window !== 'undefined') {
+            const watchdogBase = seg.lang === 'ar' && !androidArabicVoiceId ? 4_000 : 8_000;
+            const myUttId = activeUttId;
+            segmentWatchdogTimer = window.setTimeout(() => {
+              if (settled || sessionRunToken.cancelled || activeSegFinished || activeUttId !== myUttId) {
+                return;
+              }
+              activeSegFinished = true;
+              advanceNativeSegment();
+            }, Math.max(watchdogBase, Math.round(segEstDurationMs * 2.5)));
+          }
 
           void nativeTtsSpeak({
             utteranceId: activeUttId,
@@ -972,9 +1117,8 @@ export function startHybridSpeechSession(params: {
           }).then((speakResult) => {
             if (!speakResult.started && !settled) {
               if (isMultiLangChunk && !speakResult.needsTtsSetup && segIdx + 1 < effectiveSegments.length) {
-                segCharBase = currentBase + seg.text.length;
-                segIdx += 1;
-                speakCurrentNativeSegment();
+                activeSegFinished = true;
+                advanceNativeSegment();
                 return;
               }
               callbacks.onSpeechUnavailable?.({
@@ -998,18 +1142,24 @@ export function startHybridSpeechSession(params: {
 
         void subscribeNativeTtsEvents({
           onProgress: (ev) => {
-            if (sessionRunToken.cancelled || ev.utteranceId !== activeUttId || settled) return;
+            if (sessionRunToken.cancelled || ev.utteranceId !== activeUttId || settled || activeSegFinished) {
+              return;
+            }
+            const seg = effectiveSegments[segIdx];
+            if (!seg) return;
             const now = Date.now();
             if (speechStartedAt === 0) {
               speechStartedAt = now;
             }
-            const globalChar = segCharBase + ev.startChar;
+            const segSpan = Math.max(1, seg.end - seg.start);
+            const localClamped = Math.max(0, Math.min(segSpan, ev.startChar));
+            const globalChar = seg.start + localClamped;
             if (globalChar > lastProgressChar) {
               lastProgressChar = globalChar;
             }
             progressCount += 1;
             lastProgressAt = now;
-            if (globalChar > 0 || progressCount >= 2) {
+            if (ev.startChar > 0 || progressCount >= 2) {
               hasReliableProgress = true;
             }
             const wordIdx = resolveChunkWordIndexAtCharOffset(
@@ -1017,15 +1167,12 @@ export function startHybridSpeechSession(params: {
               globalChar,
               textToSpeak.length
             );
-            if (wordIdx !== lastWordIdx) {
-              lastWordIdx = wordIdx;
-              callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
-              emitStatus('playing', 'device', wordIdx);
-            }
+            emitWordProgress(wordIdx);
           },
           onDone: (ev) => {
             if (ev.utteranceId !== activeUttId || activeSegFinished || settled) return;
             activeSegFinished = true;
+            clearSegmentTimers();
             if (sessionRunToken.cancelled) {
               finish('cancelled');
               return;
@@ -1046,15 +1193,7 @@ export function startHybridSpeechSession(params: {
               finish('unavailable');
               return;
             }
-            if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
-              const curSeg = effectiveSegments[segIdx];
-              segCharBase += curSeg ? curSeg.text.length : 0;
-              segIdx += 1;
-              speakCurrentNativeSegment();
-              return;
-            }
-            recordCompletedDuration(speechStartedAt);
-            finish('completed');
+            advanceNativeSegment();
           },
         }).then(async (unsub) => {
           unsubLocal = unsub;
@@ -1063,8 +1202,10 @@ export function startHybridSpeechSession(params: {
             return;
           }
           if (hasArabicSeg) {
-            androidArabicVoiceId = await resolveAndroidArabicVoiceId();
+            const bidiVoices = await resolveAndroidBidiVoices();
             if (settled || sessionRunToken.cancelled) return;
+            androidArabicVoiceId = bidiVoices.arabicVoiceId;
+            androidEnglishVoiceId = bidiVoices.englishVoiceId;
           }
           speakCurrentNativeSegment();
         });
@@ -1072,19 +1213,27 @@ export function startHybridSpeechSession(params: {
         // Smooth timer fallback if device TTS engine omits onRangeStart or pauses callbacks
         if (typeof window !== 'undefined') {
           progressIntervalId = window.setInterval(() => {
-            if (sessionRunToken.cancelled || settled || speechStartedAt === 0) return;
+            if (sessionRunToken.cancelled || settled || speechStartedAt === 0 || activeSegFinished) {
+              return;
+            }
             const watchdogMs = Math.max(650, Math.round(900 / Math.max(0.5, currentPrefs.rate)));
             if (hasReliableProgress && Date.now() - lastProgressAt < watchdogMs) {
               return;
             }
+            if (isMultiLangChunk) {
+              const seg = effectiveSegments[segIdx];
+              if (!seg) return;
+              const segElapsed = Math.max(0, Date.now() - segStartedAt);
+              const segRatio = Math.min(0.95, segElapsed / Math.max(250, segEstDurationMs));
+              const approxChar = seg.start + (seg.end - seg.start) * segRatio;
+              emitWordProgress(
+                resolveChunkWordIndexAtCharOffset(chunk, approxChar, textToSpeak.length)
+              );
+              return;
+            }
             const elapsed = Date.now() - speechStartedAt;
             const ratio = Math.min(0.96, elapsed / estDurationMs);
-            const wordIdx = resolveChunkWordIndexAtProgress(chunk, ratio);
-            if (wordIdx !== lastWordIdx) {
-              lastWordIdx = wordIdx;
-              callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
-              emitStatus('playing', 'device', wordIdx);
-            }
+            emitWordProgress(resolveChunkWordIndexAtProgress(chunk, ratio));
           }, 70);
         }
       });
@@ -1103,7 +1252,7 @@ export function startHybridSpeechSession(params: {
         return;
       }
 
-      const bidiSegments = splitTextByBidiScript(textToSpeak);
+      const bidiSegments = splitTextByBidiScriptWithOffsets(textToSpeak);
       const isMultiLangChunk = bidiSegments.length > 1;
       let availableVoices: SpeechSynthesisVoice[] = [];
       let navLang = 'en-US';
@@ -1115,6 +1264,8 @@ export function startHybridSpeechSession(params: {
       }
 
       let speechStartedAt = 0;
+      let segStartedAt = 0;
+      let segEstDurationMs = Math.max(400, estDurationMs);
       let boundaryCount = 0;
       let lastBoundaryChar = -1;
       let lastBoundaryAt = 0;
@@ -1123,18 +1274,36 @@ export function startHybridSpeechSession(params: {
       let speakDelayTimer: number | null = null;
       let startFallbackTimer: number | null = null;
       let segmentWatchdogTimer: number | null = null;
+      let segmentAdvanceTimer: number | null = null;
+      let maxEmittedWordIdx = chunk.startWordIndex;
 
-      const clearSegmentWatchdog = () => {
+      const emitWordProgress = (wordIdx: number) => {
+        const clampedIdx = isMultiLangChunk ? Math.max(maxEmittedWordIdx, wordIdx) : wordIdx;
+        if (clampedIdx > maxEmittedWordIdx) {
+          maxEmittedWordIdx = clampedIdx;
+        }
+        if (clampedIdx !== lastWordIdx) {
+          lastWordIdx = clampedIdx;
+          callbacks.onWordChange?.(chunk.pageNumber, clampedIdx);
+          emitStatus('playing', 'device', clampedIdx);
+        }
+      };
+
+      const clearSegmentTimers = () => {
         if (segmentWatchdogTimer !== null) {
           window.clearTimeout(segmentWatchdogTimer);
           segmentWatchdogTimer = null;
+        }
+        if (segmentAdvanceTimer !== null) {
+          window.clearTimeout(segmentAdvanceTimer);
+          segmentAdvanceTimer = null;
         }
       };
 
       const finish = (res: 'completed' | 'cancelled' | 'unavailable') => {
         if (settled) return;
         settled = true;
-        clearSegmentWatchdog();
+        clearSegmentTimers();
         if (speakDelayTimer !== null) {
           window.clearTimeout(speakDelayTimer);
           speakDelayTimer = null;
@@ -1160,13 +1329,16 @@ export function startHybridSpeechSession(params: {
       };
 
       let segIdx = 0;
-      let segCharBase = 0;
-      const effectiveSegments = bidiSegments.length > 0 ? bidiSegments : [{ text: textToSpeak, lang: 'en' as const }];
+      const effectiveSegments =
+        bidiSegments.length > 0
+          ? bidiSegments
+          : [{ text: textToSpeak, lang: 'en' as const, start: 0, end: textToSpeak.length }];
 
       const speakCurrentSegment = () => {
-        clearSegmentWatchdog();
+        clearSegmentTimers();
         if (sessionRunToken.cancelled || settled) return;
-        const seg = effectiveSegments[segIdx];
+        const mySegIdx = segIdx;
+        const seg = effectiveSegments[mySegIdx];
         if (!seg) {
           if (!sessionRunToken.cancelled) {
             recordCompletedDuration(speechStartedAt);
@@ -1199,21 +1371,38 @@ export function startHybridSpeechSession(params: {
         }
         utterance.lang = picked.lang;
 
-        const currentBase = segCharBase;
+        hasReliableBoundary = false;
+        boundaryCount = 0;
+        lastBoundaryAt = 0;
+        segStartedAt = Date.now();
+        segEstDurationMs = estimateUtteranceDurationMs(
+          seg.text,
+          currentPrefs.rate,
+          observedDeviceRateScale
+        );
+
+        if (isMultiLangChunk) {
+          emitWordProgress(
+            resolveChunkWordIndexAtCharOffset(chunk, seg.start, textToSpeak.length)
+          );
+        }
+
         let segFinished = false;
         const advanceOrComplete = (wasError: boolean) => {
-          if (segFinished || settled) return;
+          if (segFinished || settled || segIdx !== mySegIdx) return;
           segFinished = true;
-          clearSegmentWatchdog();
+          clearSegmentTimers();
           if (sessionRunToken.cancelled) {
             finish('cancelled');
             return;
           }
           if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
-            const nextPos = textToSpeak.indexOf(seg.text, segCharBase);
-            segCharBase = nextPos >= 0 ? nextPos + seg.text.length : segCharBase + seg.text.length;
             segIdx += 1;
-            speakCurrentSegment();
+            // Defer next segment slightly so Chromium/WebView releases the previous voice cleanly
+            segmentAdvanceTimer = window.setTimeout(() => {
+              segmentAdvanceTimer = null;
+              speakCurrentSegment();
+            }, 18);
             return;
           }
           if (!wasError) {
@@ -1222,33 +1411,32 @@ export function startHybridSpeechSession(params: {
           finish('completed');
         };
 
-        const segEstMs = estimateUtteranceDurationMs(
-          seg.text,
-          currentPrefs.rate,
-          observedDeviceRateScale
-        );
+        const watchdogBase = seg.lang === 'ar' && !picked.voice ? 4_000 : 8_000;
         segmentWatchdogTimer = window.setTimeout(() => {
-          if (segFinished || settled || sessionRunToken.cancelled) return;
+          if (segFinished || settled || sessionRunToken.cancelled || segIdx !== mySegIdx) return;
           try {
             window.speechSynthesis.cancel();
           } catch {
             // Ignore
           }
           advanceOrComplete(true);
-        }, Math.max(8_000, Math.round(segEstMs * 2.5)));
+        }, Math.max(watchdogBase, Math.round(segEstDurationMs * 2.5)));
 
         utterance.onstart = () => {
-          if (!sessionRunToken.cancelled && !settled && speechStartedAt === 0) {
-            speechStartedAt = Date.now();
+          if (sessionRunToken.cancelled || settled || segIdx !== mySegIdx) return;
+          segStartedAt = Date.now();
+          if (speechStartedAt === 0) {
+            speechStartedAt = segStartedAt;
           }
         };
 
         utterance.onboundary = (event) => {
-          if (sessionRunToken.cancelled || settled || segFinished) return;
+          if (sessionRunToken.cancelled || settled || segFinished || segIdx !== mySegIdx) return;
           // Many voices fire a single 'sentence' boundary at charIndex=0; ignore non-word boundaries
           if (event.name && event.name !== 'word') return;
           const localCharIdx = typeof event.charIndex === 'number' ? event.charIndex : 0;
-          const charIdx = currentBase + localCharIdx;
+          const segSpan = Math.max(1, seg.end - seg.start);
+          const charIdx = seg.start + Math.max(0, Math.min(segSpan, localCharIdx));
           const now = Date.now();
           if (speechStartedAt === 0) {
             speechStartedAt = now;
@@ -1258,15 +1446,10 @@ export function startHybridSpeechSession(params: {
           }
           boundaryCount += 1;
           lastBoundaryAt = now;
-          if (charIdx > 0 || boundaryCount >= 2) {
+          if (localCharIdx > 0 || boundaryCount >= 2) {
             hasReliableBoundary = true;
           }
-          const wordIdx = resolveChunkWordIndexAtCharOffset(chunk, charIdx, textToSpeak.length);
-          if (wordIdx !== lastWordIdx) {
-            lastWordIdx = wordIdx;
-            callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
-            emitStatus('playing', 'device', wordIdx);
-          }
+          emitWordProgress(resolveChunkWordIndexAtCharOffset(chunk, charIdx, textToSpeak.length));
         };
 
         utterance.onend = () => advanceOrComplete(false);
@@ -1285,14 +1468,18 @@ export function startHybridSpeechSession(params: {
         if (hasReliableBoundary && Date.now() - lastBoundaryAt < watchdogMs) {
           return;
         }
+        if (isMultiLangChunk) {
+          const seg = effectiveSegments[segIdx];
+          if (!seg) return;
+          const segElapsed = Math.max(0, Date.now() - segStartedAt);
+          const segRatio = Math.min(0.95, segElapsed / Math.max(250, segEstDurationMs));
+          const approxChar = seg.start + (seg.end - seg.start) * segRatio;
+          emitWordProgress(resolveChunkWordIndexAtCharOffset(chunk, approxChar, textToSpeak.length));
+          return;
+        }
         const elapsed = Date.now() - speechStartedAt;
         const ratio = Math.min(0.96, elapsed / estDurationMs);
-        const wordIdx = resolveChunkWordIndexAtProgress(chunk, ratio);
-        if (wordIdx !== lastWordIdx) {
-          lastWordIdx = wordIdx;
-          callbacks.onWordChange?.(chunk.pageNumber, wordIdx);
-          emitStatus('playing', 'device', wordIdx);
-        }
+        emitWordProgress(resolveChunkWordIndexAtProgress(chunk, ratio));
       }, 70);
 
       const triggerSpeak = () => {
@@ -1806,8 +1993,8 @@ export function startHybridSpeechSession(params: {
     const pitchChanged = Math.abs(nextPrefs.pitch - prevPrefs.pitch) > 0.001;
     const voiceChanged = nextPrefs.voiceId !== prevPrefs.voiceId;
     const engineChanged = nextPrefs.androidEnginePackage !== prevPrefs.androidEnginePackage;
-    if (engineChanged) {
-      androidArabicVoiceCache = null;
+    if (engineChanged || voiceChanged) {
+      androidBidiVoiceCache = null;
     }
     const providerChanged =
       nextPrefs.voiceProvider !== prevPrefs.voiceProvider ||

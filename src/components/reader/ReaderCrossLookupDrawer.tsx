@@ -82,7 +82,7 @@ function HighlightedSnippet({
         seg.highlighted ? (
           <mark
             key={idx}
-            className="rounded-xs bg-[var(--vade-accent-tint)] eink:bg-neutral-200 eink-dark:bg-neutral-700 text-[#143731] dark:text-[#A3E4D7] eink:text-black eink-dark:text-white font-semibold px-0.5"
+            className="rounded-xs bg-[var(--vade-accent-tint)] eink:bg-neutral-200 eink-dark:bg-neutral-700 text-[#143731] dark:text-[#A3E4D7] eink:text-black eink-dark:text-white font-semibold px-0.5 [unicode-bidi:isolate]"
           >
             {seg.text}
           </mark>
@@ -392,7 +392,10 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                             <span className="text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0">
                               <HitKindIcon kind={hit.kind} />
                             </span>
-                            <span className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                            <span
+                              dir="auto"
+                              className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate text-start"
+                            >
                               {hit.title}
                             </span>
                           </div>
@@ -402,7 +405,10 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                           </span>
                         </div>
                         {hit.snippet && (
-                          <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-3 break-words">
+                          <p
+                            dir="auto"
+                            className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-3 break-words text-start"
+                          >
                             <HighlightedSnippet
                               segments={hit.snippetSegments}
                               fallback={hit.snippet}

@@ -27,6 +27,12 @@ export type SyncEntityType =
   | 'folder'
   | 'note';
 
+export interface SyncTombstone {
+  entityType: SyncEntityType;
+  id: string;
+  deletedAt: number;
+}
+
 export interface SyncConflictItem {
   entityType: SyncEntityType;
   id: string;
@@ -34,6 +40,10 @@ export interface SyncConflictItem {
   localUpdatedAt: number;
   remoteUpdatedAt: number;
   resolution: 'local' | 'remote';
+  localPreview?: string;
+  remotePreview?: string;
+  localSnapshot?: unknown;
+  remoteSnapshot?: unknown;
 }
 
 export interface SyncMergeSummary {
@@ -123,6 +133,148 @@ export function saveSyncProviderConfig(config: SyncProviderConfig): SyncProvider
     // Ignore storage quota issues
   }
   return sanitized;
+}
+
+const SYNC_TOMBSTONES_KEY = 'vade_sync_tombstones_v1';
+const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+export function loadSyncTombstones(now = Date.now()): SyncTombstone[] {
+  try {
+    const raw = localStorage.getItem(SYNC_TOMBSTONES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (t): t is SyncTombstone =>
+        Boolean(t) &&
+        typeof t === 'object' &&
+        typeof (t as SyncTombstone).entityType === 'string' &&
+        typeof (t as SyncTombstone).id === 'string' &&
+        typeof (t as SyncTombstone).deletedAt === 'number' &&
+        now - (t as SyncTombstone).deletedAt <= TOMBSTONE_TTL_MS
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function recordSyncTombstone(
+  entityType: SyncEntityType,
+  id: string,
+  deletedAt = Date.now()
+): SyncTombstone[] {
+  const existing = loadSyncTombstones(deletedAt).filter(
+    (t) => !(t.entityType === entityType && t.id === id)
+  );
+  const next = [...existing, { entityType, id, deletedAt }];
+  try {
+    localStorage.setItem(SYNC_TOMBSTONES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota issues
+  }
+  return next;
+}
+
+export function clearSyncTombstone(entityType: SyncEntityType, id: string): SyncTombstone[] {
+  const next = loadSyncTombstones().filter(
+    (t) => !(t.entityType === entityType && t.id === id)
+  );
+  try {
+    localStorage.setItem(SYNC_TOMBSTONES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota issues
+  }
+  return next;
+}
+
+function summarizeEntityPreview(item: unknown): string {
+  if (!item || typeof item !== 'object') return '';
+  const obj = item as Record<string, unknown>;
+  const candidates = [obj.content, obj.noteText, obj.selectedText, obj.front, obj.back, obj.title, obj.name];
+  for (const val of candidates) {
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.replace(/\s+/g, ' ').trim().slice(0, 180);
+    }
+  }
+  return '';
+}
+
+/**
+ * Applies a single user-selected conflict resolution ('local' | 'remote') to a merged
+ * backup payload so side-by-side picker edits update the workspace cleanly without data loss.
+ */
+export function applyConflictResolution(
+  payload: VadeBackupPayload,
+  conflict: SyncConflictItem,
+  choice: 'local' | 'remote',
+  resolvedAt = Date.now()
+): VadeBackupPayload {
+  const snapshot = choice === 'local' ? conflict.localSnapshot : conflict.remoteSnapshot;
+  if (!snapshot || typeof snapshot !== 'object') return payload;
+
+  const nextTs = Math.max(resolvedAt, conflict.localUpdatedAt, conflict.remoteUpdatedAt);
+  const localBookFields =
+    conflict.entityType === 'book' &&
+    conflict.localSnapshot &&
+    typeof conflict.localSnapshot === 'object'
+      ? {
+          nativeSafUri: (conflict.localSnapshot as Record<string, unknown>).nativeSafUri,
+          nativeSafWritable: (conflict.localSnapshot as Record<string, unknown>).nativeSafWritable,
+        }
+      : null;
+
+  const stamped: Record<string, unknown> = {
+    ...(snapshot as Record<string, unknown>),
+    ...(localBookFields && localBookFields.nativeSafUri
+      ? {
+          nativeSafUri: localBookFields.nativeSafUri,
+          nativeSafWritable: localBookFields.nativeSafWritable,
+        }
+      : {}),
+    ...(conflict.entityType === 'book'
+      ? { lastOpenedAt: nextTs }
+      : conflict.entityType === 'card'
+        ? { lastReviewedAt: nextTs }
+        : conflict.entityType === 'log'
+          ? { completedAt: nextTs }
+          : { updatedAt: nextTs }),
+  };
+
+  const replaceById = <T extends { id: string }>(list: T[] | undefined): T[] => {
+    if (!list || list.length === 0) return [stamped as unknown as T];
+    const exists = list.some((item) => item.id === conflict.id);
+    if (!exists) return [...list, stamped as unknown as T];
+    return list.map((item) => (item.id === conflict.id ? (stamped as unknown as T) : item));
+  };
+
+  switch (conflict.entityType) {
+    case 'book':
+      return buildVadeBackupPayload({ ...payload, books: replaceById(payload.books) });
+    case 'annotation':
+      return buildVadeBackupPayload({
+        ...payload,
+        annotations: replaceById(payload.annotations),
+      });
+    case 'card':
+      return buildVadeBackupPayload({ ...payload, cards: replaceById(payload.cards) });
+    case 'log':
+      return buildVadeBackupPayload({ ...payload, logs: replaceById(payload.logs) });
+    case 'notebook':
+      return buildVadeBackupPayload({
+        ...payload,
+        studyNotebooks: replaceById(payload.studyNotebooks),
+      });
+    case 'folder':
+      return buildVadeBackupPayload({
+        ...payload,
+        studyNoteFolders: replaceById(payload.studyNoteFolders),
+      });
+    case 'note':
+      return buildVadeBackupPayload({
+        ...payload,
+        studyNotes: replaceById(payload.studyNotes),
+      });
+  }
 }
 
 function getOrCreateDeviceId(): string {
@@ -227,6 +379,7 @@ function mergeEntityCollection<T extends { id: string }>(opts: {
   getLabel: (item: T) => string;
   strategy: SyncConflictStrategy;
   lastSyncedAt?: number;
+  tombstones?: ReadonlyArray<SyncTombstone>;
   preserveLocalFields?: (localItem: T, winner: T) => T;
   summary: SyncMergeSummary;
 }): T[] {
@@ -238,12 +391,29 @@ function mergeEntityCollection<T extends { id: string }>(opts: {
     getLabel,
     strategy,
     lastSyncedAt,
+    tombstones,
     preserveLocalFields,
     summary,
   } = opts;
+  const tombstoneById = new Map<string, number>();
+  if (tombstones) {
+    for (const t of tombstones) {
+      if (t.entityType === entityType) {
+        tombstoneById.set(t.id, Math.max(tombstoneById.get(t.id) ?? 0, t.deletedAt));
+      }
+    }
+  }
   const map = new Map<string, T>(localItems.map((item) => [item.id, item]));
 
   for (const remoteItem of remoteItems) {
+    const remoteTs = getTimestamp(remoteItem);
+    const deletedAt = tombstoneById.get(remoteItem.id);
+    if (typeof deletedAt === 'number' && deletedAt >= remoteTs && !map.has(remoteItem.id)) {
+      // Respect newer local deletion tombstone so deleted items do not resurrect on sync
+      summary.unchangedCount += 1;
+      continue;
+    }
+
     const localItem = map.get(remoteItem.id);
     if (!localItem) {
       map.set(remoteItem.id, remoteItem);
@@ -259,7 +429,6 @@ function mergeEntityCollection<T extends { id: string }>(opts: {
     }
 
     const localTs = getTimestamp(localItem);
-    const remoteTs = getTimestamp(remoteItem);
 
     // Pick winner deterministically based on configured strategy + per-item timestamp
     let winnerSide: 'local' | 'remote';
@@ -286,6 +455,10 @@ function mergeEntityCollection<T extends { id: string }>(opts: {
         localUpdatedAt: localTs,
         remoteUpdatedAt: remoteTs,
         resolution: winnerSide,
+        localPreview: summarizeEntityPreview(localItem),
+        remotePreview: summarizeEntityPreview(remoteItem),
+        localSnapshot: localItem,
+        remoteSnapshot: remoteItem,
       });
     }
 
@@ -310,7 +483,8 @@ export function mergeVadePayloadsWithConflicts(
   local: VadeBackupPayload,
   remote: VadeBackupPayload,
   strategy: SyncConflictStrategy = 'prefer_newest',
-  lastSyncedAt?: number
+  lastSyncedAt?: number,
+  tombstones?: ReadonlyArray<SyncTombstone>
 ): { merged: VadeBackupPayload; summary: SyncMergeSummary } {
   const summary: SyncMergeSummary = {
     addedCount: 0,
@@ -319,6 +493,7 @@ export function mergeVadePayloadsWithConflicts(
     conflictCount: 0,
     conflicts: [],
   };
+  const activeTombstones = tombstones ?? loadSyncTombstones();
 
   // Start from mergeVadeBackup to inherit speech rules, cardImages, noteMedia, and unsaved count reconciliation
   const baseMerged = mergeVadeBackup(local, remote, 'merge');
@@ -331,6 +506,7 @@ export function mergeVadePayloadsWithConflicts(
     getLabel: (b) => b.title || b.fileName || b.id,
     strategy,
     lastSyncedAt,
+    tombstones: activeTombstones,
     preserveLocalFields: (localBook, winner) =>
       localBook.nativeSafUri
         ? {
@@ -350,6 +526,7 @@ export function mergeVadePayloadsWithConflicts(
     getLabel: (a) => (a.noteText || a.selectedText || `Page ${a.pageNumber}`).slice(0, 60),
     strategy,
     lastSyncedAt,
+    tombstones: activeTombstones,
     summary,
   });
 
@@ -361,6 +538,7 @@ export function mergeVadePayloadsWithConflicts(
     getLabel: (c) => (c.front || c.id).slice(0, 60),
     strategy,
     lastSyncedAt,
+    tombstones: activeTombstones,
     summary,
   });
 
@@ -372,6 +550,7 @@ export function mergeVadePayloadsWithConflicts(
     getLabel: (l) => `${l.topicTitle || l.bookTitle} (${l.pageRange})`,
     strategy,
     lastSyncedAt,
+    tombstones: activeTombstones,
     summary,
   });
 
@@ -383,6 +562,7 @@ export function mergeVadePayloadsWithConflicts(
     getLabel: (nb) => nb.name || nb.id,
     strategy,
     lastSyncedAt,
+    tombstones: activeTombstones,
     summary,
   });
 
@@ -394,6 +574,7 @@ export function mergeVadePayloadsWithConflicts(
     getLabel: (f) => f.name || f.id,
     strategy,
     lastSyncedAt,
+    tombstones: activeTombstones,
     summary,
   });
 
@@ -405,6 +586,7 @@ export function mergeVadePayloadsWithConflicts(
     getLabel: (n) => n.title || n.id,
     strategy,
     lastSyncedAt,
+    tombstones: activeTombstones,
     summary,
   });
 
@@ -416,12 +598,66 @@ export function mergeVadePayloadsWithConflicts(
     annotations,
     cards,
     logs,
-    ...(studyNotebooks.length > 0 ? { studyNotebooks } : {}),
-    ...(studyNoteFolders.length > 0 ? { studyNoteFolders } : {}),
-    ...(studyNotes.length > 0 ? { studyNotes } : {}),
+    // Always overwrite these arrays explicitly (even when empty) so tombstoned remote items
+    // retained inside baseMerged cannot resurrect after mergeVadePayloadsWithConflicts.
+    studyNotebooks,
+    studyNoteFolders,
+    studyNotes,
   });
 
   return { merged, summary };
+}
+
+/**
+ * Pushes a resolved workspace snapshot directly to the configured WebDAV endpoint so
+ * manual conflict-picker overrides propagate immediately to other devices.
+ */
+export async function pushWebDavSnapshot(
+  config: SyncProviderConfig,
+  payload: VadeBackupPayload,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ ok: boolean; checksum?: string; syncedAt?: number; message: string }> {
+  try {
+    const baseUrl = validateSyncEndpointUrl(config.endpointUrl);
+    const headers = buildAuthHeaders(config);
+    const dataUrl = `${baseUrl}/vade-sync.json`;
+    const manifestUrl = `${baseUrl}/vade-sync-manifest.json`;
+    const outgoingJson = serializeLightweightSyncPackage(payload);
+    const outgoingManifest = buildSyncManifest(payload, outgoingJson);
+
+    const putDataRes = await fetchImpl(dataUrl, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: outgoingJson,
+    });
+    if (!putDataRes.ok) {
+      return {
+        ok: false,
+        message: `Saved locally, but could not upload resolved changes (HTTP ${putDataRes.status}).`,
+      };
+    }
+
+    await fetchImpl(manifestUrl, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(outgoingManifest),
+    }).catch(() => undefined);
+
+    return {
+      ok: true,
+      checksum: outgoingManifest.checksum,
+      syncedAt: outgoingManifest.updatedAt,
+      message: 'Uploaded resolved conflicts to WebDAV.',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error
+          ? `Saved locally, upload failed: ${err.message}`
+          : 'Saved locally, but could not upload resolved conflicts.',
+    };
+  }
 }
 
 export interface SyncRunResult {

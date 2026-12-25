@@ -197,38 +197,9 @@ import {
 } from './StudyNoteCitationsAndBacklinks';
 import { NoteStyledCanvas } from './noteEditor/NoteStyledCanvas';
 import { StudyNoteListItem } from './notes/StudyNoteListItem';
+import { StudyNotesDesktopVaultRail } from './notes/StudyNotesDesktopVaultRail';
+import { StudyNotesModalsHost } from './notes/StudyNotesModalsHost';
 import type { CitationPeekTarget } from './CitationPeekPopover';
-
-const StudyNoteOverflowSheet = lazy(() =>
-  import('./StudyNoteOverflowSheet').then((m) => ({ default: m.StudyNoteOverflowSheet }))
-);
-const StudyVaultDrawerSheet = lazy(() =>
-  import('./StudyVaultDrawerSheet').then((m) => ({ default: m.StudyVaultDrawerSheet }))
-);
-const ObsidianImportModal = lazy(() =>
-  import('./ObsidianImportModal').then((m) => ({ default: m.ObsidianImportModal }))
-);
-const HighlightPickerModal = lazy(() =>
-  import('./HighlightPickerModal').then((m) => ({ default: m.HighlightPickerModal }))
-);
-const TableBuilderPopover = lazy(() =>
-  import('./noteEditor/TableBuilderPopover').then((m) => ({ default: m.TableBuilderPopover }))
-);
-const CalloutPickerPopover = lazy(() =>
-  import('./noteEditor/CalloutPickerPopover').then((m) => ({ default: m.CalloutPickerPopover }))
-);
-const NoteAppearancePopover = lazy(() =>
-  import('./noteEditor/NoteAppearancePopover').then((m) => ({ default: m.NoteAppearancePopover }))
-);
-const StudyNoteFocusReadModal = lazy(() =>
-  import('./notes/StudyNoteFocusReadModal').then((m) => ({ default: m.StudyNoteFocusReadModal }))
-);
-const StudyNoteTemplatesModal = lazy(() =>
-  import('./notes/StudyNoteFocusReadModal').then((m) => ({ default: m.StudyNoteTemplatesModal }))
-);
-const CitationPeekPopover = lazy(() =>
-  import('./CitationPeekPopover').then((m) => ({ default: m.CitationPeekPopover }))
-);
 
 const NOTE_FOCUS_FONT_SIZE_KEY = 'vade_note_focus_font_size_v1';
 
@@ -2729,7 +2700,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
               ) : (
                 <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
               )}
-              <span className="truncate flex-1">{node.folder.name}</span>
+              <span dir="auto" className="truncate flex-1 text-start">{node.folder.name}</span>
               <span
                 className={`font-mono-num text-[11px] shrink-0 ${
                   isSelected ? 'opacity-90' : 'text-slate-400 dark:text-slate-500'
@@ -3127,316 +3098,41 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             mobilePane === 'editor' ? 'hidden lg:block' : 'block'
           } rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden`}
         >
-          {/* Desktop Search Input */}
-          <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-            <div className="relative flex items-center">
-              <Search
-                className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter notes, #tags, citations..."
-                aria-label="Filter study notes"
-                data-testid="study-notes-search-input"
-                className="w-full min-h-[36px] pl-9 pr-8 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear note filter"
-                  onClick={() => setSearchQuery('')}
-                  className="vade-icon-btn !w-7 !h-7 !absolute right-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Desktop Notebooks Section */}
-          <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-1.5">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                Notebooks
-              </span>
-              <button
-                type="button"
-                data-testid="add-notebook-toggle-btn"
-                onClick={() => setShowNewNotebookForm((v) => !v)}
-                aria-label="Create color-coded study notebook"
-                className="vade-btn-ghost min-h-[32px] px-3 text-xs font-semibold text-[var(--vade-accent-text)]"
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Add</span>
-              </button>
-            </div>
-
-            {showNewNotebookForm && (
-              <form
-                onSubmit={handleCreateNotebookSubmit}
-                className="pt-1 pb-2 space-y-2 border-b border-[var(--vade-border-subtle)]"
-              >
-                <input
-                  type="text"
-                  value={newNotebookName}
-                  onChange={(e) => setNewNotebookName(e.target.value)}
-                  placeholder="Notebook name (e.g. ICU Pearls)"
-                  aria-label="New notebook name"
-                  data-testid="new-notebook-name-input"
-                  className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                />
-                <div className="flex flex-wrap gap-1" role="group" aria-label="Notebook color">
-                  {NOTEBOOK_COLOR_ORDER.map((col) => {
-                    const meta = STUDY_NOTEBOOK_COLOR_META[col];
-                    const selected = newNotebookColor === col;
-                    return (
-                      <button
-                        key={col}
-                        type="button"
-                        onClick={() => setNewNotebookColor(col)}
-                        className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1 min-h-[30px] px-3 py-1 rounded-lg text-[11px] border ${
-                          selected
- ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-black eink:bg-black eink:text-white eink-dark:border-white eink-dark:bg-white eink-dark:text-black font-semibold'
-                            : 'border-[var(--vade-border)] text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                          style={{ backgroundColor: meta.swatchHex }}
-                          aria-hidden="true"
-                        />
-                        <span>{meta.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex justify-end gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowNewNotebookForm(false)}
-                    className="vade-btn-ghost min-h-[34px] px-3.5 text-xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    data-testid="create-notebook-submit-btn"
-                    className="vade-btn-primary min-h-[34px] px-4 text-xs"
-                  >
-                    Create
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <div className="space-y-0.5">
-              {(
-                [
-                  { id: 'all', label: 'All Study Notes', count: notes.length },
-                  { id: 'daily', label: 'Daily Study Logs', count: dailyNoteCount },
-                  { id: 'unfiled', label: 'Unfiled', count: unfiledNoteCount },
-                ] as const
-              ).map((scope) => {
-                const active = activeNotebookId === scope.id;
-                return (
-                  <button
-                    key={scope.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveNotebookId(scope.id);
-                      setActiveFolderId('all');
-                    }}
-                    className={`w-full min-h-[38px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 text-xs transition-colors ${
-                      active
-                        ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black font-semibold'
-                        : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
-                    }`}
-                  >
-                    <span className="truncate">{scope.label}</span>
-                    <span className="font-mono-num text-[11px] opacity-80 shrink-0">
-                      {scope.count}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {notebooks.map((nb) => {
-                const active = activeNotebookId === nb.id;
-                const meta = STUDY_NOTEBOOK_COLOR_META[nb.color];
-                const count = noteCountsByNotebook.get(nb.id) ?? 0;
-                return (
-                  <div
-                    key={nb.id}
-                    className={`group flex items-center gap-1 rounded-xl pr-1 transition-colors ${
-                      active
-                        ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
-                        : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveNotebookId(nb.id);
-                        setActiveFolderId('all');
-                      }}
-                      className="flex-1 min-w-0 min-h-[38px] px-3.5 py-2 flex items-center gap-2 text-left text-xs font-medium"
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                        style={{ backgroundColor: meta.swatchHex }}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate flex-1">{nb.name}</span>
-                      <span className="font-mono-num text-[11px] opacity-80 shrink-0">
-                        {count}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete notebook ${nb.name}`}
-                      onClick={() => {
-                        onDeleteNotebook(nb.id);
-                        if (activeNotebookId === nb.id) setActiveNotebookId('all');
-                      }}
-                      className="vade-icon-btn !w-7 !h-7 opacity-0 group-hover:opacity-100 hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
-                    >
-                      <Trash2 className="w-3 h-3" aria-hidden="true" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Desktop Nested Folders Section */}
-          <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-1.5">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                Folders
-              </span>
-              <div className="flex items-center gap-1">
-                {activeFolderId !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveFolderId('all')}
-                    className="vade-btn-ghost min-h-[32px] px-3 text-xs"
-                  >
-                    All
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-testid="add-folder-toggle-btn"
-                  onClick={() => {
-                    setNewFolderParentId(null);
-                    setShowNewFolderForm((v) => !v);
-                  }}
-                  aria-label="Create folder"
-                  className="vade-btn-ghost min-h-[32px] px-3 text-xs font-semibold text-[var(--vade-accent-text)]"
-                >
-                  <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Folder</span>
-                </button>
-              </div>
-            </div>
-
-            {showNewFolderForm && (
-              <form
-                onSubmit={handleCreateFolderSubmit}
-                className="pt-1 pb-2 space-y-2 border-b border-[var(--vade-border-subtle)]"
-              >
-                {newFolderParentId && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    Inside:{' '}
-                    <span className="font-medium text-slate-700 dark:text-slate-200">
-                      {folders.find((f) => f.id === newFolderParentId)?.name}
-                    </span>
-                  </p>
-                )}
-                <input
-                  ref={desktopNewFolderInputRef}
-                  type="text"
-                  value={newFolderName}
-                  onChange={(e) => setNewFolderName(e.target.value)}
-                  placeholder="Folder name (e.g. Airway)"
-                  aria-label="New folder name"
-                  data-testid="new-folder-name-input"
-                  className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                />
-                <div className="flex justify-end gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowNewFolderForm(false);
-                      setNewFolderParentId(null);
-                    }}
-                    className="vade-btn-ghost min-h-[34px] px-3.5 text-xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    data-testid="create-folder-submit-btn"
-                    className="vade-btn-primary min-h-[34px] px-4 text-xs"
-                  >
-                    Create
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {folderTree.length === 0 ? (
-              <p className="px-2 py-1 text-[11px] text-slate-500 dark:text-slate-400">
-                No folders yet.
-              </p>
-            ) : (
-              <div className="space-y-0.5">{renderFolderTreeNodes(folderTree)}</div>
-            )}
-          </div>
-
-          {/* Desktop Inline Tags Section */}
-          {tagStats.length > 0 && (
-            <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-1.5">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  Tags
-                </span>
-                {activeTag && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTag(null)}
-                    className="text-[11px] text-[var(--vade-accent-text)] hover:underline"
-                  >
-                    Clear #{activeTag}
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1">
-                {tagStats.slice(0, 18).map((item) => {
-                  const selected = activeTag === item.tag;
-                  return (
-                    <button
-                      key={item.tag}
-                      type="button"
-                      onClick={() => setActiveTag(selected ? null : item.tag)}
-                      className={`inline-flex items-center gap-0.5 min-h-[32px] text-xs font-mono-num transition-colors ${
-                        selected
-                          ? 'font-semibold underline underline-offset-2 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
-                          : 'text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white hover:text-[var(--vade-accent-text)]'
-                      }`}
-                    >
-                      <Hash className="w-3 h-3 opacity-70" aria-hidden="true" />
-                      <span>{item.tag}</span>
-                      <span className="text-[10px] opacity-65">({item.count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <StudyNotesDesktopVaultRail
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            totalNotesCount={notes.length}
+            dailyNoteCount={dailyNoteCount}
+            unfiledNoteCount={unfiledNoteCount}
+            notebooks={notebooks}
+            noteCountsByNotebook={noteCountsByNotebook}
+            activeNotebookId={activeNotebookId}
+            setActiveNotebookId={setActiveNotebookId}
+            onDeleteNotebook={onDeleteNotebook}
+            showNewNotebookForm={showNewNotebookForm}
+            setShowNewNotebookForm={setShowNewNotebookForm}
+            newNotebookName={newNotebookName}
+            setNewNotebookName={setNewNotebookName}
+            newNotebookColor={newNotebookColor}
+            setNewNotebookColor={setNewNotebookColor}
+            handleCreateNotebookSubmit={handleCreateNotebookSubmit}
+            folders={folders}
+            folderTree={folderTree}
+            activeFolderId={activeFolderId}
+            setActiveFolderId={setActiveFolderId}
+            showNewFolderForm={showNewFolderForm}
+            setShowNewFolderForm={setShowNewFolderForm}
+            newFolderParentId={newFolderParentId}
+            setNewFolderParentId={setNewFolderParentId}
+            newFolderName={newFolderName}
+            setNewFolderName={setNewFolderName}
+            desktopNewFolderInputRef={desktopNewFolderInputRef}
+            handleCreateFolderSubmit={handleCreateFolderSubmit}
+            renderFolderTreeNodes={renderFolderTreeNodes}
+            tagStats={tagStats}
+            activeTag={activeTag}
+            setActiveTag={setActiveTag}
+          />
 
           {/* Inline Hierarchical Folder Navigator (Breadcrumb + Direct Subfolders on Mobile) */}
           {isFolderNavActive && (activeFolderId !== 'all' || childFolderNodes.length > 0) && (
@@ -4132,6 +3828,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       <input
                         ref={titleInputRef}
                         type="text"
+                        dir="auto"
                         value={activeNote.title}
                         onChange={(e) =>
                           handleUpdateActiveNote({ title: e.target.value }, false)
@@ -4139,12 +3836,13 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         placeholder="Note title..."
                         aria-label="Study note title"
                         data-testid="study-note-title-input"
-                        className="vade-borderless-input w-full bg-transparent font-display text-2xl sm:text-[1.65rem] font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-slate-400 border-b border-transparent focus:border-[var(--vade-accent-border)] pb-1 transition-colors focus:outline-hidden focus-visible:outline-none"
+                        className="vade-borderless-input w-full bg-transparent font-display text-2xl sm:text-[1.65rem] font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white placeholder:text-slate-400 border-b border-transparent focus:border-[var(--vade-accent-border)] pb-1 transition-colors focus:outline-hidden focus-visible:outline-none text-start"
                       />
                     ) : (
                       <h1
+                        dir="auto"
                         data-testid="study-note-read-title"
-                        className="font-display text-2xl sm:text-[1.65rem] font-semibold leading-tight text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
+                        className="font-display text-2xl sm:text-[1.65rem] font-semibold leading-tight text-[var(--vade-ink)] eink:text-black eink-dark:text-white text-start"
                       >
                         {activeNote.title || 'Untitled Note'}
                       </h1>
@@ -4364,6 +4062,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         >
                           <textarea
                             ref={textareaRef}
+                            dir="auto"
                             {...PROSE_IME_PROPS}
                             value={activeNote.content}
                             onChange={(e) =>
@@ -4847,366 +4546,156 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         />
       )}
 
-      {/* Note Actions Overflow Sheet */}
-      {activeNote && showOverflowSheet && (
-        <Suspense fallback={null}>
-          <StudyNoteOverflowSheet
-            open={showOverflowSheet}
-          onClose={() => setShowOverflowSheet(false)}
-          note={activeNote}
-          notebooks={notebooks}
-          availableFolders={availableFoldersForActiveNote}
-          bionicEnabled={bionicConfig.enabled}
-          rulerEnabled={rulerConfig.enabled}
-          followListenOpen={noteDockOpen}
-          canCreateFlashcard={Boolean(onCreateFlashcardFromNote)}
-          copiedJustNow={copiedNoteId === activeNote.id}
-          onChangeNotebook={(nextNbId) => {
-            const curFolder = activeNote.folderId
-              ? folders.find((f) => f.id === activeNote.folderId)
-              : undefined;
-            const keepFolder =
-              curFolder && (!curFolder.notebookId || curFolder.notebookId === nextNbId);
-            handleUpdateActiveNote(
-              {
-                notebookId: nextNbId,
-                folderId: keepFolder ? activeNote.folderId : undefined,
-              },
-              true
-            );
-          }}
-          onChangeFolder={(nextFolderId) =>
-            handleUpdateActiveNote({ folderId: nextFolderId }, true)
-          }
-          onToggleBionic={handleToggleBionicNotes}
-          onToggleRuler={() =>
-            handleUpdateRulerConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
-          }
-          onToggleFollowListen={handleToggleFollowListenDock}
-          onOpenFocusRead={() => {
-            setFocusHistoryIds([]);
-            setFocusReadOpen(true);
-          }}
-          onOpenFind={() => {
-            setFindBarOpen(true);
-            window.setTimeout(() => {
-              findInputRef.current?.focus();
-              findInputRef.current?.select();
-            }, 35);
-          }}
-          onCreateFlashcard={handleCreateFlashcardFromActiveNote}
-          onTogglePin={() => handleUpdateActiveNote({ pinned: !activeNote.pinned }, true)}
-          onCopyMarkdown={() => void handleCopyActiveNoteMarkdown()}
-          onExportMarkdown={() => void handleExportActiveNoteMarkdown()}
-          onAttachMedia={
-            onSaveNoteMediaAsset ? () => mediaInputRef.current?.click() : undefined
-          }
-          onDeleteNote={() => {
-            const toDelete = activeNote.id;
-            onDeleteNote(toDelete);
-            setActiveNoteId(null);
-            setMobilePane('browse');
-            onNotify?.({ tone: 'info', message: 'Deleted study note.' });
-          }}
-        />
-        </Suspense>
-      )}
-
-      {/* Mobile Vault Organizer Bottom Sheet */}
-      {showVaultDrawer && (
-        <Suspense fallback={null}>
-          <StudyVaultDrawerSheet
-            open={showVaultDrawer}
-        onClose={() => setShowVaultDrawer(false)}
+      <StudyNotesModalsHost
+        activeNote={activeNote}
+        books={books}
+        annotations={annotations}
         notebooks={notebooks}
         folders={folders}
+        notes={notes}
+        noteMediaMeta={noteMediaMeta}
         folderTree={folderTree}
         tagStats={tagStats}
-        totalNotesCount={notes.length}
         dailyNoteCount={dailyNoteCount}
         unfiledNoteCount={unfiledNoteCount}
         noteCountsByNotebook={noteCountsByNotebook}
         activeNotebookId={activeNotebookId}
+        setActiveNotebookId={setActiveNotebookId}
         activeFolderId={activeFolderId}
+        setActiveFolderId={setActiveFolderId}
         activeTag={activeTag}
-        onSelectNotebook={(nbId) => {
-          setActiveNotebookId(nbId);
-          setActiveFolderId('all');
-        }}
-        onSelectFolder={(fldId) => setActiveFolderId(fldId)}
-        onSelectTag={(tag) => setActiveTag(tag)}
-        onDeleteNotebook={(nbId) => {
-          onDeleteNotebook(nbId);
-          if (activeNotebookId === nbId) setActiveNotebookId('all');
-        }}
+        setActiveTag={setActiveTag}
+        setIncludeSubfolderNotes={setIncludeSubfolderNotes}
+        setExpandedFolderIds={setExpandedFolderIds}
+        setActiveNoteId={setActiveNoteId}
+        setNoteMode={setNoteMode}
+        setMobilePane={setMobilePane}
+        openExistingNoteInReadMode={openExistingNoteInReadMode}
+        showOverflowSheet={showOverflowSheet}
+        setShowOverflowSheet={setShowOverflowSheet}
+        availableFoldersForActiveNote={availableFoldersForActiveNote}
+        bionicConfig={bionicConfig}
+        rulerConfig={rulerConfig}
+        noteDockOpen={noteDockOpen}
+        canCreateFlashcard={Boolean(onCreateFlashcardFromNote)}
+        copiedNoteId={copiedNoteId}
+        handleUpdateActiveNote={handleUpdateActiveNote}
+        handleToggleBionicNotes={handleToggleBionicNotes}
+        handleUpdateRulerConfig={handleUpdateRulerConfig}
+        handleToggleFollowListenDock={handleToggleFollowListenDock}
+        setFocusHistoryIds={setFocusHistoryIds}
+        setFocusReadOpen={setFocusReadOpen}
+        setFindBarOpen={setFindBarOpen}
+        findInputRef={findInputRef}
+        handleCreateFlashcardFromActiveNote={handleCreateFlashcardFromActiveNote}
+        handleCopyActiveNoteMarkdown={handleCopyActiveNoteMarkdown}
+        handleExportActiveNoteMarkdown={handleExportActiveNoteMarkdown}
+        mediaInputRef={mediaInputRef}
+        onSaveNoteMediaAsset={onSaveNoteMediaAsset}
+        onDeleteNote={onDeleteNote}
+        onDeleteNotebook={onDeleteNotebook}
+        onNotify={onNotify}
+        showVaultDrawer={showVaultDrawer}
+        setShowVaultDrawer={setShowVaultDrawer}
         showNewNotebookForm={showNewNotebookForm}
-        onToggleNewNotebookForm={() => setShowNewNotebookForm((v) => !v)}
+        setShowNewNotebookForm={setShowNewNotebookForm}
         newNotebookName={newNotebookName}
-        onChangeNewNotebookName={setNewNotebookName}
+        setNewNotebookName={setNewNotebookName}
         newNotebookColor={newNotebookColor}
-        onChangeNewNotebookColor={setNewNotebookColor}
-        onSubmitNewNotebook={handleCreateNotebookSubmit}
+        setNewNotebookColor={setNewNotebookColor}
+        handleCreateNotebookSubmit={handleCreateNotebookSubmit}
         showNewFolderForm={showNewFolderForm}
+        setShowNewFolderForm={setShowNewFolderForm}
         newFolderParentId={newFolderParentId}
-        onStartNewFolder={(parentId) => {
-          setNewFolderParentId(parentId);
-          setShowNewFolderForm(true);
-        }}
-        onCancelNewFolder={() => {
-          setShowNewFolderForm(false);
-          setNewFolderParentId(null);
-        }}
+        setNewFolderParentId={setNewFolderParentId}
         newFolderName={newFolderName}
-        onChangeNewFolderName={setNewFolderName}
-        onSubmitNewFolder={handleCreateFolderSubmit}
-        renderFolderTree={renderFolderTreeNodes(folderTree, true)}
-        onOpenObsidianImport={onImportVault ? () => setShowObsidianImport(true) : undefined}
-        onExportVaultCollection={() => void handleExportVaultCollection()}
-        onExportVaultZip={() => void handleExportVaultZip()}
-        canExportNotes={notes.length > 0}
+        setNewFolderName={setNewFolderName}
+        handleCreateFolderSubmit={handleCreateFolderSubmit}
+        renderFolderTreeNodes={renderFolderTreeNodes}
+        setShowObsidianImport={setShowObsidianImport}
+        onImportVault={onImportVault}
+        handleExportVaultCollection={handleExportVaultCollection}
+        handleExportVaultZip={handleExportVaultZip}
+        showCitePicker={showCitePicker}
+        setShowCitePicker={setShowCitePicker}
+        handleAddCitation={handleAddCitation}
+        showHighlightPicker={showHighlightPicker}
+        setShowHighlightPicker={setShowHighlightPicker}
+        handleInsertPickedHighlight={handleInsertPickedHighlight}
+        showObsidianImport={showObsidianImport}
+        focusReadOpen={focusReadOpen}
+        displayTheme={displayTheme}
+        activeNotebookMeta={activeNotebookMeta}
+        activeFolderLabel={activeFolderLabel}
+        wordCount={wordCount}
+        activeFolderSegments={activeFolderSegments}
+        noteFontSize={noteFontSize}
+        readerHandedness={readerHandedness}
+        effectiveNoteAppearance={effectiveNoteAppearance}
+        noteOutline={noteOutline}
+        showFocusOutlineMenu={showFocusOutlineMenu}
+        setShowFocusOutlineMenu={setShowFocusOutlineMenu}
+        focusOutlineMenuRef={focusOutlineMenuRef}
+        focusOutlineDropdownRef={focusOutlineDropdownRef}
+        focusPreviewRef={focusPreviewRef}
+        focusHistoryIds={focusHistoryIds}
+        handleSelectOutlineItem={handleSelectOutlineItem}
+        handleAdjustNoteFontSize={handleAdjustNoteFontSize}
+        handleTopListenButtonClick={handleTopListenButtonClick}
+        setAppearanceOpen={setAppearanceOpen}
+        isNoteDockActive={isNoteDockActive}
+        isSpeechActive={isSpeechActive}
+        isSpeakingThisNote={isSpeakingThisNote}
+        pacerIsPlaying={pacerIsPlaying}
+        pacerConfig={pacerConfig}
+        pacerCursorStore={pacerCursorStore}
+        noteWordsCount={noteWordsCount}
+        localSpeechPrefs={localSpeechPrefs}
+        noteSpeechStatus={noteSpeechStatus}
+        noteSpeechSource={noteSpeechSource}
+        handleChangeNoteDockMode={handleChangeNoteDockMode}
+        handleToggleNoteSpeechPlay={handleToggleNoteSpeechPlay}
+        handleNoteSpeechRewindSeconds={handleNoteSpeechRewindSeconds}
+        handleNoteSpeechStepWord={handleNoteSpeechStepWord}
+        handleNoteSpeechStepSentence={handleNoteSpeechStepSentence}
+        updateNoteSpeechPrefs={updateNoteSpeechPrefs}
+        handleToggleNotePacerPlay={handleToggleNotePacerPlay}
+        handleStepNotePacer={handleStepNotePacer}
+        handleStepNotePacerSentence={handleStepNotePacerSentence}
+        handleAdjustNotePacerWpm={handleAdjustNotePacerWpm}
+        handleCycleNotePacerChunkSize={handleCycleNotePacerChunkSize}
+        handleCloseNoteDock={handleCloseNoteDock}
+        handleNotePacerWordsChange={handleNotePacerWordsChange}
+        handleNoteSelectWord={handleNoteSelectWord}
+        handleRelinkMissingMedia={handleRelinkMissingMedia}
+        onImportMediaPdfToLibrary={onImportMediaPdfToLibrary}
+        resolveEmbedNoteForReader={resolveEmbedNoteForReader}
+        linkGraph={linkGraph}
+        handleToggleChecklistAtLine={handleToggleChecklistAtLine}
+        handleFocusOpenWikilink={handleFocusOpenWikilink}
+        findBarOpen={findBarOpen}
+        findQuery={findQuery}
+        findMatchIdx={findMatchIdx}
+        handlePeekBookCitation={handlePeekBookCitation}
+        citationPeekTarget={citationPeekTarget}
+        setCitationPeekTarget={setCitationPeekTarget}
+        onOpenLocation={onOpenLocation}
+        onOpenLocationWithNoteContext={onOpenLocationWithNoteContext}
+        tableBuilderOpen={tableBuilderOpen}
+        setTableBuilderOpen={setTableBuilderOpen}
+        detectedTable={detectedTable}
+        setDetectedTable={setDetectedTable}
+        handleConfirmTableBuilder={handleConfirmTableBuilder}
+        calloutPickerOpen={calloutPickerOpen}
+        setCalloutPickerOpen={setCalloutPickerOpen}
+        calloutInitialBody={calloutInitialBody}
+        handleInsertCustomCallout={handleInsertCustomCallout}
+        appearanceOpen={appearanceOpen}
+        setWorkspaceDefaultAppearance={setWorkspaceDefaultAppearance}
+        templatesModalOpen={templatesModalOpen}
+        setTemplatesModalOpen={setTemplatesModalOpen}
+        handleApplyTemplateToActiveNote={handleApplyTemplateToActiveNote}
       />
-        </Suspense>
-      )}
-
-      {/* Textbook Citation Picker Modal */}
-      <TextbookCitationPickerModal
-        open={showCitePicker}
-        books={books}
-        onClose={() => setShowCitePicker(false)}
-        onAddCitation={handleAddCitation}
-      />
-
-      {/* Pull Highlight Picker Modal */}
-      {showHighlightPicker && (
-        <Suspense fallback={null}>
-          <HighlightPickerModal
-            open={showHighlightPicker}
-            annotations={annotations}
-            books={books}
-            onClose={() => setShowHighlightPicker(false)}
-            onInsertHighlight={handleInsertPickedHighlight}
-          />
-        </Suspense>
-      )}
-
-      {/* Obsidian Vault Import Modal */}
-      {onImportVault && showObsidianImport && (
-        <Suspense fallback={null}>
-          <ObsidianImportModal
-            open={showObsidianImport}
-          existingNotebooks={notebooks}
-          existingFolders={folders}
-          existingNotes={notes}
-          existingMedia={noteMediaMeta}
-          onClose={() => setShowObsidianImport(false)}
-          onConfirmImport={async (plan) => {
-            await onImportVault(plan);
-            const importedNotes = [...plan.notesToCreate, ...plan.notesToUpdate];
-            const count = importedNotes.length;
-            const mediaCount = plan.mediaToSave?.length ?? 0;
-            const folderCount = plan.foldersToCreate.length;
-            onNotify?.({
-              tone: 'success',
-              message:
-                mediaCount > 0
-                  ? `Imported ${count} note${count === 1 ? '' : 's'} across ${folderCount} folder${folderCount === 1 ? '' : 's'} and ${mediaCount} attachment${mediaCount === 1 ? '' : 's'}.`
-                  : folderCount > 0
-                    ? `Imported ${count} note${count === 1 ? '' : 's'} across ${folderCount} folder${folderCount === 1 ? '' : 's'}.`
-                    : `Imported ${count} note${count === 1 ? '' : 's'} from Obsidian vault.`,
-            });
-
-            if (plan.foldersToCreate.length > 0) {
-              setExpandedFolderIds((prev) => {
-                const next = new Set(prev);
-                for (const f of plan.foldersToCreate) next.add(f.id);
-                return next;
-              });
-            }
-
-            const targetNotebookIds = new Set(
-              importedNotes.map((n) => n.notebookId).filter((id): id is string => Boolean(id))
-            );
-            if (targetNotebookIds.size === 1) {
-              setActiveNotebookId(Array.from(targetNotebookIds)[0]);
-            } else if (targetNotebookIds.size > 1) {
-              setActiveNotebookId('all');
-            }
-            setActiveFolderId('all');
-            setIncludeSubfolderNotes(false);
-
-            const openedNote = plan.notesToCreate[0] ?? plan.notesToUpdate[0];
-            if (openedNote && count === 1 && folderCount === 0) {
-              openExistingNoteInReadMode(openedNote.id);
-            } else {
-              if (openedNote) {
-                setActiveNoteId(openedNote.id);
-                setNoteMode('read');
-              }
-              setMobilePane('browse');
-            }
-          }}
-        />
-        </Suspense>
-      )}
-
-      {/* Distraction-Free Focus Reading Overlay */}
-      {activeNote && focusReadOpen && (
-        <Suspense fallback={null}>
-          <StudyNoteFocusReadModal
-            open={focusReadOpen}
-          note={activeNote}
-          displayTheme={displayTheme}
-          activeNotebookMeta={activeNotebookMeta}
-          activeFolderLabel={activeFolderLabel}
-          wordCount={wordCount}
-          noteMediaMeta={noteMediaMeta}
-          activeFolderSegments={activeFolderSegments}
-          noteFontSize={noteFontSize}
-          bionicConfig={bionicConfig}
-          rulerConfig={rulerConfig}
-          readerHandedness={readerHandedness}
-          effectiveNoteAppearance={effectiveNoteAppearance}
-          noteOutline={noteOutline}
-          showFocusOutlineMenu={showFocusOutlineMenu}
-          setShowFocusOutlineMenu={setShowFocusOutlineMenu}
-          focusOutlineMenuRef={focusOutlineMenuRef}
-          focusOutlineDropdownRef={focusOutlineDropdownRef}
-          focusPreviewRef={focusPreviewRef}
-          focusHistoryIds={focusHistoryIds}
-          onPopHistory={() => {
-            const prevId = focusHistoryIds[focusHistoryIds.length - 1];
-            setFocusHistoryIds((h) => h.slice(0, -1));
-            if (prevId) setActiveNoteId(prevId);
-          }}
-          onClose={() => setFocusReadOpen(false)}
-          onSelectOutlineItem={handleSelectOutlineItem}
-          onAdjustNoteFontSize={handleAdjustNoteFontSize}
-          onToggleBionicNotes={handleToggleBionicNotes}
-          onUpdateRulerConfig={handleUpdateRulerConfig}
-          onTopListenButtonClick={handleTopListenButtonClick}
-          onOpenAppearance={() => setAppearanceOpen(true)}
-          onCreateFlashcard={
-            onCreateFlashcardFromNote ? handleCreateFlashcardFromActiveNote : undefined
-          }
-          isNoteDockActive={isNoteDockActive}
-          noteDockOpen={noteDockOpen}
-          isSpeechActive={isSpeechActive}
-          isSpeakingThisNote={isSpeakingThisNote}
-          pacerIsPlaying={pacerIsPlaying}
-          pacerConfig={pacerConfig}
-          pacerCursorStore={pacerCursorStore}
-          noteWordsCount={noteWordsCount}
-          localSpeechPrefs={localSpeechPrefs}
-          noteSpeechStatus={noteSpeechStatus}
-          noteSpeechSource={noteSpeechSource}
-          onChangeNoteDockMode={handleChangeNoteDockMode}
-          onToggleNoteSpeechPlay={handleToggleNoteSpeechPlay}
-          onNoteSpeechRewind={() => handleNoteSpeechRewindSeconds(10)}
-          onNoteSpeechStepWord={handleNoteSpeechStepWord}
-          onNoteSpeechStepSentence={handleNoteSpeechStepSentence}
-          onUpdateNoteSpeechPrefs={updateNoteSpeechPrefs}
-          onToggleNotePacerPlay={handleToggleNotePacerPlay}
-          onStepNotePacer={handleStepNotePacer}
-          onStepNotePacerSentence={handleStepNotePacerSentence}
-          onAdjustNotePacerWpm={handleAdjustNotePacerWpm}
-          onCycleNotePacerChunkSize={handleCycleNotePacerChunkSize}
-          onCloseNoteDock={handleCloseNoteDock}
-          onNotePacerWordsChange={handleNotePacerWordsChange}
-          onNoteSelectWord={handleNoteSelectWord}
-          onRelinkMissingMedia={onSaveNoteMediaAsset ? handleRelinkMissingMedia : undefined}
-          onImportMediaPdfToLibrary={onImportMediaPdfToLibrary}
-          resolveEmbedNote={resolveEmbedNoteForReader}
-          wikilinkExists={(normalizedKey) => linkGraph.byNormalizedTitle.has(normalizedKey)}
-          onToggleChecklistAtLine={handleToggleChecklistAtLine}
-          onFocusOpenWikilink={handleFocusOpenWikilink}
-          onSelectTagFromFocus={(tag) => {
-            setActiveTag(tag);
-            setFocusReadOpen(false);
-            setMobilePane('browse');
-          }}
-          findBarOpen={findBarOpen}
-          findQuery={findQuery}
-          findMatchIdx={findMatchIdx}
-          onOpenLocation={handlePeekBookCitation}
-        />
-        </Suspense>
-      )}
-
-      {citationPeekTarget && (
-        <Suspense fallback={null}>
-          <CitationPeekPopover
-            target={citationPeekTarget}
-            books={books}
-            annotations={annotations}
-            onOpenInReader={(bookId, pageNumber, topicId) => {
-              if (activeNote && onOpenLocationWithNoteContext) {
-                onOpenLocationWithNoteContext(bookId, pageNumber, topicId, {
-                  noteId: activeNote.id,
-                  noteTitle: activeNote.title || 'Study Note',
-                });
-              } else {
-                onOpenLocation(bookId, pageNumber, topicId);
-              }
-            }}
-            onClose={() => setCitationPeekTarget(null)}
-          />
-        </Suspense>
-      )}
-
-      {/* Interactive Table Builder, Color-Coded Callout Picker, Appearance Studio & Templates */}
-      {tableBuilderOpen && (
-        <Suspense fallback={null}>
-          <TableBuilderPopover
-            open={tableBuilderOpen}
-            initialDraft={detectedTable?.draft ?? null}
-            isEditingExisting={Boolean(detectedTable)}
-            onClose={() => {
-              setTableBuilderOpen(false);
-              setDetectedTable(null);
-            }}
-            onConfirm={handleConfirmTableBuilder}
-          />
-        </Suspense>
-      )}
-
-      {calloutPickerOpen && (
-        <Suspense fallback={null}>
-          <CalloutPickerPopover
-            open={calloutPickerOpen}
-            initialBody={calloutInitialBody}
-            onClose={() => setCalloutPickerOpen(false)}
-            onInsert={handleInsertCustomCallout}
-          />
-        </Suspense>
-      )}
-
-      {activeNote && appearanceOpen && (
-        <Suspense fallback={null}>
-          <NoteAppearancePopover
-            open={appearanceOpen}
-            appearance={effectiveNoteAppearance}
-            hasPerNoteOverride={Boolean(activeNote.appearance)}
-            onChange={(next) => handleUpdateActiveNote({ appearance: next }, true)}
-            onSaveAsWorkspaceDefault={(next) => {
-              const saved = saveWorkspaceNoteAppearance(next);
-              setWorkspaceDefaultAppearance(saved);
-              onNotify?.({ tone: 'success', message: 'Saved default note styling.' });
-            }}
-            onResetToDefault={() => handleUpdateActiveNote({ appearance: undefined }, true)}
-            onClose={() => setAppearanceOpen(false)}
-          />
-        </Suspense>
-      )}
-
-      {activeNote && templatesModalOpen && (
-        <Suspense fallback={null}>
-          <StudyNoteTemplatesModal
-            open={templatesModalOpen}
-            onClose={() => setTemplatesModalOpen(false)}
-            onSelectTemplate={handleApplyTemplateToActiveNote}
-          />
-        </Suspense>
-      )}
     </div>
   );
 };

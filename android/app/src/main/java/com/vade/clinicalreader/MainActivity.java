@@ -37,6 +37,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativePdfPlugin.class);
         registerPlugin(NativeTtsPlugin.class);
         registerPlugin(NativeThemePlugin.class);
+        registerPlugin(NativeOcrPlugin.class);
         super.onCreate(savedInstanceState);
 
         if (upgradedVersion && bridge != null && bridge.getWebView() != null) {

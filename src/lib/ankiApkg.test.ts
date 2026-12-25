@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { exportCardsToApkg, importCardsFromApkg } from './ankiApkg';
 import type { StudyCard } from '../types/vade';
 
@@ -63,4 +64,37 @@ test('ankiApkg round-trips Basic, Cloze, and Image Occlusion cards with embedded
   assert.match(imported.cards[0].back, /1\.5–2\.5 mg\/kg IV/);
   assert.match(imported.cards[1].front, /\{\{c1::rocuronium\}\}/);
   assert.ok(imported.cards[1].imageDataUrl?.startsWith('data:image/png;base64,'));
+});
+
+test('ankiApkg safely handles null media manifest JSON and blocks SVG image data URLs on export', async () => {
+  const exported = await exportCardsToApkg({
+    deckName: 'Null Media Test',
+    cards: [
+      {
+        id: 'c-svg',
+        bookId: 'b1',
+        bookTitle: 'Book',
+        topicId: 't1',
+        topicTitle: 'Topic',
+        pageNumber: 1,
+        front: 'Card front',
+        back: 'Card back',
+        imageDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        createdAt: 1000,
+        stabilityDays: 0,
+        difficulty: 5,
+        reps: 0,
+        lapses: 0,
+        dueAt: 1000,
+      },
+    ],
+  });
+  assert.equal(exported.mediaCount, 0);
+
+  const entries = unzipSync(exported.bytes);
+  entries['media'] = strToU8('null');
+  const mutated = zipSync(entries);
+  const imported = await importCardsFromApkg(mutated, { nowMs: 9000 });
+  assert.equal(imported.cards.length, 1);
+  assert.equal(imported.mediaCount, 0);
 });

@@ -132,6 +132,8 @@ public class NativeTtsPlugin extends Plugin {
             ttsAvailable = false;
             needsTtsSetup = false;
             lastErrorReason = null;
+            activeVoiceId = null;
+            activeLocaleTag = null;
         }
 
         if (oldTtsToShutdown != null) {
@@ -316,6 +318,13 @@ public class NativeTtsPlugin extends Plugin {
         if (instance == null) return false;
         String cleanVoiceId = normalizeOptionalString(preferredVoiceId);
 
+        // 0. Fast-path: avoid redundant getVoices/setVoice calls when already on matching Arabic voice
+        if (activeLocaleTag != null && activeLocaleTag.toLowerCase(Locale.US).startsWith("ar")) {
+            if (cleanVoiceId == null || cleanVoiceId.equals(activeVoiceId)) {
+                return true;
+            }
+        }
+
         // 1. Honor preferredVoiceId if it is an installed Arabic voice
         if (cleanVoiceId != null) {
             try {
@@ -337,11 +346,6 @@ public class NativeTtsPlugin extends Plugin {
             } catch (Throwable ignored) {
                 // Fall through to automatic Arabic voice lookup
             }
-        }
-
-        // 2. Keep current voice if it is already Arabic
-        if (activeLocaleTag != null && activeLocaleTag.toLowerCase(Locale.US).startsWith("ar")) {
-            return true;
         }
 
         // 3. Pick best usable installed Arabic voice (offline first, highest quality first)
@@ -419,14 +423,24 @@ public class NativeTtsPlugin extends Plugin {
     ) {
         if (instance == null) return false;
 
+        boolean isExplicitEnglish = langHint != null && langHint.toLowerCase(Locale.US).startsWith("en");
         if (langHint != null && langHint.toLowerCase(Locale.US).startsWith("ar")) {
             if (configureArabicVoiceOrLocaleLocked(instance, preferredVoiceId)) {
                 return true;
             }
         }
 
-        // 1. Honor explicit user-selected Voice if installed and usable
         String cleanVoiceId = normalizeOptionalString(preferredVoiceId);
+
+        // Fast-path: if already on an English voice/locale when English is explicitly requested,
+        // avoid redundant setVoice/setLanguage reloads that stall Android TTS engines.
+        if (isExplicitEnglish && activeLocaleTag != null && activeLocaleTag.toLowerCase(Locale.US).startsWith("en")) {
+            if (cleanVoiceId == null || cleanVoiceId.equals(activeVoiceId)) {
+                return true;
+            }
+        }
+
+        // 1. Honor explicit user-selected Voice if installed and compatible with langHint
         if (cleanVoiceId != null) {
             try {
                 Set<Voice> voices = instance.getVoices();
@@ -434,6 +448,9 @@ public class NativeTtsPlugin extends Plugin {
                     for (Voice v : voices) {
                         if (v != null && cleanVoiceId.equals(v.getName())) {
                             Locale vLoc = v.getLocale();
+                            if (isExplicitEnglish && vLoc != null && "ar".equalsIgnoreCase(vLoc.getLanguage())) {
+                                continue;
+                            }
                             if (vLoc == null || isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
                                 int res = instance.setVoice(v);
                                 if (res == TextToSpeech.SUCCESS) {
@@ -1001,6 +1018,7 @@ public class NativeTtsPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         activePluginRef = new WeakReference<>(null);
+        mainHandler.removeCallbacksAndMessages(null);
         TextToSpeech localTts;
         synchronized (ttsLock) {
             initGeneration += 1;

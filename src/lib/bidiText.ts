@@ -91,66 +91,80 @@ export interface BidiSpeechSegment {
   lang: 'ar' | 'en';
 }
 
+export interface BidiSpeechSegmentWithOffsets extends BidiSpeechSegment {
+  /** Inclusive start character offset within the input text. */
+  start: number;
+  /** Exclusive end character offset within the input text. */
+  end: number;
+}
+
+const SPEAKABLE_CHAR_RE =
+  /[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
 /**
- * Splits mixed Arabic + English text into contiguous language runs for per-segment
- * TTS voice switching. Preserves single-language text as a single segment with zero overhead.
+ * Splits mixed Arabic + English text into contiguous language runs AND preserves
+ * each segment's exact `[start, end)` character span within the original `text`
+ * so TTS word-progress highlighting never drifts or jumps backwards.
  */
-export function splitTextByBidiScript(text: string): BidiSpeechSegment[] {
+export function splitTextByBidiScriptWithOffsets(text: string): BidiSpeechSegmentWithOffsets[] {
+  if (!text) return [];
+  const leadPad = text.length - text.trimStart().length;
   const trimmed = text.trim();
   if (!trimmed) return [];
+  const trimEnd = leadPad + trimmed.length;
+
   const arabicMatches = trimmed.match(ARABIC_CHAR_GLOBAL_RE);
   if (!arabicMatches || arabicMatches.length === 0) {
-    return [{ text: trimmed, lang: 'en' }];
+    return [{ text: trimmed, lang: 'en', start: leadPad, end: trimEnd }];
   }
   const latinMatches = trimmed.match(LATIN_LETTER_GLOBAL_RE);
   if (!latinMatches || latinMatches.length === 0) {
-    return [{ text: trimmed, lang: 'ar' }];
+    return [{ text: trimmed, lang: 'ar', start: leadPad, end: trimEnd }];
   }
 
-  // Tokenize on whitespace while splitting glued mixed-script tokens (e.g. "Propofol(بروبوفول)")
-  // so neither script is misrouted to the wrong language TTS voice.
-  const words = trimmed.split(/(\s+)/);
-  const rawSegments: Array<{ text: string; lang: 'ar' | 'en' | 'neutral' }> = [];
+  // Scan original string while preserving exact offsets; split glued mixed-script
+  // tokens (e.g. "Propofol(بروبوفول)") across script boundaries.
+  const rawSegments: Array<{
+    text: string;
+    lang: 'ar' | 'en' | 'neutral';
+    start: number;
+    end: number;
+  }> = [];
 
-  const pushRawPiece = (piece: string, addTrailingSpace = false) => {
-    if (!piece) return;
+  const pushRawPiece = (piece: string, start: number, end: number) => {
+    if (!piece || !piece.trim()) return;
     const arCount = (piece.match(ARABIC_CHAR_GLOBAL_RE) ?? []).length;
     const latCount = (piece.match(LATIN_LETTER_GLOBAL_RE) ?? []).length;
     const lang: 'ar' | 'en' | 'neutral' =
       arCount > 0 && arCount >= latCount ? 'ar' : latCount > 0 ? 'en' : 'neutral';
-    const prev = rawSegments[rawSegments.length - 1];
-    if (prev && prev.lang === lang) {
-      prev.text += piece + (addTrailingSpace ? ' ' : '');
-    } else {
-      rawSegments.push({ text: piece + (addTrailingSpace ? ' ' : ''), lang });
-    }
+    rawSegments.push({ text: piece, lang, start, end });
   };
 
-  for (const part of words) {
-    if (!part) continue;
-    if (/^\s+$/.test(part)) {
-      if (rawSegments.length > 0) {
-        rawSegments[rawSegments.length - 1].text += part;
-      }
-      continue;
-    }
-    const arCount = (part.match(ARABIC_CHAR_GLOBAL_RE) ?? []).length;
-    const latCount = (part.match(LATIN_LETTER_GLOBAL_RE) ?? []).length;
+  const tokenRe = /\S+/g;
+  const subRunRe =
+    /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+|[A-Za-z\u00C0-\u024F]+|[^\s\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z\u00C0-\u024F]+/g;
+
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(text)) !== null) {
+    const token = m[0];
+    const tokenStart = m.index;
+    const arCount = (token.match(ARABIC_CHAR_GLOBAL_RE) ?? []).length;
+    const latCount = (token.match(LATIN_LETTER_GLOBAL_RE) ?? []).length;
     if (arCount > 0 && latCount > 0) {
-      const subRuns =
-        part.match(
-          /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+|[A-Za-z\u00C0-\u024F]+|[^\s\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z\u00C0-\u024F]+/g
-        ) ?? [part];
-      for (const sub of subRuns) {
-        pushRawPiece(sub);
+      subRunRe.lastIndex = 0;
+      let sm: RegExpExecArray | null;
+      while ((sm = subRunRe.exec(token)) !== null) {
+        const sub = sm[0];
+        const subStart = tokenStart + sm.index;
+        pushRawPiece(sub, subStart, subStart + sub.length);
       }
     } else {
-      pushRawPiece(part);
+      pushRawPiece(token, tokenStart, tokenStart + token.length);
     }
   }
 
   const defaultLang: 'ar' | 'en' = isRtlDominant(trimmed) ? 'ar' : 'en';
-  const merged: BidiSpeechSegment[] = [];
+  const merged: BidiSpeechSegmentWithOffsets[] = [];
   for (let i = 0; i < rawSegments.length; i++) {
     const seg = rawSegments[i];
     const clean = seg.text.trim();
@@ -174,11 +188,35 @@ export function splitTextByBidiScript(text: string): BidiSpeechSegment[] {
     const prev = merged[merged.length - 1];
     if (prev && prev.lang === resolvedLang) {
       prev.text = `${prev.text} ${clean}`;
+      prev.end = seg.end;
     } else {
-      merged.push({ text: clean, lang: resolvedLang });
+      merged.push({ text: clean, lang: resolvedLang, start: seg.start, end: seg.end });
     }
   }
-  return merged;
+
+  // Drop or absorb any standalone non-speakable (pure punctuation/symbol) segment
+  const speakable: BidiSpeechSegmentWithOffsets[] = [];
+  for (const seg of merged) {
+    if (!SPEAKABLE_CHAR_RE.test(seg.text)) {
+      if (speakable.length > 0) {
+        speakable[speakable.length - 1].end = seg.end;
+      }
+      continue;
+    }
+    speakable.push(seg);
+  }
+  return speakable;
+}
+
+/**
+ * Splits mixed Arabic + English text into contiguous language runs for per-segment
+ * TTS voice switching. Preserves single-language text as a single segment with zero overhead.
+ */
+export function splitTextByBidiScript(text: string): BidiSpeechSegment[] {
+  return splitTextByBidiScriptWithOffsets(text).map(({ text: segText, lang }) => ({
+    text: segText,
+    lang,
+  }));
 }
 
 export interface BidiOrderableSpan {
@@ -224,6 +262,14 @@ export function orderRowSpansForReading<T extends BidiOrderableSpan>(
     return /[A-Za-z0-9]/.test(s);
   };
 
+  // Neutral punctuation/connectors (e.g. "-", ",", "/", ":", "≤", "%") that bridge two LTR
+  // tokens inside an RTL line belong to the embedded LTR phrase rather than breaking it.
+  const isNeutralConnector = (sp: T): boolean => {
+    const s = sp.str.trim();
+    if (!s || RTL_CHAR_RE.test(s)) return false;
+    return !/[A-Za-z0-9]/.test(s) && /^[-–—,:;/.%+=<>≤≥±×÷()[\]°µμ]+$/.test(s);
+  };
+
   const out: T[] = [];
   let i = 0;
   while (i < rtlSorted.length) {
@@ -233,16 +279,35 @@ export function orderRowSpansForReading<T extends BidiOrderableSpan>(
       continue;
     }
     let j = i + 1;
-    while (j < rtlSorted.length && isLtrToken(rtlSorted[j])) {
-      j++;
+    let lastLtrIdx = i;
+    while (j < rtlSorted.length) {
+      if (isLtrToken(rtlSorted[j])) {
+        lastLtrIdx = j;
+        j++;
+        continue;
+      }
+      if (isNeutralConnector(rtlSorted[j])) {
+        // Only absorb neutral connectors if another LTR token follows before any RTL token
+        let k = j + 1;
+        while (k < rtlSorted.length && isNeutralConnector(rtlSorted[k])) {
+          k++;
+        }
+        if (k < rtlSorted.length && isLtrToken(rtlSorted[k])) {
+          j = k + 1;
+          lastLtrIdx = k;
+          continue;
+        }
+      }
+      break;
     }
-    if (j - i > 1) {
-      const ltrRun = rtlSorted.slice(i, j).sort((a, b) => a.x - b.x);
+    const endIdx = lastLtrIdx + 1;
+    if (endIdx - i > 1) {
+      const ltrRun = rtlSorted.slice(i, endIdx).sort((a, b) => a.x - b.x);
       out.push(...ltrRun);
     } else {
       out.push(rtlSorted[i]);
     }
-    i = j;
+    i = endIdx;
   }
 
   return { spans: out, isRtl: true };

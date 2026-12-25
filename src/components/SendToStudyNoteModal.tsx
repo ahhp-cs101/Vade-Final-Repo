@@ -254,7 +254,10 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                   />
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+                  <p
+                    dir="auto"
+                    className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate text-start"
+                  >
                     {payload.mediaEmbed.caption || payload.mediaEmbed.fileName}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
@@ -264,12 +267,18 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
               </div>
             )}
             {payload.excerpt && (
-              <p className="text-xs text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-3 leading-relaxed italic">
+              <p
+                dir="auto"
+                className="text-xs text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-3 leading-relaxed italic text-start"
+              >
                 “{payload.excerpt}”
               </p>
             )}
             {payload.existingNoteText && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2">
+              <p
+                dir="auto"
+                className="text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-2 text-start"
+              >
                 {payload.existingNoteText}
               </p>
             )}

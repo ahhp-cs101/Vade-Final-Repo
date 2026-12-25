@@ -10,6 +10,7 @@ import {
   CURRENT_INDEX_VERSION,
   normalizeIndexedPageText,
 } from './searchIndexEngine';
+import { isRtlDominant, normalizeArabicPresentationForms } from './bidiText';
 import { savePageTextEntries } from './vadeStorage';
 
 export interface OcrDetectedBox {
@@ -50,6 +51,14 @@ interface WindowWithOcr extends Window {
   TextDetector?: new () => TextDetectorInstance;
   Capacitor?: {
     Plugins?: {
+      NativeOcr?: {
+        recognizePageImageText?: (options: {
+          imageBase64: string;
+          width: number;
+          height: number;
+          script?: 'auto' | 'latin' | 'arabic';
+        }) => Promise<{ boxes?: OcrDetectedBox[]; lines?: OcrDetectedBox[]; text?: string }>;
+      };
       SafPdf?: {
         recognizePageImageText?: (options: {
           imageBase64: string;
@@ -64,7 +73,10 @@ interface WindowWithOcr extends Window {
 export function detectOcrRuntimeSupport(): OcrRuntimeSupport {
   if (typeof window === 'undefined') return 'unavailable';
   const w = window as WindowWithOcr;
-  if (typeof w.Capacitor?.Plugins?.SafPdf?.recognizePageImageText === 'function') {
+  if (
+    typeof w.Capacitor?.Plugins?.NativeOcr?.recognizePageImageText === 'function' ||
+    typeof w.Capacitor?.Plugins?.SafPdf?.recognizePageImageText === 'function'
+  ) {
     return 'native-bridge';
   }
   if (typeof w.TextDetector === 'function') {
@@ -135,15 +147,16 @@ export function convertOcrBoxesToPositionedPage(
 export function buildBlocksFromIndexedText(pageNumber: number, rawText: string): ReflowBlock[] {
   if (!rawText || !rawText.trim()) return [];
 
-  const rawParagraphs = rawText
-    .replace(/\r\n?/g, '\n')
+  const logicalRaw = normalizeArabicPresentationForms(rawText).replace(/\r\n?/g, '\n');
+
+  const rawParagraphs = logicalRaw
     .split(/\n{2,}/)
     .map((chunk) => normalizeIndexedPageText(chunk).replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
   let chunks = rawParagraphs;
   if (chunks.length === 1) {
-    const lines = normalizeIndexedPageText(rawText)
+    const lines = normalizeIndexedPageText(logicalRaw)
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
@@ -153,7 +166,7 @@ export function buildBlocksFromIndexedText(pageNumber: number, rawText: string):
       for (const line of lines) {
         const looksShortHeading =
           line.length <= 64 &&
-          !/[.!?]$/.test(line) &&
+          !/[.!?؟]$/.test(line) &&
           line.split(/\s+/).length <= 8 &&
           cur.length === 0;
         if (looksShortHeading) {
@@ -161,7 +174,7 @@ export function buildBlocksFromIndexedText(pageNumber: number, rawText: string):
           continue;
         }
         cur = cur ? `${cur} ${line}` : line;
-        if (/[.!?]"?$/.test(line) && cur.length >= 160) {
+        if (/[.!?؟]["»”']?$/.test(line) && cur.length >= 160) {
           grouped.push(cur);
           cur = '';
         }
@@ -178,8 +191,9 @@ export function buildBlocksFromIndexedText(pageNumber: number, rawText: string):
     const isShortHeading =
       idx === 0 &&
       text.length <= 72 &&
-      !/[.!?]$/.test(text) &&
+      !/[.!?؟]$/.test(text) &&
       text.split(/\s+/).length <= 10;
+    const isRtl = isRtlDominant(text);
     return {
       id: `p${pageNumber}-ocr-${idx}`,
       kind: isShortHeading ? 'heading' : 'paragraph',
@@ -187,6 +201,7 @@ export function buildBlocksFromIndexedText(pageNumber: number, rawText: string):
       pageNumber,
       yFraction: Number(((idx + 0.5) / Math.max(1, total)).toFixed(3)),
       text,
+      dir: isRtl ? 'rtl' : undefined,
       runs: [{ text, bold: isShortHeading }],
     };
   });
@@ -197,17 +212,26 @@ async function detectBoxesOnCanvas(
   support: OcrRuntimeSupport
 ): Promise<OcrDetectedBox[]> {
   const w = window as WindowWithOcr;
-  if (support === 'native-bridge' && w.Capacitor?.Plugins?.SafPdf?.recognizePageImageText) {
+  const nativeOcrFn = w.Capacitor?.Plugins?.NativeOcr?.recognizePageImageText;
+  const legacySafOcrFn = w.Capacitor?.Plugins?.SafPdf?.recognizePageImageText;
+  const bridgeFn = nativeOcrFn ?? legacySafOcrFn;
+  if (support === 'native-bridge' && bridgeFn) {
     const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
     const comma = dataUrl.indexOf(',');
     const imageBase64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-    const res = await w.Capacitor.Plugins.SafPdf.recognizePageImageText({
+    const res = await bridgeFn({
       imageBase64,
       width: canvas.width,
       height: canvas.height,
     });
-    if (Array.isArray(res?.boxes) && res.boxes.length > 0) {
-      return res.boxes;
+    const rawBoxes =
+      Array.isArray(res?.boxes) && res.boxes.length > 0
+        ? res.boxes
+        : 'lines' in (res ?? {}) && Array.isArray((res as { lines?: OcrDetectedBox[] }).lines)
+          ? (res as { lines?: OcrDetectedBox[] }).lines ?? []
+          : [];
+    if (rawBoxes.length > 0) {
+      return rawBoxes;
     }
     if (res?.text?.trim()) {
       const lines = res.text

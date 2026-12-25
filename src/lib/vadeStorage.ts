@@ -1167,6 +1167,62 @@ export async function getIndexedPageVersionsForBook(
 }
 
 /**
+ * Lightweight streaming cursor lookup returning `{ versions, lowTextPages }`
+ * so Re-OCR scans can target only image-only / low-text pages without
+ * deserializing an entire textbook into memory.
+ */
+export async function getIndexedPageTextStatsForBook(
+  bookId: string,
+  lowTextMaxChars = 24
+): Promise<{ versions: Map<number, number>; lowTextPages: Set<number> }> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const versions = new Map<number, number>();
+    const lowTextPages = new Set<number>();
+    const tx = db.transaction(STORE_PAGE_TEXT, 'readonly');
+    const store = tx.objectStore(STORE_PAGE_TEXT);
+    const idx = store.index('by_book');
+
+    const recordEntry = (entry: IndexedPageTextEntry | undefined) => {
+      if (!entry || typeof entry.pageNumber !== 'number') return;
+      versions.set(entry.pageNumber, entry.indexVersion ?? 1);
+      const compactLen = (entry.text ?? '').replace(/\s+/g, '').length;
+      if (compactLen < lowTextMaxChars) {
+        lowTextPages.add(entry.pageNumber);
+      }
+    };
+
+    const scanFallbackRange = () => {
+      const fallbackReq = store.openCursor(IDBKeyRange.bound(`${bookId}::`, `${bookId}::\uffff`));
+      fallbackReq.onsuccess = () => {
+        const cursor = fallbackReq.result;
+        if (!cursor) return;
+        recordEntry(cursor.value as IndexedPageTextEntry | undefined);
+        cursor.continue();
+      };
+      fallbackReq.onerror = () => {
+        // Leave partial map; transaction error handler handles fatal failures
+      };
+    };
+
+    const req = idx.openCursor(IDBKeyRange.only(bookId));
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        recordEntry(cursor.value as IndexedPageTextEntry | undefined);
+        cursor.continue();
+      } else if (versions.size === 0) {
+        scanFallbackRange();
+      }
+    };
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve({ versions, lowTextPages });
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Page text stats index scan aborted'));
+  });
+}
+
+/**
  * Targeted O(K) fetch of specific `${bookId}::${pageNumber}` entries after BM25 inverted ranking.
  * Reads only the top-K matching pages instead of loading 28,000+ pages into memory.
  */

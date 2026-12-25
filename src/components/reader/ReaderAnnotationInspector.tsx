@@ -231,7 +231,10 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
                   <p className="text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-neutral-700 eink-dark:text-white/75 truncate">
                     {sourceLabel}
                   </p>
-                  <p className="mt-1 text-xs text-[var(--vade-ink)] eink:text-black eink-dark:text-white line-clamp-3 leading-relaxed">
+                  <p
+                    dir="auto"
+                    className="mt-1 text-xs text-[var(--vade-ink)] eink:text-black eink-dark:text-white line-clamp-3 leading-relaxed text-start"
+                  >
                     {summaryText}
                   </p>
                 </div>
@@ -464,7 +467,10 @@ export const ReaderAnnotationInspector: React.FC<ReaderAnnotationInspectorProps>
               <p className="text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-neutral-700 eink-dark:text-white/75">
                 {sourceLabel}
               </p>
-              <p className="mt-1 text-sm text-[var(--vade-ink)] eink:text-black eink-dark:text-white line-clamp-3">
+              <p
+                dir="auto"
+                className="mt-1 text-sm text-[var(--vade-ink)] eink:text-black eink-dark:text-white line-clamp-3 text-start"
+              >
                 {summaryText}
               </p>
             </div>

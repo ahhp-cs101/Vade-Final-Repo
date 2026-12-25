@@ -1815,6 +1815,30 @@ public class SafPdfPlugin extends Plugin {
         final long offset = Math.max(0L, ((Number) rawOffset).longValue());
         final int length = (int) Math.max(0L, Math.min(((Number) rawLength).longValue(), 4L * 1024L * 1024L));
         final Uri uri = Uri.parse(uriStr);
+        final String scheme = uri.getScheme();
+        if ("file".equalsIgnoreCase(scheme)) {
+            try {
+                if (uri.getPath() == null) {
+                    call.reject("Invalid file URI");
+                    return;
+                }
+                File target = new File(uri.getPath()).getCanonicalFile();
+                File importedRoot = new File(getContext().getFilesDir(), "imported_pdfs").getCanonicalFile();
+                File cacheRoot = getContext().getCacheDir().getCanonicalFile();
+                String targetPath = target.getPath();
+                if (!targetPath.startsWith(importedRoot.getPath() + File.separator)
+                    && !targetPath.startsWith(cacheRoot.getPath() + File.separator)) {
+                    call.reject("File URI is outside app-private storage");
+                    return;
+                }
+            } catch (IOException err) {
+                call.reject("Invalid file URI path");
+                return;
+            }
+        } else if (!"content".equalsIgnoreCase(scheme)) {
+            call.reject("Unsupported URI scheme");
+            return;
+        }
         final ContentResolver resolver = getContext().getContentResolver();
 
         ioExecutor.execute(() -> {
@@ -1925,6 +1949,11 @@ public class SafPdfPlugin extends Plugin {
         File tmpFile = pendingWriteFiles.get(sessionId);
         if (tmpFile == null) {
             call.reject("Invalid write session");
+            return;
+        }
+
+        if (base64.length() > (8L * 1024L * 1024L * 4L) / 3L + 64L) {
+            call.reject("Write chunk exceeds maximum allowed size");
             return;
         }
 

@@ -242,10 +242,14 @@ async function runSmokeSuite() {
           req.onsuccess = () => {
             const db = req.result;
             const tx = db.transaction(
-              ['books', 'annotations', 'cards', 'study_notebooks', 'study_notes', 'page_text_index'],
+              ['pdf_blobs', 'books', 'annotations', 'cards', 'study_notebooks', 'study_notes', 'page_text_index'],
               'readwrite'
             );
             const now = Date.now();
+            tx.objectStore('pdf_blobs').put(
+              new Blob(['%PDF-1.4\n%%EOF\n'], { type: 'application/pdf' }),
+              'book_smoke_miller'
+            );
             tx.objectStore('books').put({
               id: 'book_smoke_miller',
               title: "Miller's Clinical Anesthesia",
@@ -293,8 +297,8 @@ async function runSmokeSuite() {
               topicTitle: 'Airway Management & Rapid Sequence',
               pageNumber: 12,
               cardType: 'cloze',
-              front: 'Immediate rocuronium reversal dose: {{c1::Sugammadex 16 mg/kg}}',
-              back: 'Higher than routine 2-4 mg/kg reversal dose.',
+              front: 'ما هي الجرعة الفورية لـ {{c1::Sugammadex 16 mg/kg}} لعكس rocuronium؟',
+              back: 'الجرعة القياسية أعلى من 2-4 mg/kg في حالات الطوارئ.',
               intervalDays: 1,
               easeFactor: 2.5,
               reps: 1,
@@ -335,7 +339,7 @@ async function runSmokeSuite() {
               id: 'book_smoke_miller::12',
               bookId: 'book_smoke_miller',
               pageNumber: 12,
-              text: 'Sugammadex 16 mg/kg rapidly encapsulates aminosteroid neuromuscular blockers such as rocuronium and vecuronium.',
+              text: 'Sugammadex 16 mg/kg rapidly encapsulates aminosteroid neuromuscular blockers. جرعة الطوارئ 2 mg/kg؟',
               updatedAt: now - 2000,
               indexVersion: 2,
             });
@@ -360,10 +364,21 @@ async function runSmokeSuite() {
         await auditViewportGeometry(page, `Tab-${tabLabel}`, vp);
       }
 
-      // Exercise Library view
+      // Exercise Library view + Re-OCR Scanned Pages action sheet flow
       await page.locator('nav button:visible').filter({ hasText: 'Library' }).first().click();
       await page.waitForTimeout(300);
       await auditViewportGeometry(page, 'Library', vp);
+      const bookActionsBtn = page.getByTestId('book-actions-btn-book_smoke_miller');
+      if (await bookActionsBtn.count()) {
+        await bookActionsBtn.click();
+        const sheet = page.getByTestId('book-actions-sheet');
+        await sheet.waitFor({ state: 'visible', timeout: 5_000 });
+        const reocrBtn = page.getByTestId('sheet-reocr-book-book_smoke_miller');
+        await reocrBtn.waitFor({ state: 'visible', timeout: 5_000 });
+        assert.match(await reocrBtn.innerText(), /Re-OCR/i);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+      }
       await maybeShot(page, screenshotDir, `${vp.name}-02-library.png`);
 
       // Exercise Notebook view (Study Notes list + Note Editor + CitationPeekPopover + Book Highlights + Distill button)
@@ -424,11 +439,54 @@ async function runSmokeSuite() {
         }
       }
 
-      // Exercise Review view & Anki controls
+      // Exercise Review view & bilingual cloze reveal direction
       await page.locator('nav button:visible').filter({ hasText: 'Review' }).first().click();
       await page.waitForTimeout(300);
       await auditViewportGeometry(page, 'Review-Queue', vp);
+      const cardFront = page.getByTestId('review-card-front');
+      if (await cardFront.count()) {
+        assert.equal(await cardFront.getAttribute('dir'), 'auto');
+        const showAnswerBtn = page.getByTestId('review-show-answer-btn');
+        if (await showAnswerBtn.count()) {
+          await showAnswerBtn.click();
+          await page.waitForTimeout(150);
+          const ansSection = page.getByTestId('review-answer-section');
+          await ansSection.waitFor({ state: 'visible', timeout: 5_000 });
+          assert.ok((await ansSection.locator('[dir="auto"]').count()) > 0, 'Expected dir="auto" on revealed answer');
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          await page.waitForTimeout(150);
+          const rateGood = page.getByTestId('rate-good-btn');
+          const bottomNav = page.locator('nav:visible').first();
+          const [rateBox, navBox] = await Promise.all([rateGood.boundingBox(), bottomNav.boundingBox()]);
+          if (rateBox && navBox && navBox.top > 400) {
+            assert.ok(
+              rateBox.y + rateBox.height <= navBox.y + 2,
+              `Expected rate-good-btn (bottom=${Math.round(rateBox.y + rateBox.height)}) to clear bottom nav (top=${Math.round(navBox.y)})`
+            );
+          }
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.waitForTimeout(100);
+          // Switch back to unrevealed card view before auditing drawer
+          await page.locator('nav button:visible').filter({ hasText: 'Explore' }).first().click();
+          await page.waitForTimeout(200);
+        }
+      }
       await maybeShot(page, screenshotDir, `${vp.name}-06-review.png`);
+
+      // Verify Global Search bilingual snippet dir="auto"
+      await page.keyboard.press('Control+k');
+      await page.waitForTimeout(200);
+      const searchInput = page.getByTestId('global-search-input');
+      if (await searchInput.isVisible().catch(() => false)) {
+        await searchInput.fill('Sugammadex');
+        await page.waitForTimeout(250);
+        const firstResult = page.getByTestId('global-search-result-0');
+        if (await firstResult.count()) {
+          assert.ok((await firstResult.locator('[dir="auto"]').count()) > 0, 'Expected dir="auto" on global search snippet');
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(150);
+      }
 
       // Open Display Drawer -> Backup & Restore Modal -> Sync + WebDAV + Health
       await page.getByTestId('preferences-drawer-trigger').click();

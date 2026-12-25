@@ -43,6 +43,7 @@ import {
 } from '../lib/topicEngine';
 import { applyStudyCardEdits } from '../lib/reviewArchiveFilter';
 import { applyBookDraftToMeta, type BookMetadataDraft } from '../lib/bookMetadata';
+import { recordSyncTombstone } from '../lib/syncProvider';
 import {
   deleteAnnotation,
   deleteCard,
@@ -1057,6 +1058,7 @@ export function useStudyWorkspace() {
     const target = allAnnotationsRef.current.find((a) => a.id === id);
     setAllAnnotations((prev) => prev.filter((a) => a.id !== id));
     setReaderAnnotations((prev) => prev.filter((a) => a.id !== id));
+    recordSyncTombstone('annotation', id);
     void deleteAnnotation(id);
 
     if (target && target.source === 'vade' && !target.syncedToPdf) {
@@ -1287,6 +1289,7 @@ export function useStudyWorkspace() {
   const handleDeleteCard = useCallback((cardId: string) => {
     setCards((prev) => prev.filter((c) => c.id !== cardId));
     setGradeUndoStack((stack) => stack.filter((entry) => entry.previousCard.id !== cardId));
+    recordSyncTombstone('card', cardId);
     void deleteCard(cardId);
   }, []);
 
@@ -1538,6 +1541,7 @@ export function useStudyWorkspace() {
       studyNotebooksRef.current = next;
       return next;
     });
+    recordSyncTombstone('notebook', notebookId);
     void deleteStudyNotebook(notebookId);
 
     const updatedFolders: StudyNoteFolder[] = [];
@@ -1589,6 +1593,9 @@ export function useStudyWorkspace() {
       studyNoteFoldersRef.current = next;
       return next;
     });
+    for (const fid of idsToDelete) {
+      recordSyncTombstone('folder', fid);
+    }
     void deleteStudyNoteFoldersBatch(Array.from(idsToDelete));
 
     const updatedNotes: StudyNote[] = [];
@@ -1671,15 +1678,15 @@ export function useStudyWorkspace() {
   );
 
   const handleDeleteStudyNote = useCallback((noteId: string) => {
-    let remainingNotes: StudyNote[] = [];
     setStudyNotes((prev) => {
-      remainingNotes = prev.filter((n) => n.id !== noteId);
-      studyNotesRef.current = remainingNotes;
-      return remainingNotes;
+      const next = prev.filter((n) => n.id !== noteId);
+      studyNotesRef.current = next;
+      return next;
     });
+    recordSyncTombstone('note', noteId);
     void deleteStudyNote(noteId).then(async () => {
       const keptIds = collectReferencedNoteMediaIds(
-        remainingNotes,
+        studyNotesRef.current.filter((n) => n.id !== noteId),
         noteMediaMetaRef.current
       );
       const { purgedCount } = await purgeOrphanedNoteMediaAssets(keptIds);

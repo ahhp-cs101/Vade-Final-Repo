@@ -265,4 +265,43 @@ describe('v23 modularity extraction integrity', () => {
     assert.ok(engineLines < 3600, `expected pdfReaderEngine.ts < 3600 lines, got ${engineLines}`);
     assert.ok(reflowLines < 3000, `expected ReaderReflowView.tsx < 3000 lines, got ${reflowLines}`);
   });
+
+  it('extracts PdfReaderView gesture, shortcut, and modal host modules cleanly', () => {
+    const readerLines = fs.readFileSync(path.resolve('src/components/PdfReaderView.tsx'), 'utf8').split('\n').length;
+    assert.ok(fs.existsSync(path.resolve('src/hooks/useReaderTouchAndWheelGestures.ts')));
+    assert.ok(fs.existsSync(path.resolve('src/hooks/useReaderKeyboardShortcuts.ts')));
+    assert.ok(fs.existsSync(path.resolve('src/components/reader/ReaderModalHost.tsx')));
+    assert.ok(readerLines < 6100, `expected PdfReaderView.tsx < 6100 lines, got ${readerLines}`);
+  });
+
+  it('keeps BiDi isolation and dir="auto" across markdown, notes, flashcards, and search snippets', () => {
+    const md = fs.readFileSync(path.resolve('src/components/MarkdownRichText.tsx'), 'utf8');
+    const search = fs.readFileSync(path.resolve('src/components/reader/ReaderSearchBar.tsx'), 'utf8');
+    const cross = fs.readFileSync(path.resolve('src/components/reader/ReaderCrossLookupDrawer.tsx'), 'utf8');
+    assert.ok(md.includes('[unicode-bidi:isolate]'), 'MarkdownRichText should isolate inline BiDi tokens');
+    assert.ok(md.includes('dir="auto"'), 'MarkdownRichText blocks should use dir="auto"');
+    assert.ok(md.includes('dir="ltr"'), 'MarkdownRichText code blocks/inline code should stay dir="ltr"');
+    assert.ok(search.includes('dir="auto"') && search.includes('[unicode-bidi:isolate]'));
+    assert.ok(cross.includes('dir="auto"') && cross.includes('[unicode-bidi:isolate]'));
+  });
+
+  it('wires NativeOcrPlugin, SyncConflictPickerModal, and StudyNotes/PdfReader modularity pass #2', () => {
+    const mainActivity = fs.readFileSync(
+      path.resolve('android/app/src/main/java/com/vade/clinicalreader/MainActivity.java'),
+      'utf8'
+    );
+    const readerLines = fs.readFileSync(path.resolve('src/components/PdfReaderView.tsx'), 'utf8').split('\n').length;
+    const notesLines = fs.readFileSync(path.resolve('src/components/StudyNotesWorkspace.tsx'), 'utf8').split('\n').length;
+    assert.ok(fs.existsSync(path.resolve('android/app/src/main/java/com/vade/clinicalreader/NativeOcrPlugin.java')));
+    assert.ok(mainActivity.includes('NativeOcrPlugin.class'));
+    assert.ok(fs.existsSync(path.resolve('src/components/SyncConflictPickerModal.tsx')));
+    assert.ok(fs.existsSync(path.resolve('src/components/notes/StudyNotesModalsHost.tsx')));
+    assert.ok(fs.existsSync(path.resolve('src/components/notes/StudyNotesDesktopVaultRail.tsx')));
+    assert.ok(fs.existsSync(path.resolve('src/hooks/useReaderAnnotationPointerTools.ts')));
+    assert.ok(fs.existsSync(path.resolve('src/components/reader/ReaderScannedPageOcrBanner.tsx')));
+    assert.ok(readerLines < 5700, `expected PdfReaderView.tsx < 5700 lines, got ${readerLines}`);
+    assert.ok(notesLines < 4800, `expected StudyNotesWorkspace.tsx < 4800 lines, got ${notesLines}`);
+  });
 });
+
+

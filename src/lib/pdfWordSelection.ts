@@ -2,6 +2,11 @@ import type { PdfRect } from '../types/vade';
 import type { PositionedPdfTextItem } from './pdfTextExtract';
 import { normalizeHighlightRects } from './annotationGeometry';
 import { classifyPageMarginChromeLines } from './pdfMarginChrome';
+import {
+  isRtlDominant,
+  normalizeArabicPresentationForms,
+  orderRowSpansForReading,
+} from './bidiText';
 
 /**
  * A word-level token in unscaled PDF user-space coordinates (origin bottom-left),
@@ -94,7 +99,7 @@ function extractRawWordBoxes(items: PositionedPdfTextItem[]): RawWordBox[] {
 
   for (const item of items) {
     if (!item.str || !item.str.trim()) continue;
-    const rawStr = item.str;
+    const rawStr = normalizeArabicPresentationForms(item.str);
     const totalLen = rawStr.length;
     const spanX1 = Math.min(item.x1, item.x2);
     const spanX2 = Math.max(item.x1, item.x2);
@@ -352,7 +357,16 @@ function groupWordsIntoLines(words: RawWordBox[], column: 0 | 1 | 2): WordLine[]
   }
 
   for (const line of lines) {
-    line.words.sort((a, b) => a.x1 - b.x1);
+    const ordered = orderRowSpansForReading(
+      line.words.map((w) => ({
+        word: w,
+        str: w.text,
+        x: w.x1,
+        width: Math.max(0, w.x2 - w.x1),
+        height: Math.max(0, w.y2 - w.y1),
+      }))
+    );
+    line.words = ordered.spans.map((entry) => entry.word);
   }
   lines.sort((a, b) => b.midY - a.midY);
   return lines;
@@ -453,8 +467,14 @@ export function buildReadingOrderWords(
       if (bandWords.length === 0) return;
       const leftWords = bandWords.filter((w) => (w.x1 + w.x2) / 2 < gutterX);
       const rightWords = bandWords.filter((w) => (w.x1 + w.x2) / 2 >= gutterX);
-      orderedLines.push(...groupWordsIntoLines(leftWords, 1));
-      orderedLines.push(...groupWordsIntoLines(rightWords, 2));
+      const isBandRtl = isRtlDominant(bandWords.map((w) => w.text).join(' '));
+      if (isBandRtl) {
+        orderedLines.push(...groupWordsIntoLines(rightWords, 2));
+        orderedLines.push(...groupWordsIntoLines(leftWords, 1));
+      } else {
+        orderedLines.push(...groupWordsIntoLines(leftWords, 1));
+        orderedLines.push(...groupWordsIntoLines(rightWords, 2));
+      }
     };
 
     let remaining = columnWords;

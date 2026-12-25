@@ -39,7 +39,7 @@ function renderHighlightedExcerpt(excerpt: string, query: string): React.ReactNo
     parts.push(
       <mark
         key={key++}
-        className="rounded-xs bg-amber-200/85 dark:bg-amber-400/35 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black text-slate-950 dark:text-amber-100 font-semibold px-0.5"
+        className="rounded-xs bg-amber-200/85 dark:bg-amber-400/35 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black text-slate-950 dark:text-amber-100 font-semibold px-0.5 [unicode-bidi:isolate]"
       >
         {excerpt.slice(idx, idx + needle.length)}
       </mark>
@@ -273,13 +273,19 @@ export const ReaderSearchBar: React.FC<ReaderSearchBarProps> = React.memo(
                             >
                               ·
                             </span>
-                            <span className="text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                            <span
+                              dir="auto"
+                              className="text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate text-start"
+                            >
                               {topicTitle}
                             </span>
                           </>
                         )}
                       </div>
-                      <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white line-clamp-2 break-words">
+                      <p
+                        dir="auto"
+                        className="text-xs leading-relaxed text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white line-clamp-2 break-words text-start"
+                      >
                         …{renderHighlightedExcerpt(match.excerpt, query)}…
                       </p>
                     </button>

@@ -61,11 +61,21 @@ function unescapeHtmlToText(html: string): string {
     .trim();
 }
 
+const ALLOWED_EXPORT_IMAGE_EXTS = new Set(['png', 'jpg', 'webp', 'gif']);
+const MAX_APKG_ENTRIES = 5000;
+const MAX_APKG_ENTRY_BYTES = 16 * 1024 * 1024;
+const MAX_APKG_TOTAL_BYTES = 64 * 1024 * 1024;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 function dataUrlToBytes(dataUrl: string): { bytes: Uint8Array; ext: string } | null {
   const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
   if (!match) return null;
   const rawSubtype = match[1].toLowerCase();
-  const ext = rawSubtype === 'jpeg' ? 'jpg' : rawSubtype === 'svg+xml' ? 'svg' : rawSubtype;
+  const ext = rawSubtype === 'jpeg' ? 'jpg' : rawSubtype;
+  if (!ALLOWED_EXPORT_IMAGE_EXTS.has(ext)) return null;
   const binaryStr =
     typeof atob === 'function'
       ? atob(match[2])
@@ -77,7 +87,7 @@ function dataUrlToBytes(dataUrl: string): { bytes: Uint8Array; ext: string } | n
   return { bytes, ext };
 }
 
-function bytesToDataUrl(bytes: Uint8Array, fileName: string): string {
+function bytesToDataUrl(bytes: Uint8Array, fileName: string): string | null {
   const lower = fileName.toLowerCase();
   const mime = lower.endsWith('.webp')
     ? 'image/webp'
@@ -85,9 +95,10 @@ function bytesToDataUrl(bytes: Uint8Array, fileName: string): string {
     ? 'image/jpeg'
     : lower.endsWith('.gif')
     ? 'image/gif'
-    : lower.endsWith('.svg')
-    ? 'image/svg+xml'
-    : 'image/png';
+    : lower.endsWith('.png')
+    ? 'image/png'
+    : null;
+  if (!mime) return null;
   let base64 = '';
   if (typeof Buffer !== 'undefined') {
     base64 = Buffer.from(bytes).toString('base64');
@@ -102,6 +113,11 @@ function bytesToDataUrl(bytes: Uint8Array, fileName: string): string {
   return `data:${mime};base64,${base64}`;
 }
 
+function clampPct(value: number): string {
+  const safe = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+  return (safe * 100).toFixed(2);
+}
+
 function buildOcclusionSvgMarkup(
   masks: ReadonlyArray<ImageOcclusionMask>,
   activeMaskId?: string
@@ -111,10 +127,10 @@ function buildOcclusionSvgMarkup(
       const isTarget = !activeMaskId || m.id === activeMaskId;
       const fill = isTarget ? '#D97706' : '#334155';
       const opacity = isTarget ? '0.96' : '0.88';
-      const x = (m.x * 100).toFixed(2);
-      const y = (m.y * 100).toFixed(2);
-      const w = (m.width * 100).toFixed(2);
-      const h = (m.height * 100).toFixed(2);
+      const x = clampPct(m.x);
+      const y = clampPct(m.y);
+      const w = clampPct(m.width);
+      const h = clampPct(m.height);
       return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" fill="${fill}" fill-opacity="${opacity}" stroke="#1E293B" stroke-width="0.6"/>`;
     })
     .join('');
@@ -371,12 +387,13 @@ export async function exportCardsToApkg(options: ExportApkgOptions): Promise<Exp
           mediaMap[String(mediaIdx)] = mediaFileName;
           mediaIdx++;
 
+          const safeMediaAttr = escapeHtml(mediaFileName);
           if (card.occlusionMasks && card.occlusionMasks.length > 0) {
             const svg = buildOcclusionSvgMarkup(card.occlusionMasks, card.activeOcclusionMaskId);
-            frontHtml = `<div style="position:relative;display:inline-block;max-width:100%"><img src="${mediaFileName}" style="display:block;max-width:100%;height:auto"/>${svg}</div><div>${frontHtml}</div>`;
-            backHtml = `<img src="${mediaFileName}" style="max-width:100%;height:auto"/><div>${backHtml}</div>`;
+            frontHtml = `<div style="position:relative;display:inline-block;max-width:100%"><img src="${safeMediaAttr}" style="display:block;max-width:100%;height:auto"/>${svg}</div><div>${frontHtml}</div>`;
+            backHtml = `<img src="${safeMediaAttr}" style="max-width:100%;height:auto"/><div>${backHtml}</div>`;
           } else {
-            frontHtml = `<img src="${mediaFileName}" style="max-width:100%;height:auto"/><div>${frontHtml}</div>`;
+            frontHtml = `<img src="${safeMediaAttr}" style="max-width:100%;height:auto"/><div>${frontHtml}</div>`;
           }
         }
       }
@@ -444,7 +461,20 @@ export async function importCardsFromApkg(
   options?: { nowMs?: number; fallbackDeckName?: string }
 ): Promise<ImportApkgResult> {
   const nowMs = options?.nowMs ?? Date.now();
-  const entries = unzipSync(apkgBytes);
+  let entryCount = 0;
+  let totalSize = 0;
+  const entries = unzipSync(apkgBytes, {
+    filter: (info) => {
+      if (entryCount >= MAX_APKG_ENTRIES) return false;
+      const sz = typeof info.originalSize === 'number' && info.originalSize >= 0 ? info.originalSize : 0;
+      if (sz > MAX_APKG_ENTRY_BYTES || totalSize + sz > MAX_APKG_TOTAL_BYTES) {
+        return false;
+      }
+      entryCount += 1;
+      totalSize += sz;
+      return true;
+    },
+  });
   const dbBytes = entries['collection.anki21'] ?? entries['collection.anki2'];
   if (!dbBytes) {
     throw new Error('This file does not contain a valid Anki SQLite collection (collection.anki2).');
@@ -453,7 +483,15 @@ export async function importCardsFromApkg(
   let mediaMap: Record<string, string> = {};
   if (entries['media']) {
     try {
-      mediaMap = JSON.parse(strFromU8(entries['media'])) as Record<string, string>;
+      const parsed: unknown = JSON.parse(strFromU8(entries['media']));
+      if (isPlainRecord(parsed)) {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          if (typeof v === 'string' && v.trim().length > 0) {
+            mediaMap[k] = v;
+          }
+        }
+      }
     } catch {
       mediaMap = {};
     }
@@ -506,7 +544,7 @@ export async function importCardsFromApkg(
       if (imgMatch?.[1]) {
         const fileBytes = mediaByFileName.get(imgMatch[1]);
         if (fileBytes && fileBytes.byteLength <= 4 * 1024 * 1024) {
-          imageDataUrl = bytesToDataUrl(fileBytes, imgMatch[1]);
+          imageDataUrl = bytesToDataUrl(fileBytes, imgMatch[1]) ?? undefined;
         }
       }
 

@@ -688,7 +688,18 @@ export async function importStudyCardsFromApkg(
   bytes: Uint8Array,
   options?: ImportApkgOptions
 ): Promise<ImportApkgResult> {
-  const archive = unzipSync(bytes);
+  let entryCount = 0;
+  let totalSize = 0;
+  const archive = unzipSync(bytes, {
+    filter: (info) => {
+      if (entryCount >= 5000) return false;
+      const sz = typeof info.originalSize === 'number' && info.originalSize >= 0 ? info.originalSize : 0;
+      if (sz > 32 * 1024 * 1024 || totalSize + sz > 96 * 1024 * 1024) return false;
+      entryCount += 1;
+      totalSize += sz;
+      return true;
+    },
+  });
   const collectionBytes = archive['collection.anki21'] ?? archive['collection.anki2'];
 
   if (!collectionBytes) {
@@ -700,19 +711,26 @@ export async function importStudyCardsFromApkg(
     throw new Error('Invalid .apkg archive: missing collection.anki2 database.');
   }
 
+  const isPlainRecord = (v: unknown): v is Record<string, unknown> =>
+    Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
   const mediaByFileName = new Map<string, AnkiExtractedMediaAsset>();
   const mediaManifestBytes = archive['media'];
   if (mediaManifestBytes) {
     try {
-      const manifest = JSON.parse(strFromU8(mediaManifestBytes)) as Record<string, string>;
-      for (const [zipKey, fileName] of Object.entries(manifest)) {
-        const fileBytes = archive[zipKey];
-        if (!fileBytes || !fileName) continue;
-        mediaByFileName.set(fileName, {
-          fileName,
-          mimeType: inferImageMimeFromFilename(fileName),
-          bytes: fileBytes,
-        });
+      const manifest: unknown = JSON.parse(strFromU8(mediaManifestBytes));
+      if (isPlainRecord(manifest)) {
+        for (const [zipKey, rawFileName] of Object.entries(manifest)) {
+          if (zipKey === '__proto__' || zipKey === 'constructor' || zipKey === 'prototype') continue;
+          if (typeof rawFileName !== 'string' || !rawFileName.trim()) continue;
+          const fileBytes = archive[zipKey];
+          if (!fileBytes) continue;
+          mediaByFileName.set(rawFileName, {
+            fileName: rawFileName,
+            mimeType: inferImageMimeFromFilename(rawFileName),
+            bytes: fileBytes,
+          });
+        }
       }
     } catch {
       // Malformed media manifest shouldn't abort text card import
@@ -726,11 +744,16 @@ export async function importStudyCardsFromApkg(
     const colRows = db.exec('SELECT models, decks FROM col LIMIT 1');
     const modelsJson = String(colRows[0]?.values[0]?.[0] ?? '{}');
     const decksJson = String(colRows[0]?.values[0]?.[1] ?? '{}');
-    const models = JSON.parse(modelsJson) as Record<
+    const rawModels: unknown = JSON.parse(modelsJson);
+    const rawDecks: unknown = JSON.parse(decksJson);
+    const models = (isPlainRecord(rawModels) ? rawModels : {}) as Record<
       string,
       { name?: string; type?: number; flds?: Array<{ name?: string }> }
     >;
-    const decks = JSON.parse(decksJson) as Record<string, { id?: number; name?: string }>;
+    const decks = (isPlainRecord(rawDecks) ? rawDecks : {}) as Record<
+      string,
+      { id?: number; name?: string }
+    >;
 
     const deckNames = new Map<string, string>();
     let fallbackDeckName = options?.fallbackBookTitle ?? 'Anki Imported Deck';

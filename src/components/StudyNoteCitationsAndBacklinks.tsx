@@ -413,7 +413,10 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                     className="w-full text-left rounded-xl border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 hover:border-[var(--vade-accent-border)] transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white truncate">
+                      <span
+                        dir="auto"
+                        className="text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white truncate text-start"
+                      >
                         {entry.sourceNote.title}
                       </span>
                       <span className="text-[11px] font-mono-num text-slate-400 dark:text-slate-500 shrink-0">
@@ -421,7 +424,10 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                       </span>
                     </div>
                     {entry.snippets.length > 0 && (
-                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 line-clamp-2 break-words">
+                      <p
+                        dir="auto"
+                        className="mt-1 text-xs text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 line-clamp-2 break-words text-start"
+                      >
                         {entry.snippets[0]}
                       </p>
                     )}

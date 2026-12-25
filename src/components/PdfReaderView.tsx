@@ -31,7 +31,6 @@ import type {
 import {
   getDefaultReaderPaperMode,
   isStrictEinkActiveInDom,
-  mapHardwareKeyToPageAction,
 } from '../lib/displayTheme';
 import {
   pdfTopYToFraction,
@@ -65,7 +64,6 @@ import { useBackHandler } from '../lib/backNavigation';
 import {
   clampPdfZoom,
   computeFocalScrollPosition,
-  computePinchZoom,
   formatZoomPercent,
   MAX_PDF_ZOOM,
   stepPdfZoom,
@@ -74,7 +72,6 @@ import {
   computeSmartDoubleTapZoom,
   DOUBLE_TAP_MAX_SLOP_PX,
   DOUBLE_TAP_WINDOW_MS,
-  evaluatePageSwipe,
   evaluateReaderTapZone,
   type ReaderGestureMode,
 } from '../lib/pdfSwipe';
@@ -147,15 +144,15 @@ import {
   mergeTagsWithInlineContent,
 } from '../lib/studyNotesVault';
 import { distillChapterToStudyNote } from '../lib/chapterDistiller';
-import { isOnDeviceOcrAvailable, runScannedPageOcr } from '../lib/ocrEngine';
 import {
-  ReaderCardComposerModal,
-  ReaderCompleteSectionModal,
-  ReaderSavePdfModal,
-  ReaderSnipDestinationModal,
   ReaderTocPanel,
   type ReaderSnipDraft,
 } from './reader/ReaderOverlays';
+import { ReaderModalHost } from './reader/ReaderModalHost';
+import { ReaderScannedPageOcrBanner } from './reader/ReaderScannedPageOcrBanner';
+import { useReaderTouchAndWheelGestures } from '../hooks/useReaderTouchAndWheelGestures';
+import { useReaderKeyboardShortcuts } from '../hooks/useReaderKeyboardShortcuts';
+import { useReaderAnnotationPointerTools } from '../hooks/useReaderAnnotationPointerTools';
 
 import type { SaveBookmarkInput } from './reader/ReaderBookmarksDrawer';
 
@@ -163,14 +160,6 @@ const ReaderAnnotationInspector = lazy(() =>
   import('./reader/ReaderAnnotationInspector').then((m) => ({
     default: m.ReaderAnnotationInspector,
   }))
-);
-const ReaderBookmarksDrawer = lazy(() =>
-  import('./reader/ReaderBookmarksDrawer').then((m) => ({
-    default: m.ReaderBookmarksDrawer,
-  }))
-);
-const TocEditorModal = lazy(() =>
-  import('./TocEditorModal').then((m) => ({ default: m.TocEditorModal }))
 );
 const ReaderReflowView = lazy(() =>
   import('./reader/ReaderReflowView').then((m) => ({ default: m.ReaderReflowView }))
@@ -182,21 +171,6 @@ const ReaderVerticalScrollView = lazy(() =>
 );
 const ReaderToolsSheet = lazy(() =>
   import('./reader/ReaderToolsSheet').then((m) => ({ default: m.ReaderToolsSheet }))
-);
-const ReaderCrossLookupDrawer = lazy(() =>
-  import('./reader/ReaderCrossLookupDrawer').then((m) => ({
-    default: m.ReaderCrossLookupDrawer,
-  }))
-);
-const ReaderStudyNoteDrawer = lazy(() =>
-  import('./reader/ReaderStudyNoteDrawer').then((m) => ({
-    default: m.ReaderStudyNoteDrawer,
-  }))
-);
-const ReaderSpeechRuleModal = lazy(() =>
-  import('./reader/ReaderSpeechRuleModal').then((m) => ({
-    default: m.ReaderSpeechRuleModal,
-  }))
 );
 import {
   DEFAULT_READING_RULER_CONFIG,
@@ -2617,386 +2591,31 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   }, []);
 
   // Two-finger pinch-to-zoom + Single-finger horizontal swipe-to-flip pages + Ctrl/Cmd+Wheel
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-
-    let pinchRafId: number | null = null;
-    let wheelCommitTimer: number | null = null;
-    let wheelAccumZoom: number | null = null;
-    let wheelFocalX = 0;
-    let wheelFocalY = 0;
-
-    let activePinch: {
-      initialZoom: number;
-      initialDistance: number;
-      focalX: number;
-      focalY: number;
-      originX: number;
-      originY: number;
-      latestZoom: number;
-      latestScale: number;
-    } | null = null;
-
-    let activeSwipe: {
-      startX: number;
-      startY: number;
-      startTime: number;
-      startScrollLeft: number;
-    } | null = null;
-
-    const getTouchDistance = (t1: Touch, t2: Touch) =>
-      Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-
-    const applyPagePinchTransform = (
-      scale: number,
-      originX: number,
-      originY: number,
-      liveZoom: number
-    ) => {
-      const pageEl = pageContainerRef.current;
-      if (pageEl) {
-        pageEl.style.transformOrigin = `${originX}px ${originY}px`;
-        pageEl.style.willChange = 'transform';
-        pageEl.style.transform = `translate3d(0, 0, 0) scale(${scale})`;
-      }
-      const badge = pinchBadgeRef.current;
-      if (badge) {
-        badge.textContent = formatZoomPercent(liveZoom);
-        badge.style.opacity = '1';
-      }
-    };
-
-    const clearPagePinchTransform = () => {
-      if (pinchRafId !== null) {
-        window.cancelAnimationFrame(pinchRafId);
-        pinchRafId = null;
-      }
-      const pageEl = pageContainerRef.current;
-      if (pageEl) {
-        pageEl.style.transform = '';
-        pageEl.style.transformOrigin = '';
-        pageEl.style.willChange = '';
-      }
-      if (pinchBadgeRef.current) {
-        pinchBadgeRef.current.style.opacity = '0';
-      }
-    };
-
-    const getCurrentGestureMode = (): ReaderGestureMode => {
-      if (reflowModeRef.current) return 'reflow';
-      return scrollModeRef.current === 'vertical' ? 'vertical' : 'horizontal';
-    };
-
-    const handleTouchStart = (e: TouchEvent) => {
-      if (
-        selectionOverlayRef.current?.isDragging() ||
-        activePointerIdRef.current !== null ||
-        autoInkPointerIdRef.current !== null
-      ) {
-        cancelPendingLongPress();
-        cancelPendingSingleTap();
-        activeSwipe = null;
-        return;
-      }
-
-      if (e.touches.length >= 2) {
-        cancelPendingLongPress();
-        cancelPendingSingleTap();
-      }
-
-      if (e.touches.length === 2) {
-        activeSwipe = null;
-        setSwipeHint(null);
-        const t1 = e.touches[0];
-        const t2 = e.touches[1];
-        const dist = getTouchDistance(t1, t2);
-        if (dist < 10) return;
-
-        const containerRect = container.getBoundingClientRect();
-        const midClientX = (t1.clientX + t2.clientX) / 2;
-        const midClientY = (t1.clientY + t2.clientY) / 2;
-        const focalX = midClientX - containerRect.left;
-        const focalY = midClientY - containerRect.top;
-
-        const pageEl = pageContainerRef.current;
-        const pageRect = pageEl?.getBoundingClientRect();
-        const originX = pageRect ? midClientX - pageRect.left : focalX;
-        const originY = pageRect ? midClientY - pageRect.top : focalY;
-
-        activePinch = {
-          initialZoom: zoomRef.current,
-          initialDistance: dist,
-          focalX,
-          focalY,
-          originX,
-          originY,
-          latestZoom: zoomRef.current,
-          latestScale: 1,
-        };
-        return;
-      }
-
-      if (
-        e.touches.length === 1 &&
-        toolRef.current === 'read' &&
-        getCurrentGestureMode() === 'horizontal'
-      ) {
-        const target = e.target as HTMLElement | null;
-        if (
-          target?.closest(
-            'button, a, input, textarea, [role="dialog"], [role="menu"], [data-selection-handle]'
-          )
-        ) {
-          activeSwipe = null;
-          return;
-        }
-        if (selectionOverlayRef.current?.isActive()) {
-          activeSwipe = null;
-          return;
-        }
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-          activeSwipe = null;
-          return;
-        }
-        const t = e.touches[0];
-        activeSwipe = {
-          startX: t.clientX,
-          startY: t.clientY,
-          startTime: Date.now(),
-          startScrollLeft: container.scrollLeft,
-        };
-      } else {
-        activeSwipe = null;
-      }
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      // CRITICAL Android WebView fix: block native scroll/fling gesture hijack (pointercancel)
-      // during custom handle drags, 1-swipe marking, active annotation strokes, or Stylus Auto-Ink
-      if (
-        selectionOverlayRef.current?.isDragging() ||
-        activePointerIdRef.current !== null ||
-        autoInkPointerIdRef.current !== null
-      ) {
-        e.preventDefault();
-        activeSwipe = null;
-        setSwipeHint(null);
-        return;
-      }
-
-      if (activePinch && e.touches.length === 2) {
-        e.preventDefault();
-        const dist = getTouchDistance(e.touches[0], e.touches[1]);
-        const { targetZoom, previewScale } = computePinchZoom(
-          activePinch.initialZoom,
-          activePinch.initialDistance,
-          dist
-        );
-        activePinch.latestZoom = targetZoom;
-        activePinch.latestScale = previewScale;
-
-        if (pinchRafId === null) {
-          pinchRafId = window.requestAnimationFrame(() => {
-            pinchRafId = null;
-            if (!activePinch) return;
-            applyPagePinchTransform(
-              activePinch.latestScale,
-              activePinch.originX,
-              activePinch.originY,
-              activePinch.latestZoom
-            );
-          });
-        }
-        return;
-      }
-
-      if (
-        activeSwipe &&
-        getCurrentGestureMode() === 'horizontal' &&
-        e.touches.length === 1 &&
-        toolRef.current === 'read'
-      ) {
-        if (selectionOverlayRef.current?.isActive()) {
-          activeSwipe = null;
-          setSwipeHint(null);
-          return;
-        }
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-          activeSwipe = null;
-          setSwipeHint(null);
-          return;
-        }
-        const t = e.touches[0];
-        const dx = t.clientX - activeSwipe.startX;
-        const dy = t.clientY - activeSwipe.startY;
-        const absX = Math.abs(dx);
-        const absY = Math.abs(dy);
-
-        if (absX > 26 && absX > absY * 1.4) {
-          const dir = dx < 0 ? 'next' : 'prev';
-          const curPage = pageNumberRef.current;
-          const maxPage = totalPagesRef.current;
-          const canGo = dir === 'next' ? curPage < maxPage : curPage > 1;
-          const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
-          const atEdge =
-            zoomRef.current <= 1.02 ||
-            maxScrollLeft <= 6 ||
-            (dir === 'next' && activeSwipe.startScrollLeft >= maxScrollLeft - 6) ||
-            (dir === 'prev' && activeSwipe.startScrollLeft <= 6);
-
-          if (canGo && atEdge) {
-            setSwipeHint({
-              direction: dir,
-              targetPage: dir === 'next' ? curPage + 1 : curPage - 1,
-            });
-          } else {
-            setSwipeHint(null);
-          }
-        } else {
-          setSwipeHint(null);
-        }
-      } else if (activeSwipe) {
-        activeSwipe = null;
-        setSwipeHint(null);
-      }
-    };
-
-    const finishPinch = () => {
-      if (!activePinch) return;
-      const finished = activePinch;
-      activePinch = null;
-      lastPinchEndAtRef.current = Date.now();
-      cancelPendingSingleTap();
-      const clampedNext = clampPdfZoom(finished.latestZoom);
-      if (Math.abs(clampedNext - zoomRef.current) >= 0.02) {
-        applyZoomKeepingFocalPoint(clampedNext, finished.focalX, finished.focalY);
-      } else {
-        clearPagePinchTransform();
-      }
-    };
-
-    const handleTouchEnd = (e: TouchEvent) => {
-      if (activePinch && e.touches.length < 2) {
-        finishPinch();
-        activeSwipe = null;
-        setSwipeHint(null);
-        return;
-      }
-
-      if (activeSwipe && e.touches.length === 0 && e.changedTouches.length > 0) {
-        const swipe = activeSwipe;
-        activeSwipe = null;
-        setSwipeHint(null);
-
-        const mode = getCurrentGestureMode();
-        if (mode !== 'horizontal') {
-          return;
-        }
-
-        if (
-          selectionOverlayRef.current?.isDragging() ||
-          selectionOverlayRef.current?.isActive()
-        ) {
-          return;
-        }
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-          return;
-        }
-
-        const t = e.changedTouches[0];
-        const decision = evaluatePageSwipe({
-          deltaX: t.clientX - swipe.startX,
-          deltaY: t.clientY - swipe.startY,
-          durationMs: Date.now() - swipe.startTime,
-          zoom: zoomRef.current,
-          scrollLeft: swipe.startScrollLeft,
-          scrollWidth: container.scrollWidth,
-          clientWidth: container.clientWidth,
-          mode,
-        });
-
-        if (decision === 'next' && pageNumberRef.current < totalPagesRef.current) {
-          cancelPendingSingleTap();
-          lastSwipeFlipAtRef.current = Date.now();
-          setPageNumber((p) =>
-            stepSpreadPage(p, 1, totalPagesRef.current, effectiveTwoPageSpreadRef.current)
-          );
-        } else if (decision === 'prev' && pageNumberRef.current > 1) {
-          cancelPendingSingleTap();
-          lastSwipeFlipAtRef.current = Date.now();
-          setPageNumber((p) =>
-            stepSpreadPage(p, -1, totalPagesRef.current, effectiveTwoPageSpreadRef.current)
-          );
-        }
-      }
-    };
-
-    const handleTouchCancel = () => {
-      finishPinch();
-      activeSwipe = null;
-      setSwipeHint(null);
-    };
-
-    const handleWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const containerRect = container.getBoundingClientRect();
-      const pageRect = pageContainerRef.current?.getBoundingClientRect();
-      const factor = Math.exp(-e.deltaY * 0.004);
-      const baseZoom = wheelAccumZoom ?? zoomRef.current;
-      const nextZoom = clampPdfZoom(baseZoom * factor);
-      wheelAccumZoom = nextZoom;
-
-      wheelFocalX = e.clientX - containerRect.left;
-      wheelFocalY = e.clientY - containerRect.top;
-      const originX = pageRect ? e.clientX - pageRect.left : wheelFocalX;
-      const originY = pageRect ? e.clientY - pageRect.top : wheelFocalY;
-      const previewScale = nextZoom / Math.max(0.1, zoomRef.current);
-
-      applyPagePinchTransform(previewScale, originX, originY, nextZoom);
-
-      if (wheelCommitTimer !== null) {
-        window.clearTimeout(wheelCommitTimer);
-      }
-      wheelCommitTimer = window.setTimeout(() => {
-        wheelCommitTimer = null;
-        const committed = wheelAccumZoom;
-        wheelAccumZoom = null;
-        if (committed !== null && Math.abs(committed - zoomRef.current) >= 0.02) {
-          applyZoomKeepingFocalPoint(committed, wheelFocalX, wheelFocalY);
-        } else {
-          clearPagePinchTransform();
-        }
-      }, 110);
-    };
-
-    const handleContainerScroll = () => {
-      cancelPendingLongPress();
-      cancelPendingSingleTap();
-    };
-
-    container.addEventListener('touchstart', handleTouchStart, { passive: true });
-    container.addEventListener('touchmove', handleTouchMove, { passive: false });
-    container.addEventListener('touchend', handleTouchEnd, { passive: true });
-    container.addEventListener('touchcancel', handleTouchCancel, { passive: true });
-    container.addEventListener('wheel', handleWheel, { passive: false });
-    container.addEventListener('scroll', handleContainerScroll, { passive: true });
-
-    return () => {
-      if (wheelCommitTimer !== null) window.clearTimeout(wheelCommitTimer);
-      clearPagePinchTransform();
-      container.removeEventListener('touchstart', handleTouchStart);
-      container.removeEventListener('touchmove', handleTouchMove);
-      container.removeEventListener('touchend', handleTouchEnd);
-      container.removeEventListener('touchcancel', handleTouchCancel);
-      container.removeEventListener('wheel', handleWheel);
-      container.removeEventListener('scroll', handleContainerScroll);
-    };
-  }, [applyZoomKeepingFocalPoint, cancelPendingLongPress, reflowMode, scrollMode, loadError]);
+  useReaderTouchAndWheelGestures({
+    scrollContainerRef,
+    pageContainerRef,
+    pinchBadgeRef,
+    selectionOverlayRef,
+    activePointerIdRef,
+    autoInkPointerIdRef,
+    reflowModeRef,
+    scrollModeRef,
+    toolRef,
+    zoomRef,
+    pageNumberRef,
+    totalPagesRef,
+    effectiveTwoPageSpreadRef,
+    lastPinchEndAtRef,
+    lastSwipeFlipAtRef,
+    applyZoomKeepingFocalPoint,
+    cancelPendingLongPress,
+    cancelPendingSingleTap,
+    setSwipeHint,
+    setPageNumber,
+    reflowMode,
+    scrollMode,
+    loadError,
+  });
 
   // Non-passive touch protection on the active annotation drag overlay so finger/stylus strokes
   // never get hijacked or cancelled by Android WebView touch-pan scroll recognition.
@@ -3057,97 +2676,31 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   }, [tool, reflowMode, scrollMode, loadError]);
 
   // Keyboard shortcuts (Ctrl/Cmd+F search, + / - / 0 for zoom, ArrowLeft / ArrowRight for page turns)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        setShowDocSearch(true);
-        keepChromeAwake();
-        window.setTimeout(() => docSearchInputRef.current?.focus(), 40);
-        return;
-      }
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-      ) {
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        if (!showCardModal && !showCompleteSheet && !showSaveSheet) {
-          e.preventDefault();
-          if (e.shiftKey) {
-            redoAnnotRef.current();
-          } else {
-            undoAnnotRef.current();
-          }
-          return;
-        }
-      }
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'y') {
-        if (!showCardModal && !showCompleteSheet && !showSaveSheet) {
-          e.preventDefault();
-          redoAnnotRef.current();
-          return;
-        }
-      }
-      if (e.altKey && e.key === 'ArrowLeft' && jumpHistoryRef.current.length > 0) {
-        e.preventDefault();
-        handleJumpBack();
-        return;
-      }
-      if (e.key === '+' || e.key === '=') {
-        e.preventDefault();
-        applyZoomKeepingFocalPoint(stepPdfZoom(zoomRef.current, 'in'));
-      } else if (e.key === '-' || e.key === '_') {
-        e.preventDefault();
-        applyZoomKeepingFocalPoint(stepPdfZoom(zoomRef.current, 'out'));
-      } else if (e.key === '0') {
-        e.preventDefault();
-        setColumnSnap('full');
-        applyZoomKeepingFocalPoint(1.0);
-      } else if (!showCardModal && !showCompleteSheet && !showSaveSheet) {
-        if (wordPacer.enabled && !showDocSearch) {
-          const inVoiceMode = speechPrefsRef.current.dockMode === 'speech';
-          if (
-            e.key === ' ' &&
-            !(target?.tagName === 'BUTTON' || target?.tagName === 'A' || target?.tagName === 'SELECT')
-          ) {
-            e.preventDefault();
-            if (inVoiceMode) {
-              toggleSpeechPlayRef.current();
-            } else {
-              togglePacerPlayRef.current();
-            }
-            return;
-          }
-          if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.shiftKey) {
-            e.preventDefault();
-            if (inVoiceMode) {
-              stepSpeechSentenceRef.current(e.key === 'ArrowRight' ? 1 : -1);
-            } else {
-              stepPacerRef.current(e.key === 'ArrowRight' ? 1 : -1);
-            }
-            return;
-          }
-        }
-        const pageAction = mapHardwareKeyToPageAction(e.key);
-        if (pageAction === 'next') {
-          e.preventDefault();
-          setPageNumber((p) =>
-            stepSpreadPage(p, 1, totalPagesRef.current, effectiveTwoPageSpreadRef.current)
-          );
-        } else if (pageAction === 'prev') {
-          e.preventDefault();
-          setPageNumber((p) =>
-            stepSpreadPage(p, -1, totalPagesRef.current, effectiveTwoPageSpreadRef.current)
-          );
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [applyZoomKeepingFocalPoint, handleJumpBack, keepChromeAwake, showCardModal, showCompleteSheet, showSaveSheet, wordPacer.enabled, showDocSearch]);
+  useReaderKeyboardShortcuts({
+    setShowDocSearch,
+    keepChromeAwake,
+    docSearchInputRef,
+    showCardModal,
+    showCompleteSheet,
+    showSaveSheet,
+    showDocSearch,
+    wordPacerEnabled: wordPacer.enabled,
+    undoAnnotRef,
+    redoAnnotRef,
+    jumpHistoryRef,
+    handleJumpBack,
+    zoomRef,
+    applyZoomKeepingFocalPoint,
+    setColumnSnap,
+    speechPrefsRef,
+    toggleSpeechPlayRef,
+    togglePacerPlayRef,
+    stepSpeechSentenceRef,
+    stepPacerRef,
+    totalPagesRef,
+    effectiveTwoPageSpreadRef,
+    setPageNumber,
+  });
 
   const resolveAnnotationText = useCallback((ann: PdfAnnotation): string => {
     const direct = ann.selectedText?.trim() || ann.noteText?.trim();
@@ -3448,370 +3001,54 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     }
   }, [stylusDetected, flashNotice]);
 
-  // Read Mode surface handlers: Stylus Auto-Ink + 320ms stationary long-press word-snap selection
-  const handlePageSurfacePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (tool !== 'read' || !pageViewport) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('button, a, input, textarea, [data-selection-handle]')) return;
-
-    const gate = shouldAcceptAnnotationPointer({
-      pointerType: e.pointerType,
-      tool: 'read',
-      palmRejectionEnabled: palmRejection,
-      lastStylusSeenAt: lastStylusSeenAtRef.current,
-      nowMs: Date.now(),
-      contactWidth: e.width,
-      contactHeight: e.height,
-    });
-    if (gate.accept && gate.autoInk) {
-      cancelPendingLongPress();
-      noteStylusActivity();
-
-      e.preventDefault();
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // Synthetic or already-ended pointer id
-      }
-      autoInkPointerIdRef.current = e.pointerId;
-      setIsActiveAnnotationStroke(true);
-      const pt = getRelativePoint(e);
-      const pdfPt = toPdfInkPoint(pt, e.pressure);
-      if (pdfPt) {
-        const stroke = [pdfPt];
-        liveInkStrokeRef.current = stroke;
-        setLiveInkStroke(stroke);
-      }
-      return;
-    }
-
-    // 320ms stationary long-press word-snap selection (alongside instant double-tap)
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (reflowMode || scrollMode === 'vertical') return;
-    cancelPendingLongPress();
-    const pointerId = e.pointerId;
-    const startX = e.clientX;
-    const startY = e.clientY;
-    longPressOriginRef.current = { pointerId, clientX: startX, clientY: startY };
-    longPressTimerRef.current = window.setTimeout(() => {
-      longPressTimerRef.current = null;
-      const origin = longPressOriginRef.current;
-      longPressOriginRef.current = null;
-      if (!origin || origin.pointerId !== pointerId) return;
-      if (toolRef.current !== 'read') return;
-      const pageRect = pageContainerRef.current?.getBoundingClientRect();
-      if (!pageRect || pageRect.width <= 0) return;
-      if (
-        selectionOverlayRef.current?.startLongPressWordSelection(
-          origin.pointerId,
-          origin.clientX,
-          origin.clientY,
-          pageRect
-        )
-      ) {
-        window.getSelection()?.removeAllRanges();
-        suppressNextTapUntilRef.current = Date.now() + 650;
-      }
-    }, 200);
-  };
-
-  const handlePageSurfacePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const lp = longPressOriginRef.current;
-    if (lp && lp.pointerId === e.pointerId) {
-      if (Math.hypot(e.clientX - lp.clientX, e.clientY - lp.clientY) > 10) {
-        cancelPendingLongPress();
-      }
-    }
-
-    if (autoInkPointerIdRef.current === e.pointerId && liveInkStrokeRef.current) {
-      e.preventDefault();
-      const pt = getRelativePoint(e);
-      const pdfPt = toPdfInkPoint(pt, e.pressure);
-      if (!pdfPt) return;
-      const prev = liveInkStrokeRef.current;
-      const last = prev[prev.length - 1];
-      if (Math.hypot(pdfPt.x - last.x, pdfPt.y - last.y) >= 0.8) {
-        const next = [...prev, pdfPt];
-        liveInkStrokeRef.current = next;
-        setLiveInkStroke(next);
-      }
-    }
-  };
-
-  const handlePageSurfacePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (longPressOriginRef.current?.pointerId === e.pointerId) {
-      cancelPendingLongPress();
-    }
-    if (autoInkPointerIdRef.current === e.pointerId) {
-      autoInkPointerIdRef.current = null;
-      setIsActiveAnnotationStroke(false);
-      const stroke = liveInkStrokeRef.current;
-      liveInkStrokeRef.current = null;
-      setLiveInkStroke(null);
-      if (stroke && stroke.length >= 2) {
-        commitInkStroke(stroke);
-      }
-    }
-  };
-
-  // Overlay pointer handlers for 1-Swipe Word-Snap Highlight/Underline, Freehand Pen, and Diagram Snip (with Palm Rejection)
-  const handleOverlayPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (tool === 'read' || !pageViewport) return;
-
-    const gate = shouldAcceptAnnotationPointer({
-      pointerType: e.pointerType,
-      tool,
-      palmRejectionEnabled: palmRejection,
-      lastStylusSeenAt: lastStylusSeenAtRef.current,
-      nowMs: Date.now(),
-      contactWidth: e.width,
-      contactHeight: e.height,
-    });
-
-    if (gate.isStylus) {
-      noteStylusActivity();
-    }
-
-    if (!gate.accept) {
-      // Palm or finger rejected under Palm Rejection -> do not capture pointer so user can scroll/pinch cleanly
-      return;
-    }
-
-    e.preventDefault();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Synthetic or already-ended pointer id
-    }
-    activePointerIdRef.current = e.pointerId;
-    setIsActiveAnnotationStroke(true);
-
-    // 1-Swipe 60fps Word-Snap Highlight / Underline (falls back cleanly to box-drag on scanned/blank areas or straight-line mode)
-    if ((tool === 'highlight' && !straightLineHighlight) || tool === 'underline') {
-      const pageRect = pageContainerRef.current?.getBoundingClientRect();
-      if (
-        pageRect &&
-        selectionOverlayRef.current?.startSwipeSelection(
-          tool,
-          e.pointerId,
-          e.clientX,
-          e.clientY,
-          pageRect
-        )
-      ) {
-        activeSwipeHighlightPointerRef.current = e.pointerId;
-        return;
-      }
-    }
-
-    const pt = getRelativePoint(e);
-
-    if (tool === 'pen') {
-      const pdfPt = toPdfInkPoint(pt, e.pressure);
-      if (penSubTool === 'erase') {
-        erasedIdsInDragRef.current = new Set();
-        if (pdfPt) tryEraseInkStrokeAt(pdfPt);
-        return;
-      }
-      if (pdfPt) {
-        const stroke = [pdfPt];
-        liveInkStrokeRef.current = stroke;
-        setLiveInkStroke(stroke);
-      }
-      return;
-    }
-
-    dragOriginRef.current = pt;
-    if (tool === 'highlight' && straightLineHighlight) {
-      const box = buildStraightLineHighlightBox({
-        startX: pt.x,
-        startY: pt.y,
-        currentX: pt.x,
-        lineHeightPx: 18,
-      });
-      setDragBox({ x1: box.x, y1: box.y, x2: box.x + box.width, y2: box.y + box.height });
-    } else {
-      setDragBox({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
-    }
-  };
-
-  const handleOverlayPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activePointerIdRef.current !== e.pointerId) return;
-
-    if (activeSwipeHighlightPointerRef.current === e.pointerId) {
-      selectionOverlayRef.current?.updateSwipeSelection(e.pointerId, e.clientX, e.clientY);
-      return;
-    }
-
-    const pt = getRelativePoint(e);
-
-    if (tool === 'pen') {
-      const pdfPt = toPdfInkPoint(pt, e.pressure);
-      if (penSubTool === 'erase') {
-        if (pdfPt) tryEraseInkStrokeAt(pdfPt);
-        return;
-      }
-      if (!liveInkStrokeRef.current || !pdfPt) return;
-      const prev = liveInkStrokeRef.current;
-      const last = prev[prev.length - 1];
-      if (Math.hypot(pdfPt.x - last.x, pdfPt.y - last.y) >= 0.8) {
-        const next = [...prev, pdfPt];
-        liveInkStrokeRef.current = next;
-        setLiveInkStroke(next);
-      }
-      return;
-    }
-
-    if (!dragOriginRef.current) return;
-    if (tool === 'highlight' && straightLineHighlight) {
-      const box = buildStraightLineHighlightBox({
-        startX: dragOriginRef.current.x,
-        startY: dragOriginRef.current.y,
-        currentX: pt.x,
-        lineHeightPx: 18,
-      });
-      setDragBox({
-        x1: box.x,
-        y1: box.y,
-        x2: box.x + box.width,
-        y2: box.y + box.height,
-      });
-      return;
-    }
-    setDragBox({
-      x1: dragOriginRef.current.x,
-      y1: dragOriginRef.current.y,
-      x2: pt.x,
-      y2: pt.y,
-    });
-  };
-
-  const handleOverlayPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activePointerIdRef.current !== e.pointerId) return;
-    activePointerIdRef.current = null;
-    setIsActiveAnnotationStroke(false);
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // ignore
-    }
-
-    if (activeSwipeHighlightPointerRef.current === e.pointerId) {
-      activeSwipeHighlightPointerRef.current = null;
-      selectionOverlayRef.current?.finishSwipeSelection(e.pointerId);
-      return;
-    }
-
-    if (tool === 'pen') {
-      if (penSubTool === 'erase') {
-        if (erasedIdsInDragRef.current.size > 0) {
-          flashNotice(
-            `Erased ${erasedIdsInDragRef.current.size} pen stroke${erasedIdsInDragRef.current.size === 1 ? '' : 's'}`
-          );
-        }
-        erasedIdsInDragRef.current = new Set();
-        return;
-      }
-      const stroke = liveInkStrokeRef.current;
-      liveInkStrokeRef.current = null;
-      setLiveInkStroke(null);
-      if (stroke && stroke.length >= 2) {
-        commitInkStroke(stroke);
-      }
-      return;
-    }
-
-    if (!dragBox || !pageViewport) {
-      dragOriginRef.current = null;
-      setDragBox(null);
-      return;
-    }
-
-    const left = Math.min(dragBox.x1, dragBox.x2);
-    const right = Math.max(dragBox.x1, dragBox.x2);
-    const top = Math.min(dragBox.y1, dragBox.y2);
-    const bottom = Math.max(dragBox.y1, dragBox.y2);
-    const w = right - left;
-    const h = bottom - top;
-
-    dragOriginRef.current = null;
-    setDragBox(null);
-
-    if (w < 14) return;
-    if (tool === 'snip' && h < 8) return;
-
-    if (tool === 'highlight' || tool === 'underline') {
-      const effectiveTop = h < 14 ? Math.max(0, (top + bottom) / 2 - 9) : top;
-      const effectiveBottom = h < 14 ? Math.min(pageViewport.height, (top + bottom) / 2 + 9) : bottom;
-      const pdfRect: PdfRect = {
-        x1: left / pageViewport.scale,
-        x2: right / pageViewport.scale,
-        y1: pageViewport.pdfHeight - effectiveBottom / pageViewport.scale,
-        y2: pageViewport.pdfHeight - effectiveTop / pageViewport.scale,
-      };
-      const extractedText = extractTextForPdfRects(pageTextItemsRef.current, [pdfRect]);
-      const newAnn: PdfAnnotation = {
-        id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        bookId: book.id,
-        pageNumber: primaryDisplayPage,
-        kind: tool,
-        color: highlightColor,
-        rects: normalizeHighlightRects([pdfRect]),
-        selectedText: extractedText || undefined,
-        createdAt: Date.now(),
-        syncedToPdf: false,
-        source: 'vade',
-      };
-      onAddAnnotation(newAnn);
-      setAnnotHistory((prev) => pushAnnotationAction(prev, { type: 'add', ann: newAnn }));
-      flashNotice(
-        tool === 'underline'
-          ? extractedText
-            ? 'Underline saved with captured text'
-            : 'Underline added to page (ready to embed into PDF)'
-          : extractedText
-          ? 'Highlight saved with captured text'
-          : 'Highlight added to page (ready to embed into PDF)',
-        { canUndo: true }
-      );
-    } else if (tool === 'snip' && canvasRef.current) {
-      // Crop high-res diagram from rendered PDF canvas and compress to binary WebP Blob (q=0.85)
-      const srcCanvas = canvasRef.current;
-      const dprX = srcCanvas.width / pageViewport.width;
-      const dprY = srcCanvas.height / pageViewport.height;
-      const cropCanvas = document.createElement('canvas');
-      cropCanvas.width = Math.max(1, Math.round(w * dprX));
-      cropCanvas.height = Math.max(1, Math.round(h * dprY));
-      const cctx = cropCanvas.getContext('2d');
-      if (cctx) {
-        cctx.drawImage(
-          srcCanvas,
-          left * dprX,
-          top * dprY,
-          w * dprX,
-          h * dprY,
-          0,
-          0,
-          cropCanvas.width,
-          cropCanvas.height
-        );
-        void canvasToWebpBlob(cropCanvas, 0.85).then(({ blob, mimeType }) => {
-          const previewUrl = URL.createObjectURL(blob);
-          handleSnipCommitted(
-            {
-              blob,
-              previewUrl,
-              mimeType,
-              sizeBytes: blob.size,
-            },
-            primaryDisplayPage
-          );
-        });
-      }
-    }
-  };
+  const {
+    handlePageSurfacePointerDown,
+    handlePageSurfacePointerMove,
+    handlePageSurfacePointerUp,
+    handleOverlayPointerDown,
+    handleOverlayPointerMove,
+    handleOverlayPointerUp,
+  } = useReaderAnnotationPointerTools({
+    bookId: book.id,
+    primaryDisplayPage,
+    tool,
+    toolRef,
+    penSubTool,
+    highlightColor,
+    straightLineHighlight,
+    palmRejection,
+    reflowMode,
+    scrollMode,
+    pageViewport,
+    pageContainerRef,
+    canvasRef,
+    selectionOverlayRef,
+    pageTextItemsRef,
+    activePointerIdRef,
+    autoInkPointerIdRef,
+    activeSwipeHighlightPointerRef,
+    lastStylusSeenAtRef,
+    longPressOriginRef,
+    longPressTimerRef,
+    suppressNextTapUntilRef,
+    dragOriginRef,
+    dragBox,
+    setDragBox,
+    liveInkStrokeRef,
+    setLiveInkStroke,
+    erasedIdsInDragRef,
+    setIsActiveAnnotationStroke,
+    getRelativePoint,
+    toPdfInkPoint,
+    cancelPendingLongPress,
+    noteStylusActivity,
+    commitInkStroke,
+    tryEraseInkStrokeAt,
+    onAddAnnotation,
+    setAnnotHistory,
+    flashNotice,
+    handleSnipCommitted: (draft, targetPage) => handleSnipCommitted(draft, targetPage),
+  });
 
   // Annotation undo/redo is managed uniformly via annotHistory + handleUndoAnnotation / handleRedoAnnotation
 
@@ -5888,68 +5125,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         );
       })()}
 
-      {/* Quick Bookmarks & Pinned Protocols Drawer */}
-      {showBookmarksDrawer && (
-        <Suspense fallback={null}>
-          <ReaderBookmarksDrawer
-            open={showBookmarksDrawer}
-            bookTitle={book.title}
-            currentPage={pageNumber}
-            currentTopicTitle={currentTopic?.title}
-            bookmarks={bookBookmarks}
-            onClose={() => setShowBookmarksDrawer(false)}
-            onSaveBookmark={handleSaveBookmark}
-            onDeleteBookmark={handleDeleteBookmark}
-            onJumpToPage={(pg) => {
-              setPageNumber(pg);
-              keepChromeAwake();
-            }}
-          />
-        </Suspense>
-      )}
-
-      {/* In-Reader Cross-Textbook Lookup Drawer */}
-      {showCrossLookupDrawer && (
-        <Suspense fallback={null}>
-          <ReaderCrossLookupDrawer
-            open={showCrossLookupDrawer}
-            initialQuery={crossLookupInitialQuery}
-            activeBook={book}
-            activeTopic={currentTopic ?? null}
-            allBooks={allBooks && allBooks.length > 0 ? allBooks : [book]}
-            annotations={allAnnotations ?? annotations}
-            cards={allCards ?? topicCards}
-            indexedPagesByBook={indexedPagesByBook}
-            onClose={() => setShowCrossLookupDrawer(false)}
-            onOpenIndexSettings={onOpenIndexSettings}
-            onJumpToLocation={(targetBookId, targetPage, targetTopicId) => {
-              if (targetBookId === book.id) {
-                setJumpHistory((prev) =>
-                  pushJumpHistory(prev, {
-                    pageNumber,
-                    scrollTop: 0,
-                    scrollLeft: 0,
-                    fromLabel: `p. ${pageNumber}`,
-                  })
-                );
-                setPageNumber(targetPage);
-                keepChromeAwake();
-                return;
-              }
-              onCrossBookJump?.(
-                { bookId: targetBookId, pageNumber: targetPage, topicId: targetTopicId },
-                {
-                  bookId: book.id,
-                  bookTitle: book.title,
-                  pageNumber,
-                  topicId: currentTopic?.id ?? activeTopicId,
-                  reflowMode,
-                }
-              );
-            }}
-          />
-        </Suspense>
-      )}
+      {/* Bookmarks, Cross-Lookup, Study Notes, Snip/Card/Completion/Save/Speech/TOC overlays live in ReaderModalHost below */}
 
       {/* Grouped 3-Section Reader Tools Sheet (Reading & Layout, Paper & Display, Study & Capture) */}
       {showOverflowMenu && (
@@ -6285,82 +5461,19 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         !selectionDraft &&
         !activeAnnotNoteId &&
         !reflowSelectionActive && (
-          <div
-            role="status"
-            data-testid="bionic-no-text-banner"
-            onClick={(e) => e.stopPropagation()}
-            className={`fixed left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] ${
-              effectiveChromeVisible
-                ? 'bottom-[calc(64px+max(0.45rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))]'
-                : 'bottom-[max(0.65rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))]'
-            }`}
-          >
-            <div
-              className={`inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium ${
-                isEinkDark
-                  ? 'bg-black text-white border-[1.5px] border-white'
-                  : isEinkLight
-                  ? 'bg-white text-black border-[1.5px] border-black'
-                  : nightPaper
-                  ? 'bg-[#14191F]/95 text-slate-100 border border-[#2B3540] shadow-xl backdrop-blur-md'
-                  : 'bg-[var(--vade-surface-card)]/96 text-[var(--vade-ink)] border border-[var(--vade-border)] shadow-xl backdrop-blur-md'
-              }`}
-            >
-              <span className="min-w-0 truncate">
-                No selectable text on page {pageNumber}
-              </span>
-              <button
-                type="button"
-                data-testid="scanned-page-ocr-btn"
-                onClick={() => {
-                  void runScannedPageOcr({
-                    pageNumber,
-                    nativeSafUri: book.nativeSafUri,
-                  }).then((res) => {
-                    flashNotice(
-                      res.ok
-                        ? `OCR extracted ${res.lines.length} lines from page ${pageNumber}`
-                        : res.message ||
-                            (isOnDeviceOcrAvailable()
-                              ? 'No text detected on this page.'
-                              : 'On-device OCR is available in the Android app.')
-                    );
-                  });
-                }}
-                className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg inline-flex items-center gap-1 text-[11px] font-medium border whitespace-nowrap ${
-                  isEinkDark
-                    ? 'border-white text-white'
-                    : isEinkLight
-                    ? 'border-black text-black'
-                    : nightPaper
-                    ? 'border-[#394656] text-slate-200 hover:bg-[#1E2630]'
-                    : 'border-[var(--vade-border)] text-[var(--vade-ink)] hover:bg-[var(--vade-surface-hover)]'
-                }`}
-              >
-                <span>Run OCR</span>
-              </button>
-              {pageNumber < totalPages && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleSkipToNextReadablePage();
-                  }}
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${
-                    isEinkDark
-                      ? 'bg-white text-black border border-white'
-                      : isEinkLight
-                      ? 'bg-black text-white border border-black'
-                      : nightPaper
-                      ? 'bg-[var(--vade-pacer-night-accent,#4DA897)] text-[#0B0E11] hover:opacity-90'
-                      : 'bg-[var(--vade-accent)] text-[var(--vade-on-accent)] hover:bg-[var(--vade-accent-hover)]'
-                  }`}
-                >
-                  <SkipForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Skip to Text</span>
-                </button>
-              )}
-            </div>
-          </div>
+          <ReaderScannedPageOcrBanner
+            pageNumber={pageNumber}
+            totalPages={totalPages}
+            nativeSafUri={book.nativeSafUri}
+            effectiveChromeVisible={effectiveChromeVisible}
+            isEinkDark={isEinkDark}
+            isEinkLight={isEinkLight}
+            nightPaper={nightPaper}
+            flashNotice={flashNotice}
+            onSkipToNextReadablePage={() => {
+              void handleSkipToNextReadablePage();
+            }}
+          />
         )}
 
       {/* Thumb-Zone Floating Word Glow Pacer & Smart Medical Voice Dock */}
@@ -6411,260 +5524,106 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       )}
       </div>
 
-      {/* In-Reader Quick Study Note Drawer: Modal slide-over on Phones, Docked Right Split-Pane on Tablets/Desktop */}
-      {showStudyNoteDrawer &&
-        onSaveStudyNoteImmediate &&
-        onScheduleStudyNoteAutosave &&
-        onOpenOrCreateDailyStudyNote && (
-          <Suspense fallback={null}>
-            <ReaderStudyNoteDrawer
-              open={showStudyNoteDrawer}
-            book={book}
-            currentPage={pageNumber}
-            currentTopicId={currentTopic?.id ?? activeTopicId}
-            currentTopicTitle={currentTopic?.title}
-            selectionText={
-              selectionDraft?.text ||
-              (reflowSelectionActive && typeof window !== 'undefined'
-                ? window.getSelection()?.toString() ?? ''
-                : '')
-            }
-            displayTheme={displayTheme}
-            notes={studyNotes}
-            notebooks={studyNotebooks}
-            folders={studyNoteFolders}
-            noteMediaMeta={noteMediaMeta}
-            activeNoteId={activeDrawerNoteId}
-            onSelectNoteId={setActiveDrawerNoteId}
-            onSaveNoteImmediate={onSaveStudyNoteImmediate}
-            onScheduleNoteAutosave={onScheduleStudyNoteAutosave}
-            onOpenOrCreateDailyNote={onOpenOrCreateDailyStudyNote}
-            onOpenBookCitation={(citBookId, citPage, citTopicId) => {
-              if (citBookId === book.id) {
-                setJumpHistory((prev) =>
-                  pushJumpHistory(prev, {
-                    pageNumber,
-                    scrollTop: 0,
-                    scrollLeft: 0,
-                    fromLabel: `p. ${pageNumber}`,
-                  })
-                );
-                setPageNumber(citPage);
-                keepChromeAwake();
-                return;
-              }
-              onCrossBookJump?.(
-                { bookId: citBookId, pageNumber: citPage, topicId: citTopicId },
-                {
-                  bookId: book.id,
-                  bookTitle: book.title,
-                  pageNumber,
-                  topicId: currentTopic?.id ?? activeTopicId,
-                  reflowMode,
-                }
-              );
-            }}
-            onOpenNoteInTab={onOpenStudyNote}
-            onFlashNotice={flashNotice}
-            onClose={() => setShowStudyNoteDrawer(false)}
-            openEditRequestNonce={drawerEditRequestNonce}
-          />
-          </Suspense>
-        )}
-
-      {/* Snip Destination Chooser: Floating Study Note vs. Image Occlusion Editor */}
-      <ReaderSnipDestinationModal
-        open={Boolean(snipDestination)}
-        bookTitle={book.title}
-        topicTitle={
-          snipDestination
-            ? findTopicForPage(book.topics, snipDestination.pageNumber, activeTopicId)?.title
-            : undefined
-        }
-        pageNumber={snipDestination?.pageNumber ?? pageNumber}
-        snipDraft={snipDestination?.draft ?? null}
-        noteText={snipDestination?.noteText ?? ''}
-        saving={snipDestSaving}
-        onChangeNoteText={(nextText) =>
-          setSnipDestination((prev) => (prev ? { ...prev, noteText: nextText } : null))
-        }
-        onSendToStudyNote={() => {
-          if (!snipDestination) return;
-          void (async () => {
-            setSnipDestSaving(true);
-            try {
-              const inserted = await insertSnipDraftIntoFloatingStudyNote({
-                draft: snipDestination.draft,
-                targetPage: snipDestination.pageNumber,
-                caption: snipDestination.caption,
-                noteText: snipDestination.noteText,
-              });
-              if (inserted) {
-                clearSnipDestination(false);
-              } else {
-                flashNotice('Study Note storage is unavailable.');
-              }
-            } catch {
-              flashNotice('Could not insert figure crop into Study Notes.');
-            } finally {
-              setSnipDestSaving(false);
-            }
-          })();
-        }}
-        onChooseDifferentNote={
-          onSendToStudyNote && onSaveNoteMediaAsset
-            ? () => {
-                if (!snipDestination) return;
-                void (async () => {
-                  setSnipDestSaving(true);
-                  try {
-                    const targetPage = snipDestination.pageNumber;
-                    const savedMeta = await saveSnipDraftToMediaAsset(
-                      snipDestination.draft,
-                      targetPage,
-                      snipDestination.caption
-                    );
-                    const previewUrl = await loadOrGetNoteMediaUrl(savedMeta.id);
-                    const targetTopic = findTopicForPage(
-                      book.topics,
-                      targetPage,
-                      activeTopicId
-                    );
-                    const noteText = snipDestination.noteText.trim() || undefined;
-                    clearSnipDestination(true);
-                    onSendToStudyNote({
-                      bookId: book.id,
-                      bookTitle: book.title,
-                      pageNumber: targetPage,
-                      topicId: targetTopic?.id,
-                      topicTitle: targetTopic?.title,
-                      existingNoteText: noteText,
-                      mediaEmbed: {
-                        mediaId: savedMeta.id,
-                        fileName: savedMeta.fileName,
-                        kind: savedMeta.kind,
-                        caption: snipDestination.caption ?? `${book.title} (p. ${targetPage})`,
-                        previewUrl,
-                      },
-                    });
-                  } catch {
-                    flashNotice('Could not save snipped image to Study Notes.');
-                  } finally {
-                    setSnipDestSaving(false);
-                  }
-                })();
-              }
-            : undefined
-        }
-        onOpenOcclusionEditor={() => {
-          if (!snipDestination) return;
-          const { draft, pageNumber: destPage, caption, noteText } = snipDestination;
-          clearSnipDestination(false);
-          openSnipDraftInOcclusionEditor(draft, destPage, caption, noteText);
-        }}
-        onClose={() => clearSnipDestination(true)}
-      />
-
-      {/* Create Card / Snipped Diagram Pearl: Modal on Phones, Docked Right Split-Pane on Tablets */}
-      <ReaderCardComposerModal
-        open={showCardModal}
-        bookTitle={book.title}
-        currentTopicTitle={
-          (snipDraft && snipTargetPage !== null
-            ? findTopicForPage(book.topics, snipTargetPage, activeTopicId)?.title
-            : undefined) ?? currentTopic?.title
-        }
-        pageNumber={snipDraft && snipTargetPage !== null ? snipTargetPage : pageNumber}
-        snipDraft={snipDraft}
-        occlusionMasks={occlusionMasks}
-        onChangeOcclusionMasks={setOcclusionMasks}
-        occlusionCardMode={occlusionCardMode}
-        onChangeOcclusionCardMode={setOcclusionCardMode}
-        cardFront={cardFront}
-        onChangeCardFront={setCardFront}
-        cardBack={cardBack}
-        onChangeCardBack={setCardBack}
-        cardError={cardError}
-        onClearCardError={() => setCardError('')}
-        cardSaving={cardSaving}
-        onSaveSnipToNote={
-          onSaveNoteMediaAsset &&
-          (onSendToStudyNote || (onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote))
-            ? () => {
-                void handleSaveSnipToNote();
-              }
-            : undefined
-        }
-        onClose={() => {
-          setShowCardModal(false);
-          clearSnipDraft();
-        }}
-        onSubmit={handleSaveCard}
-      />
-
-      {/* Gentle Active-Recall Topic Completion Sheet */}
-      <ReaderCompleteSectionModal
-        open={showCompleteSheet}
-        currentTopic={currentTopic}
-        topicCardsCount={topicCards.length}
-        quickPearlFront={quickPearlFront}
-        onChangeQuickPearlFront={setQuickPearlFront}
-        quickPearlBack={quickPearlBack}
-        onChangeQuickPearlBack={setQuickPearlBack}
-        selectedConfidence={selectedConfidence}
-        onSelectConfidence={setSelectedConfidence}
-        completeError={completeError}
-        onClearCompleteError={() => setCompleteError('')}
-        onClose={() => setShowCompleteSheet(false)}
-        onConfirm={handleConfirmComplete}
-      />
-
-      {/* Save Annotated PDF / XFDF Sheet */}
-      <ReaderSavePdfModal
-        open={showSaveSheet}
+      <ReaderModalHost
         book={book}
-        unsavedAnnotCount={unsavedVadeAnnots.length}
+        pageNumber={pageNumber}
+        activeTopicId={activeTopicId}
+        currentTopic={currentTopic}
+        pdfDoc={pdfDoc}
+        reflowMode={reflowMode}
+        displayTheme={displayTheme}
+        allBooks={allBooks}
+        annotations={annotations}
+        allAnnotations={allAnnotations}
+        topicCards={topicCards}
+        allCards={allCards}
+        indexedPagesByBook={indexedPagesByBook}
+        bookBookmarks={bookBookmarks}
+        unsavedVadeAnnotsCount={unsavedVadeAnnots.length}
+        studyNotes={studyNotes}
+        studyNotebooks={studyNotebooks}
+        studyNoteFolders={studyNoteFolders}
+        noteMediaMeta={noteMediaMeta}
+        effectiveSpeechPrefs={effectiveSpeechPrefs}
+        showBookmarksDrawer={showBookmarksDrawer}
+        setShowBookmarksDrawer={setShowBookmarksDrawer}
+        showCrossLookupDrawer={showCrossLookupDrawer}
+        setShowCrossLookupDrawer={setShowCrossLookupDrawer}
+        crossLookupInitialQuery={crossLookupInitialQuery}
+        showStudyNoteDrawer={showStudyNoteDrawer}
+        setShowStudyNoteDrawer={setShowStudyNoteDrawer}
+        activeDrawerNoteId={activeDrawerNoteId}
+        setActiveDrawerNoteId={setActiveDrawerNoteId}
+        drawerEditRequestNonce={drawerEditRequestNonce}
+        selectionDraftText={selectionDraft?.text}
+        reflowSelectionActive={reflowSelectionActive}
+        snipDestination={snipDestination}
+        setSnipDestination={setSnipDestination}
+        snipDestSaving={snipDestSaving}
+        setSnipDestSaving={setSnipDestSaving}
+        showCardModal={showCardModal}
+        setShowCardModal={setShowCardModal}
+        snipDraft={snipDraft}
+        snipTargetPage={snipTargetPage}
+        occlusionMasks={occlusionMasks}
+        setOcclusionMasks={setOcclusionMasks}
+        occlusionCardMode={occlusionCardMode}
+        setOcclusionCardMode={setOcclusionCardMode}
+        cardFront={cardFront}
+        setCardFront={setCardFront}
+        cardBack={cardBack}
+        setCardBack={setCardBack}
+        cardError={cardError}
+        setCardError={setCardError}
+        cardSaving={cardSaving}
+        showCompleteSheet={showCompleteSheet}
+        setShowCompleteSheet={setShowCompleteSheet}
+        quickPearlFront={quickPearlFront}
+        setQuickPearlFront={setQuickPearlFront}
+        quickPearlBack={quickPearlBack}
+        setQuickPearlBack={setQuickPearlBack}
+        selectedConfidence={selectedConfidence}
+        setSelectedConfidence={setSelectedConfidence}
+        completeError={completeError}
+        setCompleteError={setCompleteError}
+        showSaveSheet={showSaveSheet}
+        setShowSaveSheet={setShowSaveSheet}
         saveBusy={saveBusy}
-        onClose={() => setShowSaveSheet(false)}
-        onEmbedAndExportPdf={() => void handleEmbedAndExportPdf()}
-        onExportXfdf={() => void handleExportXfdf()}
+        showSpeechRuleModal={showSpeechRuleModal}
+        setShowSpeechRuleModal={setShowSpeechRuleModal}
+        speechRuleInitialTerm={speechRuleInitialTerm}
+        showTocEditor={showTocEditor}
+        setShowTocEditor={setShowTocEditor}
+        setJumpHistory={setJumpHistory}
+        setPageNumber={setPageNumber}
+        keepChromeAwake={keepChromeAwake}
+        flashNotice={flashNotice}
+        handleSaveBookmark={handleSaveBookmark}
+        handleDeleteBookmark={handleDeleteBookmark}
+        onOpenIndexSettings={onOpenIndexSettings}
+        onCrossBookJump={onCrossBookJump}
+        onSaveStudyNoteImmediate={onSaveStudyNoteImmediate}
+        onScheduleStudyNoteAutosave={onScheduleStudyNoteAutosave}
+        onOpenOrCreateDailyStudyNote={onOpenOrCreateDailyStudyNote}
+        onOpenStudyNote={onOpenStudyNote}
+        onSendToStudyNote={onSendToStudyNote}
+        onSaveNoteMediaAsset={onSaveNoteMediaAsset}
+        insertSnipDraftIntoFloatingStudyNote={insertSnipDraftIntoFloatingStudyNote}
+        saveSnipDraftToMediaAsset={saveSnipDraftToMediaAsset}
+        clearSnipDestination={clearSnipDestination}
+        openSnipDraftInOcclusionEditor={openSnipDraftInOcclusionEditor}
+        handleSaveSnipToNote={handleSaveSnipToNote}
+        clearSnipDraft={clearSnipDraft}
+        handleSaveCard={handleSaveCard}
+        handleConfirmComplete={handleConfirmComplete}
+        handleEmbedAndExportPdf={handleEmbedAndExportPdf}
+        handleExportXfdf={handleExportXfdf}
+        onOpenBookAbbreviations={onOpenBookAbbreviations}
+        handleSaveSpeechRule={handleSaveSpeechRule}
+        handleDeleteSpeechRule={handleDeleteSpeechRule}
+        onGetPdfSource={onGetPdfSource}
+        onUpdateBook={onUpdateBook}
       />
-
-      {/* Quick In-Reader Pronunciation Rule Composer */}
-      {showSpeechRuleModal && (
-        <Suspense fallback={null}>
-          <ReaderSpeechRuleModal
-            open={showSpeechRuleModal}
-            initialPattern={speechRuleInitialTerm}
-            speechPrefs={effectiveSpeechPrefs}
-            bookTitle={book.title}
-            bookAbbreviations={book.abbreviations}
-            bookAbbreviationCount={(book.abbreviations ?? []).filter((a) => a.enabled).length}
-            onOpenBookAbbreviations={
-              onOpenBookAbbreviations ? () => onOpenBookAbbreviations(book.id) : undefined
-            }
-            onSaveRule={handleSaveSpeechRule}
-            onDeleteRule={handleDeleteSpeechRule}
-            onClose={() => setShowSpeechRuleModal(false)}
-          />
-        </Suspense>
-      )}
-
-      {showTocEditor && (
-        <Suspense fallback={null}>
-          <TocEditorModal
-            open={showTocEditor}
-            book={book}
-            pdfDoc={pdfDoc}
-            onGetPdfSource={onGetPdfSource}
-            onApplyBook={(updated) => {
-              onUpdateBook(updated);
-            }}
-            onNotify={(opts) => flashNotice(opts.message)}
-            onClose={() => setShowTocEditor(false)}
-          />
-        </Suspense>
-      )}
     </div>
   );
 };

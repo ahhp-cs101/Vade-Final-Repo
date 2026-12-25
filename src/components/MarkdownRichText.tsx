@@ -296,8 +296,8 @@ function renderInteractiveWordsRun(
         data-active={isActive ? 'true' : 'false'}
         className={
           isActive
-            ? 'px-0.5 rounded bg-amber-400 text-slate-950 ring-2 ring-amber-500/80 dark:bg-amber-300 dark:text-slate-950 eink:bg-black eink:text-white eink:ring-black eink-dark:bg-white eink-dark:text-black eink-dark:ring-white font-semibold'
-            : 'px-0.5 rounded bg-amber-200/80 dark:bg-amber-500/35 eink:bg-neutral-300 eink-dark:bg-neutral-700 text-inherit'
+            ? 'px-0.5 rounded bg-amber-400 text-slate-950 ring-2 ring-amber-500/80 dark:bg-amber-300 dark:text-slate-950 eink:bg-black eink:text-white eink:ring-black eink-dark:bg-white eink-dark:text-black eink-dark:ring-white font-semibold [unicode-bidi:isolate]'
+            : 'px-0.5 rounded bg-amber-200/80 dark:bg-amber-500/35 eink:bg-neutral-300 eink-dark:bg-neutral-700 text-inherit [unicode-bidi:isolate]'
         }
       >
         {renderWordTokensForRun(
@@ -374,7 +374,7 @@ function renderInlineNodes(
         return (
           <mark
             key={key}
-            className="px-1 py-0.5 rounded bg-amber-200/75 dark:bg-amber-400/25 eink:bg-neutral-200 eink-dark:bg-neutral-800 text-inherit"
+            className="px-1 py-0.5 rounded bg-amber-200/75 dark:bg-amber-400/25 eink:bg-neutral-200 eink-dark:bg-neutral-800 text-inherit [unicode-bidi:isolate]"
           >
             {renderInlineNodes(node.children, clozeMode, key, callbacks)}
           </mark>
@@ -386,9 +386,10 @@ function renderInlineNodes(
           return (
             <code
               key={key}
+              dir="ltr"
               data-pacer-page={tracker.pageNumber}
               data-pacer-word-idx={wordIdx}
-              className="vade-pacer-word font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-[var(--vade-surface-elevated)] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words"
+              className="vade-pacer-word font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-[var(--vade-surface-elevated)] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words [unicode-bidi:isolate]"
             >
               {node.text}
             </code>
@@ -397,7 +398,8 @@ function renderInlineNodes(
         return (
           <code
             key={key}
-            className="font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-[var(--vade-surface-elevated)] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words"
+            dir="ltr"
+            className="font-mono-num text-[0.88em] px-1.5 py-0.5 rounded-md bg-[var(--vade-surface-elevated)] eink:bg-neutral-100 eink-dark:bg-neutral-900 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white border border-slate-200/70 dark:border-[#2A333E] eink:border-black/40 eink-dark:border-white/40 break-words [unicode-bidi:isolate]"
           >
             {node.text}
           </code>
@@ -461,7 +463,7 @@ function renderInlineNodes(
                 callbacks.onBookCitationClick!(node.bookId, node.pageNumber, node.topicId, e)
               }
               title={`Open textbook page ${node.pageNumber}`}
-              className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline hover:bg-[var(--vade-accent-tint)] transition-colors break-words text-left"
+              className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline hover:bg-[var(--vade-accent-tint)] transition-colors break-words text-start [unicode-bidi:isolate]"
             >
               <BookOpen className="w-3 h-3 shrink-0" />
               <span className="font-mono-num">{renderedLabel}</span>
@@ -471,7 +473,7 @@ function renderInlineNodes(
         return (
           <span
             key={key}
-            className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-slate-300/80 dark:border-[#2E3845] eink:border-black eink-dark:border-white text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline"
+            className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border border-slate-300/80 dark:border-[#2E3845] eink:border-black eink-dark:border-white text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white text-[0.88em] font-medium align-baseline [unicode-bidi:isolate]"
           >
             <BookOpen className="w-3 h-3 shrink-0" />
             <span className="font-mono-num">{renderedLabel}</span>
@@ -548,7 +550,7 @@ function renderInlineNodes(
                     ? `Open note: ${clickTarget}`
                     : `Create note: ${clickTarget}`
               }
-              className={`inline cursor-pointer font-medium underline underline-offset-2 transition-opacity hover:opacity-80 break-words ${
+              className={`inline cursor-pointer font-medium underline underline-offset-2 transition-opacity hover:opacity-80 break-words [unicode-bidi:isolate] ${
                 resolved
                   ? 'text-[var(--vade-accent-text)] decoration-[var(--vade-accent-border)] eink:text-black eink-dark:text-white'
                   : 'text-slate-600 dark:text-slate-400 decoration-dashed decoration-slate-400 dark:decoration-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300'
@@ -563,7 +565,7 @@ function renderInlineNodes(
         return (
           <span
             key={key}
-            className="inline font-medium underline underline-offset-2 decoration-[var(--vade-accent-border)] text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words"
+            className="inline font-medium underline underline-offset-2 decoration-[var(--vade-accent-border)] text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words [unicode-bidi:isolate]"
           >
             {node.embed ? `[Embed: ` : null}
             {renderedDisplay}
@@ -589,7 +591,7 @@ function renderInlineNodes(
                   );
                 }
               }}
-              className="inline cursor-pointer font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words"
+              className="inline cursor-pointer font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white hover:underline underline-offset-2 break-words [unicode-bidi:isolate]"
             >
               #{renderedTag}
             </span>
@@ -598,7 +600,7 @@ function renderInlineNodes(
         return (
           <span
             key={key}
-            className="font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words"
+            className="font-mono-num text-[0.92em] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white break-words [unicode-bidi:isolate]"
           >
             #{renderedTag}
           </span>
@@ -675,8 +677,9 @@ function renderInlineNodes(
         return (
           <span
             key={key}
+            dir="auto"
             data-testid={revealed ? 'cloze-revealed-blank' : 'cloze-hidden-blank'}
-            className={`inline-block mx-0.5 px-2 py-0.5 rounded-lg font-mono-num text-[0.88em] font-semibold align-baseline ${
+            className={`inline-block mx-0.5 px-2 py-0.5 rounded-lg font-mono-num text-[0.88em] font-semibold align-baseline [unicode-bidi:isolate] ${
               revealed
                 ? 'bg-[var(--vade-accent-tint)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                 : 'bg-slate-200/80 dark:bg-[#232C37] eink:bg-neutral-200 eink-dark:bg-neutral-800 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white'
@@ -768,8 +771,9 @@ function renderListItems(
     return (
       <li
         key={key}
+        dir="auto"
         id={item.blockId ? `vade-block-${item.blockId}` : undefined}
-        className={isTask ? 'list-none -ml-4 flex items-start gap-1.5' : 'leading-relaxed'}
+        className={isTask ? 'list-none -ms-4 flex items-start gap-1.5 text-start' : 'leading-relaxed text-start'}
       >
         {isTask ? (
           <>
@@ -934,7 +938,7 @@ const ObsidianCalloutShell: React.FC<{
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
-            <span className="break-words">{titleNode}</span>
+            <span dir="auto" className="break-words text-start">{titleNode}</span>
           </span>
           {expanded ? (
             <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
@@ -947,12 +951,15 @@ const ObsidianCalloutShell: React.FC<{
           className={`flex items-center gap-2 font-semibold text-xs sm:text-[13px] ${spec.titleCls}`}
         >
           <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
-          <span className="break-words">{titleNode}</span>
+          <span dir="auto" className="break-words text-start">{titleNode}</span>
         </div>
       )}
 
       {hasBody && (!foldable || expanded) && (
-        <div className="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-neutral-200">
+        <div
+          dir="auto"
+          className="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-neutral-200 text-start"
+        >
           {bodyNode}
         </div>
       )}
@@ -1005,10 +1012,16 @@ const ObsidianFrontmatterCard: React.FC<{
                 key={`${prop.key}-${idx}`}
                 className="grid grid-cols-[minmax(88px,auto)_1fr] gap-3 px-3 py-2 items-baseline"
               >
-                <dt className="font-mono-num text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+                <dt
+                  dir="auto"
+                  className="font-mono-num text-[11px] font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate text-start"
+                >
                   {prop.key}
                 </dt>
-                <dd className="min-w-0 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white break-words">
+                <dd
+                  dir="auto"
+                  className="min-w-0 text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white break-words text-start"
+                >
                   {isTagProp && onTagClick ? (
                     <div className="flex flex-wrap gap-x-2.5 gap-y-1">
                       {values.map((v, vi) => {
@@ -1294,6 +1307,7 @@ const ResizableMarkdownTableBlock: React.FC<{
               return (
                 <th
                   key={`${blockKey}-h-${colIdx}`}
+                  dir="auto"
                   ref={(el) => {
                     thRefs.current[colIdx] = el;
                   }}
@@ -1384,6 +1398,7 @@ const ResizableMarkdownTableBlock: React.FC<{
                   return (
                     <td
                       key={`${blockKey}-r-${bodyRowIdx}-c-${colIdx}`}
+                      dir="auto"
                       style={
                         colW || rowH
                           ? {
@@ -1484,8 +1499,9 @@ function renderBlock(
       return (
         <Tag
           key={key}
+          dir="auto"
           id={headingId}
-          className={`${sizeCls} text-[var(--vade-ink)] eink:text-black eink-dark:text-white leading-snug break-words`}
+          className={`${sizeCls} text-[var(--vade-ink)] eink:text-black eink-dark:text-white leading-snug break-words text-start`}
         >
           {renderInlineNodes(block.children, clozeMode, key, callbacks)}
         </Tag>
@@ -1588,8 +1604,9 @@ function renderBlock(
         return (
           <p
             key={key}
+            dir="auto"
             id={block.blockId ? `vade-block-${block.blockId}` : undefined}
-            className="font-display text-xl sm:text-2xl leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words"
+            className="font-display text-xl sm:text-2xl leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white break-words text-start"
           >
             {renderInlineNodes(block.children, clozeMode, key, callbacks)}
           </p>
@@ -1598,8 +1615,9 @@ function renderBlock(
       return (
         <p
           key={key}
+          dir="auto"
           id={block.blockId ? `vade-block-${block.blockId}` : undefined}
-          className="leading-relaxed break-words"
+          className="leading-relaxed break-words text-start"
         >
           {renderInlineNodes(block.children, clozeMode, key, callbacks)}
         </p>
@@ -1610,9 +1628,10 @@ function renderBlock(
       return (
         <blockquote
           key={key}
+          dir="auto"
           className={`rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217]/80 eink:bg-white eink-dark:bg-black ${
             isCompact ? 'px-3 py-2 space-y-1.5' : 'px-3.5 py-2.5 space-y-2'
-          } text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200`}
+          } text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 text-start`}
         >
           {block.blocks.map((inner, innerIdx) =>
             renderBlock(inner, innerIdx, variant, clozeMode, false, callbacks, `${key}-bq`)
@@ -1672,9 +1691,10 @@ function renderBlock(
       return (
         <pre
           key={key}
+          dir="ltr"
           className={`max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50 dark:bg-[#0B0E11] eink:bg-neutral-50 eink-dark:bg-black ${
             isCompact ? 'px-3 py-2 text-[11px]' : 'px-3.5 py-2.5 text-xs'
-          } font-mono-num text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white leading-relaxed`}
+          } font-mono-num text-slate-800 dark:text-slate-200 eink:text-black eink-dark:text-white leading-relaxed text-left`}
         >
           <code>{block.code}</code>
         </pre>
@@ -1733,8 +1753,9 @@ function renderBlock(
         return (
           <ol
             key={key}
+            dir="auto"
             start={block.start}
-            className={`pl-5 list-decimal space-y-1 ${isCompact ? 'text-xs' : ''}`}
+            className={`ps-5 list-decimal space-y-1 ${isCompact ? 'text-xs' : ''}`}
           >
             {renderListItems(block.items, true, clozeMode, key, callbacks)}
           </ol>
@@ -1743,7 +1764,8 @@ function renderBlock(
       return (
         <ul
           key={key}
-          className={`pl-5 list-disc space-y-1 ${isCompact ? 'text-xs' : ''}`}
+          dir="auto"
+          className={`ps-5 list-disc space-y-1 ${isCompact ? 'text-xs' : ''}`}
         >
           {renderListItems(block.items, false, clozeMode, key, callbacks)}
         </ul>

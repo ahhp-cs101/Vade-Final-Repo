@@ -636,8 +636,8 @@ public class VadeSearchDatabaseHelper extends SQLiteOpenHelper {
     public JSArray getFuzzyVocabCandidates(String token, int maxLenDiff, int limit) {
         JSArray out = new JSArray();
         if (token == null || token.length() < 4) return out;
-        String first = token.substring(0, 1).toLowerCase(Locale.US);
-        String second = token.length() >= 2 ? token.substring(1, 2).toLowerCase(Locale.US) : first;
+        String first = token.substring(0, 1).toLowerCase(Locale.ROOT);
+        String second = token.length() >= 2 ? token.substring(1, 2).toLowerCase(Locale.ROOT) : first;
         int minLen = Math.max(3, token.length() - maxLenDiff);
         int maxLen = token.length() + maxLenDiff;
         int safeLimit = Math.max(20, Math.min(limit > 0 ? limit : 400, 1000));

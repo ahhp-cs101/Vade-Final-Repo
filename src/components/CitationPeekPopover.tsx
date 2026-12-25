@@ -156,12 +156,18 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
                         <span>{meta.shortLabel}</span>
                       </div>
                       {ann.selectedText && (
-                        <p className="text-xs sm:text-sm text-[var(--vade-ink)] eink:text-black eink-dark:text-white leading-relaxed">
+                        <p
+                          dir="auto"
+                          className="text-xs sm:text-sm text-[var(--vade-ink)] eink:text-black eink-dark:text-white leading-relaxed text-start"
+                        >
                           “{ann.selectedText.trim()}”
                         </p>
                       )}
                       {ann.noteText && (
-                        <p className="text-xs text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white font-medium">
+                        <p
+                          dir="auto"
+                          className="text-xs text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white font-medium text-start"
+                        >
                           Note: {ann.noteText.trim()}
                         </p>
                       )}
@@ -182,8 +188,9 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
               </p>
             ) : pageSnippet ? (
               <p
+                dir="auto"
                 data-testid="citation-peek-snippet"
-                className="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white rounded-xl border border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 p-3 bg-[var(--vade-surface-subtle)]/40 eink:bg-white eink-dark:bg-black"
+                className="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white rounded-xl border border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 p-3 bg-[var(--vade-surface-subtle)]/40 eink:bg-white eink-dark:bg-black text-start"
               >
                 {pageSnippet}
               </p>

@@ -42,6 +42,7 @@ import {
   savePdfBlob,
 } from '../lib/vadeStorage';
 import { computeBookDeleteImpact } from '../lib/storageHygiene';
+import { recordSyncTombstone } from '../lib/syncProvider';
 import { sharedPageTextLruCache } from '../lib/searchIndexEngine';
 import {
   buildRestoredIndexEntries,
@@ -663,6 +664,7 @@ export function useRelinkAndRestore({
     async (bookId: string, options: { deleteLinkedCards: boolean }) => {
       const targetBook = booksRef.current.find((b) => b.id === bookId);
       await deleteBookWithOptions(bookId, options);
+      recordSyncTombstone('book', bookId);
       if (targetBook?.nativeSafUri) {
         void clearNativePdfBookCache(targetBook.nativeSafUri);
       }
