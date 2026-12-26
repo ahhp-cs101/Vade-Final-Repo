@@ -1,6 +1,7 @@
 package com.vade.clinicalreader;
 
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 
@@ -29,6 +30,7 @@ import java.util.Set;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -82,6 +84,39 @@ public class SafPdfPluginTest {
         try (FileOutputStream out = new FileOutputStream(file)) {
             out.write(bytes);
         }
+    }
+
+    @Test
+    public void incomingIntentsAcceptOnlyExternalContentDocuments() {
+        Uri external = Uri.parse("content://documents.example/document/book");
+        assertEquals(external, SafPdfPlugin.incomingPdfUri(context,
+            new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, external)));
+        assertNull(SafPdfPlugin.incomingPdfUri(context,
+            new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, "bad extra")));
+        assertNull(SafPdfPlugin.incomingPdfUri(context,
+            new Intent(Intent.ACTION_VIEW, Uri.parse("file:///private/book.pdf"))));
+        assertNull(SafPdfPlugin.incomingPdfUri(context,
+            new Intent(Intent.ACTION_VIEW, Uri.parse("content://0@" + context.getPackageName() + ".fileprovider/book"))));
+    }
+
+    @Test
+    public void privateCommitPreservesOriginalOnValidationFailureAndReplacesOnSuccess() throws Exception {
+        File target = tempFolder.newFile("original.pdf");
+        File staged = tempFolder.newFile("staged.tmp");
+        byte[] original = "%PDF-1.4\noriginal".getBytes(StandardCharsets.UTF_8);
+        byte[] replacement = "%PDF-1.7\nnew".getBytes(StandardCharsets.UTF_8);
+        writeBytes(target, original);
+        writeBytes(staged, new byte[replacement.length]);
+        try {
+            PdfFileCommit.replacePrivate(target, staged, original.length, replacement.length);
+            fail("Accepted non-PDF staging file");
+        } catch (IOException expected) {
+            assertArrayEquals(original, readAllBytes(target));
+        }
+        writeBytes(staged, replacement);
+        PdfFileCommit.replacePrivate(target, staged, original.length, replacement.length);
+        assertFalse(staged.exists());
+        assertArrayEquals(replacement, readAllBytes(target));
     }
 
     /**
@@ -223,6 +258,86 @@ public class SafPdfPluginTest {
 
         // Original file must remain completely untouched
         assertArrayEquals(original, readAllBytes(pdfFile));
+    }
+
+    @Test
+    public void descriptorInvalidationWaitsForLastReader() throws Exception {
+        File source = tempFolder.newFile("reader.pdf");
+        Uri uri = Uri.fromFile(source);
+        try (SafReadCache cache = new SafReadCache()) {
+            SafReadCache.Lease first = cache.acquire(context.getContentResolver(), uri);
+            SafReadCache.Lease second = cache.acquire(context.getContentResolver(), uri);
+            assertTrue(first.channel == second.channel);
+            cache.invalidate(uri.toString());
+            first.close();
+            first.close();
+            assertTrue(second.channel.isOpen());
+            second.close();
+            assertFalse(first.channel.isOpen());
+        }
+    }
+
+    @Test
+    public void documentCloseFailureRollsBackAndRemovesRecoveryCopy() throws Exception {
+        File target = tempFolder.newFile("original.pdf");
+        File staged = tempFolder.newFile("annotation.pdf");
+        File recovery = tempFolder.newFolder();
+        byte[] original = "%PDF-1.4 original".getBytes(StandardCharsets.UTF_8);
+        writeBytes(target, original);
+        writeBytes(staged, "%PDF-1.4 annotated document".getBytes(StandardCharsets.UTF_8));
+        PdfFileCommit.Document provider = new PdfFileCommit.Document() {
+            int writes;
+            public FileInputStream read() throws Exception { return new FileInputStream(target); }
+            public OutputStream truncate() throws Exception {
+                if (++writes > 1) return new FileOutputStream(target);
+                return new FileOutputStream(target) {
+                    @Override public void close() throws IOException {
+                        super.close();
+                        throw new IOException("Provider failed on close");
+                    }
+                };
+            }
+        };
+        try {
+            PdfFileCommit.replaceDocument(provider, recovery, staged, original.length, staged.length());
+            fail("Expected failed provider commit");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("restored"));
+        }
+        assertArrayEquals(original, readAllBytes(target));
+        assertEquals(0, recovery.list().length);
+    }
+
+    @Test
+    public void failedRollbackKeepsOriginalAndStaleSizeNeverOpensOutput() throws Exception {
+        File target = tempFolder.newFile("original.pdf");
+        File staged = tempFolder.newFile("annotation.pdf");
+        File recovery = tempFolder.newFolder();
+        byte[] original = "%PDF-1.4 original".getBytes(StandardCharsets.UTF_8);
+        writeBytes(target, original);
+        writeBytes(staged, "%PDF-1.4 changed".getBytes(StandardCharsets.UTF_8));
+        PdfFileCommit.Document provider = new PdfFileCommit.Document() {
+            public FileInputStream read() throws Exception { return new FileInputStream(target); }
+            public OutputStream truncate() throws Exception {
+                new FileOutputStream(target).close();
+                throw new IOException("Provider offline");
+            }
+        };
+        try {
+            PdfFileCommit.replaceDocument(provider, recovery, staged, original.length + 1, staged.length());
+            fail("Expected stale size failure");
+        } catch (IOException expected) {
+            assertArrayEquals(original, readAllBytes(target));
+            assertEquals(0, recovery.list().length);
+        }
+        try {
+            PdfFileCommit.replaceDocument(provider, recovery, staged, original.length, staged.length());
+            fail("Expected failed rollback");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("retained"));
+        }
+        assertEquals(1, recovery.list().length);
+        assertArrayEquals(original, readAllBytes(recovery.listFiles()[0]));
     }
 
     @Test

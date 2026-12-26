@@ -22,6 +22,28 @@ function makeBitmap(pageNumber: number, geometryKey = '600|1.000'): WarmPageBitm
 }
 
 describe('PdfDocumentPool', () => {
+  it('disposes late opens after relinking, closing a book or clearing the pool', async () => {
+    for (const action of ['relink', 'close', 'clear']) {
+      const pool = new PdfDocumentPool<string>();
+      let resume!: () => void;
+      let disposed = 0;
+      const gate = new Promise<void>((resolve) => { resume = resolve; });
+      const old = pool.acquire('book', 'old', async () => {
+        await gate;
+        return { pdfDoc: 'old', destroy: async () => { disposed++; } };
+      });
+      if (action === 'close') await pool.release('book');
+      if (action === 'clear') await pool.clearAll();
+      if (action === 'relink') {
+        await pool.acquire('book', 'new', async () => ({ pdfDoc: 'new', destroy: async () => {} }));
+      }
+      resume();
+      await assert.rejects(old, { name: 'AbortError' });
+      assert.equal(disposed, 1);
+      assert.equal(pool.getEntry('book')?.pdfDoc, action === 'relink' ? 'new' : undefined);
+    }
+  });
+
   it('reuses a warm handle on repeat acquire with matching sourceKey', async () => {
     const pool = new PdfDocumentPool<{ id: string }>({ maxHandles: 3, maxBitmapsPerBook: 4 });
     let openCalls = 0;

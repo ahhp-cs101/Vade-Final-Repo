@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { checkArchiveSize, MAX_ARCHIVE_BYTES } from './archiveInput';
 
 export interface SafPickedPdf {
   uri: string;
@@ -87,7 +88,9 @@ interface SafPdfPluginInterface {
   cancelReadGroup?(options: { cancelGroup: string }): Promise<{ cancelled: boolean }>;
   beginWriteSession(options: { uri: string }): Promise<{ sessionId: string }>;
   appendWriteChunk(options: { sessionId: string; base64: string }): Promise<void>;
-  commitWriteSession(options: { sessionId: string; uri: string }): Promise<{ bytesWritten: number }>;
+  commitWriteSession(options: {
+    sessionId: string; uri: string; originalSize: number; newSize: number;
+  }): Promise<{ bytesWritten: number }>;
   commitWriteSessionToBackupFolder(options: {
     sessionId: string;
     treeUri: string;
@@ -352,6 +355,9 @@ export async function readFullPdfBytesFromNativeSaf(
   fileSizeBytes: number,
   onProgress?: (pct: number) => void
 ): Promise<Uint8Array> {
+  if (!Number.isSafeInteger(fileSizeBytes) || fileSizeBytes <= 0) {
+    throw new Error('Unknown PDF size. Relink the document before saving.');
+  }
   const out = new Uint8Array(fileSizeBytes);
   let offset = 0;
   while (offset < fileSizeBytes) {
@@ -362,16 +368,18 @@ export async function readFullPdfBytesFromNativeSaf(
     offset += chunk.byteLength;
     onProgress?.(Math.min(100, Math.round((offset / fileSizeBytes) * 100)));
   }
-  return offset === fileSizeBytes ? out : out.subarray(0, offset);
+  if (offset !== fileSizeBytes) throw new Error('Incomplete PDF read. Relink the document before saving.');
+  return out;
 }
 
 /**
  * Writes modified PDF bytes directly back into the original Android SAF document URI
- * using chunked temporary staging + atomic ContentResolver stream overwrite.
+ * using chunked staging and a native rollback copy for document providers.
  */
 export async function writePdfBytesInPlaceToNativeSaf(
   uri: string,
   bytes: Uint8Array,
+  originalSize: number,
   onProgress?: (pct: number) => void
 ): Promise<number> {
   const { sessionId } = await SafPdfPlugin.beginWriteSession({ uri });
@@ -386,7 +394,8 @@ export async function writePdfBytesInPlaceToNativeSaf(
       offset += slice.byteLength;
       onProgress?.(Math.min(99, Math.round((offset / bytes.byteLength) * 100)));
     }
-    const result = await SafPdfPlugin.commitWriteSession({ sessionId, uri });
+    const result = await SafPdfPlugin.commitWriteSession({ sessionId, uri, originalSize, newSize: bytes.byteLength });
+    if (result.bytesWritten !== bytes.byteLength) throw new Error('Incomplete PDF write.');
     onProgress?.(100);
     return result.bytesWritten;
   } catch (err) {
@@ -621,24 +630,25 @@ export async function pickBackupBytesViaNativeSaf(
     const fileSize = Math.max(0, meta.fileSizeBytes || 0);
     const chunks: Uint8Array[] = [];
     let offset = 0;
-    const maxAllowedBytes = 256 * 1024 * 1024; // 256 MB safety ceiling
+    checkArchiveSize(fileSize);
 
-    while (offset < maxAllowedBytes) {
+    while (offset <= MAX_ARCHIVE_BYTES) {
       const readLen =
         fileSize > 0
           ? Math.min(CHUNK_SIZE_BYTES, Math.max(0, fileSize - offset))
-          : CHUNK_SIZE_BYTES;
+          : Math.min(CHUNK_SIZE_BYTES, MAX_ARCHIVE_BYTES + 1 - offset);
       if (fileSize > 0 && readLen === 0) break;
       const chunk = await readPdfRangeFromNativeSaf(meta.uri, offset, readLen);
       if (chunk.byteLength === 0) break;
-      chunks.push(chunk);
       offset += chunk.byteLength;
+      checkArchiveSize(offset);
+      chunks.push(chunk);
       if (fileSize > 0) {
         onProgress?.(Math.min(100, Math.round((offset / fileSize) * 100)));
         if (offset >= fileSize) break;
       }
-      if (chunk.byteLength < readLen) break;
     }
+    if (fileSize && offset !== fileSize) throw new Error('Incomplete backup file read.');
 
     const totalBytes = new Uint8Array(offset);
     let pos = 0;

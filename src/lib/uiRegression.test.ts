@@ -101,6 +101,69 @@ after(() => {
   dom?.window.close();
 });
 
+test('WebDAV sync and picker overrides both apply metadata without replacing attachments', async (t) => {
+  const { BackupRestoreModal } = await import('../components/BackupRestoreModal');
+  const { buildVadeBackupPayload } = await import('./backupRestore');
+  const { DEFAULT_SYNC_CONFIG, saveSyncProviderConfig } = await import('./syncProvider');
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: dom.window.localStorage });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  });
+  saveSyncProviderConfig({ ...DEFAULT_SYNC_CONFIG, endpointUrl: 'https://example.org/dav' });
+  const local = {
+    id: 'shared', title: 'Shared', content: 'local', createdAt: 1, updatedAt: 2, tags: [], bookCitations: [],
+  };
+  let data = JSON.stringify(buildVadeBackupPayload({
+    books: [], annotations: [], cards: [], logs: [], studyNotes: [{ ...local, content: 'remote' }],
+  }));
+  const fetchMock: typeof fetch = async (url, init) => {
+    if (init?.method === 'GET') return new Response(data, { headers: { ETag: '"rev"' } });
+    if (String(url).endsWith('/vade-sync.json')) data = String(init?.body);
+    return new Response(null, { status: 204 });
+  };
+  t.mock.method(globalThis, 'fetch', fetchMock);
+  const calls: string[] = [];
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  const click = async (id: string) => {
+    const button = host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+    assert.ok(button, `Missing ${id}: ${host.textContent}`);
+    await act(async () => button.click());
+  };
+  try {
+    await act(async () => root.render(React.createElement(BackupRestoreModal, {
+      open: true, books: [], annotations: [], cards: [], logs: [], studyNotes: [local],
+      onClose: () => {},
+      onRestoreBackup: async (payload, mode) => {
+        calls.push(`${mode}:${payload.studyNotes?.[0].content}`);
+        return { missingPdfCount: 0, autoRelinkedCount: 0 };
+      },
+      autoBackupSettings: { enabled: false, frequency: 'weekly' },
+      onChangeAutoBackupSettings: () => {},
+      onPickAutoBackupFolder: async () => ({ ok: false, message: '' }),
+      onRunAutoBackupNow: async () => ({ ok: false, message: '' }),
+      storageHealth: null, savedTextbookFolderName: null, indexingBusy: false, indexingStatusLabel: null,
+      onRefreshStorageHealth: async () => {},
+      onPurgeOrphanedImages: async () => ({ purgedCount: 0, freedBytes: 0 }),
+      onIndexAllBooksOffline: async () => {}, onCancelIndexing: () => {}, onClearSearchIndex: async () => {},
+      onAutoRelinkMissingPdfs: async () => ({ matchedCount: 0, unmatchedCount: 0, message: '' }),
+    })));
+    await click('webdav-sync-now-btn');
+    assert.deepEqual(calls, ['sync:remote']);
+    await click('webdav-review-conflicts-btn');
+    await click('sync-pick-local-shared');
+    await click('sync-conflict-apply-btn');
+    assert.deepEqual(calls, ['sync:remote', 'sync:local']);
+    assert.equal(JSON.parse(data).studyNotes[0].content, 'local');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 test('extractReflowPageSlicesFromRange splits cross-page selections, skips folio chrome, and joins hyphenated continuations', () => {
   const container = document.createElement('div');
   container.innerHTML = `

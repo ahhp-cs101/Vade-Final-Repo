@@ -34,7 +34,6 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,11 +66,8 @@ public class SafPdfPlugin extends Plugin {
     private volatile File pendingBackupTmpFile = null;
     volatile String pendingSaveSessionId = null;
 
-    private static final int MAX_CACHED_READ_FDS = 2;
+    private final SafReadCache readCache = new SafReadCache();
     private static final int MAX_CANCELLED_READ_GROUPS = 256;
-    private final Object readChannelLock = new Object();
-    private final java.util.LinkedHashMap<String, CachedReadHandle> cachedReadHandles =
-        new java.util.LinkedHashMap<>(4, 0.75f, true);
     private final java.util.LinkedHashMap<String, Long> cancelledReadGroups =
         new java.util.LinkedHashMap<>(32, 0.75f, true);
 
@@ -93,84 +89,6 @@ public class SafPdfPlugin extends Plugin {
                 it.remove();
             }
         }
-    }
-
-    private static final class CachedReadHandle {
-        final ParcelFileDescriptor pfd;
-        final FileInputStream fis;
-        final FileChannel channel;
-
-        CachedReadHandle(ParcelFileDescriptor pfd, FileInputStream fis, FileChannel channel) {
-            this.pfd = pfd;
-            this.fis = fis;
-            this.channel = channel;
-        }
-
-        void closeQuietly() {
-            try { channel.close(); } catch (Throwable ignored) {}
-            try { fis.close(); } catch (Throwable ignored) {}
-            try { pfd.close(); } catch (Throwable ignored) {}
-        }
-    }
-
-    private void closeCachedReadHandle(String uriStr) {
-        if (uriStr == null) return;
-        CachedReadHandle removed;
-        synchronized (readChannelLock) {
-            removed = cachedReadHandles.remove(uriStr);
-        }
-        if (removed != null) {
-            removed.closeQuietly();
-        }
-    }
-
-    private void closeAllCachedReadHandles() {
-        List<CachedReadHandle> toClose;
-        synchronized (readChannelLock) {
-            toClose = new ArrayList<>(cachedReadHandles.values());
-            cachedReadHandles.clear();
-        }
-        for (CachedReadHandle h : toClose) {
-            h.closeQuietly();
-        }
-    }
-
-    private CachedReadHandle acquireCachedReadHandle(ContentResolver resolver, String uriStr, Uri uri) throws IOException {
-        synchronized (readChannelLock) {
-            CachedReadHandle existing = cachedReadHandles.get(uriStr);
-            if (existing != null && existing.channel.isOpen()) {
-                return existing;
-            }
-            if (existing != null) {
-                cachedReadHandles.remove(uriStr);
-                existing.closeQuietly();
-            }
-        }
-        ParcelFileDescriptor pfd = resolver.openFileDescriptor(uri, "r");
-        if (pfd == null) {
-            throw new IOException("Unable to open PDF descriptor");
-        }
-        FileInputStream fis = new FileInputStream(pfd.getFileDescriptor());
-        FileChannel channel = fis.getChannel();
-        CachedReadHandle fresh = new CachedReadHandle(pfd, fis, channel);
-        CachedReadHandle evicted = null;
-        synchronized (readChannelLock) {
-            CachedReadHandle prev = cachedReadHandles.put(uriStr, fresh);
-            if (prev != null && prev != fresh) {
-                prev.closeQuietly();
-            }
-            if (cachedReadHandles.size() > MAX_CACHED_READ_FDS) {
-                java.util.Iterator<Map.Entry<String, CachedReadHandle>> it = cachedReadHandles.entrySet().iterator();
-                if (it.hasNext()) {
-                    evicted = it.next().getValue();
-                    it.remove();
-                }
-            }
-        }
-        if (evicted != null) {
-            evicted.closeQuietly();
-        }
-        return fresh;
     }
 
     private static volatile JSObject pendingExternalPdf = null;
@@ -324,7 +242,7 @@ public class SafPdfPlugin extends Plugin {
         } catch (Throwable ignored) {
             // ignore
         }
-        closeAllCachedReadHandles();
+        readCache.close();
 
         String protectedSessionId = pendingSaveSessionId;
         File protectedSessionFile = protectedSessionId != null ? pendingWriteFiles.get(protectedSessionId) : null;
@@ -408,31 +326,40 @@ public class SafPdfPlugin extends Plugin {
      * Extracts a PDF URI from ACTION_VIEW or ACTION_SEND intents (e.g. Downloads, WhatsApp, Email)
      * asynchronously off the UI thread so copying large shared PDFs into app-private storage never blocks ANR.
      */
-    @SuppressWarnings("deprecation")
     public static void storeIncomingPdfIntentAsync(Context context, Intent intent, Runnable onStored) {
         if (context == null || intent == null) return;
-        String action = intent.getAction();
-        Uri extractedUri = null;
-
-        if (Intent.ACTION_VIEW.equals(action)) {
-            extractedUri = intent.getData();
-        } else if (Intent.ACTION_SEND.equals(action)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                extractedUri = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
-            } else {
-                extractedUri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-            }
-        }
-
-        if (extractedUri == null) return;
-        final Uri uri = extractedUri;
+        final Uri uri = incomingPdfUri(context, intent);
+        if (uri == null) return;
         final Context appCtx = context.getApplicationContext();
 
         intentIoExecutor.execute(() -> {
-            if (storeIncomingPdfUriSync(appCtx, uri) && onStored != null) {
-                onStored.run();
+            try {
+                if (storeIncomingPdfUriSync(appCtx, uri) && onStored != null) onStored.run();
+            } catch (RuntimeException ignored) {
+                // External providers can revoke a temporary grant before the import starts.
             }
         });
+    }
+
+    @SuppressWarnings("deprecation")
+    static Uri incomingPdfUri(Context context, Intent intent) {
+        try {
+            Uri uri;
+            if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+                uri = intent.getData();
+            } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
+                uri = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+                    : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            } else {
+                return null;
+            }
+            if (uri == null || !"content".equals(uri.getScheme()) || uri.getHost() == null
+                || (context.getPackageName() + ".fileprovider").equalsIgnoreCase(uri.getHost())) return null;
+            return uri;
+        } catch (RuntimeException malformedExtra) {
+            return null;
+        }
     }
 
     private static boolean storeIncomingPdfUriSync(Context context, Uri uri) {
@@ -466,7 +393,7 @@ public class SafPdfPlugin extends Plugin {
         long sizeBytes = queryFileSize(resolver, uri);
 
         // If provider only granted temporary permission (e.g. WhatsApp/Gmail share), copy safely into app files/imported_pdfs
-        if (!persisted && !"file".equalsIgnoreCase(uri.getScheme())) {
+        if (!persisted) {
             File localCopy = null;
             try {
                 File dir = new File(context.getFilesDir(), "imported_pdfs");
@@ -486,12 +413,16 @@ public class SafPdfPlugin extends Plugin {
                     int n;
                     long total = 0L;
                     while ((n = in.read(buf)) != -1) {
+                        if (total + n > 1024L * 1024 * 1024 || n == 0) {
+                            throw new IOException("Invalid or oversized PDF share");
+                        }
                         out.write(buf, 0, n);
                         total += n;
                     }
                     out.flush();
                     sizeBytes = total;
                 }
+                PdfFileCommit.checkPdf(localCopy, sizeBytes);
                 resolvedUri = Uri.fromFile(localCopy);
                 writable = true;
             } catch (Exception e) {
@@ -517,19 +448,10 @@ public class SafPdfPlugin extends Plugin {
             return false;
         }
         try {
-            Uri uri = Uri.parse(uriStr);
-            if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
-                File allowedDir = new File(context.getFilesDir(), "imported_pdfs").getCanonicalFile();
-                File target = new File(uri.getPath()).getCanonicalFile();
-                String allowedPrefix = allowedDir.getPath() + File.separator;
-                if (target.getPath().startsWith(allowedPrefix) && target.isFile()) {
-                    return target.delete();
-                }
-            }
-        } catch (Throwable ignored) {
+            return PdfFileCommit.importedFile(context, Uri.parse(uriStr)).delete();
+        } catch (IOException | RuntimeException ignored) {
             return false;
         }
-        return false;
     }
 
     /**
@@ -547,6 +469,7 @@ public class SafPdfPlugin extends Plugin {
         Context ctx = getContext();
         ioExecutor.execute(() -> {
             boolean deleted = deleteImportedPdfUri(ctx, uriStr);
+            if (deleted) readCache.invalidate(uriStr);
             JSObject ret = new JSObject();
             ret.put("deleted", deleted);
             call.resolve(ret);
@@ -1812,8 +1735,15 @@ public class SafPdfPlugin extends Plugin {
             return;
         }
 
-        final long offset = Math.max(0L, ((Number) rawOffset).longValue());
-        final int length = (int) Math.max(0L, Math.min(((Number) rawLength).longValue(), 4L * 1024L * 1024L));
+        final long offset = ((Number) rawOffset).longValue();
+        final long requested = ((Number) rawLength).longValue();
+        if (offset < 0 || requested <= 0 || requested > 4L * 1024 * 1024
+            || offset > Long.MAX_VALUE - requested || ((Number) rawOffset).doubleValue() != offset
+            || ((Number) rawLength).doubleValue() != requested) {
+            call.reject("Invalid PDF byte range");
+            return;
+        }
+        final int length = (int) requested;
         final Uri uri = Uri.parse(uriStr);
         final String scheme = uri.getScheme();
         if ("file".equalsIgnoreCase(scheme)) {
@@ -1855,8 +1785,7 @@ public class SafPdfPlugin extends Plugin {
                         call.reject("SAF read cancelled", "CANCELLED");
                         return;
                     }
-                    try {
-                        CachedReadHandle handle = acquireCachedReadHandle(resolver, uriStr, uri);
+                    try (SafReadCache.Lease handle = readCache.acquire(resolver, uri)) {
                         ByteBuffer buffer = ByteBuffer.wrap(buf);
                         totalRead = 0;
                         while (totalRead < length) {
@@ -1873,7 +1802,7 @@ public class SafPdfPlugin extends Plugin {
                         break;
                     } catch (IOException ioErr) {
                         lastIoErr = ioErr;
-                        closeCachedReadHandle(uriStr);
+                        readCache.invalidate(uriStr);
                     }
                 }
                 if (lastIoErr != null) {
@@ -1976,8 +1905,10 @@ public class SafPdfPlugin extends Plugin {
     public void commitWriteSession(PluginCall call) {
         String sessionId = call.getString("sessionId");
         String uriStr = call.getString("uri");
-        if (sessionId == null || uriStr == null) {
-            call.reject("Missing sessionId or uri");
+        long originalSize = call.getData().optLong("originalSize", -1L);
+        long newSize = call.getData().optLong("newSize", -1L);
+        if (sessionId == null || uriStr == null || originalSize <= 0 || newSize <= 0) {
+            call.reject("Missing PDF write session, URI or byte counts");
             return;
         }
 
@@ -1988,30 +1919,33 @@ public class SafPdfPlugin extends Plugin {
         }
 
         Uri uri = Uri.parse(uriStr);
-        ContentResolver resolver = getContext().getContentResolver();
+        Context context = getContext();
+        ContentResolver resolver = context.getContentResolver();
         writeSessionExecutor.execute(() -> {
-            closeCachedReadHandle(uriStr);
-            long written = 0L;
-            try (InputStream in = new FileInputStream(tmpFile);
-                 OutputStream out = openTruncatingWritableStream(resolver, uri)) {
-                if (out == null) {
-                    call.reject("Document provider did not grant write stream permission");
-                    return;
+            readCache.invalidate(uriStr);
+            try {
+                if ("file".equals(uri.getScheme())) {
+                    File target = PdfFileCommit.importedFile(context, uri);
+                    PdfFileCommit.replacePrivate(target, tmpFile, originalSize, newSize);
+                } else if ("content".equals(uri.getScheme()) &&
+                    context.checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(),
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    PdfFileCommit.replaceDocument(new PdfFileCommit.Document() {
+                        public InputStream read() throws IOException { return resolver.openInputStream(uri); }
+                        public OutputStream truncate() throws Exception {
+                            return openTruncatingWritableStream(resolver, uri);
+                        }
+                    }, context.getNoBackupFilesDir(), tmpFile, originalSize, newSize);
+                } else {
+                    throw new IOException("Select a writable PDF with the Android file picker.");
                 }
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    out.write(buf, 0, n);
-                    written += n;
-                }
-                out.flush();
-
                 JSObject ret = new JSObject();
-                ret.put("bytesWritten", written);
+                ret.put("bytesWritten", newSize);
                 call.resolve(ret);
             } catch (Exception e) {
                 call.reject("Failed to write annotated PDF in place: " + e.getMessage(), e);
             } finally {
+                readCache.invalidate(uriStr);
                 //noinspection ResultOfMethodCallIgnored
                 tmpFile.delete();
             }

@@ -8,8 +8,7 @@ import type {
 } from '../types/vade';
 import {
   findHeadingYFraction,
-  openPdfDocumentFromBlob,
-  openPdfDocumentFromSafUri,
+  openPdfSourceWithTimeout,
   persistPassivePageIndex,
   readEmbeddedPdfAnnotations,
   readPageInternalLinks,
@@ -164,7 +163,7 @@ export function usePdfDocumentLifecycle({
   eagerTextHydration = false,
   onPassivePageIndexed,
 }: UsePdfDocumentLifecycleOptions) {
-  const sourceKey = `${book.nativeSafUri ?? 'idb'}|${book.fileSizeBytes}`;
+  const sourceKey = `${book.nativeSafUri ?? 'idb'}|${book.fileSizeBytes}|${book.lastPdfSavedAt ?? 0}`;
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(() => {
     const warm = sharedPdfDocumentPool.getEntry(book.id);
     return warm && warm.sourceKey === sourceKey ? warm.pdfDoc : null;
@@ -256,14 +255,13 @@ export function usePdfDocumentLifecycle({
     setLoadError(null);
 
     const openTask = async () => {
-      if (isNativeAndroid() && book.nativeSafUri) {
-        return openPdfDocumentFromSafUri(book.nativeSafUri, book.fileSizeBytes);
-      }
-      const blob = await getPdfBlob(book.id);
-      if (!blob) {
+      const source = isNativeAndroid() && book.nativeSafUri
+        ? { safUri: book.nativeSafUri, fileSizeBytes: book.fileSizeBytes }
+        : await getPdfBlob(book.id);
+      if (!source) {
         throw new Error('Local PDF file not found in offline storage.');
       }
-      return openPdfDocumentFromBlob(blob);
+      return openPdfSourceWithTimeout(source, 60_000, 'PDF open timed out. Check file access and retry.');
     };
 
     sharedPdfDocumentPool

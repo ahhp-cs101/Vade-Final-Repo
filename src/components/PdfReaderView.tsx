@@ -1,3 +1,4 @@
+import { useReaderPdfExport } from '../hooks/useReaderPdfExport';
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFPageProxy } from 'pdfjs-dist';
 import {
@@ -6,7 +7,6 @@ import {
   ChevronRight,
   FilePlus2,
   Minimize2,
-  SkipForward,
   Undo2,
   X,
 } from 'lucide-react';
@@ -41,18 +41,14 @@ import {
   type PdfJumpHistoryEntry,
 } from '../lib/pdfInternalLinks';
 import {
-  getPdfBlob,
   saveCardImageBlob,
-  savePdfBlob,
 } from '../lib/vadeStorage';
 import {
   isNativeAndroid,
-  readFullPdfBytesFromNativeSaf,
   type ReaderOrientationMode,
   setNativePdfReaderActive,
   setNativeSystemBarsVisible,
   setReaderOrientation,
-  writePdfBytesInPlaceToNativeSaf,
 } from '../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../lib/clipboard';
 import {
@@ -88,7 +84,6 @@ import {
 import {
   computeInkStrokeBounds,
   normalizeHighlightRects,
-  shouldAcceptAnnotationPointer,
   simplifyInkStroke,
 } from '../lib/annotationGeometry';
 import { pushAnnotationAction } from '../lib/annotationHistory';
@@ -96,9 +91,8 @@ import {
   buildOcclusionStudyCards,
   type OcclusionCardMode,
 } from '../lib/imageOcclusion';
-import { canvasToWebpBlob, imageUrlToWebpDraft } from '../lib/cardImageCodec';
+import { imageUrlToWebpDraft } from '../lib/cardImageCodec';
 import {
-  buildStraightLineHighlightBox,
   type ColumnSnapState,
   computeColumnSnapTarget,
   findHitInkStrokeAnnotation,
@@ -174,10 +168,6 @@ const ReaderToolsSheet = lazy(() =>
 );
 import {
   DEFAULT_READING_RULER_CONFIG,
-  loadReadingRulerConfig,
-  saveReadingRulerConfig,
-  type ReadingRulerConfig,
-  type ReflowTypographyMetrics,
 } from '../lib/readingRuler';
 import {
   clampPacerWpm,
@@ -187,28 +177,20 @@ import {
   findLastSentenceStartWordIndex,
   findNextReadableWordIndex,
   findNextSentenceStartWordIndex,
-  loadBionicConfig,
-  loadWordPacerConfig,
   resolveReadableWordRange,
-  saveBionicConfig,
   saveWordPacerConfig,
-  type BionicReadingConfig,
   type BionicStrength,
   type PacerChunkSize,
   type PacerWordTokenLike,
   type WordPacerConfig,
 } from '../lib/bionicReading';
-import { createPacerCursorStore } from '../lib/pacerCursorStore';
+import { useReaderReadingAids } from '../hooks/useReaderReadingAids';
 import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
 import {
   clampSpeechRate,
-  loadSpeechPreferences,
-  saveSpeechPreferences,
   type SpeechPreferences,
-  type WordGlowDockMode,
   type WordHighlightStyle,
 } from '../lib/speechPreferences';
-import type { SpeechPlaybackStatus } from '../lib/hybridSpeechEngine';
 import { useReaderSpeechController } from '../hooks/useReaderSpeechController';
 import {
   extractPdfPageReflowContent,
@@ -266,7 +248,7 @@ interface PdfReaderViewProps {
   onAddAnnotation: (ann: PdfAnnotation) => void;
   onUpdateAnnotation: (ann: PdfAnnotation) => void;
   onDeleteAnnotation: (id: string) => void;
-  onMarkAnnotationsSynced: (bookId: string, updatedFileSizeBytes?: number) => void;
+  onMarkAnnotationsSynced: (source: TextbookMeta, output: Blob | number, embedded: PdfAnnotation[]) => Promise<void>;
   onUpdateBook: (updated: TextbookMeta) => void;
   onRelinkPdf?: (bookId: string) => void;
   onAddCard: (card: Omit<StudyCard, 'id' | 'createdAt' | 'stabilityDays' | 'difficulty' | 'reps' | 'lapses' | 'dueAt'>) => void;
@@ -412,112 +394,15 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const [autoCropMargins, setAutoCropMargins] = useState<boolean>(false);
   const [columnSnap, setColumnSnap] = useState<ColumnSnapState>('full');
 
-  // Reading Ruler / Focus Mask (works across PDF Scroll, Page Flip, and Text Reflow)
-  const [readingRuler, setReadingRuler] = useState<ReadingRulerConfig>(() =>
-    loadReadingRulerConfig()
-  );
-  const [reflowTypography, setReflowTypography] = useState<ReflowTypographyMetrics>({
-    fontSize: 17,
-    lineHeight: 1.68,
-  });
-  const updateReadingRuler = useCallback(
-    (updater: (prev: ReadingRulerConfig) => ReadingRulerConfig) => {
-      setReadingRuler((prev) => {
-        const next = updater(prev);
-        saveReadingRulerConfig(next);
-        return next;
-      });
-    },
-    []
-  );
-
-  // Bionic Reading (Reflow Mode) & Word-by-Word Glow Pacer (Reflow + All PDF Views)
-  const [bionicReading, setBionicReading] = useState<BionicReadingConfig>(() =>
-    loadBionicConfig()
-  );
-  const updateBionicReading = useCallback(
-    (updater: (prev: BionicReadingConfig) => BionicReadingConfig) => {
-      setBionicReading((prev) => {
-        const next = updater(prev);
-        saveBionicConfig(next);
-        return next;
-      });
-    },
-    []
-  );
-
-  const [wordPacer, setWordPacer] = useState<WordPacerConfig>(() =>
-    loadWordPacerConfig()
-  );
-  const updateWordPacer = useCallback(
-    (updater: (prev: WordPacerConfig) => WordPacerConfig) => {
-      setWordPacer((prev) => {
-        const next = updater(prev);
-        saveWordPacerConfig(next);
-        return next;
-      });
-    },
-    []
-  );
-  const [pacerIsPlaying, setPacerIsPlaying] = useState<boolean>(false);
-  const pacerIsPlayingRef = useRef<boolean>(pacerIsPlaying);
-  pacerIsPlayingRef.current = pacerIsPlaying;
-  const [pacerActivePage, setPacerActivePage] = useState<number>(initialPage);
-  const pacerActivePageRef = useRef<number>(pacerActivePage);
-  pacerActivePageRef.current = pacerActivePage;
-  const pacerCursorStore = useMemo(() => createPacerCursorStore(initialPage), []);
-  const pacerPageWordsRef = useRef<Map<number, ReadonlyArray<PacerWordTokenLike>>>(new Map());
-  const pacerPendingTargetRef = useRef<{ page: number; edge: 'first' | 'last' } | null>(null);
-  const [pacerWordsVersion, setPacerWordsVersion] = useState<number>(0);
-  const lastHorizontalFocusNonceRef = useRef<number>(0);
-
-  const syncPacerCursor = useCallback(
-    (page: number, wordIndex: number | null, bumpFocus = false) => {
-      if (page !== pacerActivePageRef.current) {
-        pacerActivePageRef.current = page;
-        setPacerActivePage(page);
-      }
-      pacerCursorStore.setCursor(page, wordIndex, bumpFocus);
-    },
-    [pacerCursorStore]
-  );
-
-  // Smart Medical Speech state (synced with Workspace Preferences when provided)
-  const [localSpeechPrefs, setLocalSpeechPrefs] = useState<SpeechPreferences>(() =>
-    speechPrefsProp ?? loadSpeechPreferences()
-  );
-  const effectiveSpeechPrefs = speechPrefsProp ?? localSpeechPrefs;
-  const speechPrefsRef = useRef<SpeechPreferences>(effectiveSpeechPrefs);
-  speechPrefsRef.current = effectiveSpeechPrefs;
-
-  const updateSpeechPrefs = useCallback(
-    (updater: SpeechPreferences | ((prev: SpeechPreferences) => SpeechPreferences)) => {
-      if (onChangeSpeechPreferences) {
-        onChangeSpeechPreferences(updater);
-        return;
-      }
-      setLocalSpeechPrefs((prev) => {
-        const nextRaw = typeof updater === 'function' ? updater(prev) : updater;
-        return saveSpeechPreferences(nextRaw);
-      });
-    },
-    [onChangeSpeechPreferences]
-  );
-
-  const [speechStatus, setSpeechStatus] = useState<SpeechPlaybackStatus>('idle');
-  const speechStatusRef = useRef<SpeechPlaybackStatus>(speechStatus);
-  speechStatusRef.current = speechStatus;
-  const effectiveWordPacerChunkSize: PacerChunkSize =
-    effectiveSpeechPrefs.dockMode === 'speech' || speechStatus !== 'idle'
-      ? 1
-      : wordPacer.chunkSize;
-  const effectiveSurfaceWordPacer = useMemo<WordPacerConfig>(
-    () =>
-      effectiveWordPacerChunkSize === wordPacer.chunkSize
-        ? wordPacer
-        : { ...wordPacer, chunkSize: effectiveWordPacerChunkSize },
-    [wordPacer, effectiveWordPacerChunkSize]
-  );
+  const {
+    readingRuler, updateReadingRuler, reflowTypography, setReflowTypography,
+    bionicReading, updateBionicReading, wordPacer, updateWordPacer, setWordPacer,
+    pacerIsPlaying, setPacerIsPlaying, pacerIsPlayingRef, pacerActivePage, pacerActivePageRef,
+    pacerCursorStore, pacerPageWordsRef, pacerPendingTargetRef, pacerWordsVersion,
+    setPacerWordsVersion, lastHorizontalFocusNonceRef, syncPacerCursor, effectiveSpeechPrefs,
+    speechPrefsRef, updateSpeechPrefs, speechStatus, setSpeechStatus, speechStatusRef,
+    effectiveWordPacerChunkSize, effectiveSurfaceWordPacer,
+  } = useReaderReadingAids(initialPage, speechPrefsProp, onChangeSpeechPreferences);
   const bookAbbreviationsRef = useRef(book.abbreviations);
   bookAbbreviationsRef.current = book.abbreviations;
 
@@ -769,7 +654,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
   const [showSaveSheet, setShowSaveSheet] = useState(false);
   const [showOverflowMenu, setShowOverflowMenu] = useState(false);
-  const [saveBusy, setSaveBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<{
     id: number;
     text: string;
@@ -1765,7 +1649,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     speechRuleInitialTerm,
     stopDockSpeech,
     stopSelectionSpeech,
-    startSpeechFromPage,
     handleToggleSpeechPlay,
     handleSpeechRewindSeconds,
     handleSpeechStepSentence,
@@ -3404,127 +3287,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     }
   };
 
-  // Real ISO 32000 PDF annotation embedding + Native Android SAF In-Place Overwrite (or Web Share / Download)
-  const handleEmbedAndExportPdf = async () => {
-    setSaveBusy(true);
-    try {
-      const { embedAnnotationsIntoPdf } = await import('../lib/pdfAnnotationWriter');
-      const useNativeSafWrite = isNativeAndroid() && Boolean(book.nativeSafUri);
-
-      if (useNativeSafWrite && book.nativeSafUri) {
-        const originalBytes = await readFullPdfBytesFromNativeSaf(
-          book.nativeSafUri,
-          book.fileSizeBytes
-        );
-        const { bytes: savedBytes, embeddedCount } = await embedAnnotationsIntoPdf(
-          originalBytes,
-          annotations
-        );
-        await writePdfBytesInPlaceToNativeSaf(book.nativeSafUri, savedBytes);
-        onMarkAnnotationsSynced(book.id, savedBytes.byteLength);
-        setShowSaveSheet(false);
-        flashNotice(
-          `Saved ${embeddedCount} ISO PDF annotation${embeddedCount === 1 ? '' : 's'} directly into ${book.fileName} on device storage`
-        );
-        return;
-      }
-
-      const blob = await getPdfBlob(book.id);
-      if (!blob) throw new Error('Original PDF not found offline.');
-      const originalBytes = new Uint8Array(await blob.arrayBuffer());
-      const { bytes: savedBytes, embeddedCount } = await embedAnnotationsIntoPdf(
-        originalBytes,
-        annotations
-      );
-
-      const updatedBlob = new Blob([new Uint8Array(savedBytes)], { type: 'application/pdf' });
-      // Persist updated annotated PDF back into IndexedDB so future opens include real PDF /Annots
-      await savePdfBlob(book.id, updatedBlob);
-      onMarkAnnotationsSynced(book.id, updatedBlob.size);
-
-      const outFileName = book.fileName.toLowerCase().endsWith('.pdf')
-        ? book.fileName
-        : `${book.fileName}.pdf`;
-      const pdfFile = new File([updatedBlob], outFileName, { type: 'application/pdf' });
-
-      const triggerBlobDownload = (dlBlob: Blob, dlName: string) => {
-        const url = URL.createObjectURL(dlBlob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = dlName;
-        a.rel = 'noopener';
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.setTimeout(() => {
-          URL.revokeObjectURL(url);
-        }, 15_000);
-      };
-
-      // Prefer native Android Share Sheet on OnePlus Ace 5 if supported, else standard download
-      if (
-        typeof navigator !== 'undefined' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [pdfFile] })
-      ) {
-        try {
-          await navigator.share({
-            files: [pdfFile],
-            title: book.title,
-            text: `${embeddedCount} PDF annotations embedded by Vade`,
-          });
-        } catch {
-          // User dismissed share sheet; still provide direct download fallback
-          triggerBlobDownload(updatedBlob, outFileName);
-        }
-      } else {
-        triggerBlobDownload(updatedBlob, outFileName);
-      }
-
-      setShowSaveSheet(false);
-      flashNotice(
-        embeddedCount > 0
-          ? `Embedded ${embeddedCount} native PDF annotation${embeddedCount === 1 ? '' : 's'} into ${outFileName}`
-          : `Exported annotated ${outFileName}`
-      );
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Memory limit reached — try XFDF export for 400+ MB files.';
-      flashNotice(`Could not write PDF: ${msg}`);
-      onJobError?.({
-        id: `pdf-save-err-${Date.now()}`,
-        title: 'Could Not Save Annotated PDF',
-        summary: `Vade could not embed annotations directly into "${book.fileName}".`,
-        details: [msg, 'Tip: Use Export .XFDF Sidecar for very large (400+ MB) PDF textbooks.'],
-        severity: 'error',
-      });
-    } finally {
-      setSaveBusy(false);
-    }
-  };
-
-  const handleExportXfdf = async () => {
-    const { exportAnnotationsAsXfdf } = await import('../lib/pdfAnnotationWriter');
-    const xfdf = exportAnnotationsAsXfdf(book.fileName, annotations);
-    const blob = new Blob([xfdf], { type: 'application/vnd.adobe.xfdf' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${book.fileName.replace(/\.pdf$/i, '')}.xfdf`;
-    a.rel = 'noopener';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 15_000);
-    setShowSaveSheet(false);
-    flashNotice('Exported Xodo/Adobe .xfdf annotation sidecar');
-  };
+  const { saveBusy, handleEmbedAndExportPdf, handleExportXfdf } = useReaderPdfExport({
+    book, annotations, onMarkAnnotationsSynced, setShowSaveSheet, flashNotice, onJobError,
+  });
 
   // Explicit topic completion (with optional quick active-recall pearl)
   const handleConfirmComplete = () => {

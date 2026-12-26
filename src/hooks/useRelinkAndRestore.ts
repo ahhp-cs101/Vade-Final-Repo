@@ -28,7 +28,7 @@ import {
   clearAllPageTextIndexes,
   deleteBookWithOptions,
   deletePageTextIndexForBook,
-  deletePdfBlob,
+  relinkStoredBook,
   getAllCardImageBlobs,
   getAllNoteMediaBlobs,
   getIndexedPageNumbersByBook,
@@ -37,12 +37,13 @@ import {
   requestPersistentStorage,
   restoreWorkspaceSnapshot,
   saveBookMeta,
+  saveImportedBook,
   savePageTextEntries,
   savePageTextEntriesChunked,
-  savePdfBlob,
 } from '../lib/vadeStorage';
+import { sharedPdfDocumentPool } from '../lib/pdfDocumentPool';
 import { computeBookDeleteImpact } from '../lib/storageHygiene';
-import { recordSyncTombstone } from '../lib/syncProvider';
+import { recordSyncTombstones } from '../lib/syncProvider';
 import { sharedPageTextLruCache } from '../lib/searchIndexEngine';
 import {
   buildRestoredIndexEntries,
@@ -216,7 +217,6 @@ export function useRelinkAndRestore({
   cards,
   setCards,
   cardsRef,
-  logs,
   setLogs,
   logsRef,
   studyNotebooksRef,
@@ -233,7 +233,6 @@ export function useRelinkAndRestore({
   setActiveTab,
   setStorageInfo,
   missingPdfBookIds,
-  autoBackupSettings,
   autoBackupSettingsRef,
   setAutoBackupSettings,
   getBookPdfSource,
@@ -379,7 +378,6 @@ export function useRelinkAndRestore({
         const bookId = `book_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         try {
           setImportingStatus(`Storing ${file.name} offline...`);
-          await savePdfBlob(bookId, file);
 
           const { analyzePdfStructure } = await import('../lib/pdfReaderEngine');
           const analyzed = await analyzePdfStructure(
@@ -425,7 +423,7 @@ export function useRelinkAndRestore({
               }
             : baseBook;
 
-          await saveBookMeta(newBook);
+          await saveImportedBook(newBook, file);
           if (analyzed.sampledIndexEntries.length > 0) {
             await savePageTextEntries(analyzed.sampledIndexEntries).catch(() => {});
             void intelligenceEngine
@@ -442,7 +440,6 @@ export function useRelinkAndRestore({
           const updatedStorage = await requestPersistentStorage();
           setStorageInfo(updatedStorage);
         } catch (err) {
-          void deletePdfBlob(bookId).catch(() => {});
           console.error('Failed to import PDF:', err);
           setJobAlert({
             id: `import-err-${Date.now()}`,
@@ -537,7 +534,7 @@ export function useRelinkAndRestore({
           }
         : baseBook;
 
-      await saveBookMeta(newBook);
+      await saveImportedBook(newBook);
       if (analyzed.sampledIndexEntries.length > 0) {
         await savePageTextEntries(analyzed.sampledIndexEntries).catch(() => {});
         void intelligenceEngine
@@ -663,12 +660,19 @@ export function useRelinkAndRestore({
   const handleConfirmDeleteBook = useCallback(
     async (bookId: string, options: { deleteLinkedCards: boolean }) => {
       const targetBook = booksRef.current.find((b) => b.id === bookId);
-      await deleteBookWithOptions(bookId, options);
-      recordSyncTombstone('book', bookId);
+      const { deletedAnnotationIds, deletedCardIds } = await deleteBookWithOptions(bookId, options);
+      const deletedAt = Date.now();
+      recordSyncTombstones([
+        { entityType: 'book', id: bookId, deletedAt },
+        ...deletedAnnotationIds.map((id) => ({ entityType: 'annotation' as const, id, deletedAt })),
+        ...deletedCardIds.map((id) => ({ entityType: 'card' as const, id, deletedAt })),
+      ]);
       if (targetBook?.nativeSafUri) {
         void clearNativePdfBookCache(targetBook.nativeSafUri);
       }
-      if (targetBook?.nativeSafUri?.startsWith('file://')) {
+      void sharedPdfDocumentPool.release(bookId);
+      if (targetBook?.nativeSafUri?.startsWith('file://') &&
+          !booksRef.current.some((book) => book.id !== bookId && book.nativeSafUri === targetBook.nativeSafUri)) {
         void deleteNativeImportedPdfFile(targetBook.nativeSafUri);
       }
       await intelligenceEngine.removeBook(bookId).catch(() => {});
@@ -699,6 +703,20 @@ export function useRelinkAndRestore({
     ]
   );
 
+  const commitRelink = useCallback(async (existing: TextbookMeta, updated: TextbookMeta, file?: Blob) => {
+    await relinkStoredBook(updated, file);
+    setBooks((prev) => prev.map((b) => b.id === updated.id ? updated : b));
+    setRelinkNonce((n) => n + 1);
+    sharedPageTextLruCache.deleteBook(existing.id);
+    await sharedPdfDocumentPool.release(existing.id);
+    await intelligenceEngine.removeBook(existing.id).catch(() => {});
+    const previous = existing.nativeSafUri;
+    if (previous?.startsWith('file://') && previous !== updated.nativeSafUri &&
+        !booksRef.current.some((b) => b.id !== existing.id && b.nativeSafUri === previous)) {
+      void deleteNativeImportedPdfFile(previous);
+    }
+  }, [booksRef, setBooks]);
+
   const handleRelinkFileSelected = useCallback(
     async (file: File) => {
       const bookId = relinkTargetBookIdRef.current;
@@ -708,13 +726,6 @@ export function useRelinkAndRestore({
       if (!target) return;
       try {
         setImportingStatus(`Relinking ${file.name}…`);
-        await savePdfBlob(bookId, file);
-        await deletePageTextIndexForBook(bookId);
-        await intelligenceEngine.removeBook(bookId).catch(() => {});
-        sharedPageTextLruCache.deleteBook(bookId);
-        if (target.nativeSafUri?.startsWith('file://')) {
-          void deleteNativeImportedPdfFile(target.nativeSafUri);
-        }
         const updated: TextbookMeta = {
           ...target,
           fileName: file.name,
@@ -722,9 +733,7 @@ export function useRelinkAndRestore({
           nativeSafUri: undefined,
           nativeSafWritable: undefined,
         };
-        await saveBookMeta(updated);
-        setBooks((prev) => prev.map((b) => (b.id === bookId ? updated : b)));
-        setRelinkNonce((n) => n + 1);
+        await commitRelink(target, updated, file);
         await refreshStorageDiagnostics();
         setLibraryStatusMessage(`Relinked "${updated.title}" to ${file.name}.`);
         window.setTimeout(() => setLibraryStatusMessage(null), 3500);
@@ -737,7 +746,7 @@ export function useRelinkAndRestore({
         setImportingStatus(null);
       }
     },
-    [booksRef, refreshStorageDiagnostics, setBooks, setLibraryStatusMessage]
+    [booksRef, commitRelink, refreshStorageDiagnostics, setLibraryStatusMessage]
   );
 
   const handleRelinkBookPdf = useCallback(
@@ -748,12 +757,6 @@ export function useRelinkAndRestore({
         try {
           setImportingStatus(`Choose local PDF to relink "${target.title}"…`);
           const picked = await pickPdfViaNativeSaf();
-          await deletePageTextIndexForBook(bookId);
-          await intelligenceEngine.removeBook(bookId).catch(() => {});
-          sharedPageTextLruCache.deleteBook(bookId);
-          if (target.nativeSafUri?.startsWith('file://') && target.nativeSafUri !== picked.uri) {
-            void deleteNativeImportedPdfFile(target.nativeSafUri);
-          }
           const updated: TextbookMeta = {
             ...target,
             fileName: picked.fileName,
@@ -761,9 +764,7 @@ export function useRelinkAndRestore({
             nativeSafUri: picked.uri,
             nativeSafWritable: picked.writable,
           };
-          await saveBookMeta(updated);
-          setBooks((prev) => prev.map((b) => (b.id === bookId ? updated : b)));
-          setRelinkNonce((n) => n + 1);
+          await commitRelink(target, updated);
           await refreshStorageDiagnostics();
           setLibraryStatusMessage(`Relinked "${updated.title}" to ${picked.fileName}.`);
           window.setTimeout(() => setLibraryStatusMessage(null), 3500);
@@ -783,7 +784,7 @@ export function useRelinkAndRestore({
       relinkTargetBookIdRef.current = bookId;
       relinkFileInputRef.current?.click();
     },
-    [booksRef, refreshStorageDiagnostics, setBooks, setLibraryStatusMessage]
+    [booksRef, commitRelink, refreshStorageDiagnostics, setLibraryStatusMessage]
   );
 
   const runBatchRelinkWithCandidates = useCallback(
@@ -840,18 +841,6 @@ export function useRelinkAndRestore({
         const existing = targetBooks.find((b) => b.id === match.bookId);
         if (!existing) continue;
         setImportingStatus(`Auto-relinking "${existing.title}"…`);
-        if (match.candidate.file) {
-          await savePdfBlob(existing.id, match.candidate.file);
-        }
-        await deletePageTextIndexForBook(existing.id);
-        await intelligenceEngine.removeBook(existing.id).catch(() => {});
-        sharedPageTextLruCache.deleteBook(existing.id);
-        if (
-          existing.nativeSafUri?.startsWith('file://') &&
-          existing.nativeSafUri !== match.candidate.uri
-        ) {
-          void deleteNativeImportedPdfFile(existing.nativeSafUri);
-        }
         const updated: TextbookMeta = {
           ...existing,
           fileName: match.candidate.fileName,
@@ -859,14 +848,10 @@ export function useRelinkAndRestore({
           nativeSafUri: match.candidate.uri ?? undefined,
           nativeSafWritable: match.candidate.writable ?? undefined,
         };
-        await saveBookMeta(updated);
+        await commitRelink(existing, updated, match.candidate.file);
         updatedById.set(existing.id, updated);
       }
 
-      if (updatedById.size > 0) {
-        setBooks((prev) => prev.map((b) => updatedById.get(b.id) ?? b));
-        setRelinkNonce((n) => n + 1);
-      }
       setImportingStatus(null);
       await refreshStorageDiagnostics();
 
@@ -897,9 +882,9 @@ export function useRelinkAndRestore({
     },
     [
       booksRef,
+      commitRelink,
       missingPdfBookIds,
       refreshStorageDiagnostics,
-      setBooks,
       setJobAlert,
       setLibraryStatusMessage,
     ]
@@ -1605,35 +1590,28 @@ export function useRelinkAndRestore({
         mode
       );
 
-      if (merged.speechCustomRules !== undefined || mode === 'replace') {
-        saveSpeechPreferences({
-          ...curSpeechPrefs,
-          customPronunciations: merged.speechCustomRules ?? [],
-        });
-      }
-
       // Strip Android-only SAF fields when restoring onto Web so missing PDF detection works accurately
       let resolvedBooks: TextbookMeta[] = isNativeAndroid()
         ? merged.books
         : merged.books.map(({ nativeSafUri: _uri, nativeSafWritable: _w, ...portable }) => portable);
 
       const cardImageBlobs: Record<string, Blob> = {};
-      if (merged.cardImages) {
+      if (mode !== 'sync' && merged.cardImages) {
         for (const [id, dataUrl] of Object.entries(merged.cardImages)) {
           try {
             cardImageBlobs[id] = dataUrlToBlob(dataUrl);
           } catch {
-            // Skip malformed image entry safely
+            throw new Error('Cannot decode a card image. Workspace unchanged.');
           }
         }
       }
       const noteMediaBlobs: Record<string, Blob> = {};
-      if (merged.noteMedia) {
+      if (mode !== 'sync' && merged.noteMedia) {
         for (const [id, dataUrl] of Object.entries(merged.noteMedia)) {
           try {
             noteMediaBlobs[id] = dataUrlToBlob(dataUrl);
           } catch {
-            // Skip malformed attachment entry safely
+            throw new Error('Cannot decode a note attachment. Workspace unchanged.');
           }
         }
       }
@@ -1642,11 +1620,16 @@ export function useRelinkAndRestore({
         ...merged,
         books: resolvedBooks,
         cardImageBlobs: Object.keys(cardImageBlobs).length > 0 ? cardImageBlobs : undefined,
-        replaceCardImages: mode === 'replace',
+        mode,
         noteMediaMeta: nextNoteMediaMeta,
         noteMediaBlobs: Object.keys(noteMediaBlobs).length > 0 ? noteMediaBlobs : undefined,
-        replaceNoteMedia: mode === 'replace',
       });
+      if (merged.speechCustomRules !== undefined || mode === 'replace') {
+        saveSpeechPreferences({
+          ...curSpeechPrefs,
+          customPronunciations: merged.speechCustomRules ?? [],
+        });
+      }
       clearNoteMediaUrlCache();
 
       const nextStudyNotebooks = merged.studyNotebooks ?? [];
@@ -1695,9 +1678,9 @@ export function useRelinkAndRestore({
         );
       }
 
-      // Clear inaccessible Android SAF URIs that came from another device or expired install
+      // A temporarily offline provider must not lose its local grant during sync.
       const deadSafBooks = resolvedBooks.filter(
-        (b) => Boolean(b.nativeSafUri) && !accessibleSafUris.has(b.nativeSafUri!)
+        (b) => mode !== 'sync' && Boolean(b.nativeSafUri) && !accessibleSafUris.has(b.nativeSafUri!)
       );
       if (deadSafBooks.length > 0) {
         const deadSet = new Set(deadSafBooks.map((b) => b.id));
@@ -1715,7 +1698,7 @@ export function useRelinkAndRestore({
       let missingIds = new Set(diag.missingPdfBookIds);
       let autoRelinkedCount = 0;
 
-      if (missingIds.size > 0 && isNativeAndroid() && savedTextbookFolder?.treeUri) {
+      if (mode !== 'sync' && missingIds.size > 0 && isNativeAndroid() && savedTextbookFolder?.treeUri) {
         try {
           const scanned = await scanSavedTextbookFolderViaNativeSaf(savedTextbookFolder.treeUri);
           const candidates: RelinkCandidateFile[] = scanned.files.map((f) => ({
@@ -1746,7 +1729,7 @@ export function useRelinkAndRestore({
       }
 
       let restoredIndexPagesCount = 0;
-      if (payload.searchIndex && payload.searchIndex.length > 0) {
+      if (mode !== 'sync' && payload.searchIndex && payload.searchIndex.length > 0) {
         try {
           const existingNumsByBook = await getIndexedPageNumbersByBook();
           const plan = matchIndexBackupBooksToLibrary(payload.searchIndex, booksRef.current);

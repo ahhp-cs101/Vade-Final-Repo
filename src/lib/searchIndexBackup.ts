@@ -1,3 +1,4 @@
+import { checkArchiveSize, checkJsonSize, decodeArchive } from './archiveInput';
 /**
  * Portable Offline Search Index Backup & Smart Cross-Reinstall Restore Codec.
  *
@@ -171,26 +172,34 @@ export function validateIndexBackupBooks(rawBooks: unknown): VadeIndexBackupBook
     throw new Error('Search index backup is missing its textbook index list.');
   }
   const cleanBooks: VadeIndexBackupBook[] = [];
+  const seenBooks = new Set<string>();
   for (const item of rawBooks) {
     if (!item || typeof item !== 'object') {
       throw new Error('Search index backup contains an invalid textbook record.');
     }
     const rec = item as Record<string, unknown>;
     if (
-      typeof rec.bookId !== 'string' ||
+      typeof rec.bookId !== 'string' || !rec.bookId.trim() || seenBooks.has(rec.bookId) ||
+      rec.bookId === 'prototype' || Object.hasOwn(Object.prototype, rec.bookId) ||
       typeof rec.title !== 'string' ||
       !Array.isArray(rec.pages)
     ) {
       throw new Error('Search index backup textbook entry is missing required fields.');
     }
 
+    seenBooks.add(rec.bookId);
     const cleanPages: VadeIndexBackupPage[] = [];
+    const seenPages = new Set<number>();
     for (const pg of rec.pages) {
-      if (!pg || typeof pg !== 'object') continue;
+      if (!pg || typeof pg !== 'object') throw new Error('Invalid search index page.');
       const pRec = pg as Record<string, unknown>;
-      const pageNum = Number(pRec.p);
-      if (!Number.isInteger(pageNum) || pageNum < 1) continue;
-      const text = typeof pRec.t === 'string' ? pRec.t : '';
+      const pageNum = pRec.p;
+      if (typeof pageNum !== 'number' || !Number.isSafeInteger(pageNum) || pageNum < 1 ||
+          seenPages.has(pageNum) || typeof pRec.t !== 'string') {
+        throw new Error('Invalid or duplicate search index page.');
+      }
+      seenPages.add(pageNum);
+      const text = pRec.t;
       const compact: VadeIndexBackupPage = { p: pageNum, t: text };
       if (pRec.r === 1 || pRec.r === true) {
         compact.r = 1;
@@ -221,13 +230,16 @@ export function validateIndexBackupBooks(rawBooks: unknown): VadeIndexBackupBook
 }
 
 export function serializeIndexBackupJson(payload: VadeIndexBackupPayload): string {
-  return JSON.stringify(payload);
+  const text = JSON.stringify(payload);
+  checkJsonSize(text);
+  return text;
 }
 
 /**
  * Parses and validates a plain UTF-8 JSON index backup string.
  */
 export function parseIndexBackupJson(rawJson: string): VadeIndexBackupPayload {
+  if (typeof rawJson === 'string') checkJsonSize(rawJson);
   const cleaned = typeof rawJson === 'string' ? rawJson.replace(/^\uFEFF/, '').trim() : '';
   if (!cleaned) {
     throw new Error('Selected index backup file is empty.');
@@ -447,6 +459,7 @@ export async function streamEncodeIndexBackupToSink(
 
     let exportedBooks = 0;
     let exportedPages = 0;
+    let expandedBytes = 0;
 
     const pumpInput = (async () => {
       try {
@@ -463,6 +476,8 @@ export async function streamEncodeIndexBackupToSink(
             break;
           }
           if (step.value.byteLength > 0) {
+            expandedBytes += step.value.byteLength;
+            checkArchiveSize(expandedBytes);
             await writer.write(step.value as unknown as BufferSource);
           }
         }
@@ -479,12 +494,18 @@ export async function streamEncodeIndexBackupToSink(
         if (done) break;
         if (value && value.byteLength > 0) {
           bytesWritten += value.byteLength;
+          checkArchiveSize(bytesWritten);
           await onChunk(value);
         }
       }
     })();
 
-    await Promise.all([pumpInput, pumpOutput]);
+    try {
+      await Promise.all([pumpInput, pumpOutput]);
+    } catch (error) {
+      void reader.cancel(error).catch(() => {});
+      throw error;
+    }
 
     return {
       exportedBooks,
@@ -512,6 +533,7 @@ export async function streamEncodeIndexBackupToSink(
     }
     if (step.value.byteLength > 0) {
       bytesWritten += step.value.byteLength;
+      checkArchiveSize(bytesWritten);
       await onChunk(step.value);
     }
   }
@@ -545,6 +567,7 @@ export async function encodeIndexBackupArchive(
       const writePromise = writeBytesInChunks(writer, rawBytes);
       const readPromise = readStreamToUint8Array(cs.readable);
       const [, compressedBytes] = await Promise.all([writePromise, readPromise]);
+      checkArchiveSize(compressedBytes.byteLength);
       if (compressedBytes.byteLength > 0 && isGzipBytes(compressedBytes)) {
         return {
           bytes: compressedBytes,
@@ -572,37 +595,7 @@ export async function encodeIndexBackupArchive(
 export async function parseIndexBackupInput(
   input: string | Uint8Array | ArrayBuffer
 ): Promise<VadeIndexBackupPayload> {
-  if (typeof input === 'string') {
-    return parseIndexBackupJson(input);
-  }
-  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  if (bytes.byteLength === 0) {
-    throw new Error('Selected index backup file is empty.');
-  }
-  if (isGzipBytes(bytes)) {
-    if (typeof DecompressionStream !== 'function') {
-      throw new Error(
-        'This browser does not support native gzip decompression. Export a plain JSON index backup instead.'
-      );
-    }
-    let decompressed: Uint8Array;
-    try {
-      const ds = new DecompressionStream('gzip');
-      const writer = ds.writable.getWriter();
-      const writePromise = writeBytesInChunks(writer, bytes);
-      const readPromise = readStreamToUint8Array(ds.readable);
-      [, decompressed] = await Promise.all([writePromise, readPromise]);
-    } catch {
-      throw new Error(
-        'Could not decompress this gzip search index backup. The file may be incomplete or corrupted.'
-      );
-    }
-    const text = new TextDecoder('utf-8').decode(decompressed);
-    return parseIndexBackupJson(text);
-  }
-
-  const text = new TextDecoder('utf-8').decode(bytes);
-  return parseIndexBackupJson(text);
+  return parseIndexBackupJson(await decodeArchive(input));
 }
 
 /**

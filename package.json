@@ -2,6 +2,7 @@
   "name": "vade-clinical-reader",
   "private": true,
   "version": "6.4.0",
+  "packageManager": "npm@10.9.7",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -12,8 +13,8 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test src/lib/*.test.ts",
     "test:ui": "node scripts/playwright-viewport-smoke.mjs",
-    "android:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
@@ -46,7 +47,9 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.0",
+    "fake-indexeddb": "6.2.4",
     "jsdom": "^31.3.0",
+    "playwright-core": "1.66.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"

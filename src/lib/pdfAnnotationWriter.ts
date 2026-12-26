@@ -44,19 +44,18 @@ function formatPdfDate(ts: number): string {
 export async function embedAnnotationsIntoPdf(
   pdfBytes: Uint8Array,
   annotations: PdfAnnotation[]
-): Promise<{ bytes: Uint8Array; embeddedCount: number }> {
+): Promise<{ bytes: Uint8Array; embeddedCount: number; embedded: PdfAnnotation[] }> {
   const pdfDoc = await PDFDocument.load(pdfBytes, {
-    ignoreEncryption: true,
     updateMetadata: false,
   });
 
   const pending = annotations.filter((a) => a.source === 'vade' && !a.syncedToPdf);
   if (pending.length === 0) {
-    return { bytes: pdfBytes, embeddedCount: 0 };
+    return { bytes: pdfBytes, embeddedCount: 0, embedded: [] };
   }
 
   const pages = pdfDoc.getPages();
-  let embeddedCount = 0;
+  const embedded: PdfAnnotation[] = [];
 
   for (const ann of pending) {
     const pageIndex = ann.pageNumber - 1;
@@ -209,12 +208,13 @@ export async function embedAnnotationsIntoPdf(
     } else {
       page.node.set(PDFName.of('Annots'), pdfDoc.context.obj([annotRef]));
     }
-    embeddedCount += 1;
+    embedded.push(ann);
   }
 
+  if (!embedded.length) throw new Error('No pending annotations fit this PDF. Check the linked file.');
   // useObjectStreams: false preserves compatibility with Xodo, Preview, and lowers memory overhead
   const savedBytes = await pdfDoc.save({ useObjectStreams: false });
-  return { bytes: savedBytes, embeddedCount };
+  return { bytes: savedBytes, embeddedCount: embedded.length, embedded };
 }
 
 export interface PdfMetadataPatch {

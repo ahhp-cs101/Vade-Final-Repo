@@ -51,7 +51,7 @@ import {
   deleteStudyNotebook,
   deleteStudyNoteFoldersBatch,
   flushCoalescedBookSaves,
-  flushCoalescedStudyNoteSaves,
+  flushAutosaves,
   getAllAnnotations,
   getAllBooks,
   getAllCards,
@@ -67,19 +67,18 @@ import {
   purgeOrphanedNoteMediaAssets,
   requestPersistentStorage,
   saveAnnotation,
-  saveAnnotationsBatch,
+  commitAnnotatedPdf,
   saveBookMeta,
   saveCard,
   saveCardImageBlob,
   saveCardsBatch,
   saveLog,
   saveNoteMediaAsset,
-  saveNoteMediaAssetsBatch,
+  commitStudyVaultImport,
   saveStudyNote,
   saveStudyNoteFolder,
   saveStudyNoteFoldersBatch,
   saveStudyNotebook,
-  saveStudyNotebooksBatch,
   saveStudyNotesBatch,
   scheduleCoalescedBookSave,
   scheduleCoalescedStudyNoteSave,
@@ -196,6 +195,12 @@ export function useStudyWorkspace() {
   const [studyNotes, setStudyNotes] = useState<StudyNote[]>([]);
   const [noteMediaMeta, setNoteMediaMeta] = useState<StudyNoteMediaMeta[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  }, []);
   const [needsFirstRunSetup, setNeedsFirstRunSetup] = useState(false);
 
   const [uiTextScale, setUiTextScale] = useState<UiTextScale>(() => loadUiTextScale());
@@ -454,7 +459,7 @@ export function useStudyWorkspace() {
           existingBooksCount: existingBooks.length,
           existingCardsCount: existingCards.length,
           existingAnnotationsCount: existingAnnots.length,
-          setupCompletedFlag,
+          setupCompletedFlag: setupCompletedFlag || hasExistingWorkspaceData,
         });
 
         setBooks(existingBooks);
@@ -466,12 +471,10 @@ export function useStudyWorkspace() {
         setStudyNotes(existingNotes);
         setNoteMediaMeta(existingNoteMedia);
         setNeedsFirstRunSetup(showSetup);
+        setLoading(false);
       } catch (err) {
-        console.error('Vade initialization error:', err);
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        // Leave loading true: startup jobs must never act on a false empty workspace.
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Offline storage unavailable.');
       }
     }
 
@@ -479,7 +482,7 @@ export function useStudyWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   const completeFirstRunSetup = useCallback(() => {
     saveFirstRunSetupCompleted(true);
@@ -599,8 +602,7 @@ export function useStudyWorkspace() {
 
   useEffect(() => {
     const flushNow = () => {
-      void flushCoalescedBookSaves();
-      void flushCoalescedStudyNoteSaves();
+      void flushAutosaves().catch(() => {}); // The autosave banner offers retry.
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
@@ -890,7 +892,7 @@ export function useStudyWorkspace() {
   );
 
   const handleCloseReaderTab = useCallback((bookIdToClose: string) => {
-    void flushCoalescedBookSaves(bookIdToClose);
+    void flushCoalescedBookSaves(bookIdToClose).catch(() => {});
     void sharedPdfDocumentPool.release(bookIdToClose);
     const currentTabs = openReaderTabsRef.current;
     const remaining = currentTabs.filter((t) => t.bookId !== bookIdToClose);
@@ -917,7 +919,7 @@ export function useStudyWorkspace() {
 
   const handleCloseReader = useCallback(() => {
     const activeBookId = readerStateRef.current?.bookId ?? null;
-    void flushCoalescedBookSaves(activeBookId ?? undefined);
+    void flushCoalescedBookSaves(activeBookId ?? undefined).catch(() => {});
     setCrossBookReturnStack([]);
     setReaderState(null);
     // Keep the most recent book warm for quick re-entry, release inactive background handles
@@ -1075,38 +1077,15 @@ export function useStudyWorkspace() {
   }, []);
 
   const handleMarkAnnotationsSynced = useCallback(
-    (bookId: string, updatedFileSizeBytes?: number) => {
-      const syncedForBook = allAnnotationsRef.current
-        .filter((a) => a.bookId === bookId && a.source === 'vade')
-        .map((a) => ({ ...a, syncedToPdf: true }));
-
-      setAllAnnotations((prev) =>
-        prev.map((a) =>
-          a.bookId === bookId && a.source === 'vade' ? { ...a, syncedToPdf: true } : a
-        )
-      );
-      setReaderAnnotations((prev) =>
-        prev.map((a) =>
-          a.bookId === bookId && a.source === 'vade' ? { ...a, syncedToPdf: true } : a
-        )
-      );
-      if (syncedForBook.length > 0) {
-        void saveAnnotationsBatch(syncedForBook);
-      }
-
-      const targetBook = booksRef.current.find((b) => b.id === bookId);
-      if (targetBook) {
-        const updated: TextbookMeta = {
-          ...targetBook,
-          unsavedAnnotationCount: 0,
-          lastPdfSavedAt: Date.now(),
-          ...(typeof updatedFileSizeBytes === 'number' && updatedFileSizeBytes > 0
-            ? { fileSizeBytes: updatedFileSizeBytes }
-            : {}),
-        };
-        setBooks((prev) => prev.map((b) => (b.id === bookId ? updated : b)));
-        void saveBookMeta(updated);
-      }
+    async (source: TextbookMeta, output: Blob | number, embedded: PdfAnnotation[]) => {
+      const { markSynced, ...fields } = await commitAnnotatedPdf(source, output, embedded);
+      const unsavedAnnotationCount = allAnnotationsRef.current.filter((a) =>
+        a.bookId === source.id && a.source === 'vade' && !markSynced(a).syncedToPdf
+      ).length;
+      setAllAnnotations((prev) => prev.map(markSynced));
+      setReaderAnnotations((prev) => prev.map(markSynced));
+      setBooks((prev) => prev.map((book) => book.id === source.id
+        ? { ...book, ...fields, unsavedAnnotationCount } : book));
     },
     []
   );
@@ -1730,8 +1709,8 @@ export function useStudyWorkspace() {
   }, []);
 
   const handleImportStudyVaultBatch = useCallback(async (plan: ObsidianImportPlan) => {
+    await commitStudyVaultImport(plan);
     if (plan.mediaToSave && plan.mediaToSave.length > 0) {
-      await saveNoteMediaAssetsBatch(plan.mediaToSave);
       for (const item of plan.mediaToSave) {
         evictNoteMediaUrl(item.meta.id);
       }
@@ -1750,7 +1729,6 @@ export function useStudyWorkspace() {
         studyNotebooksRef.current = next;
         return next;
       });
-      await saveStudyNotebooksBatch(plan.notebooksToCreate);
     }
 
     if (plan.foldersToCreate.length > 0) {
@@ -1759,12 +1737,10 @@ export function useStudyWorkspace() {
         studyNoteFoldersRef.current = next;
         return next;
       });
-      await saveStudyNoteFoldersBatch(plan.foldersToCreate);
     }
 
     const updatedById = new Map(plan.notesToUpdate.map((n) => [n.id, n]));
-    const allNotesToPersist = [...plan.notesToUpdate, ...plan.notesToCreate];
-    if (allNotesToPersist.length > 0) {
+    if (plan.notesToCreate.length || plan.notesToUpdate.length) {
       setStudyNotes((prev) => {
         const replaced = prev.map((n) => updatedById.get(n.id) ?? n);
         const next = [...plan.notesToCreate, ...replaced].sort(
@@ -1773,7 +1749,6 @@ export function useStudyWorkspace() {
         studyNotesRef.current = next;
         return next;
       });
-      await saveStudyNotesBatch(allNotesToPersist);
     }
   }, []);
 
@@ -1917,6 +1892,8 @@ export function useStudyWorkspace() {
     setNoteMediaMeta,
     noteMediaMetaRef,
     loading,
+    loadError,
+    retryLoad,
     needsFirstRunSetup,
     completeFirstRunSetup,
     reopenFirstRunSetup,

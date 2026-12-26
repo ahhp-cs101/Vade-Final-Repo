@@ -133,9 +133,7 @@ test('Search and reflow worker clients enforce RPC timeouts', () => {
   assert.ok(reflow.includes('timed out after'));
 });
 
-test('idbInvertedBackend handles blocked upgrades and timeout on openDb', () => {
+test('inverted index pagination uses IndexedDB key ordering', () => {
   const idb = fs.readFileSync(path.join(ROOT, 'src/lib/idbInvertedBackend.ts'), 'utf8');
-  assert.ok(idb.includes('req.onblocked'));
-  assert.ok(idb.includes('Timed out opening Vade search index DB'));
   assert.ok(idb.includes('indexedDB.cmp'));
 });

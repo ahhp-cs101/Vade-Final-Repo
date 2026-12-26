@@ -1,29 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-async function loadChromium() {
-  const candidates = [
-    'playwright',
-    'playwright-core',
-    '/usr/local/share/bun-global/node_modules/playwright-core/index.mjs',
-  ];
-  for (const mod of candidates) {
-    try {
-      const target = mod.startsWith('/') ? pathToFileURL(mod).href : mod;
-      const loaded = await import(target);
-      if (loaded?.chromium) return loaded.chromium;
-      if (loaded?.default?.chromium) return loaded.default.chromium;
-    } catch {
-      // Try next candidate
-    }
-  }
-  throw new Error(
-    'Unable to locate playwright or playwright-core. Install playwright or ensure PLAYWRIGHT_CORE is present.'
-  );
-}
+import { PDFArray, PDFDocument, PDFName } from 'pdf-lib';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
 
 function parseArgs(argv) {
   let screenshotDir = null;
@@ -38,20 +18,6 @@ function parseArgs(argv) {
     }
   }
   return { screenshotDir, url };
-}
-
-async function waitForServer(url, timeoutMs = 20_000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return;
-    } catch {
-      // Retry until ready
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`Timed out waiting for preview server at ${url}`);
 }
 
 async function auditViewportGeometry(page, label, viewport) {
@@ -144,20 +110,15 @@ async function maybeShot(page, screenshotDir, fileName) {
 
 async function runSmokeSuite() {
   const { screenshotDir, url: providedUrl } = parseArgs(process.argv.slice(2));
+  const pdf = await PDFDocument.create();
+  for (let i = 1; i <= 120; i++) pdf.addPage().drawText(`Reader test page ${i}`, { x: 60, y: 520 });
+  const pdfBase64 = await pdf.saveAsBase64();
   const port = 4177;
   const targetUrl = providedUrl || `http://127.0.0.1:${port}/`;
-  let previewProc = null;
-
-  if (!providedUrl) {
-    previewProc = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      stdio: 'ignore',
-      detached: false,
-    });
-    await waitForServer(targetUrl);
-  }
-
-  const chromium = await loadChromium();
-  const browser = await chromium.launch({ headless: true });
+  const server = providedUrl ? null : await preview({
+    preview: { host: '127.0.0.1', port, strictPort: true },
+  });
+  let browser;
 
   const viewports = [
     { name: 'mobile-360x780', width: 360, height: 780 },
@@ -168,6 +129,7 @@ async function runSmokeSuite() {
   const pageErrors = [];
 
   try {
+    browser = await chromium.launch({ headless: true });
     for (const vp of viewports) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
@@ -182,63 +144,43 @@ async function runSmokeSuite() {
         pageErrors.push(`[${vp.name}] ${err.stack || err.message}`);
       });
 
-      // 1. Check first-run setup screen before entering main workspace
+      // A denied open must offer recovery, never show an empty library or first-run setup.
+      await page.addInitScript(() => {
+        if (sessionStorage.getItem('smokeStorageAvailable')) return;
+        const open = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (name, ...rest) {
+          if (name === 'vade_offline_library_v1' && !sessionStorage.getItem('smokeStorageAvailable')) {
+            throw new DOMException('Storage unavailable for smoke test', 'SecurityError');
+          }
+          return open.call(this, name, ...rest);
+        };
+      });
       await page.goto(targetUrl, { waitUntil: 'networkidle' });
-      await page.waitForSelector('button', { timeout: 10_000 });
+      const retry = page.getByRole('button', { name: 'Retry opening library' });
+      await retry.waitFor({ timeout: 10_000 });
+      await auditViewportGeometry(page, 'StorageRecovery', vp);
+      await page.evaluate(() => sessionStorage.setItem('smokeStorageAvailable', '1'));
+      await retry.click();
+      await retry.waitFor({ state: 'hidden', timeout: 10_000 });
+
+      // 1. Check first-run setup screen before entering main workspace
+      await page.getByRole('heading', { name: 'Set Up Vade' }).waitFor({ timeout: 10_000 });
       await auditViewportGeometry(page, 'FirstRunSetup', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-00-setup.png`);
 
       // Skip setup & reload with seeded realistic book + highlight + card + study note
-      await page.evaluate(async () => {
+      await page.evaluate(async (base64) => {
+        const pdfBlob = new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], {
+          type: 'application/pdf',
+        });
         localStorage.setItem(
           'vade_first_run_setup_v1',
           JSON.stringify({ completedAt: Date.now(), version: '6.3.0' })
         );
         await new Promise((resolve, reject) => {
-          const req = indexedDB.open('vade_offline_library_v1', 6);
-          req.onupgradeneeded = () => {
-            const db = req.result;
-            if (!db.objectStoreNames.contains('pdf_blobs')) db.createObjectStore('pdf_blobs');
-            if (!db.objectStoreNames.contains('books')) db.createObjectStore('books', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('annotations')) {
-              const s = db.createObjectStore('annotations', { keyPath: 'id' });
-              s.createIndex('by_book', 'bookId', { unique: false });
-            }
-            if (!db.objectStoreNames.contains('cards')) db.createObjectStore('cards', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('logs')) db.createObjectStore('logs', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('card_images')) db.createObjectStore('card_images');
-            if (!db.objectStoreNames.contains('page_text_index')) {
-              const s = db.createObjectStore('page_text_index', { keyPath: 'id' });
-              s.createIndex('by_book', 'bookId', { unique: false });
-            }
-            if (!db.objectStoreNames.contains('inverted_postings')) {
-              db.createObjectStore('inverted_postings', { keyPath: 'token' });
-            }
-            if (!db.objectStoreNames.contains('index_meta')) db.createObjectStore('index_meta', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('concept_facts')) {
-              const s = db.createObjectStore('concept_facts', { keyPath: 'id' });
-              s.createIndex('by_book', 'bookId', { unique: false });
-              s.createIndex('by_concept', 'conceptIds', { unique: false, multiEntry: true });
-            }
-            if (!db.objectStoreNames.contains('study_notebooks')) {
-              db.createObjectStore('study_notebooks', { keyPath: 'id' });
-            }
-            if (!db.objectStoreNames.contains('study_note_folders')) {
-              const s = db.createObjectStore('study_note_folders', { keyPath: 'id' });
-              s.createIndex('by_notebook', 'notebookId', { unique: false });
-            }
-            if (!db.objectStoreNames.contains('study_notes')) {
-              const s = db.createObjectStore('study_notes', { keyPath: 'id' });
-              s.createIndex('by_notebook', 'notebookId', { unique: false });
-              s.createIndex('by_folder', 'folderId', { unique: false });
-              s.createIndex('by_daily_date', 'dailyDateIso', { unique: false });
-            }
-            if (!db.objectStoreNames.contains('note_media')) db.createObjectStore('note_media');
-            if (!db.objectStoreNames.contains('note_media_meta')) {
-              const s = db.createObjectStore('note_media_meta', { keyPath: 'id' });
-              s.createIndex('by_fileName', 'fileName', { unique: false });
-            }
-          };
+          // Seed the actual app-created schema; a missing migration should fail the test.
+          const req = indexedDB.open('vade_offline_library_v1');
+          req.onupgradeneeded = () => req.transaction.abort();
           req.onsuccess = () => {
             const db = req.result;
             const tx = db.transaction(
@@ -246,15 +188,12 @@ async function runSmokeSuite() {
               'readwrite'
             );
             const now = Date.now();
-            tx.objectStore('pdf_blobs').put(
-              new Blob(['%PDF-1.4\n%%EOF\n'], { type: 'application/pdf' }),
-              'book_smoke_miller'
-            );
+            tx.objectStore('pdf_blobs').put(pdfBlob, 'book_smoke_miller');
             tx.objectStore('books').put({
               id: 'book_smoke_miller',
               title: "Miller's Clinical Anesthesia",
               fileName: 'miller.pdf',
-              fileSizeBytes: 2048000,
+              fileSizeBytes: pdfBlob.size,
               totalPages: 120,
               addedAt: now - 10000,
               lastOpenedAt: now,
@@ -262,7 +201,7 @@ async function runSmokeSuite() {
               detectionMethod: 'outline',
               coreStartPage: 1,
               coreEndPage: 120,
-              unsavedAnnotationCount: 0,
+              unsavedAnnotationCount: 1,
               topics: [
                 {
                   id: 'topic_airway_smoke',
@@ -280,6 +219,8 @@ async function runSmokeSuite() {
             });
             tx.objectStore('annotations').put({
               id: 'ann_smoke_1',
+              source: 'vade',
+              syncedToPdf: false,
               bookId: 'book_smoke_miller',
               pageNumber: 12,
               kind: 'highlight',
@@ -348,7 +289,7 @@ async function runSmokeSuite() {
           };
           req.onerror = () => reject(req.error);
         });
-      });
+      }, pdfBase64);
 
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForSelector('nav button:visible', { timeout: 10_000 });
@@ -458,7 +399,7 @@ async function runSmokeSuite() {
           const rateGood = page.getByTestId('rate-good-btn');
           const bottomNav = page.locator('nav:visible').first();
           const [rateBox, navBox] = await Promise.all([rateGood.boundingBox(), bottomNav.boundingBox()]);
-          if (rateBox && navBox && navBox.top > 400) {
+          if (rateBox && navBox && navBox.y > 400) {
             assert.ok(
               rateBox.y + rateBox.height <= navBox.y + 2,
               `Expected rate-good-btn (bottom=${Math.round(rateBox.y + rateBox.height)}) to clear bottom nav (top=${Math.round(navBox.y)})`
@@ -517,14 +458,24 @@ async function runSmokeSuite() {
       }
 
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(200);
+      // Open the seeded PDF, embed the highlight, and verify the downloaded document.
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.locator('nav button:visible').filter({ hasText: 'Library' }).first().click();
+      await page.getByTestId('continue-reading-btn-book_smoke_miller').click();
+      await page.locator('canvas:visible').first().waitFor({ timeout: 10_000 });
+      await page.getByRole('button', { name: 'Save 1 highlights into PDF' }).click();
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 10_000 }),
+        page.getByRole('button', { name: 'Embed & Share / Save Annotated PDF' }).click(),
+      ]);
+      const saved = await PDFDocument.load(await fs.readFile(await download.path()));
+      assert.equal(saved.getPageCount(), 120);
+      assert.equal(saved.getPage(11).node.lookup(PDFName.of('Annots'), PDFArray).size(), 1);
+      await page.getByRole('button', { name: 'Save highlights into PDF', exact: true }).waitFor();
       await context.close();
     }
   } finally {
-    await browser.close();
-    if (previewProc) {
-      previewProc.kill('SIGTERM');
-    }
+    await Promise.all([browser?.close(), server?.close()]);
   }
 
   assert.equal(pageErrors.length, 0, `Uncaught page errors:\n${pageErrors.join('\n')}`);

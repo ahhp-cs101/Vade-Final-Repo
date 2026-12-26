@@ -58,7 +58,7 @@ export function useReaderAnnotationHistory({
           setActiveAnnotNoteId((prev) => (prev === action.ann.id ? null : prev));
           setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
         } else {
-          onAddAnnotation(action.ann);
+          onAddAnnotation({ ...action.ann, updatedAt: Date.now() });
         }
       } else if (action.type === 'add-batch') {
         const ids = new Set(action.anns.map((a) => a.id));
@@ -70,19 +70,19 @@ export function useReaderAnnotationHistory({
           setReflowSelectedAnnot((prev) => (prev && ids.has(prev.id) ? null : prev));
         } else {
           for (const ann of action.anns) {
-            onAddAnnotation(ann);
+            onAddAnnotation({ ...ann, updatedAt: Date.now() });
           }
         }
       } else if (action.type === 'delete') {
         if (direction === 'undo') {
-          onAddAnnotation(action.ann);
+          onAddAnnotation({ ...action.ann, updatedAt: Date.now() });
         } else {
           onDeleteAnnotation(action.ann.id);
           setActiveAnnotNoteId((prev) => (prev === action.ann.id ? null : prev));
           setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
         }
       } else {
-        const targetAnn = direction === 'undo' ? action.before : action.after;
+        const targetAnn = { ...(direction === 'undo' ? action.before : action.after), updatedAt: Date.now() };
         onUpdateAnnotation(targetAnn);
         setReflowSelectedAnnot((prev) => (prev?.id === targetAnn.id ? targetAnn : prev));
       }

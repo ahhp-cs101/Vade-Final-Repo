@@ -38,7 +38,7 @@ import { isNativeAndroid } from './lib/nativeSafBridge';
 import { sharedPdfDocumentPool } from './lib/pdfDocumentPool';
 import { installPdfMemoryHygieneListeners } from './lib/pdfMemoryHygiene';
 import { loadSpeechPreferences } from './lib/speechPreferences';
-import { getNoteMediaBlob } from './lib/vadeStorage';
+import { flushAutosaves, getNoteMediaBlob, hasUnsavedChangesAfterError, subscribeToAutosaves } from './lib/vadeStorage';
 import {
   dismissToastItem,
   enqueueToastItem,
@@ -663,7 +663,18 @@ export default function App() {
         }}
       />
 
-      {workspace.loading ? (
+      {workspace.loadError ? (
+        <main id="main-content" className="flex-1 pt-safe flex items-center justify-center p-6">
+          <div role="alert" className="max-w-md space-y-4">
+            <h1 className="text-xl font-semibold">Couldn’t open the offline library</h1>
+            <p>{workspace.loadError}</p>
+            <p>Close other Vade tabs and check available storage. Clearing app data can erase your library.</p>
+            <button type="button" className="rounded-xl border px-4 py-3" onClick={workspace.retryLoad}>
+              Retry opening library
+            </button>
+          </div>
+        </main>
+      ) : workspace.loading ? (
         <main id="main-content" tabIndex={-1} className="flex-1 pt-safe touch-manipulation focus:outline-hidden">
           <WorkspaceBootstrapSkeleton />
         </main>
@@ -1446,6 +1457,7 @@ export default function App() {
         </div>
       )}
 
+      <AutosaveWarning />
       {!workspace.activeReaderBook && (
         <ToastRegion
           toasts={toasts}
@@ -1466,6 +1478,18 @@ export default function App() {
           />
         </Suspense>
       )}
+    </div>
+  );
+}
+
+function AutosaveWarning() {
+  const failed = React.useSyncExternalStore(subscribeToAutosaves, hasUnsavedChangesAfterError);
+  if (!failed) return null;
+  return (
+    <div role="alert" className="fixed z-[200] top-[max(1rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-3 w-[95%] max-w-md rounded-xl bg-amber-100 text-amber-950 p-3 text-sm shadow-lg">
+      <span>Changes haven’t been saved. Keep Vade open and check your available storage.</span>
+      <button type="button" className="shrink-0 font-semibold underline p-2"
+        onClick={() => void flushAutosaves().catch(() => {})}>Retry save</button>
     </div>
   );
 }

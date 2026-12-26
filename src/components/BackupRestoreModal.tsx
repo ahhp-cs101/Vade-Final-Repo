@@ -34,6 +34,7 @@ import {
   streamSerializeVadeBackupToSink,
   type VadeBackupPayload,
 } from '../lib/backupRestore';
+import { checkArchiveSize } from '../lib/archiveInput';
 import {
   estimateIndexBackupBytes,
   matchIndexBackupBooksToLibrary,
@@ -47,6 +48,7 @@ import {
 import type { StorageHealthSummary } from '../lib/storageHygiene';
 import { formatFileSize } from '../lib/topicEngine';
 import {
+  flushAutosaves,
   getAllCardImageBlobs,
   getAllNoteMediaBlobs,
   getIndexedPagesForBook,
@@ -129,6 +131,7 @@ interface BackupRestoreModalProps {
 }
 
 const LAST_BACKUP_KEY = 'vade_last_backup_at';
+const EMPTY_LIST: never[] = [];
 
 const FREQUENCY_OPTIONS: { id: AutoBackupFrequency; label: string }[] = [
   { id: 'session', label: 'After sessions' },
@@ -167,10 +170,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   annotations,
   cards,
   logs,
-  studyNotebooks = [],
-  studyNoteFolders = [],
-  studyNotes = [],
-  noteMediaMeta = [],
+  studyNotebooks = EMPTY_LIST,
+  studyNoteFolders = EMPTY_LIST,
+  studyNotes = EMPTY_LIST,
+  noteMediaMeta = EMPTY_LIST,
   onClose,
   onRestoreBackup,
   onRestoreIndexBackup,
@@ -207,16 +210,29 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   );
   const [pendingIndexFileName, setPendingIndexFileName] = useState('');
   const [indexRestoreMode, setIndexRestoreMode] = useState<IndexRestoreMode>('merge');
-  const [busy, setBusy] = useState(false);
+  const [backupBusy, setBusy] = useState(false);
   const [exportProgressLabel, setExportProgressLabel] = useState<string | null>(null);
   const [indexProgressLabel, setIndexProgressLabel] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [syncConfig, setSyncConfig] = useState<SyncProviderConfig>(() => loadSyncProviderConfig());
   const [syncBusy, setSyncBusy] = useState(false);
+  const busy = backupBusy || syncBusy;
   const [lastSyncSummary, setLastSyncSummary] = useState<SyncMergeSummary | null>(null);
   const [lastSyncMergedPayload, setLastSyncMergedPayload] = useState<VadeBackupPayload | null>(null);
   const [conflictPickerOpen, setConflictPickerOpen] = useState(false);
+  const workspace = useMemo(() => ({
+    books, annotations, cards, logs, studyNotebooks, studyNoteFolders, studyNotes, noteMediaMeta,
+  }), [books, annotations, cards, logs, studyNotebooks, studyNoteFolders, studyNotes, noteMediaMeta]);
+  const latestWorkspace = useRef(workspace);
+  useEffect(() => { latestWorkspace.current = workspace; }, [workspace]);
+
+  const applySync = async (payload: VadeBackupPayload) => {
+    if (latestWorkspace.current !== workspace) {
+      throw new Error('Local changes arrived during sync. Run Sync Now again to merge them.');
+    }
+    await onRestoreBackup(payload, 'sync');
+  };
 
   const handleApplyConflictChoices = async (choices: Record<string, 'local' | 'remote'>) => {
     if (!lastSyncMergedPayload || !lastSyncSummary) {
@@ -224,6 +240,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       return;
     }
     setSyncBusy(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setConflictPickerOpen(false);
     try {
       let updatedPayload = lastSyncMergedPayload;
       let overriddenCount = 0;
@@ -237,38 +256,24 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         }
         return conflict;
       });
-      await onRestoreBackup(updatedPayload, 'replace');
-      setLastSyncMergedPayload(updatedPayload);
-      setLastSyncSummary({
-        ...lastSyncSummary,
-        conflicts: updatedConflicts,
-      });
-      setConflictPickerOpen(false);
-      if (overriddenCount > 0 && syncConfig.endpointUrl.trim()) {
-        const pushRes = await pushWebDavSnapshot(syncConfig, updatedPayload);
-        if (pushRes.ok) {
-          const nextCfg = saveSyncProviderConfig({
-            ...syncConfig,
-            lastSyncedAt: pushRes.syncedAt ?? Date.now(),
-            lastSyncChecksum: pushRes.checksum,
-            lastSyncError: undefined,
-          });
-          setSyncConfig(nextCfg);
-          setSuccessMsg(
-            `Applied ${overriddenCount} conflict choice${overriddenCount === 1 ? '' : 's'} and updated WebDAV.`
-          );
-        } else {
-          setSuccessMsg(
-            `Applied ${overriddenCount} conflict choice${overriddenCount === 1 ? '' : 's'} locally. Run Sync Now when online to upload.`
-          );
-        }
-      } else {
-        setSuccessMsg(
-          overriddenCount > 0
-            ? `Applied ${overriddenCount} conflict choice${overriddenCount === 1 ? '' : 's'} to your workspace.`
-            : 'Kept current conflict resolutions.'
-        );
+      if (!overriddenCount) {
+        setSuccessMsg('Kept current conflict resolutions.');
+        return;
       }
+      await flushAutosaves();
+      const pushRes = await pushWebDavSnapshot(syncConfig, updatedPayload);
+      if (!pushRes.ok) throw new Error(pushRes.message);
+      await applySync(updatedPayload);
+      setLastSyncMergedPayload(updatedPayload);
+      setLastSyncSummary({ ...lastSyncSummary, conflicts: updatedConflicts });
+      setSyncConfig(saveSyncProviderConfig({
+        ...syncConfig,
+        lastSyncedAt: pushRes.syncedAt,
+        lastSyncChecksum: pushRes.checksum,
+        lastSyncError: pushRes.warning,
+      }));
+      if (pushRes.warning) setErrorMsg(pushRes.warning);
+      else setSuccessMsg(`Applied ${overriddenCount} conflict choice${overriddenCount === 1 ? '' : 's'} and updated WebDAV.`);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Failed to apply conflict choices.'
@@ -285,15 +290,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     try {
       const savedCfg = saveSyncProviderConfig({ ...syncConfig, mode: 'webdav' });
       setSyncConfig(savedCfg);
+      await flushAutosaves();
       const localPayload = buildVadeBackupPayload({
-        books,
-        annotations,
-        cards,
-        logs,
-        studyNotebooks,
-        studyNoteFolders,
-        studyNotes,
-        noteMediaMeta,
+        ...workspace,
         speechCustomRules: loadSpeechPreferences().customPronunciations,
       });
       const result = await runWebDavIncrementalSync(savedCfg, localPayload);
@@ -309,31 +308,22 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         setErrorMsg(result.message);
         return;
       }
-      if (result.action === 'up_to_date') {
-        setLastSyncSummary(null);
-        setLastSyncMergedPayload(null);
-        setConflictPickerOpen(false);
-      } else {
-        setLastSyncSummary(result.mergeSummary ?? null);
-        setLastSyncMergedPayload(result.mergedPayload ?? null);
-        if (
-          result.mergedPayload &&
-          (!result.mergeSummary ||
-            result.mergeSummary.addedCount > 0 ||
-            result.mergeSummary.updatedCount > 0 ||
-            result.mergeSummary.conflictCount > 0)
-        ) {
-          await onRestoreBackup(result.mergedPayload, 'replace');
-        }
-      }
+      if (result.mergedPayload) await applySync(result.mergedPayload);
+      setLastSyncSummary(result.mergeSummary ?? null);
+      setLastSyncMergedPayload(result.mergedPayload ?? null);
       const nextCfg = saveSyncProviderConfig({
         ...savedCfg,
         lastSyncedAt: result.syncedAt ?? Date.now(),
         lastSyncChecksum: result.checksum,
-        lastSyncError: undefined,
+        lastSyncError: result.warning,
       });
       setSyncConfig(nextCfg);
-      setSuccessMsg(result.message);
+      if (result.warning) setErrorMsg(result.warning);
+      else setSuccessMsg(result.message);
+    } catch (err) {
+      setLastSyncMergedPayload(null);
+      setLastSyncSummary(null);
+      setErrorMsg(err instanceof Error ? err.message : 'Could not apply the sync to this device.');
     } finally {
       setSyncBusy(false);
     }
@@ -611,6 +601,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     setSuccessMsg(null);
     try {
       const res = await onRestoreBackup(pendingPayload, restoreMode);
+      setLastSyncSummary(null);
+      setLastSyncMergedPayload(null);
       const notes: string[] = ['Workspace restored cleanly.'];
       if (res.restoredIndexPagesCount && res.restoredIndexPagesCount > 0) {
         notes.push(
@@ -974,6 +966,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
             if (!file) return;
             setBusy(true);
             try {
+              checkArchiveSize(file.size);
               const buf = await file.arrayBuffer();
               await handleLoadBackupInput(buf, file.name);
             } catch (err) {
@@ -997,6 +990,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
             setBusy(true);
             setIndexProgressLabel('Reading index backup…');
             try {
+              checkArchiveSize(file.size);
               const buf = await file.arrayBuffer();
               await handleLoadIndexBytes(buf, file.name);
             } catch (err) {
@@ -1277,15 +1271,23 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  Sync highlights, notes, and flashcards incrementally with an HTTPS WebDAV folder (e.g. Nextcloud). Credentials stay strictly on this device.
+                  Sync highlights, notes, and flashcards with an HTTPS WebDAV folder. Use a full backup for card images and note attachments. Transfer textbook PDFs separately.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <fieldset disabled={busy} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="url"
                     value={syncConfig.endpointUrl}
-                    onChange={(e) =>
-                      setSyncConfig((prev) => ({ ...prev, endpointUrl: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      setLastSyncMergedPayload(null);
+                      setLastSyncSummary(null);
+                      setSyncConfig({
+                        ...syncConfig,
+                        endpointUrl: e.target.value,
+                        password: '',
+                        lastSyncChecksum: undefined,
+                        lastSyncedAt: undefined,
+                      });
+                    }}
                     placeholder="https://cloud.example.org/remote.php/dav/files/user/Vade"
                     aria-label="WebDAV folder URL"
                     data-testid="webdav-url-input"
@@ -1313,18 +1315,16 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     autoComplete="current-password"
                     className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
                   />
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                </fieldset>
+                <fieldset disabled={busy} className="flex flex-wrap items-center justify-between gap-2">
                   <label className="inline-flex items-center gap-1.5 min-h-[36px] text-[11px] text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white cursor-pointer">
                     <input
                       type="checkbox"
                       checked={syncConfig.rememberCredentials}
-                      onChange={(e) =>
-                        setSyncConfig((prev) => ({
-                          ...prev,
-                          rememberCredentials: e.target.checked,
-                        }))
-                      }
+                      onChange={(e) => {
+                        const next = { ...syncConfig, rememberCredentials: e.target.checked };
+                        setSyncConfig(next.rememberCredentials ? next : saveSyncProviderConfig(next));
+                      }}
                       className="rounded border-slate-300 accent-[var(--vade-accent)]"
                     />
                     <span>Remember password on this device</span>
@@ -1356,7 +1356,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       {syncBusy ? 'Syncing…' : 'Sync Now'}
                     </button>
                   </div>
-                </div>
+                </fieldset>
                 {lastSyncSummary && lastSyncSummary.conflictCount > 0 && (
                   <div
                     data-testid="webdav-conflict-summary"
@@ -1371,6 +1371,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         <button
                           type="button"
                           data-testid="webdav-review-conflicts-btn"
+                          disabled={busy}
                           onClick={() => setConflictPickerOpen(true)}
                           className="vade-btn-secondary text-[11px] font-semibold min-h-[30px] px-2.5 py-1"
                         >

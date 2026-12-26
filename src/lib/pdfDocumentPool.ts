@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { isNativeAndroid } from './nativeSafBridge';
+import { withTimeout } from './jobResilience';
 
 export interface WarmPageBitmapEntry {
   pageNumber: number;
@@ -67,7 +68,10 @@ export class PdfDocumentPool<TDoc = PDFDocumentProxy> {
   private readonly maxBitmapsPerBook: number;
   private readonly disposeCanvas: (canvas: HTMLCanvasElement) => void;
   private readonly entries = new Map<string, WarmPdfDocumentEntry<TDoc>>();
-  private readonly inFlight = new Map<string, Promise<WarmPdfDocumentEntry<TDoc>>>();
+  private readonly inFlight = new Map<string, {
+    sourceKey: string;
+    promise: Promise<WarmPdfDocumentEntry<TDoc>>;
+  }>();
 
   constructor(options?: PdfDocumentPoolOptions) {
     const mobile = typeof window !== 'undefined' && isNativeAndroid();
@@ -113,17 +117,20 @@ export class PdfDocumentPool<TDoc = PDFDocumentProxy> {
         return existing;
       }
       // Underlying PDF file changed (e.g., relinked or saved annotations): evict stale handle first
-      await this.release(bookId);
+      void this.release(bookId);
     }
 
-    const inflightKey = `${bookId}::${sourceKey}`;
-    const pending = this.inFlight.get(inflightKey);
-    if (pending) {
-      return pending;
-    }
+    const pending = this.inFlight.get(bookId);
+    if (pending?.sourceKey === sourceKey) return pending.promise;
 
-    const promise = (async () => {
+    const promise: Promise<WarmPdfDocumentEntry<TDoc>> = (async () => {
       const opened = await opener();
+      const stale = () => this.inFlight.get(bookId)?.promise !== promise;
+      const discard = () => {
+        void opened.destroy().catch(() => {});
+        throw new DOMException('PDF was closed or relinked while opening.', 'AbortError');
+      };
+      if (stale()) return discard();
       const now = Date.now();
       const entry: WarmPdfDocumentEntry<TDoc> = {
         bookId,
@@ -140,15 +147,16 @@ export class PdfDocumentPool<TDoc = PDFDocumentProxy> {
         const oldestBookId = this.entries.keys().next().value;
         if (oldestBookId === undefined || oldestBookId === bookId) break;
         await this.release(oldestBookId);
+        if (stale()) return discard();
       }
 
       this.entries.set(bookId, entry);
       return entry;
     })().finally(() => {
-      this.inFlight.delete(inflightKey);
+      if (this.inFlight.get(bookId)?.promise === promise) this.inFlight.delete(bookId);
     });
 
-    this.inFlight.set(inflightKey, promise);
+    this.inFlight.set(bookId, { sourceKey, promise });
     return promise;
   }
 
@@ -219,6 +227,7 @@ export class PdfDocumentPool<TDoc = PDFDocumentProxy> {
   }
 
   public async release(bookId: string): Promise<void> {
+    this.inFlight.delete(bookId);
     const entry = this.entries.get(bookId);
     if (!entry) return;
     this.entries.delete(bookId);
@@ -227,7 +236,7 @@ export class PdfDocumentPool<TDoc = PDFDocumentProxy> {
     }
     entry.bitmapCache.clear();
     try {
-      await entry.destroy();
+      await withTimeout(entry.destroy(), 4_000, 'PDF worker cleanup timed out.');
     } catch {
       // Ignore destroy errors on already-closed workers
     }
@@ -238,10 +247,9 @@ export class PdfDocumentPool<TDoc = PDFDocumentProxy> {
    * (useful when leaving the reader or on memory pressure).
    */
   public async releaseInactive(keepBookId?: string | null): Promise<void> {
-    const toDrop = Array.from(this.entries.keys()).filter((id) => id !== keepBookId);
-    for (const id of toDrop) {
-      await this.release(id);
-    }
+    const ids = new Set([...this.entries.keys(), ...this.inFlight.keys()]);
+    if (keepBookId != null) ids.delete(keepBookId);
+    await Promise.all(Array.from(ids, (id) => this.release(id)));
   }
 
   public async clearAll(): Promise<void> {

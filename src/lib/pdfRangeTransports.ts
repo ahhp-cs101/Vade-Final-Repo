@@ -25,6 +25,7 @@ function createSafCancelGroupId(): string {
 export class BlobRangeTransport extends pdfjsLib.PDFDataRangeTransport {
   private blob: Blob;
   private closed = false;
+  onFailure?: (reason: unknown) => void;
 
   constructor(blob: Blob) {
     super(blob.size, null);
@@ -37,6 +38,7 @@ export class BlobRangeTransport extends pdfjsLib.PDFDataRangeTransport {
   }
 
   override requestDataRange(begin: number, end: number): void {
+    if (this.closed) return;
     const safeBegin = Math.max(0, begin);
     const safeEnd = Math.min(this.blob.size, end);
     this.blob
@@ -44,12 +46,14 @@ export class BlobRangeTransport extends pdfjsLib.PDFDataRangeTransport {
       .arrayBuffer()
       .then((buf) => {
         if (!this.closed) {
+          if (buf.byteLength !== safeEnd - safeBegin) throw new Error('Incomplete local PDF range.');
           this.onDataRange(safeBegin, new Uint8Array(buf));
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!this.closed) {
           this.abort();
+          this.onFailure?.(err);
         }
       });
   }
@@ -96,7 +100,42 @@ export async function safeCleanupPdfDoc(
   }
 }
 
-export async function openPdfDocumentFromBlob(blob: Blob): Promise<OpenedPdfHandle> {
+// PDF.js does not reject a pending load when the backing range transport aborts.
+// Race failures explicitly and dispose the worker even after the initial open.
+async function managePdfTask(
+  task: ReturnType<typeof pdfjsLib.getDocument>,
+  transport?: BlobRangeTransport | SafRangeTransport,
+  signal?: AbortSignal
+): Promise<OpenedPdfHandle> {
+  let rejectLoad!: (err: unknown) => void;
+  const failure = new Promise<never>((_, reject) => { rejectLoad = reject; });
+  let cleanup: Promise<void> | undefined;
+  const destroy = () => {
+    if (cleanup) return cleanup;
+    signal?.removeEventListener('abort', onAbort);
+    transport?.abort();
+    cleanup = safeDestroyPdfHandle(task, 2_000);
+    return cleanup;
+  };
+  const fail = (reason: unknown) => {
+    rejectLoad(reason);
+    void destroy();
+  };
+  const onAbort = () => fail(signal?.reason ?? new DOMException('PDF open cancelled', 'AbortError'));
+  if (transport) transport.onFailure = fail;
+  signal?.addEventListener('abort', onAbort, { once: true });
+  if (signal?.aborted) onAbort();
+  try {
+    const pdfDoc = await Promise.race([failure, task.promise]);
+    return { pdfDoc, destroy };
+  } catch (err) {
+    void destroy();
+    throw err;
+  }
+}
+
+export async function openPdfDocumentFromBlob(blob: Blob, signal?: AbortSignal): Promise<OpenedPdfHandle> {
+  signal?.throwIfAborted();
   if (blob.size > STREAM_THRESHOLD_BYTES) {
     const transport = new BlobRangeTransport(blob);
     const chunkSize = blob.size >= 50 * 1024 * 1024 ? 512 * 1024 : 256 * 1024;
@@ -107,27 +146,16 @@ export async function openPdfDocumentFromBlob(blob: Blob): Promise<OpenedPdfHand
       disableStream: true,
       fontExtraProperties: true,
     });
-    try {
-      const pdfDoc = await task.promise;
-      return { pdfDoc, destroy: () => task.destroy() };
-    } catch (err) {
-      await safeDestroyPdfHandle({ destroy: () => task.destroy() }, 2_000);
-      throw err;
-    }
+    return managePdfTask(task, transport, signal);
   }
 
   const buffer = await blob.arrayBuffer();
+  signal?.throwIfAborted();
   const task = pdfjsLib.getDocument({
     data: new Uint8Array(buffer),
     fontExtraProperties: true,
   });
-  try {
-    const pdfDoc = await task.promise;
-    return { pdfDoc, destroy: () => task.destroy() };
-  } catch (err) {
-    await safeDestroyPdfHandle({ destroy: () => task.destroy() }, 2_000);
-    throw err;
-  }
+  return managePdfTask(task, undefined, signal);
 }
 
 /**
@@ -136,6 +164,7 @@ export async function openPdfDocumentFromBlob(blob: Blob): Promise<OpenedPdfHand
  * aborting an index or abbreviation scan immediately frees queued SAF threads.
  */
 export class SafRangeTransport extends pdfjsLib.PDFDataRangeTransport {
+  onFailure?: (reason: unknown) => void;
   private uri: string;
   readonly cancelGroup: string;
   private closed = false;
@@ -159,8 +188,9 @@ export class SafRangeTransport extends pdfjsLib.PDFDataRangeTransport {
   }
 
   override requestDataRange(begin: number, end: number): void {
+    if (this.closed) return;
     const safeBegin = Math.max(0, begin);
-    const length = Math.max(0, end - safeBegin);
+    const length = Math.max(0, Math.min(this.length, end) - safeBegin);
     if (length === 0) {
       if (!this.closed) {
         this.onDataRange(safeBegin, new Uint8Array(0));
@@ -186,11 +216,21 @@ export class SafRangeTransport extends pdfjsLib.PDFDataRangeTransport {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (this.closed) throw new Error('Transport closed');
         try {
-          return await withTimeout(
-            readPdfRangeFromNativeSaf(this.uri, safeBegin, length, this.cancelGroup),
-            20_000,
-            'Android SAF byte-range read timed out'
-          );
+          // PDF.js may combine adjacent chunks into one request larger than the bridge ceiling.
+          const output = new Uint8Array(length);
+          for (let offset = 0; offset < length;) {
+            if (this.closed) throw new Error('Transport closed');
+            const size = Math.min(4 * 1024 * 1024, length - offset);
+            const bytes = await withTimeout(
+              readPdfRangeFromNativeSaf(this.uri, safeBegin + offset, size, this.cancelGroup),
+              20_000,
+              'Android SAF byte-range read timed out'
+            );
+            if (bytes.byteLength !== size) throw new Error('Incomplete Android PDF range. Relink the document.');
+            output.set(bytes, offset);
+            offset += size;
+          }
+          return output;
         } catch (err) {
           lastErr = err;
           if (this.closed || attempt === 1) break;
@@ -226,9 +266,10 @@ export class SafRangeTransport extends pdfjsLib.PDFDataRangeTransport {
         // Pass a copy so PDF.js worker transfer never detaches our cached buffer
         this.onDataRange(safeBegin, chunk.slice());
       })
-      .catch(() => {
+      .catch((err) => {
         if (!this.closed) {
           this.abort();
+          this.onFailure?.(err);
         }
       });
   }
@@ -239,27 +280,14 @@ export async function openPdfDocumentFromSafUri(
   fileSizeBytes: number,
   options?: { rangeChunkSize?: number; signal?: AbortSignal }
 ): Promise<OpenedPdfHandle> {
+  options?.signal?.throwIfAborted();
+  if (!Number.isSafeInteger(fileSizeBytes) || fileSizeBytes <= 0) throw new Error('Invalid PDF size.');
   const transport = new SafRangeTransport(uri, fileSizeBytes);
   const defaultChunkSize = fileSizeBytes >= 50 * 1024 * 1024 ? 512 * 1024 : 256 * 1024;
   const chunkSize = Math.max(
     128 * 1024,
     Math.min(1024 * 1024, options?.rangeChunkSize ?? defaultChunkSize)
   );
-
-  const onAbort = () => {
-    transport.abort();
-  };
-  if (options?.signal) {
-    if (options.signal.aborted) {
-      transport.abort();
-    } else {
-      options.signal.addEventListener('abort', onAbort, { once: true });
-    }
-  }
-
-  const detachAbort = () => {
-    options?.signal?.removeEventListener('abort', onAbort);
-  };
 
   const task = pdfjsLib.getDocument({
     range: transport,
@@ -268,22 +296,7 @@ export async function openPdfDocumentFromSafUri(
     disableStream: true,
     fontExtraProperties: true,
   });
-  try {
-    const pdfDoc = await task.promise;
-    return {
-      pdfDoc,
-      destroy: async () => {
-        detachAbort();
-        transport.abort();
-        await task.destroy();
-      },
-    };
-  } catch (err) {
-    detachAbort();
-    transport.abort();
-    await safeDestroyPdfHandle({ destroy: () => task.destroy() }, 2_000);
-    throw err;
-  }
+  return managePdfTask(task, transport, options?.signal);
 }
 
 /**
@@ -296,22 +309,22 @@ export async function openPdfSourceWithTimeout(
   timeoutMessage: string,
   options?: { rangeChunkSize?: number; signal?: AbortSignal }
 ): Promise<OpenedPdfHandle> {
-  let timedOut = false;
-  const openPromise = (
+  const controller = new AbortController();
+  const abort = () => controller.abort(options?.signal?.reason);
+  options?.signal?.throwIfAborted();
+  options?.signal?.addEventListener('abort', abort, { once: true });
+  const detach = () => options?.signal?.removeEventListener('abort', abort);
+  const openPromise =
     source instanceof Blob
-      ? openPdfDocumentFromBlob(source)
-      : openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes, options)
-  ).then((opened) => {
-    if (timedOut) {
-      void safeDestroyPdfHandle(opened, 2_000);
-    }
-    return opened;
-  });
+      ? openPdfDocumentFromBlob(source, controller.signal)
+      : openPdfDocumentFromSafUri(source.safUri, source.fileSizeBytes, { ...options, signal: controller.signal });
 
   try {
-    return await withTimeout(openPromise, timeoutMs, timeoutMessage);
+    const opened = await withTimeout(openPromise, timeoutMs, timeoutMessage);
+    return { pdfDoc: opened.pdfDoc, destroy: () => { detach(); return opened.destroy(); } };
   } catch (err) {
-    timedOut = true;
+    detach();
+    controller.abort(err);
     throw err;
   }
 }

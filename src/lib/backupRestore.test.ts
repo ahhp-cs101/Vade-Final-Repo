@@ -446,6 +446,15 @@ test('mergeVadeBackup replace mode prefers local nativeSafUri over stale incomin
   assert.equal(replaced.books[0].nativeSafWritable, true);
 });
 
+test('sync keeps the local length and save revision of a linked PDF after a remote edit', () => {
+  const book = { ...BASE_SNAPSHOT.books[0], nativeSafUri: 'content://local/book', lastPdfSavedAt: 10 };
+  const remote = { ...book, nativeSafUri: undefined, title: 'Updated', fileSizeBytes: 99, lastPdfSavedAt: 20 };
+  const result = mergeVadeBackup(
+    { ...BASE_SNAPSHOT, books: [book] }, { ...BASE_SNAPSHOT, books: [remote] }, 'sync'
+  );
+  assert.deepEqual(result.books[0], { ...book, nativeSafWritable: undefined, title: 'Updated' });
+});
+
 test('findMissingPdfBookIds flags books with Android SAF URI when accessibleSafUris is empty set on Web', () => {
   const safBook = {
     ...BASE_SNAPSHOT.books[0],

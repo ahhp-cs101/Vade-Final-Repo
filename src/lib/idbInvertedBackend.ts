@@ -34,16 +34,17 @@ import {
   STORE_INDEX_META,
   STORE_INVERTED_POSTINGS,
   STORE_PAGE_TEXT,
-  VADE_DB_NAME,
-  VADE_DB_VERSION,
-} from './vadeStorage';
+  openDb,
+  txPromise,
+  writeTransaction,
+} from './workspaceDb';
 
 const BACKFILL_BATCH_SIZE = 120;
+const REVISION_KEY = 'bm25_revision';
 
 export class IdbInvertedBackend implements SearchBackendAdapter {
   public readonly backendId: 'worker-idb-bm25' | 'main-idb-bm25';
-  private dbPromise: Promise<IDBDatabase> | null = null;
-  private metaCache: InvertedIndexMeta | null = null;
+  private metaCache?: { revision: string; meta: InvertedIndexMeta };
   private backfilling = false;
   private backfillProcessedPages = 0;
   private backfillTotalPages = 0;
@@ -57,105 +58,19 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
     this.onStatusChange = onStatusChange;
   }
 
-  private openDb(): Promise<IDBDatabase> {
-    if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        this.dbPromise = null;
-        reject(new Error('Timed out opening Vade search index DB'));
-      }, 12_000);
-      const settleResolve = (db: IDBDatabase) => {
-        if (settled) {
-          db.close();
-          return;
-        }
-        settled = true;
-        clearTimeout(timer);
-        resolve(db);
-      };
-      const settleReject = (err: unknown) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        this.dbPromise = null;
-        reject(err);
-      };
-
-      const req = indexedDB.open(VADE_DB_NAME, VADE_DB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains('pdf_blobs')) db.createObjectStore('pdf_blobs');
-        if (!db.objectStoreNames.contains('books')) db.createObjectStore('books', { keyPath: 'id' });
-        if (!db.objectStoreNames.contains('annotations')) {
-          const s = db.createObjectStore('annotations', { keyPath: 'id' });
-          s.createIndex('by_book', 'bookId', { unique: false });
-        }
-        if (!db.objectStoreNames.contains('cards')) db.createObjectStore('cards', { keyPath: 'id' });
-        if (!db.objectStoreNames.contains('logs')) db.createObjectStore('logs', { keyPath: 'id' });
-        if (!db.objectStoreNames.contains('card_images')) db.createObjectStore('card_images');
-        if (!db.objectStoreNames.contains(STORE_PAGE_TEXT)) {
-          const s = db.createObjectStore(STORE_PAGE_TEXT, { keyPath: 'id' });
-          s.createIndex('by_book', 'bookId', { unique: false });
-        }
-        if (!db.objectStoreNames.contains(STORE_INVERTED_POSTINGS)) {
-          db.createObjectStore(STORE_INVERTED_POSTINGS, { keyPath: 'token' });
-        }
-        if (!db.objectStoreNames.contains(STORE_INDEX_META)) {
-          db.createObjectStore(STORE_INDEX_META, { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains(STORE_CONCEPT_FACTS)) {
-          const factStore = db.createObjectStore(STORE_CONCEPT_FACTS, { keyPath: 'id' });
-          factStore.createIndex('by_book', 'bookId', { unique: false });
-          factStore.createIndex('by_concept', 'conceptIds', { unique: false, multiEntry: true });
-        }
-      };
-      req.onsuccess = () => {
-        const db = req.result;
-        db.onversionchange = () => {
-          db.close();
-          this.dbPromise = null;
-        };
-        db.onclose = () => {
-          this.dbPromise = null;
-        };
-        settleResolve(db);
-      };
-      req.onerror = () => {
-        settleReject(req.error ?? new Error('Failed to open Vade search index DB'));
-      };
-      req.onblocked = () => {
-        settleReject(new Error('Vade search index DB upgrade is blocked by another open tab'));
-      };
-    });
-    return this.dbPromise;
-  }
-
   private async loadMeta(): Promise<InvertedIndexMeta> {
-    if (this.metaCache) return this.metaCache;
-    const db = await this.openDb();
-    const loaded = await new Promise<InvertedIndexMeta | undefined>((resolve, reject) => {
-      const tx = db.transaction(STORE_INDEX_META, 'readonly');
-      const req = tx.objectStore(STORE_INDEX_META).get('global');
-      req.onsuccess = () => resolve(req.result as InvertedIndexMeta | undefined);
-      req.onerror = () => reject(req.error);
-    });
-    this.metaCache = loaded && loaded.schemaVersion === 4 ? loaded : createEmptyIndexMeta();
-    return this.metaCache;
-  }
-
-  private async saveMeta(meta: InvertedIndexMeta): Promise<void> {
-    this.metaCache = meta;
-    const db = await this.openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_INDEX_META, 'readwrite');
-      tx.objectStore(STORE_INDEX_META).put(meta);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error('Failed saving inverted index metadata'));
-    });
+    // Workers and other tabs may have committed since our last query. Check a
+    // small record before reusing the potentially large vocabulary.
+    const revision = await txPromise<{ value: string } | undefined>(
+      STORE_INDEX_META, 'readonly', (store) => store.get(REVISION_KEY)
+    );
+    if (this.metaCache && revision?.value === this.metaCache.revision) return this.metaCache.meta;
+    const loaded = await txPromise<InvertedIndexMeta | undefined>(
+      STORE_INDEX_META, 'readonly', (store) => store.get('global')
+    );
+    const meta = loaded?.schemaVersion === 4 ? loaded : createEmptyIndexMeta();
+    if (revision) this.metaCache = { revision: revision.value, meta };
+    return meta;
   }
 
   private async emitStatus(): Promise<IntelligenceEngineStatus> {
@@ -180,29 +95,50 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
     };
   }
 
+  // Read the latest metadata inside the write transaction. Concurrent workers
+  // must allocate distinct slots and never publish counts from an aborted write.
+  private async updateIndex(enqueue: (tx: IDBTransaction, meta: InvertedIndexMeta) => void) {
+    const db = await openDb();
+    let next!: InvertedIndexMeta;
+    const revision = `${Date.now()}:${Math.random()}`;
+    await writeTransaction(db, [STORE_INVERTED_POSTINGS, STORE_INDEX_META], (tx) => {
+      const request = tx.objectStore(STORE_INDEX_META).get('global');
+      request.onsuccess = () => {
+        next = request.result?.schemaVersion === 4 ? request.result : createEmptyIndexMeta();
+        enqueue(tx, next);
+        tx.objectStore(STORE_INDEX_META).put({ id: REVISION_KEY, value: revision });
+      };
+    });
+    this.metaCache = { revision, meta: next };
+  }
+
+  private prunePostings(
+    tx: IDBTransaction, meta: InvertedIndexMeta, slot: number, done: () => void,
+    pages?: ReadonlySet<number>
+  ) {
+    const req = tx.objectStore(STORE_INVERTED_POSTINGS).openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return done();
+      const rec = cursor.value as InvertedPostingRecord;
+      const next = rec.postings.filter((p) => p[0] !== slot || (pages && !pages.has(p[1])));
+      if (!next.length) {
+        cursor.delete();
+        delete meta.vocabDf[rec.token];
+      } else if (next.length !== rec.postings.length) {
+        cursor.update({ token: rec.token, postings: next } satisfies InvertedPostingRecord);
+        meta.vocabDf[rec.token] = next.length;
+      }
+      cursor.continue();
+    };
+  }
+
   public async indexPagesBatch(
     bookId: string,
     _bookTitle: string,
     entries: IndexedPageTextEntry[]
   ): Promise<void> {
     if (entries.length === 0) return;
-    const db = await this.openDb();
-    const meta = await this.loadMeta();
-
-    let bookMeta = meta.books[bookId];
-    if (!bookMeta) {
-      bookMeta = {
-        bookId,
-        slot: meta.nextBookSlot++,
-        tokenizedPageCount: 0,
-        totalTokenLength: 0,
-        updatedAt: Date.now(),
-        pageLengths: {},
-      };
-      meta.books[bookId] = bookMeta;
-    }
-    const bookSlot = bookMeta.slot;
-
     const dedupedByPage = new Map<number, IndexedPageTextEntry>();
     for (const entry of entries) {
       if (!entry || entry.pageNumber < 1) continue;
@@ -226,26 +162,29 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
           list = [];
           batchPostings.set(token, list);
         }
-        list.push([bookSlot, entry.pageNumber, tf, flags]);
+        list.push([0, entry.pageNumber, tf, flags]);
       }
     }
 
     const tokensToUpdate = Array.from(batchPostings.keys());
 
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_INVERTED_POSTINGS, STORE_INDEX_META], 'readwrite');
+    await this.updateIndex((tx, meta) => {
+      const bookMeta = meta.books[bookId] ??= {
+        bookId,
+        slot: meta.nextBookSlot++,
+        tokenizedPageCount: 0,
+        totalTokenLength: 0,
+        updatedAt: Date.now(),
+        pageLengths: {},
+      };
+      const bookSlot = bookMeta.slot;
       const postStore = tx.objectStore(STORE_INVERTED_POSTINGS);
       const metaStore = tx.objectStore(STORE_INDEX_META);
 
-      const commitMeta = () => {
-        applyPageLengthsToBookMeta(meta, bookMeta, batchPageLengths);
-        metaStore.put(meta);
-      };
-
-      let pending = tokensToUpdate.length;
-      if (pending === 0) {
-        commitMeta();
-      } else {
+      const { overwrittenPages } = applyPageLengthsToBookMeta(meta, bookMeta, batchPageLengths);
+      const addPostings = () => {
+        let pending = tokensToUpdate.length;
+        if (!pending) return void metaStore.put(meta);
         for (const token of tokensToUpdate) {
           const req = postStore.get(token);
           req.onsuccess = () => {
@@ -256,6 +195,7 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
               (p) => !(p[0] === bookSlot && touchedPages.has(p[1]))
             );
             for (const p of incoming) {
+              p[0] = bookSlot;
               filtered.push(p);
             }
 
@@ -264,24 +204,15 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
 
             pending -= 1;
             if (pending === 0) {
-              commitMeta();
-            }
-          };
-          req.onerror = () => {
-            pending -= 1;
-            if (pending === 0) {
-              commitMeta();
+              metaStore.put(meta);
             }
           };
         }
-      }
-
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error('Inverted batch write aborted'));
+      };
+      // A replacement can remove terms entirely, including when the page becomes blank.
+      if (overwrittenPages.size) this.prunePostings(tx, meta, bookSlot, addPostings, overwrittenPages);
+      else addPostings();
     });
-
-    this.metaCache = meta;
   }
 
   public async syncBackfill(
@@ -291,7 +222,7 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
       return this.getStatus();
     }
 
-    const db = await this.openDb();
+    const db = await openDb();
     const meta = await this.loadMeta();
     const titleById = new Map(books.map((b) => [b.id, b.title]));
 
@@ -310,6 +241,7 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
       };
       tx.oncomplete = () => resolve(counts);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Page count aborted'));
     });
 
     const booksToBackfill: Array<{ bookId: string; rawCount: number }> = [];
@@ -376,12 +308,11 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
     lastPrimaryKey?: IDBValidKey;
     hasMore: boolean;
   }> {
-    const db = await this.openDb();
+    const db = await openDb();
     return new Promise((resolve, reject) => {
       const entries: IndexedPageTextEntry[] = [];
       let lastPrimaryKey: IDBValidKey | undefined;
       let hasMore = false;
-      let skipping = afterPrimaryKey !== undefined;
 
       const tx = db.transaction(STORE_PAGE_TEXT, 'readonly');
       const idx = tx.objectStore(STORE_PAGE_TEXT).index('by_book');
@@ -393,13 +324,7 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
           resolve({ entries, lastPrimaryKey, hasMore: false });
           return;
         }
-        if (skipping) {
-          if (
-            afterPrimaryKey !== undefined &&
-            indexedDB.cmp(cursor.primaryKey, afterPrimaryKey) === 0
-          ) {
-            skipping = false;
-          }
+        if (afterPrimaryKey !== undefined && indexedDB.cmp(cursor.primaryKey, afterPrimaryKey) <= 0) {
           cursor.continue();
           return;
         }
@@ -414,68 +339,33 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
       };
       req.onerror = () => reject(req.error);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Page scan aborted'));
     });
   }
 
   public async removeBook(bookId: string): Promise<void> {
-    const db = await this.openDb();
-    const meta = await this.loadMeta();
-    const bookMeta = meta.books[bookId];
-
-    if (!bookMeta) {
-      await this.emitStatus();
-      return;
-    }
-
-    const slot = bookMeta.slot;
-
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_INVERTED_POSTINGS, 'readwrite');
-      const store = tx.objectStore(STORE_INVERTED_POSTINGS);
-      const req = store.openCursor();
-      req.onsuccess = () => {
-        const cursor = req.result;
-        if (cursor) {
-          const rec = cursor.value as InvertedPostingRecord;
-          const next = rec.postings.filter((p) => p[0] !== slot);
-          if (next.length === 0) {
-            cursor.delete();
-            delete meta.vocabDf[rec.token];
-          } else if (next.length !== rec.postings.length) {
-            cursor.update({ token: rec.token, postings: next } satisfies InvertedPostingRecord);
-            meta.vocabDf[rec.token] = next.length;
-          }
-          cursor.continue();
-        }
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
+    await this.updateIndex((tx, meta) => {
+      const bookMeta = meta.books[bookId];
+      if (!bookMeta) return;
+      this.prunePostings(tx, meta, bookMeta.slot, () => {
+        meta.totalDocs = Math.max(0, meta.totalDocs - bookMeta.tokenizedPageCount);
+        meta.totalTokenLength = Math.max(0, meta.totalTokenLength - bookMeta.totalTokenLength);
+        delete meta.books[bookId];
+        tx.objectStore(STORE_INDEX_META).put(meta);
+      });
     });
-
-    meta.totalDocs = Math.max(0, meta.totalDocs - bookMeta.tokenizedPageCount);
-    meta.totalTokenLength = Math.max(0, meta.totalTokenLength - bookMeta.totalTokenLength);
-    delete meta.books[bookId];
-    await this.saveMeta(meta);
     await this.emitStatus();
   }
 
   public async clearAll(): Promise<void> {
-    const db = await this.openDb();
-    await new Promise<void>((resolve, reject) => {
-      const stores = [STORE_INVERTED_POSTINGS, STORE_INDEX_META];
-      if (db.objectStoreNames.contains(STORE_CONCEPT_FACTS)) {
-        stores.push(STORE_CONCEPT_FACTS);
-      }
-      const tx = db.transaction(stores, 'readwrite');
+    const db = await openDb();
+    await writeTransaction(db, [STORE_INVERTED_POSTINGS, STORE_INDEX_META, STORE_CONCEPT_FACTS], (tx) => {
       tx.objectStore(STORE_INVERTED_POSTINGS).clear();
-      tx.objectStore(STORE_INDEX_META).clear();
-      if (db.objectStoreNames.contains(STORE_CONCEPT_FACTS)) {
-        tx.objectStore(STORE_CONCEPT_FACTS).clear();
-      }
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
+      tx.objectStore(STORE_INDEX_META).delete('global');
+      tx.objectStore(STORE_INDEX_META).delete(REVISION_KEY);
+      tx.objectStore(STORE_CONCEPT_FACTS).clear();
     });
-    this.metaCache = createEmptyIndexMeta();
+    this.metaCache = undefined;
     await this.emitStatus();
   }
 
@@ -507,7 +397,7 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
       };
     }
 
-    const db = await this.openDb();
+    const db = await openDb();
     const postingsByToken = await new Promise<Record<string, CompactPosting[]>>(
       (resolve, reject) => {
         const out: Record<string, CompactPosting[]> = {};
@@ -524,6 +414,7 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
         }
         tx.oncomplete = () => resolve(out);
         tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Postings read aborted'));
       }
     );
 
@@ -578,6 +469,7 @@ export class IdbInvertedBackend implements SearchBackendAdapter {
         }
         tx.oncomplete = () => resolve(out);
         tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Page read aborted'));
       }
     );
 

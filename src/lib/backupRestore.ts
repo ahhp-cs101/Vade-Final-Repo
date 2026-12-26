@@ -1,3 +1,4 @@
+import { checkArchiveSize, checkJsonSize, decodeArchive } from './archiveInput';
 import type {
   BookAbbreviationEntry,
   PdfAnnotation,
@@ -55,7 +56,8 @@ export interface VadeBackupPayload extends VadeWorkspaceSnapshot {
   exportedAt: number;
 }
 
-export type RestoreMode = 'merge' | 'replace';
+/** Sync already reconciled the records, but does not own local binary stores or indexes. */
+export type RestoreMode = 'merge' | 'replace' | 'sync';
 
 /**
  * Formats a local filesystem-safe timestamp (`YYYY-MM-DD_HH-mm-ss`) for backup filenames
@@ -117,10 +119,9 @@ export function serializeVadeBackup(
 ): string {
   const payload = buildVadeBackupPayload(snapshot, nowMs);
   // Pretty-printing 15,000+ indexed pages doubles string size & memory; keep compact when searchIndex is included
-  if (payload.searchIndex && payload.searchIndex.length > 0) {
-    return JSON.stringify(payload);
-  }
-  return JSON.stringify(payload, null, 2);
+  const text = JSON.stringify(payload, null, payload.searchIndex?.length ? undefined : 2);
+  checkJsonSize(text);
+  return text;
 }
 
 /**
@@ -155,6 +156,7 @@ export async function streamSerializeVadeBackupToSink(
     if (!text) return;
     const bytes = encoder.encode(text);
     bytesWritten += bytes.byteLength;
+    checkArchiveSize(bytesWritten);
     await onChunk(bytes);
   };
 
@@ -202,6 +204,7 @@ export async function streamSerializeVadeBackupToSink(
     let openedImages = false;
     for (let i = 0; i < entries.length; i++) {
       const [id, blob] = entries[i];
+      checkArchiveSize(bytesWritten + 4 * Math.ceil(blob.size / 3));
       const dataUrl = await options.streamCardImages.encodeBlob(blob);
       if (!openedImages) {
         await emit(',"cardImages":{');
@@ -231,6 +234,7 @@ export async function streamSerializeVadeBackupToSink(
     let openedMedia = false;
     for (let i = 0; i < entries.length; i++) {
       const [id, blob] = entries[i];
+      checkArchiveSize(bytesWritten + 4 * Math.ceil(blob.size / 3));
       const dataUrl = await options.streamNoteMedia.encodeBlob(blob);
       if (!openedMedia) {
         await emit(',"noteMedia":{');
@@ -319,49 +323,6 @@ export async function streamSerializeVadeBackupToSink(
   return { bytesWritten, exportedIndexPages, exportedIndexBooks };
 }
 
-function isGzipMagicBytes(bytes: Uint8Array): boolean {
-  return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
-}
-
-const GZIP_STREAM_CHUNK_BYTES = 256 * 1024;
-
-async function writeUint8ChunksAndClose(
-  writer: WritableStreamDefaultWriter<BufferSource>,
-  bytes: Uint8Array
-): Promise<void> {
-  for (let offset = 0; offset < bytes.byteLength; offset += GZIP_STREAM_CHUNK_BYTES) {
-    const slice = bytes.subarray(
-      offset,
-      Math.min(bytes.byteLength, offset + GZIP_STREAM_CHUNK_BYTES)
-    );
-    await writer.write(slice as unknown as BufferSource);
-  }
-  await writer.close();
-}
-
-async function readReadableStreamToBytes(
-  stream: ReadableStream<Uint8Array>
-): Promise<Uint8Array> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      total += value.byteLength;
-    }
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
-}
-
 /**
  * Streams a combined workspace + optional search-index backup through `CompressionStream('gzip')`
  * directly into `onChunk`, producing a compact `.vade.json.gz` archive (~70-75% smaller than JSON)
@@ -423,12 +384,18 @@ export async function streamSerializeVadeBackupToGzipSink(
         if (done) break;
         if (value && value.byteLength > 0) {
           bytesWritten += value.byteLength;
+          checkArchiveSize(bytesWritten);
           await onChunk(value);
         }
       }
     })();
 
-    await Promise.all([pumpInput, pumpOutput]);
+    try {
+      await Promise.all([pumpInput, pumpOutput]);
+    } catch (error) {
+      void reader.cancel(error).catch(() => {});
+      throw error;
+    }
 
     return {
       bytesWritten,
@@ -456,6 +423,27 @@ const SAFE_NOTE_MEDIA_DATA_URL_RE =
   /^data:(?:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml|bmp|avif)|audio\/(?:mpeg|mp3|wav|x-wav|mp4|ogg|aac|flac|webm)|video\/(?:mp4|webm|quicktime|ogg)|application\/pdf);base64,[A-Za-z0-9+/=\s]+$/i;
 const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && !!value.trim() &&
+    !FORBIDDEN_OBJECT_KEYS.has(value) && !Object.hasOwn(Object.prototype, value);
+}
+
+function checkRecords(records: unknown, label: string) {
+  if (!Array.isArray(records)) throw new Error(`Backup contains an invalid ${label} section.`);
+  const seen = new Set<string>();
+  for (const record of records) {
+    if (!validId(record?.id) || seen.has(record.id)) {
+      throw new Error(`Backup contains an invalid ${label} ID or duplicate record.`);
+    }
+    seen.add(record.id);
+    for (const key of ['addedAt', 'createdAt', 'updatedAt', 'lastOpenedAt', 'lastReviewedAt', 'completedAt']) {
+      if (record[key] != null && !Number.isFinite(record[key])) {
+        throw new Error(`Backup contains an invalid ${label} timestamp.`);
+      }
+    }
+  }
+}
+
 function sanitizeHttpSources(
   sources: unknown
 ): Array<{ title: string; uri: string }> | undefined {
@@ -478,6 +466,7 @@ function sanitizeHttpSources(
  * Throws a human-readable Error if the file is corrupted or from an incompatible format.
  */
 export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
+  if (typeof rawJson === 'string') checkJsonSize(rawJson);
   const cleaned = typeof rawJson === 'string' ? rawJson.replace(/^\uFEFF/, '').trim() : '';
   if (!cleaned) {
     throw new Error('Selected backup file is empty.');
@@ -489,6 +478,10 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
     throw new Error('This file is not valid JSON.');
   }
 
+  return validateVadeBackup(parsed);
+}
+
+export function validateVadeBackup(parsed: unknown): VadeBackupPayload {
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('Backup file is empty or malformed.');
   }
@@ -499,8 +492,7 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
       'This is a standalone Search Index Backup. Use Restore Index in Search Index & Storage instead.'
     );
   }
-  const schemaVer = Number(obj.schemaVersion);
-  if (obj.app !== 'vade' || schemaVer !== 1) {
+  if (obj.app !== 'vade' || (obj.schemaVersion !== 1 && obj.schemaVersion !== '1')) {
     throw new Error('Unsupported backup format. Please select a Vade backup JSON file.');
   }
   const rawLogs = obj.logs === undefined ? [] : obj.logs;
@@ -513,18 +505,52 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
     throw new Error('Backup file is missing required library, annotation, card, or log sections.');
   }
 
+  checkRecords(obj.books, 'textbook');
+  checkRecords(obj.annotations, 'annotation');
+  checkRecords(obj.cards, 'flashcard');
+  checkRecords(rawLogs, 'reading log');
+  for (const section of ['studyNotebooks', 'studyNoteFolders', 'studyNotes', 'noteMediaMeta']) {
+    if (obj[section] !== undefined) checkRecords(obj[section], section);
+  }
+  for (const section of ['noteMedia', 'cardImages']) {
+    const value = obj[section];
+    if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) {
+      throw new Error(`Backup contains an invalid ${section} section.`);
+    }
+  }
   const sanitizedBooks: TextbookMeta[] = [];
   for (const b of obj.books) {
     if (
       !b ||
       typeof b !== 'object' ||
-      typeof (b as TextbookMeta).id !== 'string' ||
+      typeof b.fileName !== 'string' ||
+      !Number.isSafeInteger(b.fileSizeBytes) || b.fileSizeBytes < 0 ||
+      !Number.isSafeInteger(b.totalPages) || b.totalPages < 0 ||
       typeof (b as TextbookMeta).title !== 'string' ||
       !Array.isArray((b as TextbookMeta).topics)
     ) {
       throw new Error('Backup contains an invalid textbook entry.');
     }
-    const book = { ...(b as TextbookMeta) };
+    // Only the device's local library or an explicit picker can grant access to a file.
+    const { nativeSafUri: _uri, nativeSafWritable: _writable, ...book } = b as TextbookMeta;
+    checkRecords(book.topics, 'topic');
+    for (const topic of book.topics) {
+      if (typeof topic.title !== 'string' || !Number.isSafeInteger(topic.startPage) ||
+          !Number.isSafeInteger(topic.endPage) || topic.startPage < 1 || topic.endPage < topic.startPage) {
+        throw new Error('Backup contains an invalid topic range or title.');
+      }
+    }
+    if (book.visitedPages !== undefined && (!Array.isArray(book.visitedPages) ||
+        book.visitedPages.some((page) => !Number.isSafeInteger(page) || page < 1))) {
+      throw new Error('Backup contains invalid visited pages.');
+    }
+    if (book.bookmarks !== undefined) checkRecords(book.bookmarks, 'bookmark');
+    if (book.abbreviations !== undefined) checkRecords(book.abbreviations, 'abbreviation');
+    for (const tags of [book.subjects, book.rotationTags]) {
+      if (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))) {
+        throw new Error('Backup contains invalid textbook tags.');
+      }
+    }
     if (book.bookInfo && typeof book.bookInfo === 'object') {
       const safeSources = sanitizeHttpSources(book.bookInfo.sources);
       book.bookInfo = {
@@ -545,14 +571,23 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
     if (
       !a ||
       typeof a !== 'object' ||
-      typeof (a as PdfAnnotation).id !== 'string' ||
-      typeof (a as PdfAnnotation).bookId !== 'string'
+      !validId(a.bookId) || !Number.isSafeInteger(a.pageNumber) || a.pageNumber < 1 ||
+      !['highlight', 'underline', 'ink', 'note'].includes(a.kind) ||
+      !Array.isArray(a.rects) || a.rects.some((rect: PdfAnnotation['rects'][number]) =>
+        !rect || ![rect.x1, rect.x2, rect.y1, rect.y2].every(Number.isFinite)) ||
+      (a.strokes !== undefined && (!Array.isArray(a.strokes) ||
+        a.strokes.some((stroke: unknown) => !Array.isArray(stroke) ||
+          stroke.some((point) => !Number.isFinite(point?.x) || !Number.isFinite(point?.y))))) ||
+      (a.strokeWidth !== undefined && (!Number.isFinite(a.strokeWidth) || a.strokeWidth <= 0)) ||
+      (a.noteText != null && typeof a.noteText !== 'string') ||
+      (a.selectedText != null && typeof a.selectedText !== 'string')
     ) {
       throw new Error('Backup contains an invalid annotation entry.');
     }
   }
   for (const c of obj.cards) {
-    if (!c || typeof c !== 'object' || typeof (c as StudyCard).id !== 'string' || typeof (c as StudyCard).front !== 'string') {
+    if (typeof c.front !== 'string' || typeof c.back !== 'string' ||
+        (c.imageBlobId != null && !validId(c.imageBlobId))) {
       throw new Error('Backup contains an invalid flashcard entry.');
     }
   }
@@ -560,8 +595,7 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
     if (
       !l ||
       typeof l !== 'object' ||
-      typeof (l as ReadingSessionLog).id !== 'string' ||
-      typeof (l as ReadingSessionLog).bookId !== 'string'
+      !validId(l.bookId)
     ) {
       throw new Error('Backup contains an invalid reading log entry.');
     }
@@ -579,6 +613,8 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
         SAFE_RASTER_IMAGE_DATA_URL_RE.test(val)
       ) {
         cleanImages[key] = val;
+      } else if (obj.cards.some((card) => card.imageBlobId === key)) {
+        throw new Error('Backup contains an invalid referenced card image.');
       }
     }
     if (Object.keys(cleanImages).length > 0) {
@@ -587,7 +623,7 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
   }
 
   let searchIndex: VadeIndexBackupBook[] | undefined;
-  if (Array.isArray(obj.searchIndex) && obj.searchIndex.length > 0) {
+  if (obj.searchIndex !== undefined) {
     searchIndex = validateIndexBackupBooks(obj.searchIndex);
   }
 
@@ -613,6 +649,15 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
       )
     : undefined;
 
+  if (Array.isArray(obj.studyNotes)) {
+    for (const note of obj.studyNotes) {
+      if (typeof note.content !== 'string' || (note.bookCitations !== undefined &&
+          (!Array.isArray(note.bookCitations) || note.bookCitations.some((c: StudyNote['bookCitations'][number]) =>
+            !c || !validId(c.bookId) || typeof c.bookTitle !== 'string' || !Number.isSafeInteger(c.pageNumber))))) {
+        throw new Error('Backup contains invalid study note content or citation.');
+      }
+    }
+  }
   const studyNotes: StudyNote[] | undefined = Array.isArray(obj.studyNotes)
     ? obj.studyNotes
         .filter(
@@ -624,7 +669,7 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
         )
         .map((n) => ({
           ...n,
-          content: typeof n.content === 'string' ? n.content : '',
+          content: n.content,
           tags: Array.isArray(n.tags)
             ? n.tags.filter((t): t is string => typeof t === 'string')
             : [],
@@ -632,8 +677,8 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
           ...(n.appearance && typeof n.appearance === 'object'
             ? { appearance: normalizeNoteAppearance(n.appearance) }
             : { appearance: undefined }),
-          createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
-          updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : Date.now(),
+          createdAt: n.createdAt ?? 0,
+          updatedAt: n.updatedAt ?? n.createdAt ?? 0,
         }))
     : undefined;
 
@@ -649,6 +694,8 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
         SAFE_NOTE_MEDIA_DATA_URL_RE.test(val)
       ) {
         cleanMedia[key] = val;
+      } else if (Array.isArray(obj.noteMediaMeta) && obj.noteMediaMeta.some((m) => m.id === key)) {
+        throw new Error('Backup contains an invalid referenced note attachment.');
       }
     }
     if (Object.keys(cleanMedia).length > 0) {
@@ -670,6 +717,12 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
       )
     : undefined;
 
+  // Silently filtering a bad row would turn a replace or WebDAV upload into a deletion.
+  for (const [key, clean] of Object.entries({ studyNotebooks, studyNoteFolders, studyNotes, noteMediaMeta })) {
+    if (Array.isArray(obj[key]) && obj[key].length !== clean?.length) {
+      throw new Error(`Backup contains an invalid ${key} record.`);
+    }
+  }
   return {
     app: 'vade',
     schemaVersion: 1,
@@ -696,38 +749,7 @@ export function parseAndValidateVadeBackup(rawJson: string): VadeBackupPayload {
 export async function parseAndValidateVadeBackupInput(
   input: string | Uint8Array | ArrayBuffer
 ): Promise<VadeBackupPayload> {
-  if (typeof input === 'string') {
-    return parseAndValidateVadeBackup(input);
-  }
-  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  if (bytes.byteLength === 0) {
-    throw new Error('Selected backup file is empty.');
-  }
-
-  if (isGzipMagicBytes(bytes)) {
-    if (typeof DecompressionStream !== 'function') {
-      throw new Error(
-        'This browser does not support native gzip decompression. Please open in an updated browser or export an uncompressed JSON backup.'
-      );
-    }
-    let decompressed: Uint8Array;
-    try {
-      const ds = new DecompressionStream('gzip');
-      const writer = ds.writable.getWriter();
-      const writePromise = writeUint8ChunksAndClose(writer, bytes);
-      const readPromise = readReadableStreamToBytes(ds.readable);
-      [, decompressed] = await Promise.all([writePromise, readPromise]);
-    } catch {
-      throw new Error(
-        'Could not decompress this gzip backup file. The archive may be incomplete or corrupted.'
-      );
-    }
-    const text = new TextDecoder('utf-8').decode(decompressed);
-    return parseAndValidateVadeBackup(text);
-  }
-
-  const text = new TextDecoder('utf-8').decode(bytes);
-  return parseAndValidateVadeBackup(text);
+  return parseAndValidateVadeBackup(await decodeArchive(input));
 }
 
 /**
@@ -980,7 +1002,7 @@ export function mergeVadeBackup(
   incoming: VadeWorkspaceSnapshot,
   mode: RestoreMode
 ): VadeWorkspaceSnapshot {
-  if (mode === 'replace') {
+  if (mode === 'replace' || mode === 'sync') {
     const existingById = new Map(current.books.map((b) => [b.id, b]));
     const existingByFileName = new Map(
       current.books
@@ -990,10 +1012,14 @@ export function mergeVadeBackup(
     const preservedBooks = incoming.books.map((incBook) => {
       const localMatch =
         existingById.get(incBook.id) ??
-        existingByFileName.get(incBook.fileName.trim().toLowerCase());
-      if (localMatch?.nativeSafUri) {
+        (mode === 'replace' ? existingByFileName.get(incBook.fileName.trim().toLowerCase()) : undefined);
+      if (localMatch && (localMatch.nativeSafUri || mode === 'sync')) {
         return {
           ...incBook,
+          // A remote save can change its PDF length without transferring any PDF bytes.
+          fileName: localMatch.fileName,
+          fileSizeBytes: localMatch.fileSizeBytes,
+          lastPdfSavedAt: localMatch.lastPdfSavedAt,
           nativeSafUri: localMatch.nativeSafUri,
           nativeSafWritable: localMatch.nativeSafWritable,
         };
@@ -1015,8 +1041,8 @@ export function mergeVadeBackup(
       ...(replacedFolders.length > 0 ? { studyNoteFolders: replacedFolders } : {}),
       ...(replacedNotes.length > 0 ? { studyNotes: replacedNotes } : {}),
       ...(replacedNoteMediaMeta.length > 0 ? { noteMediaMeta: replacedNoteMediaMeta } : {}),
-      noteMedia: incoming.noteMedia ? { ...incoming.noteMedia } : undefined,
-      cardImages: incoming.cardImages ? { ...incoming.cardImages } : undefined,
+      noteMedia: mode === 'replace' && incoming.noteMedia ? { ...incoming.noteMedia } : undefined,
+      cardImages: mode === 'replace' && incoming.cardImages ? { ...incoming.cardImages } : undefined,
       ...(replacedSpeechRules.length > 0 ? { speechCustomRules: replacedSpeechRules } : {}),
     };
   }
@@ -1135,11 +1161,20 @@ export function serializeLightweightSyncPackage(
   snapshot: VadeWorkspaceSnapshot,
   nowMs: number = Date.now()
 ): string {
+  const text = JSON.stringify(buildLightweightSyncPackage(snapshot, nowMs), null, 2);
+  checkJsonSize(text);
+  return text;
+}
+
+export function buildLightweightSyncPackage(
+  snapshot: VadeWorkspaceSnapshot,
+  nowMs: number
+): VadeBackupPayload {
   const portableBooks = snapshot.books.map((book) => {
     const { nativeSafUri: _uri, nativeSafWritable: _writable, ...portable } = book;
     return portable;
   });
-  return serializeVadeBackup(
+  return buildVadeBackupPayload(
     {
       books: portableBooks,
       annotations: snapshot.annotations,

@@ -1,6 +1,6 @@
+import { useStudyNoteSuggestions, type AutocompleteOption } from '../hooks/useStudyNoteSuggestions';
+import { useStudyNoteFind } from '../hooks/useStudyNoteFind';
 import React, {
-  Suspense,
-  lazy,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -8,12 +8,11 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { getNoteSaveStatus, subscribeToAutosaves } from '../lib/vadeStorage';
 import {
   Archive,
   ArrowLeft,
-  BookOpen,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -25,16 +24,13 @@ import {
   Hash,
   Layers,
   ListTree,
-  Maximize2,
   MoreHorizontal,
   NotebookPen,
   Palette,
   Pause,
   Pencil,
-  Pin,
   Play,
   Plus,
-  Ruler,
   Search,
   SlidersHorizontal,
   Square,
@@ -66,7 +62,6 @@ import {
   formatTextbookCitationMarkdown,
   getFolderBreadcrumbPath,
   mergeTagsWithInlineContent,
-  NOTEBOOK_COLOR_ORDER,
   normalizeNoteTitleKey,
   resolveNoteLinkGraph,
   STUDY_NOTEBOOK_COLOR_META,
@@ -82,7 +77,6 @@ import {
   getNotebookViewSession,
   updateNotebookViewSession,
 } from '../lib/viewSessionState';
-import { copyTextWithFallback } from '../lib/clipboard';
 import type { EnqueueToastOptions } from '../lib/toastQueue';
 import {
   computePacerChunkDwellMs,
@@ -164,15 +158,12 @@ import {
 import {
   loadWorkspaceNoteAppearance,
   resolveEffectiveNoteAppearance,
-  saveWorkspaceNoteAppearance,
 } from '../lib/noteAppearance';
 import {
   detectEditorAutocompleteTrigger,
   extractMarkdownOutline,
-  findNoteTextMatches,
   popNoteNavigationHistory,
   pushNoteNavigationHistory,
-  type EditorAutocompleteTrigger,
   type NoteOutlineHeading,
 } from '../lib/studyNoteWorkflow';
 import {
@@ -180,21 +171,16 @@ import {
   applySlashCommandInsertion,
   applyTemplateToNoteContent,
   detectSlashCommandTrigger,
-  filterSlashCommands,
   type CalloutPreset,
   type ClinicalNoteTemplate,
   type SlashCommandItem,
-  type SlashCommandTrigger,
 } from '../lib/studyNoteTemplates';
 import { MarkdownRichText } from './MarkdownRichText';
 import { StudyNoteDockedToolbar } from './StudyNoteDockedToolbar';
 import { ReaderFocusRuler } from './reader/ReaderFocusRuler';
 import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
 import type { SmartCardSeed } from './SmartClozeComposerModal';
-import {
-  StudyNoteConnectionsPanel,
-  TextbookCitationPickerModal,
-} from './StudyNoteCitationsAndBacklinks';
+import { StudyNoteConnectionsPanel } from './StudyNoteCitationsAndBacklinks';
 import { NoteStyledCanvas } from './noteEditor/NoteStyledCanvas';
 import { StudyNoteListItem } from './notes/StudyNoteListItem';
 import { StudyNotesDesktopVaultRail } from './notes/StudyNotesDesktopVaultRail';
@@ -287,37 +273,6 @@ interface StudyNotesWorkspaceProps {
 
 const VISIBLE_NOTES_PAGE_SIZE = 60;
 
-function findTextRangeInContainer(
-  container: HTMLElement,
-  query: string,
-  occurrenceIndex: number
-): { range: Range; element: HTMLElement | null } | null {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return null;
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  let remaining = Math.max(0, occurrenceIndex);
-  let node: Node | null = walker.nextNode();
-  while (node) {
-    const raw = node.textContent ?? '';
-    const lower = raw.toLowerCase();
-    let from = 0;
-    while (from <= lower.length - needle.length) {
-      const idx = lower.indexOf(needle, from);
-      if (idx === -1) break;
-      if (remaining === 0) {
-        const range = document.createRange();
-        range.setStart(node, idx);
-        range.setEnd(node, idx + needle.length);
-        return { range, element: node.parentElement };
-      }
-      remaining -= 1;
-      from = idx + Math.max(1, needle.length);
-    }
-    node = walker.nextNode();
-  }
-  return null;
-}
-
 export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   books,
   annotations = [],
@@ -374,9 +329,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const [noteHistoryIds, setNoteHistoryIds] = useState<string[]>([]);
   const [showOutlineMenu, setShowOutlineMenu] = useState(false);
   const [showFocusOutlineMenu, setShowFocusOutlineMenu] = useState(false);
-  const [findBarOpen, setFindBarOpen] = useState(false);
-  const [findQuery, setFindQuery] = useState('');
-  const [findMatchIdx, setFindMatchIdx] = useState(0);
   const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set());
   const [includeSubfolderNotes, setIncludeSubfolderNotes] = useState<boolean>(false);
   const [copiedNoteId, setCopiedNoteId] = useState<string | null>(null);
@@ -464,11 +416,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const focusOutlineMenuRef = useRef<HTMLDivElement>(null);
   const focusOutlineDropdownRef = useRef<HTMLDivElement>(null);
   const [isDraggingMedia, setIsDraggingMedia] = useState(false);
-  const [autocompleteTrigger, setAutocompleteTrigger] =
-    useState<EditorAutocompleteTrigger | null>(null);
-  const [autocompleteIdx, setAutocompleteIdx] = useState(0);
-  const [slashTrigger, setSlashTrigger] = useState<SlashCommandTrigger | null>(null);
-  const [slashIdx, setSlashIdx] = useState(0);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const templateMenuRef = useRef<HTMLDivElement>(null);
 
@@ -487,10 +434,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
   const syncingSplitScrollRef = useRef(false);
 
-  // Autosave indicator status
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const saveIndicatorTimerRef = useRef<number | null>(null);
-
   // Per-note Edit Undo/Redo history stack
   const [historyStack, setHistoryStack] = useState<EditHistoryStack>(() =>
     createEditHistory(null, '')
@@ -503,9 +446,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
 
   useEffect(() => {
     return () => {
-      if (saveIndicatorTimerRef.current !== null) {
-        window.clearTimeout(saveIndicatorTimerRef.current);
-      }
       if (pacerTimerRef.current !== null) {
         window.clearTimeout(pacerTimerRef.current);
       }
@@ -650,6 +590,18 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     return filteredNotes[0] ?? notes[0] ?? null;
   }, [notes, activeNoteId, filteredNotes]);
 
+  const saveState = React.useSyncExternalStore(subscribeToAutosaves, () =>
+    activeNote ? getNoteSaveStatus(activeNote.id) : 'idle'
+  );
+  const [editedId, setEditedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!editedId || saveState !== 'idle') return;
+    const timer = window.setTimeout(() => setEditedId(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [editedId, saveState]);
+  const saveLabel = saveState === 'failed' ? 'Unsaved' : saveState === 'saving' ? 'Saving…'
+    : editedId === activeNote?.id ? 'Saved' : '';
+
   const isMobileNoteOpen = !isDesktopSplit && mobilePane === 'editor' && Boolean(activeNote);
   const effectiveNoteMode: 'read' | 'edit' | 'split' = noteMode;
   const isEditingNote = effectiveNoteMode === 'edit' || effectiveNoteMode === 'split';
@@ -738,14 +690,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     [activeNote]
   );
 
-  const findMatches = useMemo(
-    () => (activeNote && findBarOpen ? findNoteTextMatches(activeNote.content, findQuery) : []),
-    [activeNote, findBarOpen, findQuery]
-  );
+  const {
+    autocompleteTrigger, setAutocompleteTrigger, autocompleteIdx, setAutocompleteIdx,
+    slashTrigger, setSlashTrigger, slashIdx, setSlashIdx, autocompleteOptions, slashOptions,
+  } = useStudyNoteSuggestions(notes, activeNote, linkGraph, tagStats);
 
-  useEffect(() => {
-    setFindMatchIdx(0);
-  }, [findQuery, activeNote?.id]);
+  const {
+    findBarOpen, setFindBarOpen, findQuery, setFindQuery, findMatchIdx, findMatches, handleJumpFindMatch,
+  } = useStudyNoteFind(activeNote, effectiveNoteMode, textareaRef, readPreviewRef);
 
   useEffect(() => {
     setShowOutlineMenu(false);
@@ -843,74 +795,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     showOverflowSheet,
   ]);
 
-  interface AutocompleteOption {
-    key: string;
-    kind: 'wikilink' | 'tag';
-    label: string;
-    sublabel: string;
-    value: string;
-    isCreate?: boolean;
-  }
-
-  const autocompleteOptions = useMemo<AutocompleteOption[]>(() => {
-    if (!autocompleteTrigger) return [];
-    const q = autocompleteTrigger.query.trim();
-    const qLower = q.toLowerCase();
-
-    if (autocompleteTrigger.kind === 'wikilink') {
-      const matches = notes
-        .filter((n) => !activeNote || n.id !== activeNote.id)
-        .filter((n) => !qLower || n.title.toLowerCase().includes(qLower))
-        .slice(0, 6)
-        .map<AutocompleteOption>((n) => ({
-          key: `note-${n.id}`,
-          kind: 'wikilink',
-          label: n.title || 'Untitled Note',
-          sublabel: 'Link note',
-          value: n.title || 'Untitled Note',
-        }));
-
-      if (q.length > 0 && !linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(q))) {
-        matches.push({
-          key: `create-note-${qLower}`,
-          kind: 'wikilink',
-          label: `Link & create [[${q}]]`,
-          sublabel: 'New note',
-          value: q,
-          isCreate: true,
-        });
-      }
-      return matches;
-    }
-
-    const tagMatches = tagStats
-      .filter((t) => !qLower || t.tag.toLowerCase().includes(qLower))
-      .slice(0, 6)
-      .map<AutocompleteOption>((t) => ({
-        key: `tag-${t.tag}`,
-        kind: 'tag',
-        label: `#${t.tag}`,
-        sublabel: `${t.count} ${t.count === 1 ? 'note' : 'notes'}`,
-        value: t.tag,
-      }));
-
-    if (q.length > 0 && !tagStats.some((t) => t.tag.toLowerCase() === qLower)) {
-      tagMatches.push({
-        key: `create-tag-${qLower}`,
-        kind: 'tag',
-        label: `Add tag #${q}`,
-        sublabel: 'New tag',
-        value: q,
-        isCreate: true,
-      });
-    }
-    return tagMatches;
-  }, [autocompleteTrigger, notes, activeNote, linkGraph.byNormalizedTitle, tagStats]);
-
-  useEffect(() => {
-    setAutocompleteIdx(0);
-  }, [autocompleteTrigger?.kind, autocompleteTrigger?.query]);
-
   const availableFoldersForActiveNote = useMemo(() => {
     if (!activeNote) return [];
     return folders
@@ -961,22 +845,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     (activeFolderId !== 'all' ? 1 : 0) +
     (activeTag ? 1 : 0);
 
-  const markSavedFeedback = useCallback((immediate: boolean) => {
-    if (saveIndicatorTimerRef.current !== null) {
-      window.clearTimeout(saveIndicatorTimerRef.current);
-    }
-    if (immediate) {
-      setSaveState('saved');
-      saveIndicatorTimerRef.current = window.setTimeout(() => setSaveState('idle'), 1600);
-    } else {
-      setSaveState('saving');
-      saveIndicatorTimerRef.current = window.setTimeout(() => {
-        setSaveState('saved');
-        saveIndicatorTimerRef.current = window.setTimeout(() => setSaveState('idle'), 1400);
-      }, 450);
-    }
-  }, []);
-
   const openExistingNoteInReadMode = useCallback(
     (noteId: string, options?: { pushHistory?: boolean }) => {
       if (options?.pushHistory && activeNote && activeNote.id !== noteId) {
@@ -1010,15 +878,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     }
     setNoteHistoryIds([]);
   }, [noteHistoryIds, notes]);
-
-  const slashOptions = useMemo(
-    () => (slashTrigger ? filterSlashCommands(slashTrigger.query, 10) : []),
-    [slashTrigger]
-  );
-
-  useEffect(() => {
-    setSlashIdx(0);
-  }, [slashTrigger?.query]);
 
   const handleCreateNote = useCallback(
     (overrides?: {
@@ -1196,9 +1055,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       } else {
         onScheduleNoteAutosave(nextNote);
       }
-      markSavedFeedback(immediate);
+      setEditedId(nextNote.id);
     },
-    [activeNote, onSaveNoteImmediate, onScheduleNoteAutosave, markSavedFeedback]
+    [activeNote, onSaveNoteImmediate, onScheduleNoteAutosave]
   );
 
   const handleEnterEditMode = useCallback((mode: 'edit' | 'split' = 'edit') => {
@@ -1220,7 +1079,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const handleDoneEditing = useCallback(() => {
     if (activeNote) {
       onSaveNoteImmediate(activeNote);
-      markSavedFeedback(true);
+      setEditedId(activeNote.id);
     }
     setAutocompleteTrigger(null);
     setSlashTrigger(null);
@@ -1228,7 +1087,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-  }, [activeNote, onSaveNoteImmediate, markSavedFeedback]);
+  }, [activeNote, onSaveNoteImmediate]);
 
   const handleTextareaChange = (
     nextVal: string,
@@ -1294,52 +1153,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       }
     },
     [effectiveNoteMode, activeNote]
-  );
-
-  const handleJumpFindMatch = useCallback(
-    (targetIdx: number) => {
-      if (!activeNote || findMatches.length === 0) return;
-      const wrapped =
-        ((targetIdx % findMatches.length) + findMatches.length) % findMatches.length;
-      setFindMatchIdx(wrapped);
-      const match = findMatches[wrapped];
-      if (!match) return;
-
-      if (effectiveNoteMode === 'edit' || effectiveNoteMode === 'split') {
-        const el = textareaRef.current;
-        if (el) {
-          el.focus();
-          el.setSelectionRange(match.start, match.end);
-          const linesBefore = activeNote.content.slice(0, match.start).split('\n').length;
-          const totalLines = Math.max(1, activeNote.content.split('\n').length);
-          const ratio = Math.max(0, Math.min(1, (linesBefore - 2) / totalLines));
-          el.scrollTop = Math.max(0, ratio * el.scrollHeight - 48);
-        }
-      }
-
-      if (effectiveNoteMode === 'read' || effectiveNoteMode === 'split') {
-        const container = readPreviewRef.current;
-        if (container) {
-          const markEl = container.querySelector<HTMLElement>(
-            `[data-testid="note-search-match"][data-match-index="${wrapped}"]`
-          );
-          if (markEl) {
-            markEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          } else {
-            const hit = findTextRangeInContainer(container, findQuery, wrapped);
-            if (hit) {
-              hit.element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              const sel = window.getSelection();
-              if (sel) {
-                sel.removeAllRanges();
-                sel.addRange(hit.range);
-              }
-            }
-          }
-        }
-      }
-    },
-    [activeNote, findMatches, effectiveNoteMode, findQuery]
   );
 
   const handleApplyMarkdownEdit = useCallback(
@@ -3417,9 +3230,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     </button>
                   )}
 
-                  {isMobileNoteOpen && saveState !== 'idle' && (
+                  {isMobileNoteOpen && saveLabel && (
                     <span className="hidden sm:inline lg:hidden font-mono-num text-[11px] text-slate-400 dark:text-slate-500 truncate">
-                      {saveState === 'saving' ? 'Saving…' : 'Saved'}
+                      {saveLabel}
                     </span>
                   )}
 
@@ -3469,9 +3282,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       ))}
                     </select>
 
-                    {saveState !== 'idle' && (
+                    {saveLabel && (
                       <span className="font-mono-num text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">
-                        {saveState === 'saving' ? 'Saving…' : 'Saved'}
+                        {saveLabel}
                       </span>
                     )}
                   </div>
@@ -4209,7 +4022,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                             onScroll={handleSplitEditorScroll}
                             onBlur={() => {
                               onSaveNoteImmediate(activeNote);
-                              markSavedFeedback(true);
+                              setEditedId(activeNote.id);
                               window.setTimeout(() => {
                                 setAutocompleteTrigger(null);
                                 setSlashTrigger(null);

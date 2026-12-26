@@ -107,14 +107,16 @@ function makeLog(overrides: Partial<ReadingSessionLog> = {}): ReadingSessionLog 
 }
 
 describe('v23 Android SAF cooperative cancellation & version bump', () => {
-  it('bumps package.json and android/app/build.gradle to 6.4.0 / versionCode 23', () => {
+  it('keeps the npm lockfile and Android release version aligned with package.json', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as {
       version: string;
     };
     const gradle = fs.readFileSync(path.resolve('android/app/build.gradle'), 'utf8');
-    assert.equal(pkg.version, '6.4.0');
-    assert.match(gradle, /versionName\s+"6\.4\.0"/);
-    assert.match(gradle, /Math\.max\(23,/);
+    const lock = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf8'));
+    assert.equal(lock.version, pkg.version);
+    assert.equal(lock.packages[''].version, pkg.version);
+    assert.equal(gradle.match(/^\s*versionName\s+"([^"]+)"/m)?.[1], pkg.version);
+    assert.ok(Number(gradle.match(/Math\.max\((\d+),/)?.[1]) >= 23);
   });
 
   it('adds cancelReadGroup and cooperative cancel checks to SafPdfPlugin.java', () => {

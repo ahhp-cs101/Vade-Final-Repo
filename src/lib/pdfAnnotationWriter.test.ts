@@ -53,11 +53,12 @@ test('embedAnnotationsIntoPdf writes real ISO 32000 /Highlight and /Text annotat
     },
   ];
 
-  const { bytes: savedBytes, embeddedCount } = await embedAnnotationsIntoPdf(
+  const { bytes: savedBytes, embeddedCount, embedded } = await embedAnnotationsIntoPdf(
     originalBytes,
-    sampleAnnotations
+    [...sampleAnnotations, { ...sampleAnnotations[0], id: 'missing-page', pageNumber: 99 }]
   );
   assert.equal(embeddedCount, 2);
+  assert.deepEqual(embedded, sampleAnnotations);
 
   // Round-trip reload the saved PDF bytes to verify annotations are genuinely embedded
   const reloaded = await PDFDocument.load(savedBytes);

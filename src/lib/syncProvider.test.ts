@@ -71,7 +71,7 @@ test('runWebDavIncrementalSync rejects insecure remote http URLs and merges remo
     if (url.endsWith('vade-sync-manifest.json')) {
       return new Response(null, { status: 404 });
     }
-    return new Response(remoteJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(remoteJson, { status: 200, headers: { 'Content-Type': 'application/json', ETag: '"1"' } });
   };
 
   const merged = await runWebDavIncrementalSync(
@@ -159,7 +159,7 @@ test('conflict snapshots support side-by-side resolution overrides and tombstone
     assert.equal(overridden.studyNotes?.[0].content, 'Phone edit: give sugammadex 16 mg/kg');
 
     clearSyncTombstone('note', 'n-deleted');
-    assert.equal(loadSyncTombstones(now).some((t) => t.id === 'n-deleted'), false);
+    assert.equal(loadSyncTombstones().some((t) => t.id === 'n-deleted'), false);
   } finally {
     if (prevStorage === undefined) {
       delete (globalThis as Record<string, unknown>).localStorage;
@@ -328,6 +328,7 @@ test('pushWebDavSnapshot uploads payload and manifest to HTTPS endpoint', async 
     cards: [],
     logs: [],
   });
+  const previous = serializeLightweightSyncPackage(payload);
   const res = await pushWebDavSnapshot(
     {
       mode: 'webdav',
@@ -335,9 +336,11 @@ test('pushWebDavSnapshot uploads payload and manifest to HTTPS endpoint', async 
       username: 'u',
       password: 'p',
       rememberCredentials: false,
+      lastSyncChecksum: computeSyncChecksum(previous),
     },
     payload,
     async (input, init) => {
+      if (init?.method === 'GET') return new Response(previous, { headers: { ETag: '"1"' } });
       if (init?.method === 'PUT') puts.push(String(input));
       return new Response(null, { status: 204 });
     }
