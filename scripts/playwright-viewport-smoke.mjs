@@ -467,7 +467,7 @@ async function runSmokeSuite() {
       await page.getByTestId('preferences-drawer').waitFor({state:'visible',timeout:10000});
       await auditViewportGeometry(page, 'PreferencesDrawer', vp);
       const settings=page.getByTestId('preferences-drawer');
-      const navigation=settings.getByRole('navigation',{name:'Settings categories'});
+      const navigation=settings.locator('#settings-navigation');
       await maybeShot(page,screenshotDir,`${vp.name}-settings.png`);
       const queryField=settings.getByLabel('Search settings');
       await settings.locator('.settings-shortcuts:visible').getByRole('button',{name:/Text size/}).click({timeout:4000});
