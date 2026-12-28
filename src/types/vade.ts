@@ -389,6 +389,7 @@ export interface HeadingCandidate {
 }
 
 export interface NoteTextbookCitation {
+  source?: { capturedAt:number; fileName:string; bytes:number; edition?:string; ocr?:boolean };
   id: string;
   bookId: string;
   bookTitle: string;

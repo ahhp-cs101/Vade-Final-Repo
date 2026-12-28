@@ -262,7 +262,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
       >
         <div
           ref={drawerRef}
-          className="w-full max-w-sm h-full rounded-l-2xl overflow-hidden bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col vade-drawer-right"
+          className="w-full max-w-sm h-full rounded-s-2xl overflow-hidden bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-s border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col vade-drawer-right"
         >
           {/* Header */}
           <div className="pt-safe border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white">
@@ -489,8 +489,8 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                     key={bm.id}
                     data-testid={isFolder ? `bookmark-folder-${bm.id}` : `bookmark-item-${bm.pageNumber}`}
                     data-depth={row.depth}
-                    style={{ paddingLeft: `${12 + indentPx}px` }}
-                    className={`pr-3 py-2.5 flex items-center justify-between gap-1.5 min-w-0 ${
+                    style={{ paddingInlineStart: `${12 + indentPx}px` }}
+                    className={`pe-3 py-2.5 flex items-center justify-between gap-1.5 min-w-0 ${
                       isCurrent
                         ? 'bg-[var(--vade-accent-soft)] eink:bg-neutral-100 eink-dark:bg-neutral-900'
                         : ''
@@ -516,7 +516,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                         aria-hidden="true"
                         className={
                           row.depth > 0
-                            ? 'w-3 self-stretch border-l border-[var(--vade-border)] eink:border-black/40 eink-dark:border-white/40 ml-1 shrink-0'
+                            ? 'w-3 self-stretch border-s border-[var(--vade-border)] eink:border-black/40 eink-dark:border-white/40 ms-1 shrink-0'
                             : 'w-2 shrink-0'
                         }
                       />
@@ -537,7 +537,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                         onJumpToPage(bm.pageNumber);
                         onClose();
                       }}
-                      className="min-w-0 flex-1 text-left flex items-start gap-2.5 group py-0.5"
+                      className="min-w-0 flex-1 text-start flex items-start gap-2.5 group py-0.5"
                     >
                       <span
                         className={`mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${

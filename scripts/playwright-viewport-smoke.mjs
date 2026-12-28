@@ -32,6 +32,7 @@ async function auditViewportGeometry(page, label, viewport) {
     const visible = [];
     for (const el of nodes) {
       if (!(el instanceof HTMLElement)) continue;
+      if (el.closest('[inert]')) continue;
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
       const style = getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
@@ -39,12 +40,26 @@ async function auditViewportGeometry(page, label, viewport) {
       }
       const r = el.getBoundingClientRect();
       if (r.width < 8 || r.height < 8) continue;
-      // Ignore off-screen horizontally scrolled chip strips cleanly clamped by an overflow container
-      const clipAncestor = el.closest('[class*="overflow-x-auto"], [class*="overflow-hidden"]');
-      if (clipAncestor) {
-        const cr = clipAncestor.getBoundingClientRect();
-        if (r.right <= cr.left + 2 || r.left >= cr.right - 2) continue;
+      // Measure the painted portion of a scrolled control. Rows clipped by the
+      // panel's scrollport cannot overlap its fixed header or adjacent panels.
+      let { left,top,right,bottom } = r;
+      if (style.position !== 'fixed') {
+        for (let parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+          const css = getComputedStyle(parent);
+          if (css.overflowX === 'visible' && css.overflowY === 'visible') continue;
+          const bounds = parent.getBoundingClientRect();
+          if (css.overflowX !== 'visible') {
+            left = Math.max(left,bounds.left);
+            right = Math.min(right,bounds.right);
+          }
+          if (css.overflowY !== 'visible') {
+            top = Math.max(top,bounds.top);
+            bottom = Math.min(bottom,bounds.bottom);
+          }
+          if (css.position === 'fixed') break;
+        }
       }
+      if (right <= left || bottom <= top) continue;
       visible.push({
         el,
         tag: el.tagName.toLowerCase(),
@@ -53,7 +68,7 @@ async function auditViewportGeometry(page, label, viewport) {
           .trim()
           .slice(0, 48),
         testid: el.getAttribute('data-testid') || '',
-        rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height },
+        rect: { left,top,right,bottom,width:right-left,height:bottom-top },
       });
     }
 
@@ -295,6 +310,14 @@ async function runSmokeSuite() {
       await page.waitForSelector('nav button:visible', { timeout: 10_000 });
       await auditViewportGeometry(page, 'WorkspaceExplore', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-01-explore.png`);
+      await page.getByTestId('study-plans').click();
+      await page.getByRole('button', { name:'New study plan' }).click();
+      await page.getByLabel('Plan name').fill('Reading test');
+      await page.getByLabel('Finish by').fill(new Date(Date.now()+14*86400000).toISOString().slice(0,10));
+      await page.getByRole('checkbox', { name: /Miller/ }).check();
+      await page.getByRole('button', { name:'Save plan' }).click();
+      await page.getByText('Reading test',{exact:true}).waitFor({timeout:5000});
+      await page.keyboard.press('Escape');
 
       // Switch across primary tabs cleanly
       for (const tabLabel of ['Library', 'Notebook', 'Review', 'Explore']) {
@@ -326,6 +349,9 @@ async function runSmokeSuite() {
       await page.locator('nav button:visible').filter({ hasText: 'Notebook' }).first().click();
       await page.waitForTimeout(350);
       await auditViewportGeometry(page, 'Notebook-List', vp);
+      await page.evaluate(()=>document.documentElement.dir='rtl');
+      await auditViewportGeometry(page,'Notebook-RTL',vp);
+      await page.evaluate(()=>document.documentElement.dir='ltr');
       await maybeShot(page, screenshotDir, `${vp.name}-03-notebook.png`);
 
       const seededNoteBtn = page.getByTestId('study-note-list-item-note_smoke_1');
@@ -418,26 +444,175 @@ async function runSmokeSuite() {
       await page.keyboard.press('Control+k');
       await page.waitForTimeout(200);
       const searchInput = page.getByTestId('global-search-input');
-      if (await searchInput.isVisible().catch(() => false)) {
+      await searchInput.waitFor({state:'visible',timeout:10000});
+      {
         await searchInput.fill('Sugammadex');
         await page.waitForTimeout(250);
         const firstResult = page.getByTestId('global-search-result-0');
         if (await firstResult.count()) {
           assert.ok((await firstResult.locator('[dir="auto"]').count()) > 0, 'Expected dir="auto" on global search snippet');
         }
+        await page.getByRole('button',{name:/Check sources/}).click({timeout:6000});
+        const preview=page.getByRole('dialog',{name:'Check sources'});
+        await preview.locator('canvas').waitFor({state:'visible',timeout:10000});
+        await preview.getByRole('button',{name:'Close Check sources'}).click();
+        await preview.waitFor({state:'detached',timeout:3000});
+        await page.waitForFunction(()=>document.activeElement?.textContent?.startsWith('Check sources'),undefined,{timeout:3000});
         await page.keyboard.press('Escape');
-        await page.waitForTimeout(150);
+        await searchInput.waitFor({state:'hidden',timeout:3000});
       }
 
       // Open Display Drawer -> Backup & Restore Modal -> Sync + WebDAV + Health
       await page.getByTestId('preferences-drawer-trigger').click();
-      await page.waitForTimeout(250);
+      await page.getByTestId('preferences-drawer').waitFor({state:'visible',timeout:10000});
       await auditViewportGeometry(page, 'PreferencesDrawer', vp);
+      const settings=page.getByTestId('preferences-drawer');
+      const navigation=settings.getByRole('navigation',{name:'Settings categories'});
+      await maybeShot(page,screenshotDir,`${vp.name}-settings.png`);
+      const queryField=settings.getByLabel('Search settings');
+      await settings.locator('.settings-shortcuts:visible').getByRole('button',{name:/Text size/}).click({timeout:4000});
+      await page.waitForSelector('#setting-scale:focus',{timeout:4000});
+      await settings.getByRole('button',{name:'Back to settings'}).click();
+      await queryField.fill('zzzzzzzzzz');
+      await settings.getByText('No matching settings.').waitFor({timeout:4000});
+      await settings.getByRole('button',{name:'Show all settings'}).click();
+      await queryField.fill('pen thickness');
+      await queryField.press('Enter');
+      await page.waitForSelector('#setting-width:focus',{timeout:4000});
+      const slider=await settings.locator('#setting-width').boundingBox();
+      await page.mouse.move(slider.x+slider.width*.3,slider.y+slider.height/2);
+      await page.mouse.down();
+      await page.mouse.move(slider.x+slider.width*.8,slider.y+slider.height/2,{steps:6});
+      await page.mouse.up();
+      assert.ok(Number(await settings.locator('#setting-width').inputValue())>7);
+      await settings.getByRole('button',{name:'Undo',exact:true}).click({timeout:4000});
+      assert.equal(await settings.locator('#setting-width').inputValue(),'2.6');
+      await page.keyboard.press('Escape');
+      await navigation.locator('[data-destination="width"]:focus').waitFor({timeout:4000});
+      assert.equal(await queryField.inputValue(),'pen thickness');
+      await auditViewportGeometry(page,'Settings search results',vp);
+      await settings.getByRole('button',{name:'Clear search'}).click();
+      if(vp.width>=800){
+        await settings.locator('.settings-themes').getByRole('button',{name:'Dark',exact:true}).click();
+        await page.waitForSelector('html.dark',{timeout:4000});
+        await maybeShot(page,screenshotDir,`${vp.name}-dark.png`);
+        await settings.getByRole('button',{name:'Undo',exact:true}).click();
+        await page.waitForSelector('html:not(.dark)',{timeout:4000});
+      }
+      const categories=navigation.locator('section button.settings-link');
+      const count=await categories.count();
+      assert.equal(count,21);
+      for(let i=0;i<count;i++){
+        const label=await categories.nth(i).innerText();
+        await categories.nth(i).click({timeout:5000});
+        await auditViewportGeometry(page,`Settings ${label}`,vp);
+        if(i===4)await maybeShot(page,screenshotDir,`${vp.name}-access.png`);
+        await settings.getByRole('button',{name:'Back to settings'}).click({timeout:5000});
+      }
+      await page.getByLabel('Search settings').fill('toolbar');
+      await page.getByRole('button',{name:'Pin Reader toolbar',exact:true}).click();
+      await page.getByRole('button',{name:/Reader toolbar.*Interface/}).first().click();
+      await page.getByRole('button',{name:/^compact$/i}).click({timeout:5000});
+      await page.waitForSelector('html[data-density="compact"]');
+      await page.getByRole('button',{name:/^comfortable$/i}).click({timeout:5000});
+      await page.getByRole('checkbox',{name:/Right-to-left layout/}).check();
+      await page.waitForSelector('html[dir="rtl"]');
+      await auditViewportGeometry(page,'Preferences-RTL',vp);
+      await page.getByRole('checkbox',{name:/Right-to-left layout/}).uncheck();
+      await page.getByLabel('Search settings').fill('pen thickness');
+      await page.getByRole('button',{name:/Pen thickness.*Annotations/}).first().click();
+      await page.locator('#setting-width').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.locator('#setting-width').inputValue(),'2.7');
+      await page.getByRole('button',{name:'Undo',exact:true}).last().click();
+      assert.equal(await page.locator('#setting-width').inputValue(),'2.6');
+      const bookSelector=settings.locator('[data-setting="overrides"] select');
+      await bookSelector.selectOption({index:1});
+      await page.locator('#setting-width').press('ArrowRight');
+      await bookSelector.selectOption('');
+      assert.equal(await page.locator('#setting-width').inputValue(),'2.6');
+      await bookSelector.selectOption({index:1});
+      assert.equal(await page.locator('#setting-width').inputValue(),'2.7');
+      await settings.getByText('Reset this book’s reader and pen overrides').click();
+      assert.equal(await page.locator('#setting-width').inputValue(),'2.6');
+      await settings.getByLabel('Search settings').fill('Settings language');
+      await navigation.getByRole('button',{name:/Settings language.*Language/}).first().click({timeout:5000});
+      await settings.locator('#setting-language').selectOption('ar');
+      assert.equal(await settings.getAttribute('dir'),'rtl');
+      await settings.getByLabel('Search settings').fill('سُمْك القلم');
+      await navigation.getByRole('button',{name:/سمك القلم/}).first().click({timeout:5000});
+      await auditViewportGeometry(page,'Arabic pen settings',vp);
+      await maybeShot(page,screenshotDir,`${vp.name}-arabic.png`);
+      await settings.getByLabel('Search settings').fill('Settings language');
+      await navigation.getByRole('button',{name:/لغة الإعدادات/}).first().click({timeout:5000});
+      await settings.locator('#setting-language').selectOption('en');
+      await page.getByLabel('Search settings').fill('OCR language');
+      await page.getByRole('button',{name:/OCR language.*Search/}).first().click();
+      await page.locator('[data-setting="ocr"] select').selectOption('eng',{timeout:5000});
+      await page.keyboard.press('Control+k');
+      assert.ok(await settings.getByLabel('Search settings').evaluate(el=>el===document.activeElement));
+      await settings.getByLabel('Search settings').fill('Profiles');
+      await navigation.getByRole('button',{name:'Profiles',exact:true}).click({timeout:4000});
+      await settings.getByLabel('Profile name').fill('Study setup');
+      await settings.getByText('Save custom profile').click();
+      await settings.getByText('Study setup',{exact:true}).click();
+      await page.getByLabel('Search settings').fill('Export or import');
+      await page.getByRole('button',{name:/Export or import preferences.*Advanced/}).first().click();
+      const [settingsDownload]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export preferences',exact:true}).click()]);
+      const settingsArchive=JSON.parse(await fs.readFile(await settingsDownload.path(),'utf8'));
+      assert.equal(settingsArchive.ocr,'eng');
+      assert.ok(settingsArchive.settings.favorites.includes('toolbar'));
+      assert.equal(settingsArchive.settings.profiles[0].preferences.ocr,'eng');
+      await settings.getByRole('button',{name:'Reset preferences',exact:true}).click();
+      await settings.getByRole('alertdialog').getByRole('button',{name:'Confirm'}).click({timeout:5000});
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.vade_settings_v1).profiles.length),0);
+      await settings.getByLabel('Search settings').fill('Export or import');
+      await settings.getByRole('button',{name:/Export or import preferences.*Advanced/}).first().click();
+      await settings.locator('input[type=file]').setInputFiles(await settingsDownload.path());
+      await settings.getByRole('alertdialog').getByRole('button',{name:'Confirm'}).click({timeout:5000});
+      await settings.getByRole('alertdialog').waitFor({state:'hidden',timeout:3000});
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.vade_settings_v1).profiles.length),1);
+      await page.getByLabel('Search settings').fill('backup');
 
       const backupBtn = page.locator('button:visible').filter({ hasText: 'Backup & Restore' }).first();
       await backupBtn.click();
+      await page.getByTestId('pref-open-backup-btn').click();
       await page.waitForTimeout(300);
       await auditViewportGeometry(page, 'BackupModal-Sync', vp);
+      const [backup] = await Promise.all([
+        page.waitForEvent('download',{timeout:8000}),
+        page.getByTestId('export-backup-btn').click({timeout:5000}),
+      ]);
+      const [picker] = await Promise.all([
+        page.waitForEvent('filechooser',{timeout:5000}),
+        page.getByTestId('restore-backup-pick-btn').click(),
+      ]);
+      const archive = JSON.parse(await fs.readFile(await backup.path(),'utf8'));
+      assert.equal(archive.studyPreferences.plans[0].name,'Reading test');
+      assert.ok(archive.studyPreferences.tools.includes('markup'));
+      assert.equal(archive.studyPreferences.settings.profiles[0].name,'Study setup');
+      await picker.setFiles(await backup.path());
+      await page.getByText('Restore preview · merge').waitFor({timeout:5000});
+      await page.getByRole('button',{name:'Replace workspace',exact:true}).click();
+      await page.getByTestId('confirm-restore-backup-btn').click();
+      await page.getByRole('alertdialog').getByText('Cancel').click({timeout:5000});
+      await page.getByTestId('confirm-restore-backup-btn').locator('..').getByText('Cancel').click();
+      await page.getByTestId('confirm-restore-backup-btn').waitFor({state:'hidden',timeout:5000});
+
+      await page.getByRole('button',{name:/Manual backup protection/}).click();
+      await page.getByLabel('Password-protect this manual export').check();
+      const secret='temporary browser test passphrase';
+      await page.getByLabel('Export password',{exact:true}).fill(secret);
+      await page.getByLabel('Repeat export password').fill(secret);
+      const [encrypted]=await Promise.all([page.waitForEvent('download',{timeout:12000}),page.getByTestId('export-backup-btn').click()]);
+      assert.match(encrypted.suggestedFilename(),/\.vade-sec$/);
+      await page.getByLabel(/Restore password for/).fill(secret);
+      const [encryptedPicker]=await Promise.all([page.waitForEvent('filechooser'),page.getByTestId('restore-backup-pick-btn').click()]);
+      await encryptedPicker.setFiles(await encrypted.path());
+      await page.getByLabel(/Also replace settings profiles/).waitFor({timeout:8000});
+      assert.equal(await page.getByLabel(/Also replace settings profiles/).isChecked(),false);
+      await page.getByTestId('confirm-restore-backup-btn').locator('..').getByText('Cancel').click();
+      await page.getByRole('button',{name:/Manual backup protection/}).click();
 
       const webdavToggle = page.getByTestId('sync-provider-webdav');
       if (await webdavToggle.count()) {
@@ -463,6 +638,28 @@ async function runSmokeSuite() {
       await page.locator('nav button:visible').filter({ hasText: 'Library' }).first().click();
       await page.getByTestId('continue-reading-btn-book_smoke_miller').click();
       await page.locator('canvas:visible').first().waitFor({ timeout: 10_000 });
+      await page.evaluate(()=>document.documentElement.dir='rtl');
+      await auditViewportGeometry(page,'Reader-RTL',vp);
+      await page.evaluate(()=>document.documentElement.dir='ltr');
+      await page.getByRole('button',{ name:'Ink & presets' }).click();
+      await page.getByLabel('Preset name').fill('Blue pen');
+      await page.getByRole('button',{name:'Save preset'}).click();
+      await page.getByText('Presets updated.').waitFor({timeout:5000});
+      await page.getByText('OCR · review and correct text',{exact:true}).click();
+      await page.getByLabel('Recognition for this page and future scans').selectOption('ara+eng');
+      await page.getByRole('button',{name:'Run page OCR'}).click();
+      await page.getByText(/Offline Tesseract/).waitFor({timeout:40000});
+      const corrected=page.getByLabel('Correct recognized text');
+      assert.match(await corrected.inputValue(),/Reader|test|page/i);
+      await corrected.fill('Corrected OCR · المجرى الهوائي');
+      await page.getByRole('button',{name:'Replace indexed page text'}).click();
+      await page.getByText(/Correction saved to the search index/).waitFor({timeout:10000});
+      await page.keyboard.press('Escape');
+      await page.getByRole('button',{name:'Ink & presets'}).click({timeout:5000});
+      await page.getByText('OCR · review and correct text',{exact:true}).click();
+      await page.getByText('Showing your saved correction.').waitFor({timeout:5000});
+      assert.match(await corrected.inputValue(),/المجرى الهوائي/);
+      await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Save 1 highlights into PDF' }).click();
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 10_000 }),
@@ -472,6 +669,12 @@ async function runSmokeSuite() {
       assert.equal(saved.getPageCount(), 120);
       assert.equal(saved.getPage(11).node.lookup(PDFName.of('Annots'), PDFArray).size(), 1);
       await page.getByRole('button', { name: 'Save highlights into PDF', exact: true }).waitFor();
+      await page.evaluate(() => localStorage.setItem('vade_pending_v1:old:note:note_smoke_1',JSON.stringify({
+        kind:'note',at:Date.now(),value:{id:'note_smoke_1',title:'Interrupted note',content:'Draft content',tags:[],bookCitations:[]},
+      })));
+      await page.reload({waitUntil:'networkidle'});
+      await page.getByRole('button',{name:'Recover copy'}).click({timeout:5000});
+      await page.waitForFunction(() => !localStorage.getItem('vade_pending_v1:old:note:note_smoke_1'),undefined,{timeout:5000});
       await context.close();
     }
   } finally {

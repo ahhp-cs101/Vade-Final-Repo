@@ -1,3 +1,5 @@
+import { useSettings } from '../../lib/settings';
+import { modalFocusRef } from '../../lib/focusManagement';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -164,6 +166,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
   textareaTestId,
   className = '',
 }) => {
+  const {values:settings}=useSettings();
   const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = externalTextareaRef ?? internalTextareaRef;
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
@@ -631,8 +634,9 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
       <textarea
         id={textareaId}
         ref={textareaRef}
-        dir="auto"
         {...PROSE_IME_PROPS}
+        dir={settings.noteDirection}
+        spellCheck={settings.spell}
         rows={
           rows ??
           (density === 'floating'
@@ -1328,6 +1332,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
         createPortal(
           <div
             role="dialog"
+            ref={modalFocusRef}
             aria-modal="true"
             aria-label="Clinical Note Templates"
             data-testid={`${testIdPrefix}-templates-modal`}
@@ -1391,6 +1396,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
         createPortal(
           <div
             role="dialog"
+            ref={modalFocusRef}
             aria-modal="true"
             aria-label="Formatting & Insertion Tools"
             onClick={(e) => {

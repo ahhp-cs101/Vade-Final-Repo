@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import {maxRenderDpr} from '../../lib/settings';
 import type {
   HighlightColor,
   PdfAnnotation,
@@ -612,7 +613,7 @@ const VerticalPageTile: React.FC<VerticalPageTileProps> = React.memo(
                 vp.height,
                 window.devicePixelRatio || 1,
                 nativeAndroid ? 5_000_000 : 8_000_000,
-                { preview: previewRender, maxDpr: 2.0 }
+                { preview: previewRender, maxDpr:maxRenderDpr() }
               );
 
               const canvasCheck = canvasRef.current;
@@ -2319,6 +2320,7 @@ export const ReaderVerticalScrollView: React.FC<ReaderVerticalScrollViewProps> =
     <div
       ref={containerRef}
       data-testid="pdf-vertical-scroll-view"
+      dir="ltr"
       onScroll={handleScroll}
       onClick={handleContainerClick}
       style={{ overflowAnchor: 'none' }}

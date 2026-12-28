@@ -135,7 +135,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
       <div className="px-4 py-2.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217]/70 eink:bg-white eink-dark:bg-black">
         <div className="relative flex items-center">
           <Search
-            className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3 pointer-events-none"
+            className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute start-3 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -151,7 +151,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
             }}
             placeholder={`Filter ${topics.length} sections...`}
             aria-label="Filter table of contents"
- className="w-full min-h-[38px] pl-8 pr-9 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
+ className="w-full min-h-[38px] ps-8 pe-9 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
           />
           {filterQuery && (
             <button
@@ -162,7 +162,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                 if (scrollRef.current) scrollRef.current.scrollTop = 0;
                 setScrollTop(0);
               }}
-              className="absolute right-1 vade-icon-btn !w-7 !h-7"
+              className="absolute end-1 vade-icon-btn !w-7 !h-7"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -259,9 +259,9 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                     data-depth={row.depth}
                     style={{
                       height: `${ITEM_HEIGHT}px`,
-                      paddingLeft: `${12 + indentPx}px`,
+                      paddingInlineStart: `${12 + indentPx}px`,
                     }}
-                    className={`w-full pr-3 sm:pr-4 flex items-center gap-1.5 border-b border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/30 transition-colors hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 ${
+                    className={`w-full pe-3 sm:pe-4 flex items-center gap-1.5 border-b border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/30 transition-colors hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 ${
                       t.excluded ? 'opacity-50' : ''
                     } ${
                       isActive
@@ -291,7 +291,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                       ) : row.depth > 0 ? (
                         <span
                           aria-hidden="true"
-                          className="w-4 shrink-0 self-stretch border-l border-[var(--vade-border)] eink:border-black/35 eink-dark:border-white/35 ml-2"
+                          className="w-4 shrink-0 self-stretch border-s border-[var(--vade-border)] eink:border-black/35 eink-dark:border-white/35 ms-2"
                         />
                       ) : (
                         <span aria-hidden="true" className="w-2 shrink-0" />
@@ -301,7 +301,7 @@ export const VirtualizedTocList: React.FC<VirtualizedTocListProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectTopic(row.singleLeaf ?? t)}
-                      className="min-w-0 flex-1 h-full py-2.5 pl-1 text-left flex flex-col justify-center"
+                      className="min-w-0 flex-1 h-full py-2.5 ps-1 text-start flex flex-col justify-center"
                     >
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <p className="text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate leading-snug">

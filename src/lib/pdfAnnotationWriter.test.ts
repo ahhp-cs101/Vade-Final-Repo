@@ -13,6 +13,17 @@ import {
 } from './pdfCoordinateTransform';
 import type { PdfAnnotation } from '../types/vade';
 
+test('editing a Vade highlight replaces its embedded revision without removing other annotations', async () => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const ann: PdfAnnotation = {id:'one',bookId:'book',kind:'highlight',color:'amber',source:'vade',syncedToPdf:false,
+    pageNumber:1,createdAt:1,rects:[{x1:1,x2:40,y1:1,y2:10}]};
+  const first = await embedAnnotationsIntoPdf(await pdf.save(),[ann,{...ann,id:'two'}]);
+  const next = await embedAnnotationsIntoPdf(first.bytes,[{...ann,color:'rose'}]);
+  const restored = await PDFDocument.load(next.bytes);
+  assert.equal(restored.getPage(0).node.lookup(PDFName.of('Annots'),PDFArray).size(),2);
+});
+
 test('buildStarterAnesthesiaPdf creates 16-page PDF with real embedded Outlines', async () => {
   const bytes = await buildStarterAnesthesiaPdf();
   assert.ok(bytes.byteLength > 5_000);

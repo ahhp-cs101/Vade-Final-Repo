@@ -86,11 +86,11 @@ export const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({
     >
       <div
         ref={panelRef}
-        className="w-full max-w-sm lg:max-w-none h-full rounded-l-2xl lg:rounded-l-none lg:rounded-r-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l lg:border-l-0 lg:border-r border-[var(--vade-border)] eink:border-black eink-dark:border-white flex flex-col overflow-hidden vade-drawer-right lg:vade-drawer-left"
+        className="w-full max-w-sm lg:max-w-none h-full rounded-s-2xl lg:rounded-s-none lg:rounded-e-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l lg:border-s-0 lg:border-e border-[var(--vade-border)] eink:border-black eink-dark:border-white flex flex-col overflow-hidden vade-drawer-right lg:vade-drawer-left"
       >
         <div className="pt-safe border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white">
           <div className="px-5 pt-4 pb-2.5 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate pr-1">
+            <h2 className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate pe-1">
               Contents · {book.title}
             </h2>
             <button
@@ -361,7 +361,7 @@ export const ReaderCardComposerModal: React.FC<ReaderCardComposerModalProps> = (
         onSubmit={onSubmit}
         className={`w-full ${
           isCompactLandscape ? 'sm:max-w-4xl px-4 pt-3 pb-3 space-y-2.5' : 'sm:max-w-lg px-6 pt-6 pb-safe-sheet space-y-4'
-        } lg:max-w-none lg:h-full lg:max-h-none lg:px-6 lg:pt-6 lg:pb-6 lg:space-y-4 rounded-t-3xl sm:rounded-2xl lg:rounded-r-none lg:rounded-l-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white lg:border-0 lg:border-l shadow-2xl lg:shadow-none vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in lg:vade-drawer-right`}
+        } lg:max-w-none lg:h-full lg:max-h-none lg:px-6 lg:pt-6 lg:pb-6 lg:space-y-4 rounded-t-3xl sm:rounded-2xl lg:rounded-e-none lg:rounded-s-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white lg:border-0 lg:border-l shadow-2xl lg:shadow-none vade-vv-modal-max-h overflow-y-auto overscroll-contain vade-sheet-up sm:vade-modal-in lg:vade-drawer-right`}
       >
         {!isCompactLandscape && (
           <div className="sm:hidden flex justify-center -mt-3 pb-1" aria-hidden="true">

@@ -61,10 +61,12 @@ import {
 } from '../../lib/bionicReading';
 import { formatZoomPercent, MAX_PDF_ZOOM, MIN_PDF_ZOOM } from '../../lib/pdfZoom';
 import { useScrollLock } from '../../lib/scrollLock';
+import { useDialogFocus } from '../../lib/focusManagement';
 import type { WordHighlightStyle } from '../../lib/speechPreferences';
 import { HIGHLIGHT_STYLES, type ReaderTool } from './highlightPalette';
 
 interface ReaderToolsSheetProps {
+  onSettings?:()=>void;
   open: boolean;
   sheetRef: React.RefObject<HTMLDivElement | null>;
   readerHandedness: ReaderHandedness;
@@ -188,6 +190,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
   onSelectPaperMode,
   onToggleEinkTapZones,
   onTriggerEinkRefresh,
+  onSettings,
   onSelectTool,
   onSelectColor,
   onTogglePalmRejection,
@@ -199,6 +202,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
   onOpenGlobalSearch,
 }) => {
   useScrollLock(open);
+  useDialogFocus(open,{containerRef:sheetRef});
 
   if (!open) return null;
 
@@ -219,7 +223,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
       <div
         ref={sheetRef}
         role="dialog"
-        aria-modal="false"
+        aria-modal="true"
         aria-label="Reader tools"
         data-testid="reader-tools-sheet"
         data-vade-scroll-container="true"
@@ -234,6 +238,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white">
               Reader Tools
             </h2>
+            {onSettings&&<button className="vade-choice text-xs" onClick={onSettings}>Book settings</button>}
             <button
               type="button"
               onClick={onClose}

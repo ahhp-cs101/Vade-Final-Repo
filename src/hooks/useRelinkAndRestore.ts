@@ -42,6 +42,7 @@ import {
   savePageTextEntriesChunked,
 } from '../lib/vadeStorage';
 import { sharedPdfDocumentPool } from '../lib/pdfDocumentPool';
+import { readPortableStudy, restoreStudy } from '../lib/portableStudy';
 import { computeBookDeleteImpact } from '../lib/storageHygiene';
 import { recordSyncTombstones } from '../lib/syncProvider';
 import { sharedPageTextLruCache } from '../lib/searchIndexEngine';
@@ -185,7 +186,6 @@ export interface UseRelinkAndRestoreOptions {
   setNoteMediaMeta?: React.Dispatch<React.SetStateAction<StudyNoteMediaMeta[]>>;
   readerState: ReaderSessionState | null;
   setReaderState: React.Dispatch<React.SetStateAction<ReaderSessionState | null>>;
-  setReaderAnnotations: React.Dispatch<React.SetStateAction<PdfAnnotation[]>>;
   setActiveTab: React.Dispatch<React.SetStateAction<ActiveTab>>;
   setStorageInfo: React.Dispatch<React.SetStateAction<StorageQuotaInfo>>;
   missingPdfBookIds: Set<string>;
@@ -229,7 +229,6 @@ export function useRelinkAndRestore({
   setNoteMediaMeta,
   readerState,
   setReaderState,
-  setReaderAnnotations,
   setActiveTab,
   setStorageInfo,
   missingPdfBookIds,
@@ -661,6 +660,10 @@ export function useRelinkAndRestore({
     async (bookId: string, options: { deleteLinkedCards: boolean }) => {
       const targetBook = booksRef.current.find((b) => b.id === bookId);
       const { deletedAnnotationIds, deletedCardIds } = await deleteBookWithOptions(bookId, options);
+      if (targetBook) {
+        try { localStorage.removeItem(`vade_annotation_history_v1:${bookId}:${targetBook.addedAt}`); }
+        catch { /* Storage unavailable. */ }
+      }
       const deletedAt = Date.now();
       recordSyncTombstones([
         { entityType: 'book', id: bookId, deletedAt },
@@ -1296,6 +1299,7 @@ export function useRelinkAndRestore({
         studyNotes: studyNotesRef?.current ?? [],
         noteMediaMeta: noteMediaMetaRef?.current ?? [],
         speechCustomRules: speechPrefs.customPronunciations,
+        studyPreferences: readPortableStudy(),
       };
       const streamOptions = {
         nowMs: now,
@@ -1624,6 +1628,8 @@ export function useRelinkAndRestore({
         noteMediaMeta: nextNoteMediaMeta,
         noteMediaBlobs: Object.keys(noteMediaBlobs).length > 0 ? noteMediaBlobs : undefined,
       });
+      const studyRestoreFailed = mode !== 'sync' && !!payload.studyPreferences &&
+        !restoreStudy(payload.studyPreferences,mode === 'replace');
       if (merged.speechCustomRules !== undefined || mode === 'replace') {
         saveSpeechPreferences({
           ...curSpeechPrefs,
@@ -1636,6 +1642,12 @@ export function useRelinkAndRestore({
       const nextStudyNoteFolders = merged.studyNoteFolders ?? [];
       const nextStudyNotes = merged.studyNotes ?? [];
 
+      if (mode === 'replace') {
+        try {
+          for (const book of booksRef.current) localStorage.removeItem(`vade_annotation_history_v1:${book.id}:${book.addedAt}`);
+        } catch { /* Storage unavailable. */ }
+      }
+      if (readerState) setRelinkNonce((n) => n+1);
       booksRef.current = resolvedBooks;
       allAnnotationsRef.current = merged.annotations;
       cardsRef.current = merged.cards;
@@ -1655,13 +1667,8 @@ export function useRelinkAndRestore({
 
       if (readerState) {
         const activeBookExists = resolvedBooks.some((b) => b.id === readerState.bookId);
-        if (activeBookExists) {
-          setReaderAnnotations(
-            merged.annotations.filter((a) => a.bookId === readerState.bookId)
-          );
-        } else {
+        if (!activeBookExists) {
           setReaderState(null);
-          setReaderAnnotations([]);
         }
       }
 
@@ -1761,6 +1768,7 @@ export function useRelinkAndRestore({
       }
       return {
         missingPdfCount: missingIds.size,
+        studyRestoreFailed,
         autoRelinkedCount,
         restoredIndexPagesCount,
       };
@@ -1779,7 +1787,6 @@ export function useRelinkAndRestore({
       setBooks,
       setCards,
       setLogs,
-      setReaderAnnotations,
       setReaderState,
       setStudyNoteFolders,
       setStudyNotebooks,

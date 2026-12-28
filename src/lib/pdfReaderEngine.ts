@@ -1714,6 +1714,7 @@ export async function indexBookFullTextOffline(
             bookId,
             pageNumber: res.pageNumber,
             text: res.text,
+            ...(ocrPages.includes(res.pageNumber) ? {ocr:true} : {}),
             updatedAt: Date.now(),
             indexVersion: CURRENT_INDEX_VERSION,
             ...(res.isReferencePage ? { isReferencePage: true } : {}),

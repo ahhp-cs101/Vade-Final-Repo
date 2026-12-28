@@ -334,7 +334,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                       onClick={() => {
                         if (!isActive) onSwitchTab?.(tab.bookId);
                       }}
-                      className="h-full pl-2.5 pr-1.5 py-1 flex items-center gap-1.5 min-w-0 text-left text-[11px] font-medium"
+                      className="h-full ps-2.5 pe-1.5 py-1 flex items-center gap-1.5 min-w-0 text-start text-[11px] font-medium"
                     >
                       <span className={`truncate ${isActive ? 'font-semibold' : ''}`}>
                         {tab.title}
@@ -351,7 +351,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                           e.stopPropagation();
                           onCloseTab(tab.bookId);
                         }}
-                        className="relative w-6 h-6 mr-0.5 rounded-md flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-slate-200/70 dark:hover:bg-white/10 eink:hover:bg-neutral-200 eink-dark:hover:bg-white/15 shrink-0 before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
+                        className="relative w-6 h-6 me-0.5 rounded-md flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-slate-200/70 dark:hover:bg-white/10 eink:hover:bg-neutral-200 eink-dark:hover:bg-white/15 shrink-0 before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1"
                       >
                         <X className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -387,7 +387,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                     role="menu"
                     aria-label="Open textbook volume"
                     data-testid="reader-volume-picker-menu"
-                    className="absolute right-0 top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-20px)] max-h-[min(300px,calc(var(--vade-vv-height,100dvh)-120px))] overflow-y-auto rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl p-1.5 vade-popover-in"
+                    className="absolute end-0 top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-20px)] max-h-[min(300px,calc(var(--vade-vv-height,100dvh)-120px))] overflow-y-auto rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl p-1.5 vade-popover-in"
                   >
                     <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-300">
                       Open Textbook in Tab
@@ -401,7 +401,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                           setShowVolumePicker(false);
                           onAddTab(vol.id);
                         }}
-                        className="w-full min-h-[40px] px-3.5 py-2 rounded-lg flex items-center gap-2.5 text-left hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
+                        className="w-full min-h-[40px] px-3.5 py-2 rounded-lg flex items-center gap-2.5 text-start hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15 transition-colors"
                       >
                         <BookOpen
                           className="w-4 h-4 shrink-0 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white"
@@ -499,7 +499,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
 
                 {/* Pen Draw/Eraser, Stroke Width, Undo & Redo controls */}
                 {tool === 'pen' && (
-                  <div className="flex items-center gap-1 pl-1.5 border-l border-[var(--vade-border)] eink:border-black eink-dark:border-white/50 flex-wrap">
+                  <div className="flex items-center gap-1 ps-1.5 border-s border-[var(--vade-border)] eink:border-black eink-dark:border-white/50 flex-wrap">
                     <button
                       type="button"
                       aria-pressed={penSubTool === 'draw'}

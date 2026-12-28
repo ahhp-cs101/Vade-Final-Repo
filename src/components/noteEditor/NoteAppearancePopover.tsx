@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../../lib/focusManagement';
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Palette, RotateCcw, X } from 'lucide-react';
@@ -55,6 +56,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
   return createPortal(
     <div
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label="Note Typography and Card Styling"
       data-testid="note-appearance-popover"

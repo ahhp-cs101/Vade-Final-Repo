@@ -14,6 +14,8 @@ import { normalizeArabicPresentationForms, orderRowSpansForReading } from './bid
 export const CURRENT_INDEX_VERSION = 2;
 
 export interface IndexedPageTextEntry {
+  ocr?: boolean;
+  correctedAt?: number;
   /** Composite key: `${bookId}::${pageNumber}` */
   id: string;
   bookId: string;

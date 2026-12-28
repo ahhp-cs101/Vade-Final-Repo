@@ -18,6 +18,8 @@ import {
 } from './searchIndexEngine';
 
 export interface VadeIndexBackupPage {
+  correctedAt?: number;
+  o?: 1;
   /** 1-based page number */
   p: number;
   /** Clean indexed text */
@@ -120,6 +122,8 @@ export function buildIndexBackupPayload(
       if (entry.isReferencePage) {
         compact.r = 1;
       }
+      if (entry.ocr) compact.o = 1;
+      if (entry.correctedAt) compact.correctedAt=entry.correctedAt;
       pages.push(compact);
     }
 
@@ -201,6 +205,9 @@ export function validateIndexBackupBooks(rawBooks: unknown): VadeIndexBackupBook
       seenPages.add(pageNum);
       const text = pRec.t;
       const compact: VadeIndexBackupPage = { p: pageNum, t: text };
+      if (pRec.o === 1) compact.o = 1;
+      if (typeof pRec.correctedAt==='number' && Number.isSafeInteger(pRec.correctedAt) && pRec.correctedAt>0)
+        compact.correctedAt=Math.min(Date.now(),pRec.correctedAt);
       if (pRec.r === 1 || pRec.r === true) {
         compact.r = 1;
       }
@@ -389,6 +396,8 @@ export async function* streamSerializeIndexBackupJsonChunks(
           p: entry.pageNumber,
           t: entry.text ?? '',
           ...(entry.isReferencePage ? { r: 1 as const } : {}),
+          ...(entry.ocr ? { o: 1 as const } : {}),
+          ...(entry.correctedAt && {correctedAt:entry.correctedAt}),
         };
         if (j > 0) sliceStr += ',';
         sliceStr += JSON.stringify(compact);
@@ -799,6 +808,8 @@ export function buildRestoredIndexEntries(
         updatedAt: nowMs,
         indexVersion: match.archiveBook.indexVersion || CURRENT_INDEX_VERSION,
         ...(isRef ? { isReferencePage: true } : {}),
+        ...(pg.o === 1 ? { ocr:true } : {}),
+        ...(pg.correctedAt && {correctedAt:pg.correctedAt}),
       });
       addedForBook++;
       pagesAdded++;

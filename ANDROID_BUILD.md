@@ -1,5 +1,11 @@
 # Building the Native Vade Android APK (OnePlus Ace 5)
 
+### Settings checks before release
+
+Run `./gradlew :app:testDebugUnitTest` from `android/`. On a device, set a secure Android screen lock and enable **Privacy & security → Require Android device authentication**. Check cold start, prompt cancellation, timeout on return, screenshot blocking and the recent-apps preview. If Android’s screen lock is removed, set one again in Android Settings and reopen Vade. Authentication uses the device credential or supported strong biometrics; this gate does not encrypt the workspace database.
+
+Test a `.vade-sec` manual export and restore preview through the Android document picker. Confirm TalkBack navigation, Arabic layout, stylus pressure and battery saver on hardware. Keep test archives and passwords out of release artifacts.
+
 Vade includes a complete **Capacitor 8** native Android wrapper under `/android/` plus a custom **Android Storage Access Framework (`SafPdfPlugin`)** plugin that enables:
 
 - **Zero-duplication reading of 400–500 MB textbooks** directly from your phone's storage via positional byte-range streaming.
@@ -12,11 +18,24 @@ Vade accepts external PDFs through `content://` grants. Temporary shares are cop
 
 Android automatic backup and device transfer are disabled. Keep independent copies of textbooks and a full workspace export. Before shipping, use disposable PDFs to check Open With, Share, relinking, read-only grants, and save/reopen on a device with the target document providers. The JVM tests simulate provider failures and cannot confirm a cloud provider's write behavior.
 
+### Study preview device checks
+
+- On a test profile, interrupt a note save by stopping the app. Reopen it and check the committed note or recover the draft as a separate copy. Repeat with low storage. Keep an independent backup throughout.
+- With a pressure-capable pen, compare light and heavy strokes with pressure enabled and disabled. Lasso two strokes, move them, reopen the book, and undo. Save twice after editing a highlight and check the result in another reader.
+- In airplane mode, use **Ink & presets → OCR** on a sideways two-column page containing decimals and units. Select **Arabic + English** for mixed scripts. Check reading order and numbers, save a distinctive correction to the index, restart, and search for the corrected text. Compare the cited note with the original PDF.
+- Check mixed Arabic and English notes with TalkBack in both orientations, with the keyboard open. Confirm that closing **Check sources** restores focus to its trigger and that navigation behind the PDF reader is inaccessible while reading.
+- Restore a full backup on a second device. Verify plan dates and weekdays, preset colors and widths, pen pressure and toolbar order. Relink PDFs separately. Include the search index when testing OCR correction portability.
+- Alternate between two large books at fixed zoom. Record switching latency, peak memory, and battery use for identical reading sessions with battery saver enabled and disabled. Use the same display brightness and refresh rate.
+
 ---
 
 ## Option A: GitHub Actions
 
-Pull requests and pushes to `main` or `master` run a clean npm install, TypeScript checks, unit tests, a production web build, Capacitor sync, Chromium smoke tests, Android unit tests and an unsigned release build. The `unsigned-apk` artifact is for validation. Manual runs with a blank `release_tag` also stop here.
+Pull requests and pushes to `main` or `master` run a clean npm install, TypeScript checks, unit tests, a production web build, Capacitor sync, Chromium smoke tests, Android unit tests and an unsigned release build. The `unsigned-apk` artifact is for validation. Manual runs with a blank `release_tag` and `sign_only` unchecked also stop here.
+
+### Download a signed APK without publishing
+
+After configuring the four signing secrets below, go to **Actions → Build & Release Vade Android APK → Run workflow**. Select the default branch, leave `release_tag` blank and check **Sign the APK without publishing**. Approve the `android-release` deployment if prompted. Download `signed-apk` from the run's **Artifacts** section and extract the APK. This signs with the release key and creates no tag or public release. A missing secret fails signing.
 
 ### One-time release protection
 
@@ -26,13 +45,13 @@ Pull requests and pushes to `main` or `master` run a clean npm install, TypeScri
 
 ### Publish a version
 
-1. Set `package.json` and Android `versionName` to the same version and update `package-lock.json`. Add a matching `## v6.4.0` section to `CHANGELOG.md` for custom notes. Otherwise GitHub generates the notes. Merge the tested commit into the default branch.
+1. Choose an unused release version. Set `package.json` and Android `versionName` to that version and update `package-lock.json`. Add a matching `## v<version>` section to `CHANGELOG.md` for custom notes. Otherwise GitHub generates the notes. Merge the tested commit into the default branch.
 2. Choose **one** trigger:
-   - **Manual:** Select **Actions → Build & Release Vade Android APK → Run workflow**, choose the default branch and enter the matching version (e.g. `v6.4.0`) in `release_tag`.
-   - **Tag:** Push a matching tag on a commit already in the default branch, e.g. `git tag v6.4.0` followed by `git push origin v6.4.0`.
-3. Review the commit and approve the `android-release` deployment. CI verifies the app ID, version, alignment and signature before publishing `Vade-v6.4.0.apk` on **Releases**. Existing release assets are never overwritten.
+   - **Manual:** Select **Actions → Build & Release Vade Android APK → Run workflow**, choose the default branch and enter the version prefixed with `v` in `release_tag`.
+   - **Tag:** Push a matching `v<version>` tag on a commit already in the default branch.
+3. Review the commit and approve the `android-release` deployment. CI verifies the app ID, version name, version code, alignment and signature before publishing `Vade-v<version>.apk` on **Releases**. Existing release assets are never overwritten.
 
-CI sets `versionCode` to `23 + GITHUB_RUN_NUMBER`. Keep the workflow run history when migrating the project, or raise the offset above the highest shipped code.
+Local builds default to `vadeVersionCode` in `android/gradle.properties` (currently `102`). CI adds `GITHUB_RUN_NUMBER` to that base, so run 53 produces `155` and a rerun keeps the same code. The workflow checks the packaged code and version name before signing and reports both in the Actions summary. Keep the workflow run history when migrating the project, or raise the base above the highest shipped code. Use a new version name for a new release if the old tag already points to another commit.
 
 ---
 
@@ -81,7 +100,7 @@ Without signing variables, the build produces `android/app/build/outputs/apk/rel
   export VADE_KEY_ALIAS="vade"
   export VADE_KEY_PASSWORD="your-key-password"
   cd android
-   ./gradlew assembleRelease -PversionCode=100
+   ./gradlew assembleRelease -PversionCode=156
   ```
    Choose a `versionCode` higher than the installed build. The signed APK is generated at:
   `android/app/build/outputs/apk/release/app-release.apk`

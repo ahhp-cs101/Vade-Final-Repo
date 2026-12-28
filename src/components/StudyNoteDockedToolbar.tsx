@@ -140,7 +140,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
       style={mobileBottomStyle}
       className={
         dockedOnMobile
-          ? `fixed left-0 right-0 bottom-0 z-40 lg:static lg:z-auto border-t border-[var(--vade-border)] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white lg:border lg:rounded-xl bg-white/98 dark:bg-[#11161C]/98 eink:bg-white eink-dark:bg-black backdrop-blur-md ${
+          ? `fixed start-0 end-0 bottom-0 z-40 lg:static lg:z-auto border-t border-[var(--vade-border)] eink:border-t-[1.5px] eink:border-black eink-dark:border-t-[1.5px] eink-dark:border-white lg:border lg:rounded-xl bg-white/98 dark:bg-[#11161C]/98 eink:bg-white eink-dark:bg-black backdrop-blur-md ${
               isKeyboardOpen ? 'pb-1' : 'pb-safe lg:pb-0'
             }`
           : 'border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white rounded-xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black'
@@ -512,8 +512,8 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
             data-testid="study-note-callout-preset-menu"
             className={`${
               dockedOnMobile
-                ? 'absolute right-2.5 bottom-full mb-1.5 lg:bottom-auto lg:top-full lg:mt-1.5 lg:mb-0 z-50 w-[min(15.5rem,calc(100vw-1.5rem))]'
-                : 'absolute right-2.5 top-full mt-1.5 z-50 w-[min(15.5rem,calc(100vw-2rem))]'
+                ? 'absolute end-2.5 bottom-full mb-1.5 lg:bottom-auto lg:top-full lg:mt-1.5 lg:mb-0 z-50 w-[min(15.5rem,calc(100vw-1.5rem))]'
+                : 'absolute end-2.5 top-full mt-1.5 z-50 w-[min(15.5rem,calc(100vw-2rem))]'
             } rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden`}
           >
             {onOpenCalloutPicker && (
@@ -526,7 +526,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
                   setCalloutMenuOpen(false);
                   onOpenCalloutPicker();
                 }}
-                className="w-full min-h-[38px] px-3 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white border-b border-[var(--vade-border-subtle)] hover:bg-[var(--vade-surface-hover)] transition-colors"
+                className="w-full min-h-[38px] px-3 py-1.5 flex items-center justify-between gap-2 text-start text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white border-b border-[var(--vade-border-subtle)] hover:bg-[var(--vade-surface-hover)] transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <MessageSquareQuote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -547,7 +547,7 @@ export const StudyNoteDockedToolbar: React.FC<StudyNoteDockedToolbarProps> = ({
                     setCalloutMenuOpen(false);
                     onInsertCalloutPreset(preset);
                   }}
-                  className="w-full min-h-[38px] px-3 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                  className="w-full min-h-[38px] px-3 py-1.5 flex items-center justify-between gap-2 text-start text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
                     {visual && (

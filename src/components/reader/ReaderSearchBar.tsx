@@ -249,7 +249,7 @@ export const ReaderSearchBar: React.FC<ReaderSearchBarProps> = React.memo(
                       data-testid={`in-doc-search-result-${idx}`}
                       aria-current={isActive ? 'true' : undefined}
                       onClick={() => handleRowClick(idx)}
-                      className={`w-full text-left px-3 sm:px-4 py-2.5 flex flex-col gap-0.5 transition-colors cursor-pointer ${
+                      className={`w-full text-start px-3 sm:px-4 py-2.5 flex flex-col gap-0.5 transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-[var(--vade-accent-soft)] eink:bg-black/10 eink-dark:bg-white/15'
                           : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 eink:hover:bg-black/5 eink-dark:hover:bg-white/10'

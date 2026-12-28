@@ -1,5 +1,23 @@
 # Vade Changelog
 
+## v6.9.0 — Settings, study tools and recovery
+
+- Replaced the preferences drawer with 21 adaptive Settings categories, individual search, favorites, profiles, previews, undo, section resets, portable preferences and Arabic labels.
+- Added Settings shortcuts, a tablet theme preview, keyboard search navigation, Arabic search with optional diacritics and one-step undo for slider drags.
+- Added per-textbook reader and pen defaults, scheduled themes, accessibility controls, review intervals, in-app reminders and storage and rendering controls.
+- Added Android device authentication, screenshot protection, optional password protection for manual backups, verification and local export history.
+
+- Search settings, customize the reader dock, choose interface density and a floating shortcut, and enable RTL layout, AMOLED dark surfaces, battery saver or immersive study mode.
+- Create multi-book plans in Explore. View chapter progress, recent pace estimates and review difficulties. Remaining work is redistributed over the selected study days.
+- Review interrupted note and reading-progress saves. Check backup records, attachment references and the effects of a merge or replacement before restoring.
+- Reuse the last single-page bitmap when switching textbooks. Select handwriting with a lasso, adjust annotation geometry, save presets and search ink descriptions. Undo history can survive reader restarts.
+- Interpret English and Arabic clinical questions offline, preview matching PDF regions and review possible disagreements across textbooks. Reader citations track source metadata.
+- Bundle Arabic and English OCR with rotation, deskew, column ordering and persistent search-index corrections.
+- Include study plans, annotation presets, pressure and toolbar settings in full backups. Standardize dialog focus and styling and mirror reader and notebook controls in RTL layouts.
+- Navigate long notes by heading and find duplicate note bodies across the vault.
+
+See the README for device-local data, recovery limits and OCR support.
+
 ## v6.3.0 (Android `versionCode 22`)
 
 ### Performance & Bundle Size Optimization

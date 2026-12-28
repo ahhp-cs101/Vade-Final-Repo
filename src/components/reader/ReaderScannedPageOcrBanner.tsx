@@ -1,8 +1,8 @@
 import React from 'react';
 import { SkipForward } from 'lucide-react';
-import { isOnDeviceOcrAvailable, runScannedPageOcr } from '../../lib/ocrEngine';
 
 interface ReaderScannedPageOcrBannerProps {
+  onReviewOcr: () => void;
   pageNumber: number;
   totalPages: number;
   nativeSafUri?: string;
@@ -17,12 +17,11 @@ interface ReaderScannedPageOcrBannerProps {
 export const ReaderScannedPageOcrBanner: React.FC<ReaderScannedPageOcrBannerProps> = ({
   pageNumber,
   totalPages,
-  nativeSafUri,
+  onReviewOcr,
   effectiveChromeVisible,
   isEinkDark,
   isEinkLight,
   nightPaper,
-  flashNotice,
   onSkipToNextReadablePage,
 }) => (
   <div
@@ -50,21 +49,7 @@ export const ReaderScannedPageOcrBanner: React.FC<ReaderScannedPageOcrBannerProp
       <button
         type="button"
         data-testid="scanned-page-ocr-btn"
-        onClick={() => {
-          void runScannedPageOcr({
-            pageNumber,
-            nativeSafUri,
-          }).then((res) => {
-            flashNotice(
-              res.ok
-                ? `OCR extracted ${res.lines.length} lines from page ${pageNumber}`
-                : res.message ||
-                    (isOnDeviceOcrAvailable()
-                      ? 'No text detected on this page.'
-                      : 'On-device OCR is available in the Android app.')
-            );
-          });
-        }}
+        onClick={onReviewOcr}
         className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg inline-flex items-center gap-1 text-[11px] font-medium border whitespace-nowrap ${
           isEinkDark
             ? 'border-white text-white'

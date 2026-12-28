@@ -1,3 +1,4 @@
+import { useSettings } from '../../lib/settings';
 import React from 'react';
 import { ChevronRight, Pin } from 'lucide-react';
 import type { StudyNote, StudyNotebook } from '../../types/vade';
@@ -18,6 +19,7 @@ export interface StudyNoteListItemProps {
  */
 export const StudyNoteListItem: React.FC<StudyNoteListItemProps> = React.memo(
   ({ note, notebook, folderPathLabel, isSelected, onSelect }) => {
+    const hidePreviews=useSettings().values.hidePreviews;
     const meta = notebook ? STUDY_NOTEBOOK_COLOR_META[notebook.color] : null;
     const cleanPreview = React.useMemo(
       () => stripObsidianMarkdownForPreview(note.content, 115),
@@ -62,7 +64,7 @@ export const StudyNoteListItem: React.FC<StudyNoteListItemProps> = React.memo(
               {updatedLabel}
             </span>
           </div>
-          {cleanPreview && (
+          {cleanPreview && !hidePreviews && (
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-clamp-1">
               {cleanPreview}
             </p>

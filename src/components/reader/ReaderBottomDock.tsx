@@ -1,4 +1,5 @@
 import React from 'react';
+import { useWorkspaceOptions } from '../../lib/workspaceOptions';
 import {
   Bookmark,
   CheckCircle2,
@@ -14,6 +15,8 @@ import { formatSpreadPageLabel, type SpreadPagePair } from '../../lib/readerSpre
 import type { ReaderTool } from './highlightPalette';
 
 interface ReaderBottomDockProps {
+  onMarkup: () => void;
+  onFocus: () => void;
   visible: boolean;
   tool: ReaderTool;
   readerHandedness?: ReaderHandedness;
@@ -69,7 +72,9 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
     onToggleStudyNotesDrawer,
     onToggleBookmarks,
     onToggleToolsSheet,
+    onMarkup, onFocus,
   }) => {
+    const { tools } = useWorkspaceOptions();
     const safeTotal = Math.max(1, totalPages);
     const isLeftHanded = readerHandedness === 'left';
     const isHighlighting = tool === 'highlight' || tool === 'underline' || tool === 'snip';
@@ -93,6 +98,7 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
 
         {/* Auto-Hiding Bottom Action Bar */}
         <footer
+          inert={!visible}
           aria-hidden={!visible}
           data-testid="pdf-bottom-toolbar"
           data-handedness={readerHandedness}
@@ -107,7 +113,9 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
             }`}
           >
             <div className="flex-1 min-w-0 overflow-x-auto vade-no-scrollbar touch-pan-x flex items-center gap-1 sm:gap-1.5">
-              <button
+              {tools.map((id) => {
+                switch (id) {
+                case 'highlight': return <button key={id}
                 type="button"
                 aria-label={isHighlighting ? 'Exit highlight mode' : 'Highlight tool'}
                 aria-pressed={isHighlighting}
@@ -121,9 +129,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
               >
                 <Highlighter className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="leading-none">Highlight</span>
-              </button>
-
-              <button
+              </button>;
+              case 'pen': return <button key={id}
                 type="button"
                 aria-label={isPenActive ? 'Exit pen tool' : 'Freehand pen tool'}
                 aria-pressed={isPenActive}
@@ -137,9 +144,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
               >
                 <PenTool className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="leading-none">Pen</span>
-              </button>
-
-              <button
+              </button>;
+              case 'ruler': return <button key={id}
                 type="button"
                 aria-label={readingRulerEnabled ? 'Turn off focus reading ruler' : 'Turn on focus reading ruler'}
                 aria-pressed={readingRulerEnabled}
@@ -153,9 +159,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
               >
                 <ScanLine className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="leading-none">Ruler</span>
-              </button>
-
-              <button
+              </button>;
+              case 'complete': return <button key={id}
                 type="button"
                 disabled={!hasCurrentTopic}
                 aria-label={
@@ -178,9 +183,8 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                 <span className="leading-none">
                   {hasCurrentTopic && isCurrentTopicCompleted ? 'Done' : 'Complete'}
                 </span>
-              </button>
-
-              <button
+              </button>;
+              case 'bookmarks': return <button key={id}
                 type="button"
                 data-testid="reader-bookmarks-btn"
                 onClick={onToggleBookmarks}
@@ -207,10 +211,9 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                   )}
                 </span>
                 <span className="leading-none">Bookmarks</span>
-              </button>
-
-              {onToggleStudyNotesDrawer && (
-                <button
+              </button>;
+              case 'notes': return onToggleStudyNotesDrawer && (
+                <button key={id}
                   type="button"
                   data-testid="dock-study-notes-btn"
                   aria-pressed={studyNotesDrawerOpen}
@@ -225,10 +228,9 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                   <NotebookPen className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="leading-none">Notes</span>
                 </button>
-              )}
-
-              {onOpenCrossLookup && (
-                <button
+              );
+              case 'compare': return onOpenCrossLookup && (
+                <button key={id}
                   type="button"
                   data-testid="dock-cross-lookup-btn"
                   onClick={onOpenCrossLookup}
@@ -239,7 +241,11 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                   <Library className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="leading-none">Compare</span>
                 </button>
-              )}
+              );
+              case 'markup': return <button key={id} className="vade-choice text-xs shrink-0" onClick={onMarkup}>Ink & presets</button>;
+              case 'focus': return <button key={id} className="vade-choice text-xs shrink-0" onClick={onFocus}>Study mode</button>;
+              }
+              })}
             </div>
 
             <div

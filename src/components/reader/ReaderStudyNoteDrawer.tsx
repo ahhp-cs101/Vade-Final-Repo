@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../../lib/focusManagement';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
@@ -394,8 +395,8 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
         onClick={(e) => e.stopPropagation()}
         className={
           isDesktopSplit
-            ? 'relative z-40 w-[390px] xl:w-[440px] shrink-0 h-full bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col overflow-hidden'
-            : 'w-full max-w-md h-full rounded-l-2xl overflow-hidden bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col vade-drawer-right'
+            ? 'relative z-40 w-[390px] xl:w-[440px] shrink-0 h-full bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-s border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col overflow-hidden'
+            : 'w-full max-w-md h-full rounded-s-2xl overflow-hidden bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-s border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white flex flex-col vade-drawer-right'
         }
       >
         {/* Header */}
@@ -490,7 +491,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                 ref={templateDropdownRef}
                 role="menu"
                 aria-label="Clinical note templates"
-                className="absolute right-3 top-full mt-1 z-50 w-[min(15rem,calc(100%-1.5rem))] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
+                className="absolute end-3 top-full mt-1 z-50 w-[min(15rem,calc(100%-1.5rem))] rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-xl py-1 overflow-hidden"
               >
                 {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
                   <button
@@ -498,7 +499,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                     type="button"
                     role="menuitem"
                     onClick={() => handleApplyTemplate(tpl)}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
+                    className="w-full px-3 py-2 text-start hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900"
                   >
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
                       {tpl.label}
@@ -838,6 +839,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
     return (
       <div
         role="dialog"
+        ref={modalFocusRef}
         aria-modal="true"
         aria-label="Quick Study Notes"
         onClick={(e) => {

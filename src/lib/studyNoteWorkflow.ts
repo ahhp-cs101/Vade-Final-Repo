@@ -1,3 +1,17 @@
+import type { StudyNote } from '../types/vade';
+
+export function duplicateNotes(notes: StudyNote[]) {
+  const groups = new Map<string, StudyNote[]>();
+  for (const note of notes) {
+    const content = note.content.normalize('NFC').trim().replace(/\s+/g,' ');
+    if (!content) continue;
+    const group = groups.get(content) ?? [];
+    group.push(note);
+    groups.set(content,group);
+  }
+  return [...groups.values()].filter((group) => group.length > 1);
+}
+
 export interface NoteOutlineHeading {
   id: string;
   depth: 1 | 2 | 3 | 4 | 5 | 6;

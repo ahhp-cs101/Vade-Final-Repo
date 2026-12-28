@@ -1,5 +1,6 @@
 import {
   PDFArray,
+  PDFDict,
   PDFDocument,
   PDFHexString,
   PDFName,
@@ -201,9 +202,18 @@ export async function embedAnnotationsIntoPdf(
       }
     }
 
+    const name = `vade:${ann.bookId}:${ann.id}`;
+    annotDict.set(PDFName.of('NM'), PDFHexString.fromText(name));
     const annotRef = pdfDoc.context.register(annotDict);
     const existingAnnots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
     if (existingAnnots) {
+      for (let i = existingAnnots.size()-1; i >= 0; i--) {
+        const previous = existingAnnots.lookup(i);
+        if (!(previous instanceof PDFDict)) continue;
+        const previousName = previous.lookup(PDFName.of('NM'));
+        if ((previousName instanceof PDFHexString || previousName instanceof PDFString) &&
+          previousName.decodeText() === name) existingAnnots.remove(i);
+      }
       existingAnnots.push(annotRef);
     } else {
       page.node.set(PDFName.of('Annots'), pdfDoc.context.obj([annotRef]));

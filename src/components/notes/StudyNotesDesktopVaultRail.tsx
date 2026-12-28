@@ -83,7 +83,7 @@ export const StudyNotesDesktopVaultRail: React.FC<StudyNotesDesktopVaultRailProp
     <div className="hidden lg:block p-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
       <div className="relative flex items-center">
         <Search
-          className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3 pointer-events-none"
+          className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute start-3 pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -94,14 +94,14 @@ export const StudyNotesDesktopVaultRail: React.FC<StudyNotesDesktopVaultRailProp
           placeholder="Filter notes, #tags, citations..."
           aria-label="Filter study notes"
           data-testid="study-notes-search-input"
-          className="w-full min-h-[36px] pl-9 pr-8 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 text-start"
+          className="w-full min-h-[36px] ps-9 pe-8 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 text-start"
         />
         {searchQuery && (
           <button
             type="button"
             aria-label="Clear note filter"
             onClick={() => setSearchQuery('')}
-            className="vade-icon-btn !w-7 !h-7 !absolute right-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            className="vade-icon-btn !w-7 !h-7 !absolute end-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -224,7 +224,7 @@ export const StudyNotesDesktopVaultRail: React.FC<StudyNotesDesktopVaultRailProp
           return (
             <div
               key={nb.id}
-              className={`group flex items-center gap-1 rounded-xl pr-1 transition-colors ${
+              className={`group flex items-center gap-1 rounded-xl pe-1 transition-colors ${
                 active
                   ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                   : 'text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
@@ -236,7 +236,7 @@ export const StudyNotesDesktopVaultRail: React.FC<StudyNotesDesktopVaultRailProp
                   setActiveNotebookId(nb.id);
                   setActiveFolderId('all');
                 }}
-                className="flex-1 min-w-0 min-h-[38px] px-3.5 py-2 flex items-center gap-2 text-left text-xs font-medium"
+                className="flex-1 min-w-0 min-h-[38px] px-3.5 py-2 flex items-center gap-2 text-start text-xs font-medium"
               >
                 <span
                   className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"

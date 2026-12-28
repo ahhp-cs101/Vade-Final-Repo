@@ -1548,7 +1548,8 @@ export function toggleTopicCompleted(
 export function scheduleFsrsCard(
   card: StudyCard,
   rating: ReviewRating,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  limits={again:10,cap:0}
 ): { updated: StudyCard; intervalLabel: string } {
   const prevStability = Math.max(0.5, card.stabilityDays || 1);
   let nextDifficulty = card.difficulty || 5.0;
@@ -1562,8 +1563,8 @@ export function scheduleFsrsCard(
     lapses += 1;
     nextDifficulty = Math.min(10, nextDifficulty + 1.1);
     nextStability = Math.max(0.4, prevStability * 0.35);
-    intervalMs = 10 * 60 * 1000; // 10 minutes
-    intervalLabel = '10 min';
+    intervalMs = limits.again * 60 * 1000;
+    intervalLabel = `${limits.again} min`;
   } else if (rating === 'hard') {
     reps += 1;
     nextDifficulty = Math.min(10, nextDifficulty + 0.45);
@@ -1590,6 +1591,10 @@ export function scheduleFsrsCard(
     intervalLabel = `${days}d`;
   }
 
+  if(limits.cap>0&&intervalMs>limits.cap*86400000){
+    intervalMs=limits.cap*86400000;
+    intervalLabel=`${limits.cap}d`;
+  }
   return {
     updated: {
       ...card,
@@ -1604,12 +1609,12 @@ export function scheduleFsrsCard(
   };
 }
 
-export function previewFsrsIntervals(card: StudyCard, nowMs: number = Date.now()): Record<ReviewRating, string> {
+export function previewFsrsIntervals(card: StudyCard, nowMs: number = Date.now(),limits={again:10,cap:0}): Record<ReviewRating, string> {
   return {
-    again: scheduleFsrsCard(card, 'again', nowMs).intervalLabel,
-    hard: scheduleFsrsCard(card, 'hard', nowMs).intervalLabel,
-    good: scheduleFsrsCard(card, 'good', nowMs).intervalLabel,
-    easy: scheduleFsrsCard(card, 'easy', nowMs).intervalLabel,
+    again: scheduleFsrsCard(card, 'again', nowMs,limits).intervalLabel,
+    hard: scheduleFsrsCard(card, 'hard', nowMs,limits).intervalLabel,
+    good: scheduleFsrsCard(card, 'good', nowMs,limits).intervalLabel,
+    easy: scheduleFsrsCard(card, 'easy', nowMs,limits).intervalLabel,
   };
 }
 
@@ -1906,11 +1911,12 @@ export interface ReviewQueueState {
 export function resolveReviewQueueState(
   cards: StudyCard[],
   nowMs: number,
-  earlyReviewCardId: string | null = null
+  earlyReviewCardId: string | null = null,
+  difficultFirst=false
 ): ReviewQueueState {
   const dueCards = cards
     .filter((c) => c.dueAt <= nowMs)
-    .sort((a, b) => a.dueAt - b.dueAt);
+    .sort((a, b) => (difficultFirst?b.difficulty-a.difficulty:0)||a.dueAt-b.dueAt);
 
   let nextUpcomingCard: StudyCard | null = null;
   let soonestFuture = Infinity;

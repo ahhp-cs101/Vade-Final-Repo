@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../lib/focusManagement';
 import React, { useEffect, useState } from 'react';
 import {
   AudioLines,
@@ -101,13 +102,14 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
   if (!open) return null;
 
   const rowCls =
-    'w-full min-h-[48px] px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors';
+    'w-full min-h-[48px] px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-start text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#1A2129] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors';
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/45 backdrop-blur-xs eink:backdrop-blur-none eink-dark:backdrop-blur-none vade-backdrop-in"
       onClick={onClose}
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label="Note actions and settings"
       data-testid="study-note-overflow-sheet"
@@ -414,7 +416,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                 type="button"
                 data-testid="delete-study-note-btn"
                 onClick={() => setConfirmDelete(true)}
-                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50/80 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-start text-sm font-medium text-rose-600 dark:text-rose-400 eink:text-black eink-dark:text-white hover:bg-rose-50/80 dark:hover:bg-rose-950/30 eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
               >
                 <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Delete Note</span>

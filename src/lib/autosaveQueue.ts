@@ -3,6 +3,7 @@ type Pending<T> = {
   timer?: ReturnType<typeof setTimeout>;
   writing?: Promise<void>;
   failures: number;
+  retire?: () => void;
 };
 
 // A flush is a barrier: callers must see the final status of all pending writes,
@@ -14,7 +15,10 @@ export async function settleWrites(writes: Promise<void>[]) {
 }
 
 /** Each edit owns its own entry. A late completion can only retire that exact edit. */
-export function createAutosaveQueue<T extends { id: string }>(write: (value: T) => Promise<void>) {
+export function createAutosaveQueue<T extends { id: string }>(
+  write: (value: T) => Promise<void>,
+  record?: (value: T) => (() => void) | undefined
+) {
   const pending = new Map<string, Pending<T>>();
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((fn) => fn());
@@ -32,6 +36,7 @@ export function createAutosaveQueue<T extends { id: string }>(write: (value: T) 
     const { id } = entry.value;
     const task = write(entry.value).then(() => {
       if (pending.get(id) !== entry) return;
+      entry.retire?.();
       pending.delete(id);
       notify();
     }, (error) => {
@@ -51,7 +56,7 @@ export function createAutosaveQueue<T extends { id: string }>(write: (value: T) 
   function enqueue(value: T): Pending<T> {
     const previous = pending.get(value.id);
     clearTimeout(previous?.timer);
-    const entry = { value, failures: 0 };
+    const entry = { value, failures: 0, retire: record?.(value) };
     pending.set(value.id, entry);
     notify();
     return entry;
@@ -66,6 +71,7 @@ export function createAutosaveQueue<T extends { id: string }>(write: (value: T) 
     },
     cancel(id: string) {
       clearTimeout(pending.get(id)?.timer);
+      pending.get(id)?.retire?.();
       if (pending.delete(id)) notify();
     },
     async flush(id?: string) {

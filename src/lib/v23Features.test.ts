@@ -116,7 +116,10 @@ describe('v23 Android SAF cooperative cancellation & version bump', () => {
     assert.equal(lock.version, pkg.version);
     assert.equal(lock.packages[''].version, pkg.version);
     assert.equal(gradle.match(/^\s*versionName\s+"([^"]+)"/m)?.[1], pkg.version);
-    assert.ok(Number(gradle.match(/Math\.max\((\d+),/)?.[1]) >= 23);
+    const properties = fs.readFileSync(path.resolve('android/gradle.properties'), 'utf8');
+    const base = Number(properties.match(/^vadeVersionCode=(\d+)$/m)?.[1]);
+    assert.ok(base >= 102 && base <= 2_100_000_000);
+    assert.match(gradle, /project\.property\('vadeVersionCode'\)/);
   });
 
   it('adds cancelReadGroup and cooperative cancel checks to SafPdfPlugin.java', () => {

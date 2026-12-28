@@ -35,6 +35,13 @@ import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
 import { useKeyboardViewport } from '../lib/keyboardViewport';
 import { intelligenceEngine } from '../lib/intelligenceClient';
+import { clinicalCategory, clinicalQuestion } from '../lib/clinicalQuestions';
+import { useSettings } from '../lib/settings';
+import { getIndexedPageEntry } from '../lib/pageIndexStorage';
+import { findTopicForPage } from '../lib/topicEngine';
+import { SourcePreview } from './SourcePreview';
+import { WorkspaceSheet } from './WorkspaceSheet';
+import { compareSources } from '../lib/sourceEvidence';
 import type {
   AutocompleteSuggestion,
   Bm25SearchResponse,
@@ -89,8 +96,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
-  const [filter, setFilter] = useState<SearchFilter>('all');
-  const [includeReferences, setIncludeReferences] = useState(false);
+  const [category,setCategory] = useState('');
+  const [inspect,setInspect]=useState<GlobalSearchResult>();
+  useEffect(()=>{if(!open) setInspect(undefined);},[open]);
+  const {values:prefs}=useSettings();
+  const question = useMemo(()=>prefs.questions?clinicalQuestion(deferredQuery):{terms:deferredQuery.trim(),intent:''},[prefs.questions,deferredQuery]);
+  const [filter, setFilter] = useState<SearchFilter>(prefs.scope);
+  const [includeReferences, setIncludeReferences] = useState(prefs.references);
+  useEffect(()=>{if(open){setFilter(prefs.scope);setIncludeReferences(prefs.references);}},[open,prefs.scope,prefs.references]);
   const [bm25Response, setBm25Response] = useState<Bm25SearchResponse | null>(null);
   const [studyVaultSlotMap, setStudyVaultSlotMap] = useState<StudyVaultSlotMap | null>(null);
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
@@ -193,7 +206,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   // Off-thread full-text search (SQLite FTS5 / Web Worker BM25) with bounded fallback for unindexed books
   useEffect(() => {
     if (!open) return;
-    const trimmed = query.trim();
+    const trimmed = prefs.questions?clinicalQuestion(query).terms:query.trim();
     const { textQuery } = extractTagFilterFromQuery(trimmed);
     const supportsBm25 = filter === 'all' || filter === 'textbooks' || filter === 'notes';
     if (textQuery.length < 2 || !supportsBm25) {
@@ -219,7 +232,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           ...(filter === 'notes' ? { scopeBookIds: [STUDY_VAULT_BOOK_ID] } : {}),
           ...(filter === 'textbooks' ? { excludeBookId: STUDY_VAULT_BOOK_ID } : {}),
           includeReferences: filter === 'notes' ? true : includeReferences,
-          limit: 42,
+          limit: prefs.results+2,
         });
         if (!active || controller.signal.aborted) return;
         setBm25Response(res);
@@ -294,11 +307,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [open, query, filter, includeReferences, compactBooks]);
+  }, [open, query, filter, includeReferences, compactBooks,prefs.questions,prefs.results]);
 
-  const results = useMemo(() => {
+  const matches = useMemo(() => {
     const baseResults = searchWorkspace({
-      query: deferredQuery,
+      query: question.terms,
       books,
       annotations,
       cards,
@@ -306,7 +319,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       studyNotebooks,
       pageTextHits: fallbackPageHits,
       filter,
-      limit: 40,
+      limit: prefs.results,
     });
 
     if (
@@ -382,7 +395,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     }
 
     merged.sort((a, b) => b.score - a.score);
-    return merged.slice(0, 60);
+    return merged.slice(0, prefs.results);
   }, [
     deferredQuery,
     books,
@@ -394,11 +407,31 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     filter,
     bm25Response,
     studyVaultSlotMap,
+    question.terms,prefs.results,
   ]);
 
+  const classified = matches.map((item) => ({ ...item, category: clinicalCategory(`${item.snippet} ${item.title}`) }));
+  const categories = [...new Set(classified.map((item) => item.category))];
+  const results = classified.filter((item) => !category || item.category === category)
+    .sort((a,b) => Number(b.category === question.intent)-Number(a.category === question.intent)).slice(0,prefs.results);
+  const active = results[activeResultIdx];
+  const sources=results.filter((r)=>r.kind!=='study_note' && books.some((b)=>b.id===r.bookId && r.pageNumber>0 && r.pageNumber<=b.totalPages));
+  const conflicts=useMemo(()=>prefs.conflicts?compareSources(matches,question.terms):[],[matches,question.terms,prefs.conflicts]);
+  const inspectedBook=books.find((b)=>b.id===inspect?.bookId);
+  const [passage,setPassage] = useState<{id:string;text:string;ocr?:boolean}>();
   useEffect(() => {
-    setActiveResultIdx(0);
-  }, [deferredQuery, filter, open]);
+    let cancelled = false;
+    setPassage(undefined);
+    if (!open || !active || active.kind !== 'page_text') return;
+    const timer = setTimeout(() => {
+      void getIndexedPageEntry(active.bookId, active.pageNumber).then((entry) => {
+        if (!cancelled && entry) setPassage({id:active.id,text:entry.text,ocr:entry.ocr});
+      }).catch(() => {});
+    },120);
+    return () => { cancelled=true; clearTimeout(timer); };
+  },[open,active?.id]);
+  useEffect(() => { setCategory(''); }, [deferredQuery,filter,open]);
+  useEffect(() => { setActiveResultIdx(0); }, [deferredQuery, filter, open, category]);
 
   useEffect(() => {
     if (results.length === 0) {
@@ -519,6 +552,24 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         className="w-full max-w-2xl vade-vv-modal-max-h flex flex-col rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in"
       >
         {/* Search Input Header */}
+        {inspect && inspectedBook && <WorkspaceSheet title="Check sources" onClose={()=>setInspect(undefined)}>
+          <label>Textbook and page<select className="vade-field" value={inspect.id} onChange={(e)=>setInspect(matches.find((m)=>m.id===e.target.value))}>
+            {matches.filter((m)=>books.some((b)=>b.id===m.bookId)).map((m)=><option key={m.id} value={m.id}>{m.bookTitle} · p. {m.pageNumber} · {m.kind}</option>)}
+          </select></label>
+          <blockquote dir="auto">{inspect.snippet}</blockquote>
+          <SourcePreview key={inspect.id} book={inspectedBook} page={inspect.pageNumber} terms={question.terms}
+            snippet={inspect.snippet} rects={annotations.find((a)=>a.id===inspect.annotationId)?.rects}/>
+          <button className="vade-btn-primary" onClick={()=>handleSelectResult(inspect)}>Open original PDF</button>
+          {prefs.conflicts&&<><h3 className="font-semibold">Possible disagreements across textbooks ({conflicts.length})</h3>
+          <p className="text-xs">Compares retrieved excerpts for different quantities or opposite wording. Check indication, population, units, context and edition. No flag does not establish agreement.</p>
+          {conflicts.map(({left,right,reason})=><div className="vade-card" key={left.id+right.id}>
+            <strong>{reason}</strong>
+            {[left,right].map((hit)=><button key={hit.id} className="block text-start py-2" onClick={()=>setInspect(hit)}>
+              <span className="underline">{hit.bookTitle} · p. {hit.pageNumber}</span><br/><bdi>{hit.snippet}</bdi>
+            </button>)}
+          </div>)}
+          </>}
+        </WorkspaceSheet>}
         <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center gap-2.5 shrink-0">
           <Search
             className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white shrink-0"
@@ -639,6 +690,21 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           </div>
         )}
 
+        {query.trim().length >= 2 && <div className="px-4 py-2 text-xs space-y-1">
+          <div className="flex items-center gap-2">
+            <select className="vade-choice max-w-[55%]" aria-label="Clinical category" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">All categories</option>
+              {categories.map((c) => <option key={c}>{c}</option>)}
+            </select>
+            <span role="status">{results.length} results {question.intent && `· ${question.intent} first`}</span>
+            {sources.length>0 && <button className="vade-choice" onClick={()=>setInspect(sources.find((r)=>r.id===active?.id) ?? sources[0])}>Check sources{conflicts.length ? ` ⚠ ${conflicts.length}` : ''}</button>}
+          </div>
+          {passage && passage.id === active?.id && <details>
+            <summary className="cursor-pointer py-1">Check indexed passage · p. {active.pageNumber} {passage.ocr && '· OCR'}</summary>
+            <p>Check the original PDF for context, units and extraction errors.</p>
+            <p dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap">{passage.text}</p>
+          </details>}
+        </div>}
         {/* Results List */}
         <div
           id="global-search-results-listbox"
@@ -713,6 +779,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           ) : (
             results.map((item, idx) => {
               const isActive = idx === activeResultIdx;
+              const source = books.find((b) => b.id === item.bookId);
               return (
                 <button
                   key={item.id}
@@ -727,7 +794,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   data-testid={`global-search-result-${idx}`}
                   onMouseEnter={() => setActiveResultIdx(idx)}
                   onClick={() => handleSelectResult(item)}
-                  className={`w-full px-4 py-3.5 text-left flex items-start gap-3 transition-colors group ${
+                  className={`w-full px-4 py-3.5 text-start flex items-start gap-3 transition-colors group ${
                     isActive
                       ? 'bg-[var(--vade-accent-soft)] eink:bg-neutral-200 eink-dark:bg-neutral-900'
                       : 'hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900'
@@ -764,7 +831,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       dir="auto"
                       className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 eink:text-neutral-700 eink-dark:text-neutral-400 truncate text-start"
                     >
-                      {item.bookTitle}
+                      {item.category} · {item.bookTitle}
+                      {source && ` · ${[source.bookInfo?.edition,findTopicForPage(source.topics,item.pageNumber)?.title,'Open PDF to verify'].filter(Boolean).join(' · ')}`}
                     </p>
                   </div>
                   <ArrowRight

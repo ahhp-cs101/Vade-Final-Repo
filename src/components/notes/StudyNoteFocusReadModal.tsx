@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../../lib/focusManagement';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -184,6 +185,7 @@ export const StudyNoteFocusReadModal: React.FC<StudyNoteFocusReadModalProps> = (
   return (
     <div
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label={`Focus reading: ${note.title || 'Study Note'}`}
       data-testid="study-note-focus-read-modal"
@@ -346,7 +348,7 @@ export const StudyNoteFocusReadModal: React.FC<StudyNoteFocusReadModalProps> = (
             ref={focusOutlineDropdownRef}
             role="menu"
             aria-label="Headings in this note"
-            className="absolute right-4 sm:right-6 top-full mt-1.5 z-[70] w-[min(17rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-2xl py-1.5 divide-y divide-[var(--vade-border-subtle)]/60"
+            className="absolute end-4 sm:end-6 top-full mt-1.5 z-[70] w-[min(17rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black shadow-2xl py-1.5 divide-y divide-[var(--vade-border-subtle)]/60"
           >
             {noteOutline.map((item) => (
               <button
@@ -354,8 +356,8 @@ export const StudyNoteFocusReadModal: React.FC<StudyNoteFocusReadModalProps> = (
                 type="button"
                 role="menuitem"
                 onClick={() => onSelectOutlineItem(item, true)}
-                style={{ paddingLeft: `${Math.min(item.depth - 1, 3) * 12 + 12}px` }}
-                className="w-full min-h-[38px] pr-3 py-2 text-left text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-2"
+                style={{ paddingInlineStart: `${Math.min(item.depth - 1, 3) * 12 + 12}px` }}
+                className="w-full min-h-[38px] pe-3 py-2 text-start text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-2"
               >
                 <span className="truncate">{item.text}</span>
                 <span className="font-mono-num text-[10px] text-slate-400 shrink-0">
@@ -540,6 +542,7 @@ export const StudyNoteTemplatesModal: React.FC<StudyNoteTemplatesModalProps> = (
   return createPortal(
     <div
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label="Insert Clinical Template"
       data-testid="study-note-templates-modal"
@@ -582,7 +585,7 @@ export const StudyNoteTemplatesModal: React.FC<StudyNoteTemplatesModalProps> = (
                 onClose();
                 onSelectTemplate(tpl);
               }}
-              className="w-full px-3 py-3 text-left hover:bg-[var(--vade-surface-hover)] rounded-xl transition-colors"
+              className="w-full px-3 py-3 text-start hover:bg-[var(--vade-surface-hover)] rounded-xl transition-colors"
             >
               <p className="text-xs font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
                 {tpl.label}

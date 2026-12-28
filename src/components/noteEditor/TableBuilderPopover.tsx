@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../../lib/focusManagement';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -205,6 +206,7 @@ export const TableBuilderPopover: React.FC<TableBuilderModalProps> = ({
   return createPortal(
     <div
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label="Interactive Table Builder"
       data-testid="table-builder-popover"
@@ -610,7 +612,7 @@ export const TableBuilderPopover: React.FC<TableBuilderModalProps> = ({
                     style={headerRowHeight ? { height: `${headerRowHeight}px` } : undefined}
                     className="bg-[var(--vade-surface-subtle)] eink:bg-neutral-100 eink-dark:bg-neutral-900 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white"
                   >
-                    <th className="p-1 border-r border-[var(--vade-border)] eink:border-black/40 eink-dark:border-white/40 align-middle text-center">
+                    <th className="p-1 border-e border-[var(--vade-border)] eink:border-black/40 eink-dark:border-white/40 align-middle text-center">
                       <button
                         type="button"
                         onClick={() => setActiveRowTarget(0)}
@@ -636,7 +638,7 @@ export const TableBuilderPopover: React.FC<TableBuilderModalProps> = ({
                         <th
                           key={`tb-h-${cIdx}`}
                           style={colW ? { width: `${colW}px`, minWidth: `${colW}px` } : undefined}
-                          className={`p-1.5 border-r last:border-r-0 border-[var(--vade-border)] eink:border-black/40 eink-dark:border-white/40 min-w-[110px] align-middle ${
+                          className={`p-1.5 border-r last:border-e-0 border-[var(--vade-border)] eink:border-black/40 eink-dark:border-white/40 min-w-[110px] align-middle ${
                             cIdx === safeActiveCol ? 'bg-[var(--vade-accent-soft)]/35' : ''
                           }`}
                         >
@@ -655,8 +657,8 @@ export const TableBuilderPopover: React.FC<TableBuilderModalProps> = ({
                                 align === 'center'
                                   ? 'text-center'
                                   : align === 'right'
-                                    ? 'text-right'
-                                    : 'text-left'
+                                    ? 'text-end'
+                                    : 'text-start'
                               }`}
                             />
                             <button
@@ -683,7 +685,7 @@ export const TableBuilderPopover: React.FC<TableBuilderModalProps> = ({
                         key={`tb-r-${rIdx}`}
                         style={bodyRowHeight ? { height: `${bodyRowHeight}px` } : undefined}
                       >
-                        <td className="p-1 border-r border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 align-middle text-center">
+                        <td className="p-1 border-e border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 align-middle text-center">
                           <button
                             type="button"
                             onClick={() => setActiveRowTarget(rowTarget)}
@@ -703,7 +705,7 @@ export const TableBuilderPopover: React.FC<TableBuilderModalProps> = ({
                             <td
                               key={`tb-r-${rIdx}-c-${cIdx}`}
                               style={colW ? { width: `${colW}px`, minWidth: `${colW}px` } : undefined}
-                              className={`p-1.5 border-r last:border-r-0 border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 align-stretch ${
+                              className={`p-1.5 border-r last:border-e-0 border-[var(--vade-border-subtle)] eink:border-black/30 eink-dark:border-white/30 align-stretch ${
                                 cIdx === safeActiveCol || safeActiveRow === rowTarget
                                   ? 'bg-[var(--vade-accent-soft)]/15'
                                   : ''
@@ -723,8 +725,8 @@ export const TableBuilderPopover: React.FC<TableBuilderModalProps> = ({
                                   align === 'center'
                                     ? 'text-center'
                                     : align === 'right'
-                                      ? 'text-right'
-                                      : 'text-left'
+                                      ? 'text-end'
+                                      : 'text-start'
                                 }`}
                               />
                             </td>

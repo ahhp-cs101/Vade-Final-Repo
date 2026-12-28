@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../../lib/focusManagement';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -97,6 +98,7 @@ export const CalloutPickerPopover: React.FC<CalloutPickerPopoverProps> = ({
   return createPortal(
     <div
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label="Color-Coded Callout Picker"
       data-testid="callout-picker-popover"

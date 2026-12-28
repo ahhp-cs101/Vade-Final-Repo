@@ -7,9 +7,14 @@ android {
         applicationId "com.vade.clinicalreader"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        def rawVersionCode = (project.findProperty('versionCode') ?: System.getenv('GITHUB_RUN_NUMBER'))?.toString()?.trim()
-        versionCode(rawVersionCode?.isInteger() ? Math.max(23, rawVersionCode.toInteger()) : 23)
-        versionName "6.4.0"
+        def baseCode = project.property('vadeVersionCode').toString().toInteger()
+        def rawVersionCode = project.findProperty('versionCode')?.toString() ?: baseCode.toString()
+        if (baseCode < 1 || !(rawVersionCode ==~ /[1-9][0-9]{0,9}/) ||
+                rawVersionCode.toLong() < baseCode || rawVersionCode.toLong() > 2100000000L) {
+            throw new GradleException("versionCode must be an integer from ${baseCode} to 2100000000")
+        }
+        versionCode rawVersionCode.toInteger()
+        versionName "6.9.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

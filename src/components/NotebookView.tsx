@@ -180,6 +180,10 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
     () => getNotebookViewSession().visibleEntryLimit
   );
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [since,setSince] = useState('');
+  const [until,setUntil] = useState('');
+  const [chapter,setChapter] = useState('');
+  useEffect(() => setChapter(''), [selectedBookId]);
   const [isMobileNoteFocused, setIsMobileNoteFocused] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [cardCreatedId, setCardCreatedId] = useState<string | null>(null);
@@ -269,6 +273,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   );
 
   const activeFilterCount =
+    Number(!!since) + Number(!!until) + Number(!!chapter) +
     (selectedColor !== 'all' ? 1 : 0) +
     (selectedKind !== 'all' ? 1 : 0) +
     (!isShelfView && bookGroupBy !== 'chapter' ? 1 : 0);
@@ -276,6 +281,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   const { entries, groups } = useMemo(
     () =>
       filterAndGroupNotebookEntries({
+        since,until,chapter,
         annotations,
         books,
         bookId: selectedBookId,
@@ -284,7 +290,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
         query: deferredSearchQuery,
         groupBy: isShelfView ? 'chapter' : bookGroupBy,
       }),
-    [annotations, books, selectedBookId, selectedColor, selectedKind, deferredSearchQuery, isShelfView, bookGroupBy]
+    [annotations, books, selectedBookId, selectedColor, selectedKind, deferredSearchQuery, isShelfView, bookGroupBy,since,until,chapter]
   );
 
   const shelfSummaries = useMemo(
@@ -483,7 +489,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           type="button"
           aria-expanded={isCardExpanded}
           onClick={() => toggleHighlightCard(entry.annotation.id)}
-          className="w-full p-3.5 sm:p-4 text-left hover:bg-[var(--vade-surface-hover)]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
+          className="w-full p-3.5 sm:p-4 text-start hover:bg-[var(--vade-surface-hover)]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
         >
           <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 min-w-0">
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white truncate min-w-0">
@@ -876,7 +882,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           <div className={`${isShelfView ? 'md:col-span-12' : 'md:col-span-7'} flex items-center gap-2 min-w-0`}>
             <div className="relative flex-1 flex items-center min-w-0">
               <Search
-                className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute left-3.5 pointer-events-none"
+                className="w-4 h-4 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white absolute start-3.5 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -889,7 +895,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                     : `Filter highlights in ${activeBookTitle}...`
                 }
                 aria-label="Filter clinical notebook"
-                className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
+                className="w-full min-h-[44px] ps-10 pe-3 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400"
               />
             </div>
 
@@ -992,6 +998,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                 { id: 'highlight', label: 'Highlights' },
                 { id: 'underline', label: 'Underlines' },
                 { id: 'note', label: 'Notes' },
+                { id: 'ink', label: 'Handwriting' },
               ] as const
             ).map((k) => (
               <button
@@ -1008,6 +1015,14 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               </button>
             ))}
           </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <label>From<input className="vade-field" type="date" value={since} onChange={(e) => setSince(e.target.value)}/></label>
+            <label>Through<input className="vade-field" type="date" value={until} onChange={(e) => setUntil(e.target.value)}/></label>
+            {activeBookMeta && <select aria-label="Chapter" className="vade-field col-span-2" value={chapter} onChange={(e) => setChapter(e.target.value)}>
+              <option value="">All chapters</option>
+              {activeBookMeta.topics.filter((t) => !t.isContainerNode).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>}
+          </div>
         </div>
       </div>
 
@@ -1018,7 +1033,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
             className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600 eink:text-black eink-dark:text-white"
             aria-hidden="true"
           />
-          {annotations.some((a) => a.kind !== 'ink') && (selectedBookId !== 'all' || selectedColor !== 'all' || selectedKind !== 'all' || searchQuery.trim().length > 0) ? (
+          {annotations.length > 0 && (selectedBookId !== 'all' || activeFilterCount || searchQuery.trim().length > 0) ? (
             <>
               <h2 className="mt-3 font-display text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
                 No matching highlights or notes
@@ -1043,6 +1058,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                   onClick={() => {
                     setSelectedColor('all');
                     setSelectedKind('all');
+                    setSince(''); setUntil(''); setChapter('');
                     setSearchQuery('');
                   }}
                   className="vade-btn-primary text-xs"
@@ -1112,7 +1128,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                   type="button"
                   data-testid={`highlight-shelf-card-${summary.bookId}`}
                   onClick={() => openTextbookOnShelf(summary.bookId)}
-                  className="group text-left rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-h-[120px] hover:bg-[var(--vade-surface-hover)] hover:border-[var(--vade-accent-border)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
+                  className="group text-start rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-h-[120px] hover:bg-[var(--vade-surface-hover)] hover:border-[var(--vade-accent-border)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
                 >
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="min-w-0 flex-1">
@@ -1223,7 +1239,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                       aria-expanded={isTopicExpanded}
                       data-testid={`topic-accordion-${group.id}`}
                       onClick={() => toggleTopicSection(group.id)}
-                      className="flex-1 min-w-0 min-h-[48px] px-4 py-2.5 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-between gap-3 text-left hover:bg-[var(--vade-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
+                      className="flex-1 min-w-0 min-h-[48px] px-4 py-2.5 rounded-xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white flex items-center justify-between gap-3 text-start hover:bg-[var(--vade-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
                     >
                       <span className="inline-flex items-center gap-2.5 min-w-0 flex-1">
                         {isTopicExpanded ? (

@@ -24,6 +24,16 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  */
 @CapacitorPlugin(name = "NativeTheme")
 public class NativeThemePlugin extends Plugin {
+    @PluginMethod
+    public void preferences(PluginCall call) {
+        Activity host = getActivity();
+        if (!(host instanceof MainActivity)) { call.reject("No active workspace"); return; }
+        host.runOnUiThread(() -> {
+            WorkspacePrivacy privacy = ((MainActivity)host).privacy;
+            if (privacy == null) call.reject("Activity unavailable");
+            else privacy.configure(call);
+        });
+    }
 
     @PluginMethod
     public void getDynamicPalette(PluginCall call) {

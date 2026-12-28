@@ -1,3 +1,4 @@
+import { useSettings } from '../lib/settings';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -134,6 +135,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   lastGradedRating = null,
   onUndoGrade,
 }) => {
+  const {values:prefs}=useSettings();
+  const swipeStart=useRef<{x:number;y:number;card:string}|null>(null);
   const [subMode, setSubMode] = useState<'queue' | 'archive'>('queue');
   const [revealed, setRevealed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -220,14 +223,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     isEarlyReview,
     intervals,
   } = useMemo(() => {
-    const queue = resolveReviewQueueState(cards, effectiveNow, earlyReviewCardId);
+    const queue = resolveReviewQueueState(cards, effectiveNow, earlyReviewCardId,prefs.difficult);
     return {
       ...queue,
       intervals: queue.activeCard
-        ? previewFsrsIntervals(queue.activeCard, effectiveNow)
+        ? previewFsrsIntervals(queue.activeCard, effectiveNow,prefs)
         : null,
     };
-  }, [cards, effectiveNow, earlyReviewCardId]);
+  }, [cards, effectiveNow, earlyReviewCardId,prefs]);
 
   const activeCardBookAbbreviations = useMemo(
     () => (activeCard ? books?.find((b) => b.id === activeCard.bookId)?.abbreviations : undefined),
@@ -259,11 +262,17 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   useEffect(() => {
     if (subMode !== 'queue') return;
-    const ids = selectUpcomingCardImageBlobIds(dueCards, activeCard?.id, 2);
+    if(!prefs.prefetch)return;
+    const ids = selectUpcomingCardImageBlobIds(dueCards, activeCard?.id, prefs.prefetch);
     if (ids.length > 0) {
       void preloadCardImageIds(ids);
     }
-  }, [subMode, dueCards, activeCard?.id]);
+  }, [subMode, dueCards, activeCard?.id,prefs.prefetch]);
+  useEffect(()=>{
+    if(!prefs.reveal||revealed||subMode!=='queue'||!activeCard||editingCardId||showAddForm)return;
+    const timer=setTimeout(()=>{if(!document.hidden&&!document.querySelector('[aria-modal="true"]'))setRevealed(true);},prefs.reveal*1000);
+    return ()=>clearTimeout(timer);
+  },[prefs.reveal,revealed,subMode,activeCard?.id,editingCardId,showAddForm]);
 
   useEffect(() => {
     setArchiveVisibleLimit(ARCHIVE_PAGE_STEP);
@@ -1097,6 +1106,17 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 {revealed && (
                   <div
                     data-testid="review-answer-section"
+                    onTouchStart={e=>{
+                      swipeStart.current=prefs.swipeGrade&&e.touches.length===1&&!(e.target as Element).closest('a,button,input')?
+                        {x:e.touches[0].clientX,y:e.touches[0].clientY,card:activeCard.id}:null;
+                    }}
+                    onTouchCancel={()=>{swipeStart.current=null;}}
+                    onTouchEnd={e=>{
+                      const start=swipeStart.current;swipeStart.current=null;
+                      if(!start||start.card!==activeCard.id||!window.getSelection()?.isCollapsed)return;
+                      const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
+                      if(Math.abs(dx)>90&&Math.abs(dy)<30)handleGrade(dx>0?'good':'again');
+                    }}
                     className="mt-6 pt-6 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white min-w-0"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1155,7 +1175,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                           </kbd>
                         </span>
                         <span className="font-mono-num text-[11px] opacity-75 mt-0.5">
-                          {intervals?.[btn.rating]}
+                          {prefs.intervals&&intervals?.[btn.rating]}
                         </span>
                       </button>
                     ))}

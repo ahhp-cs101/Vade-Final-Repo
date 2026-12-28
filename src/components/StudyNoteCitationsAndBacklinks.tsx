@@ -320,6 +320,10 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
           <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white rounded-xl overflow-hidden bg-slate-50/50 dark:bg-[#0E1217]/60 eink:bg-white eink-dark:bg-black">
             {note.bookCitations.map((cite) => {
               const bookExists = booksById.has(cite.bookId);
+              const current=booksById.get(cite.bookId);
+              const source=cite.source;
+              const changed=source && current && (source.bytes!==current.fileSizeBytes ||
+                source.fileName!==current.fileName || source.edition!==current.bookInfo?.edition);
               return (
                 <div
                   key={cite.id}
@@ -337,7 +341,12 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                       className="w-3.5 h-3.5 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
-                    <span className="truncate font-medium">{cite.bookTitle}</span>
+                    <span className="min-w-0 font-medium"><bdi>{cite.bookTitle}</bdi>
+                      {source && <small className="block break-words">
+                        {[source.ocr && 'OCR',source.fileName,source.edition,new Date(source.capturedAt).toLocaleDateString()].filter(Boolean).join(' · ')}
+                        {changed && <strong className="block">File or edition changed. Recheck this citation.</strong>}
+                      </small>}
+                    </span>
                     <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
                       p. {cite.pageNumber}
                     </span>

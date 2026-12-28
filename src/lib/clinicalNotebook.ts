@@ -2,7 +2,7 @@ import type { HighlightColor, PdfAnnotation, TextbookMeta } from '../types/vade'
 import { findTopicForPage } from './topicEngine';
 
 export type NotebookGroupBy = 'book' | 'chapter' | 'color';
-export type NotebookKindFilter = 'all' | 'highlight' | 'underline' | 'note';
+export type NotebookKindFilter = 'all' | 'highlight' | 'underline' | 'note' | 'ink';
 
 export interface HighlightSemanticMeta {
   color: HighlightColor;
@@ -102,6 +102,9 @@ export interface TextbookHighlightSummary {
 }
 
 export interface NotebookQueryParams {
+  chapter?: string;
+  since?: string;
+  until?: string;
   annotations: PdfAnnotation[];
   books: TextbookMeta[];
   bookId?: string | 'all';
@@ -135,7 +138,9 @@ export function filterAndGroupNotebookEntries(params: NotebookQueryParams): {
   const entries: NotebookEntry[] = [];
   for (const ann of annotations) {
     // Notebook focuses on textual clinical pearls (highlights, underlines, sticky notes)
-    if (ann.kind === 'ink') continue;
+    if (ann.kind === 'ink' && !ann.noteText?.trim() && kind !== 'ink') continue;
+    if (params.since && ann.createdAt < new Date(`${params.since}T00:00`).getTime()) continue;
+    if (params.until && ann.createdAt > new Date(`${params.until}T23:59:59.999`).getTime()) continue;
     if (bookId !== 'all' && ann.bookId !== bookId) continue;
     if (color !== 'all' && ann.color !== color) continue;
     if (kind !== 'all' && ann.kind !== kind) continue;
@@ -143,8 +148,9 @@ export function filterAndGroupNotebookEntries(params: NotebookQueryParams): {
     const book = bookMap.get(ann.bookId);
     const bookTitle = book?.title ?? 'Imported Textbook';
     const topic = book ? findTopicForPage(book.topics, ann.pageNumber) : null;
+    if (params.chapter && topic?.id !== params.chapter) continue;
     const chapterTitle = topic?.title ?? `Page ${ann.pageNumber}`;
-    const excerpt = (ann.selectedText ?? '').trim();
+    const excerpt = (ann.selectedText ?? (ann.kind === 'ink' ? 'Handwriting' : '')).trim();
     const noteText = (ann.noteText ?? '').trim();
 
     if (normalizedQuery) {
@@ -267,7 +273,7 @@ export function buildTextbookHighlightSummaries(
       s.underlineCount += 1;
     } else if (entry.annotation.kind === 'note') {
       s.stickyNoteCount += 1;
-    } else {
+    } else if (entry.annotation.kind === 'highlight') {
       s.highlightCount += 1;
     }
     if (entry.noteText.length > 0) {

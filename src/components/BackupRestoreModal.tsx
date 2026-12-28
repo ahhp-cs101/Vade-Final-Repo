@@ -28,6 +28,7 @@ import type {
 } from '../types/vade';
 import {
   formatBackupTimestampSlug,
+  validateVadeBackup,
   parseAndValidateVadeBackupInput,
   type RestoreMode,
   streamSerializeVadeBackupToGzipSink,
@@ -35,6 +36,12 @@ import {
   type VadeBackupPayload,
 } from '../lib/backupRestore';
 import { checkArchiveSize } from '../lib/archiveInput';
+import { attachmentReport, previewRestore } from '../lib/restorePreview';
+import { ConfirmAction } from './WorkspaceSheet';
+import { readPortableStudy } from '../lib/portableStudy';
+import {isProtected,protectBackup,unlockBackup} from '../lib/protectedBackup';
+import {saveBinaryFileWithAndroidSafFallback} from '../lib/nativeSafBridge';
+import {formatDate} from '../lib/settings';
 import {
   estimateIndexBackupBytes,
   matchIndexBackupBooksToLibrary,
@@ -80,6 +87,7 @@ import {
 } from '../lib/nativeSafBridge';
 
 export interface RestoreBackupResult {
+  studyRestoreFailed?: boolean;
   missingPdfCount: number;
   autoRelinkedCount: number;
   restoredIndexPagesCount?: number;
@@ -202,9 +210,21 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   const [modalTab, setModalTab] = useState<'sync' | 'health'>(initialTab);
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => readStoredLastBackupAt());
   const [includeSearchIndex, setIncludeSearchIndex] = useState(false);
+  const [protectedExport,setProtectedExport]=useState(false);
+  const [password,setPassword]=useState('');
+  const [repeat,setRepeat]=useState('');
+  const [unlock,setUnlock]=useState('');
+  const [verifyExport,setVerifyExport]=useState(false);
+  const [restorePreferences,setRestorePreferences]=useState(false);
+  const [securityOpen,setSecurityOpen]=useState(false);
   const [pendingPayload, setPendingPayload] = useState<VadeBackupPayload | null>(null);
   const [pendingFileName, setPendingFileName] = useState('');
   const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge');
+  const [replaceConfirm, setReplaceConfirm] = useState(false);
+  const preview = useMemo(() => pendingPayload && previewRestore({
+    books, annotations, cards, logs, studyNotes, studyNoteFolders, studyNotebooks, noteMediaMeta,
+  }, pendingPayload, restoreMode), [pendingPayload,restoreMode,books,annotations,cards,logs,studyNotes,studyNoteFolders,studyNotebooks,noteMediaMeta]);
+  const attachments = useMemo(() => pendingPayload && attachmentReport(pendingPayload), [pendingPayload]);
   const [pendingIndexPayload, setPendingIndexPayload] = useState<VadeIndexBackupPayload | null>(
     null
   );
@@ -433,6 +453,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
       const speechCustomRules = loadSpeechPreferences().customPronunciations;
       const snapshotCore = {
+        studyPreferences: readPortableStudy(),
         books,
         annotations,
         cards,
@@ -443,10 +464,36 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         noteMediaMeta,
         speechCustomRules,
       };
+      validateVadeBackup(buildVadeBackupPayload(snapshotCore,now));
+      const missingImages = cards.filter((c) => c.imageBlobId && !c.imageDataUrl && !imageBlobMap[c.imageBlobId]);
+      const missingMedia = noteMediaMeta.filter((m) => !noteMediaBlobMap[m.id]);
+      const missingCount = missingImages.length + missingMedia.length;
       let savedLabel = `vade-backup-${timestampSlug}.json`;
       let stats: { bytesWritten: number; exportedIndexPages: number; exportedIndexBooks: number };
 
-      if (includeSearchIndex) {
+      if(protectedExport||verifyExport){
+        if(protectedExport&&(password.length<12||password!==repeat))throw Error('Use at least 12 characters and matching passwords.');
+        const parts:BlobPart[]=[];
+        let size=0;
+        const info=await streamSerializeVadeBackupToGzipSink(snapshotCore,chunk=>{
+          size+=chunk.byteLength;
+          if(size>64*1024*1024)throw Error('Protected or verified exports are limited to 64 MiB. Export the search index separately.');
+          parts.push(new Uint8Array(chunk).buffer);
+        },{...streamOptions,preferGzip:includeSearchIndex||protectedExport});
+        const plain=new Uint8Array(await new Blob(parts).arrayBuffer());
+        parts.length=0;
+        const output=protectedExport?await protectBackup(plain,password):plain;
+        setExportProgressLabel('Verifying generated archive…');
+        const parsed=await parseAndValidateVadeBackupInput(protectedExport?await unlockBackup(output,password):output);
+        if(parsed.books.length!==books.length||(parsed.studyNotes?.length??0)!==snapshotCore.studyNotes.length)
+          throw Error('Generated backup record counts differ. Export stopped.');
+        const saved=await saveBinaryFileWithAndroidSafFallback(`vade-backup-${timestampSlug}${protectedExport?'.vade-sec':info.extension}`,
+          output,protectedExport?'application/octet-stream':info.mimeType.split(';')[0]);
+        if(saved.cancelled)return;
+        stats={...info,bytesWritten:output.length};
+        savedLabel=saved.fileName;
+        setPassword('');setRepeat('');
+      }else if (includeSearchIndex) {
         if (isNativeAndroid()) {
           const session = await openNativeChunkedWriteSession();
           try {
@@ -524,7 +571,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         }
       }
 
-      const actionVerb = isNativeAndroid() ? 'Saved backup to' : 'Downloaded';
+      const verification = missingCount ? `Warning: ${missingCount} referenced attachments missing.` : 'Records and attachment references checked.';
+      const actionVerb = `${protectedExport||verifyExport?'Generated archive verified. ':''}${verification} ${isNativeAndroid() ? 'Saved backup to' : 'Download requested for'}`;
       if (includeSearchIndex) {
         if (stats.exportedIndexPages > 0) {
           setSuccessMsg(
@@ -542,6 +590,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       setLastBackupAt(now);
       try {
         localStorage.setItem(LAST_BACKUP_KEY, String(now));
+        const history=JSON.parse(localStorage.getItem('vade_export_history')??'[]');
+        localStorage.setItem('vade_export_history',JSON.stringify([{at:now,bytes:stats.bytesWritten,verified:verifyExport||protectedExport,protectedExport,missingCount},...history].slice(0,20)));
       } catch {
         // Ignore private browsing quota errors
       }
@@ -562,8 +612,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const payload = await parseAndValidateVadeBackupInput(input);
+      const bytes=typeof input==='string'?undefined:input instanceof Uint8Array?input:new Uint8Array(input);
+      const payload = await parseAndValidateVadeBackupInput(bytes&&isProtected(bytes)?await unlockBackup(bytes,unlock):input);
+      setUnlock('');
       setPendingPayload(payload);
+      setRestorePreferences(false);
       setPendingFileName(fileName);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Invalid Vade backup file.');
@@ -600,10 +653,15 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const res = await onRestoreBackup(pendingPayload, restoreMode);
+      const payload=!restorePreferences&&pendingPayload.studyPreferences?.settings
+        ? {...pendingPayload,studyPreferences:{...pendingPayload.studyPreferences,settings:undefined}}
+        :pendingPayload;
+      const res = await onRestoreBackup(payload, restoreMode);
       setLastSyncSummary(null);
       setLastSyncMergedPayload(null);
-      const notes: string[] = ['Workspace restored cleanly.'];
+      const notes: string[] = [res.studyRestoreFailed
+        ? 'Workspace restored, but study plans and annotation settings could not be saved. Free local storage and retry.'
+        : 'Workspace restored cleanly.'];
       if (res.restoredIndexPagesCount && res.restoredIndexPagesCount > 0) {
         notes.push(
           `Restored ${res.restoredIndexPagesCount.toLocaleString()} indexed search page${res.restoredIndexPagesCount === 1 ? '' : 's'}.`
@@ -958,7 +1016,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,.gz,.vade.json.gz,application/json,application/gzip,application/x-gzip,*/*"
+          accept=".json,.gz,.vade.json.gz,.vade-sec,application/json,application/gzip,application/x-gzip,*/*"
           className="hidden"
           onChange={async (e) => {
             const file = e.target.files?.[0];
@@ -1035,11 +1093,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                    Workspace Backup (.json / .vade.json.gz)
+                    Workspace Backup (.json / .vade.json.gz / .vade-sec)
                   </h3>
                   {lastBackupAt && (
                     <span className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                      Last: {formatTimestamp(lastBackupAt)}
+                      Last: {formatDate(lastBackupAt)}
                     </span>
                   )}
                 </div>
@@ -1047,6 +1105,20 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   Exports all textbook metadata, reading progress, highlights, notes, and flashcards
                   (including diagram occlusion images). Original PDF files stay on your device.
                 </p>
+                <button className="vade-choice text-xs" aria-expanded={securityOpen} onClick={()=>setSecurityOpen(!securityOpen)}>Manual backup protection & verification {protectedExport?'· Password required':''}</button>
+                {securityOpen&&<div className="space-y-2 text-xs">
+                  <label className="flex gap-2 items-center min-h-11"><input type="checkbox" checked={verifyExport||protectedExport} disabled={busy||protectedExport} onChange={e=>setVerifyExport(e.target.checked)}/> Verify generated archive before saving</label>
+                  <label className="flex gap-2 items-center min-h-11"><input type="checkbox" checked={protectedExport} disabled={busy} onChange={e=>{setProtectedExport(e.target.checked);setPassword('');setRepeat('');}}/> Password-protect this manual export</label>
+                  {protectedExport&&<>
+                    <input type="password" autoComplete="new-password" className="vade-field" aria-label="Export password" placeholder="Password (12+ characters)" value={password} onChange={e=>setPassword(e.target.value)}/>
+                    <input type="password" autoComplete="new-password" className="vade-field" aria-label="Repeat export password" placeholder="Repeat password" value={repeat} onChange={e=>setRepeat(e.target.value)}/>
+                    <p>Keep this password safe. It cannot be recovered. Automatic backups and WebDAV remain separate.</p>
+                  </>}
+                  <p>Verification reads back generated bytes before saving. Protected exports always verify. Both options use extra memory and support up to 64 MiB.</p>
+                <label className="block text-xs">Restore password for .vade-sec files only
+                  <input type="password" className="vade-field" autoComplete="off" disabled={busy} value={unlock} onChange={e=>setUnlock(e.target.value)}/>
+                </label>
+                </div>}
 
                 <div className="space-y-1">
                   <label className="flex items-center gap-2 min-h-[40px] text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white cursor-pointer">
@@ -1092,7 +1164,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     className="vade-btn-secondary text-xs font-semibold"
                   >
                     <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Restore Backup</span>
+                    <span>Verify / Restore Backup</span>
                   </button>
                 </div>
 
@@ -1100,7 +1172,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   <div className="rounded-xl border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-white eink-dark:bg-black p-4 space-y-3">
                     <div>
                       <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                        Ready to restore: {pendingFileName}
+                        Backup format verified: {pendingFileName}
                       </p>
                       <p className="mt-0.5 text-[11px] font-mono-num text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-300">
                         {pendingPayload.books.length} books · {pendingPayload.annotations.length}{' '}
@@ -1112,6 +1184,27 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       </p>
                     </div>
 
+                    <p className="text-xs">{attachments?.count} attachments. Textbook PDFs are separate. No changes until you confirm.</p>
+                    {pendingPayload.studyPreferences && <p className="text-xs">
+                      {pendingPayload.studyPreferences.plans.length} study plans · {pendingPayload.studyPreferences.presets.length} annotation presets.
+                      {' '}{restoreMode === 'replace' ? 'Replaces local plans and presets.' : 'Keeps local plans and presets on conflicts.'}
+                      {' '}Restores toolbar order and pen pressure.
+                    </p>}
+                    {pendingPayload.studyPreferences?.settings&&<label className="flex gap-2 text-xs min-h-11 items-center">
+                      <input type="checkbox" checked={restorePreferences} onChange={e=>setRestorePreferences(e.target.checked)}/>
+                      Also replace settings profiles, favorites, book overrides and reading, review and study defaults
+                    </label>}
+                    {!!attachments?.missing && <p role="alert" className="text-xs font-semibold">Missing {attachments.missing} referenced attachments. Check the original device before replacing.</p>}
+                    <table className="w-full text-xs text-start">
+                      <caption className="font-semibold text-start py-2">Restore preview · {restoreMode}</caption>
+                      <thead><tr>{['Records','Added','Changed','Removed'].map((label) => <th className="text-start" key={label}>{label}</th>)}</tr></thead>
+                      <tbody>{preview?.map((row) => <tr key={row.name}><th className="text-start">{row.name}</th>
+                        <td>{row.added}</td><td>{row.changed}</td><td>{row.removed}</td></tr>)}</tbody>
+                    </table>
+                    {replaceConfirm && <ConfirmAction title="Replace workspace?" label="Replace workspace" onClose={() => setReplaceConfirm(false)}
+                      onConfirm={() => { setReplaceConfirm(false); void handleConfirmRestore(); }}>
+                      Records absent from this backup will be removed. Keep a current backup before continuing.
+                    </ConfirmAction>}
                     <div className="vade-segmented-track grid grid-cols-2 gap-1">
                       {(
                         [
@@ -1147,7 +1240,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         type="button"
                         disabled={busy}
                         data-testid="confirm-restore-backup-btn"
-                        onClick={() => void handleConfirmRestore()}
+                        onClick={() => restoreMode === 'replace' ? setReplaceConfirm(true) : void handleConfirmRestore()}
                         className="vade-btn-primary text-xs"
                       >
                         Confirm Restore

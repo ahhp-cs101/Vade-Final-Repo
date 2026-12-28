@@ -9,7 +9,7 @@ import type {
   NoteMeasurePreset,
 } from '../types/vade';
 
-const WORKSPACE_NOTE_APPEARANCE_KEY = 'vade_workspace_note_appearance_v1';
+export const WORKSPACE_NOTE_APPEARANCE_KEY = 'vade_workspace_note_appearance_v1';
 
 export const DEFAULT_NOTE_APPEARANCE: NoteAppearanceSettings = {
   fontPreset: 'sans',

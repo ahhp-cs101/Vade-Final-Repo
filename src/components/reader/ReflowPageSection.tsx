@@ -219,12 +219,12 @@ export const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
 
           if (block.headingStyle === 'banner') {
             const bannerClass = isEinkDark
-              ? 'border-l-4 border-white bg-white/10 text-white'
+              ? 'border-s-4 border-white bg-white/10 text-white'
               : isEinkLight
-              ? 'border-l-4 border-black bg-black/5 text-black'
+              ? 'border-s-4 border-black bg-black/5 text-black'
               : isNight
-              ? 'border-l-4 border-[var(--vade-pacer-night-accent,#4DA897)] bg-[#1A242E]'
-              : 'border-l-4 border-[var(--vade-pacer-paper-accent,#1E4D45)] bg-[#EEF3F1]';
+              ? 'border-s-4 border-[var(--vade-pacer-night-accent,#4DA897)] bg-[#1A242E]'
+              : 'border-s-4 border-[var(--vade-pacer-paper-accent,#1E4D45)] bg-[#EEF3F1]';
             const bannerInlineStyle: React.CSSProperties = {
               ...(block.isSansHeading ? { fontFamily: 'var(--font-sans)' } : undefined),
               ...(accent.bannerBg ? { backgroundColor: accent.bannerBg } : undefined),
@@ -567,7 +567,7 @@ export const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                                   hCell.align === 'center'
                                     ? 'text-center'
                                     : hCell.align === 'right'
-                                    ? 'text-right font-mono-num'
+                                    ? 'text-end font-mono-num'
                                     : 'text-start'
                                 }`}
                               >
@@ -608,7 +608,7 @@ export const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                               cell.align === 'center'
                                 ? 'text-center font-semibold'
                                 : cell.align === 'right'
-                                ? 'text-right font-mono-num'
+                                ? 'text-end font-mono-num'
                                 : 'text-start'
                             }`}
                           >
@@ -779,7 +779,7 @@ export const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                   });
                 }}
                 aria-label={`Inspect ${visualLabel} in zoomable lightbox`}
-                className={`group block w-full text-left ${
+                className={`group block w-full text-start ${
                   isEquation ? 'px-3 py-2.5' : 'p-2.5 sm:p-3'
                 } focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--vade-accent-text)]`}
               >

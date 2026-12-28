@@ -1,5 +1,6 @@
 import type { PdfRect } from '../types/vade';
 import { normalizeArabicPresentationForms } from './bidiText';
+import { isRtlDominant } from './bidiText';
 
 export interface SearchableTextSpan {
   str: string;
@@ -114,8 +115,9 @@ export function findMatchesInPageTextItems(
       const fracStart = overlapStart / segLen;
       const fracEnd = overlapEnd / segLen;
 
-      const x1 = seg.span.x + seg.span.width * fracStart;
-      const x2 = Math.max(x1 + 2, seg.span.x + seg.span.width * fracEnd);
+      const rtl=isRtlDominant(seg.span.str);
+      const x1 = seg.span.x + seg.span.width * (rtl?1-fracEnd:fracStart);
+      const x2 = Math.max(x1 + 2, seg.span.x + seg.span.width * (rtl?1-fracStart:fracEnd));
       const h = Math.max(8, seg.span.height);
       const y1 = seg.span.y - h * 0.18;
       const y2 = seg.span.y + h * 1.02;

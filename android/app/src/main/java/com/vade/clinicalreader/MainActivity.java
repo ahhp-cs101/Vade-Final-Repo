@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class MainActivity extends BridgeActivity {
+    WorkspacePrivacy privacy;
     public static volatile boolean isPdfReaderActive = false;
 
     private static final int MENU_ID_VADE_HIGHLIGHT = 91001;
@@ -39,6 +40,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeThemePlugin.class);
         registerPlugin(NativeOcrPlugin.class);
         super.onCreate(savedInstanceState);
+        privacy = new WorkspacePrivacy(this);
 
         if (upgradedVersion && bridge != null && bridge.getWebView() != null) {
             bridge.getWebView().clearCache(true);
@@ -64,6 +66,24 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         });
+    }
+
+    @Override public void onStart() {
+        super.onStart();
+        if (privacy != null) privacy.start();
+    }
+    @Override public void onStop() {
+        if (privacy != null) privacy.stop();
+        super.onStop();
+    }
+    @Override public void onDestroy() {
+        if (privacy != null) privacy.destroy();
+        super.onDestroy();
+    }
+    @Override protected void onActivityResult(int request, int result, Intent intent) {
+        if (request == WorkspacePrivacy.REQUEST_UNLOCK && privacy != null) {
+            privacy.finish(result == RESULT_OK);
+        } else super.onActivityResult(request, result, intent);
     }
 
     /**

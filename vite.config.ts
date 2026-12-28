@@ -1,9 +1,23 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import {gunzipSync} from 'node:zlib';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+// Keep OCR completely same-origin, including the worker's dynamic imports.
+const ocrFiles = new Map([
+  ['worker.min.js','tesseract.js/dist/worker.min.js'],
+  ['core.wasm.js','tesseract.js-core/tesseract-core-lstm.wasm.js'],
+  ...['ara','eng'].map((lang):[string,string] => [`${lang}.traineddata`,`@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`]),
+].map(([name,file]):[string,string]=>[name,path.resolve(import.meta.dirname,'node_modules',file)]));
+// Android's asset packager expands .gz and strips its suffix. Use identical
+// model bytes and paths for Vite dev, service-worker cache and Capacitor.
+function ocrAsset(file:string) {
+  const bytes=fs.readFileSync(file);
+  return file.endsWith('.gz') ? gunzipSync(bytes) : bytes;
+}
 
 export default defineConfig(() => {
   const mathjaxPkgPath = path.resolve(
@@ -27,6 +41,21 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'vade-offline-ocr',
+        configureServer(server) {
+          server.middlewares.use('/ocr', (req,res,next) => {
+            const name=req.url?.slice(1).split('?')[0] ?? '';
+            const file=ocrFiles.get(name);
+            if (!file) return next();
+            res.setHeader('Content-Type',name.endsWith('.js')?'application/javascript':'application/octet-stream');
+            res.end(ocrAsset(file));
+          });
+        },
+        generateBundle() {
+          for (const [name,file] of ocrFiles) this.emitFile({type:'asset',fileName:`ocr/${name}`,source:ocrAsset(file)});
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         // Managed selectively in index.html so Capacitor Android APKs never register a stale Service Worker
@@ -65,7 +94,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2}', 'ocr/*.traineddata'],
           globIgnores: [
             'assets/aistudio/**',
             'assets/mathjaxRenderer-*.js',

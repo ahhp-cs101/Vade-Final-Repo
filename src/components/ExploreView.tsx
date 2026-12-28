@@ -45,6 +45,7 @@ import {
 } from '../lib/viewSessionState';
 
 interface ExploreViewProps {
+  onPlans: () => void;
   books: TextbookMeta[];
   dueCards: StudyCard[];
   allCards: StudyCard[];
@@ -233,6 +234,7 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
 });
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
+  onPlans,
   books,
   dueCards,
   allCards,
@@ -514,7 +516,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   return (
     <div className="mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-5 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12">
       {/* Mobile / Tablet Quick Resume + Due Flashcards Strip */}
-      <div className="lg:hidden mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="vade-resume-strip lg:hidden mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
         {continueReadingTarget && (
           <button
             type="button"
@@ -573,7 +575,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       </div>
 
       {/* Main 2-Column Editorial Layout (Desktop) / Single Column (Mobile) */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-7 lg:items-start">
+      <div className="vade-study-layout lg:grid lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-7 lg:items-start">
         {/* Left: Unified Random Topics to Read with Scope Modes, Search & Filter */}
         <section
           aria-labelledby="explore-topics-heading"
@@ -622,6 +624,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{isShowingFullFeed ? 'Shuffle Matches' : 'New Random Picks'}</span>
                 </button>
+                <button className="vade-btn-secondary text-xs" data-testid="study-plans" onClick={onPlans}>Study plans</button>
               </div>
             </div>
 

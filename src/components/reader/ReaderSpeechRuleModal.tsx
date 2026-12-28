@@ -404,7 +404,7 @@ export const ReaderSpeechRuleModal: React.FC<ReaderSpeechRuleModalProps> = ({
             <div
               className={`${
                 useLandscapeSplit
-                  ? 'col-span-5 pl-4 border-l border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
+                  ? 'col-span-5 ps-4 border-s border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
                   : 'pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white'
               } space-y-2 min-w-0`}
             >

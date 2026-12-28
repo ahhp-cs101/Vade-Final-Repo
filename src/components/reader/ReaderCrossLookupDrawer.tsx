@@ -227,7 +227,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
     >
       <div
         ref={drawerRef}
-        className="w-full max-w-md h-full rounded-l-2xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black border-l border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white shadow-2xl flex flex-col overflow-hidden vade-drawer-right"
+        className="w-full max-w-md h-full rounded-s-2xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black border-s border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white shadow-2xl flex flex-col overflow-hidden vade-drawer-right"
       >
         {/* Header */}
         <div className="pt-safe border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white shrink-0">
@@ -265,7 +265,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
         <div className="px-4 py-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-2.5 shrink-0">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white"
+              className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500 eink:text-black eink-dark:text-white"
               aria-hidden="true"
             />
             <input
@@ -276,14 +276,14 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
               placeholder="Search drug, syndrome, or passage across library…"
               aria-label="Cross-book lookup query"
               data-testid="reader-cross-lookup-query-input"
-              className="w-full min-h-[38px] pl-8 pr-10 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[var(--vade-accent)]"
+              className="w-full min-h-[38px] ps-8 pe-10 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-none focus:border-[var(--vade-accent)]"
             />
             {query && (
               <button
                 type="button"
                 aria-label="Clear query"
                 onClick={() => setQuery('')}
-                className="relative before:content-[''] before:absolute before:-inset-1 absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 eink:text-black eink-dark:text-white"
+                className="relative before:content-[''] before:absolute before:-inset-1 absolute end-0.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 eink:text-black eink-dark:text-white"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -385,7 +385,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                         type="button"
                         data-testid="reader-cross-lookup-hit"
                         onClick={() => handleSelectHit(hit)}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-slate-100/80 dark:hover:bg-[#161E26] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                        className="w-full text-start px-3.5 py-2.5 hover:bg-slate-100/80 dark:hover:bg-[#161E26] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
                       >
                         <div className="flex items-start justify-between gap-2 min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -423,7 +423,7 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                     <button
                       type="button"
                       onClick={() => toggleExpandBook(group.bookId)}
-                      className="w-full min-h-[36px] px-3.5 py-2 text-left text-[11px] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/40"
+                      className="w-full min-h-[36px] px-3.5 py-2 text-start text-[11px] font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black/40 eink-dark:border-white/40"
                     >
                       Show +{hiddenCount} more in {group.bookTitle}
                     </button>

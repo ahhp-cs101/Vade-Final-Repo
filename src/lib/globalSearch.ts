@@ -190,7 +190,7 @@ export function searchWorkspace(params: {
           bookId: ann.bookId,
           bookTitle: book?.title ?? 'Textbook',
           pageNumber: ann.pageNumber,
-          title: `Highlight · p. ${ann.pageNumber}`,
+          title: `${ann.kind === 'ink' ? 'Handwriting' : 'Highlight'} · p. ${ann.pageNumber}`,
           snippet: buildMatchSnippet(content, normalized),
           score: score + 5,
           annotationId: ann.id,

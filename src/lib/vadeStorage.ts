@@ -1,6 +1,7 @@
 import type { RestoreMode } from './backupRestore';
 import type { ObsidianImportPlan } from './obsidianImporter';
 import { createAutosaveQueue, settleWrites } from './autosaveQueue';
+import { journal } from './recoveryJournal';
 import type {
   PdfAnnotation,
   ReadingSessionLog,
@@ -98,10 +99,10 @@ export async function saveImportedBook(book: TextbookMeta, pdf?: Blob) {
 
 const bookSaves = createAutosaveQueue<TextbookMeta>(async (book) => {
   await txPromise(STORE_BOOKS, 'readwrite', (store) => store.put(book));
-});
+}, journal('book'));
 const noteSaves = createAutosaveQueue<StudyNote>(async (note) => {
   await txPromise(STORE_STUDY_NOTES, 'readwrite', (store) => store.put(note));
-});
+}, journal('note'));
 
 export function subscribeToAutosaves(listener: () => void) {
   const unsubscribeBooks = bookSaves.subscribe(listener);

@@ -18,6 +18,9 @@ export type ReaderSwipeHint = {
 } | null;
 
 export interface UseReaderTouchAndWheelGesturesParams {
+  swipeSensitivity?:number;
+  pinchSensitivity?:number;
+  reverse?:boolean;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   pageContainerRef: RefObject<HTMLDivElement | null>;
   pinchBadgeRef: RefObject<HTMLDivElement | null>;
@@ -48,6 +51,7 @@ export interface UseReaderTouchAndWheelGesturesParams {
  * Ctrl/Cmd+Wheel zooming with focal-point preservation, and scroll cancellation of pending taps.
  */
 export function useReaderTouchAndWheelGestures({
+  swipeSensitivity=100,pinchSensitivity=100,reverse=false,
   scrollContainerRef,
   pageContainerRef,
   pinchBadgeRef,
@@ -247,7 +251,7 @@ export function useReaderTouchAndWheelGestures({
         const { targetZoom, previewScale } = computePinchZoom(
           activePinch.initialZoom,
           activePinch.initialDistance,
-          dist
+          Math.max(1,activePinch.initialDistance+(dist-activePinch.initialDistance)*pinchSensitivity/100)
         );
         activePinch.latestZoom = targetZoom;
         activePinch.latestScale = previewScale;
@@ -290,8 +294,8 @@ export function useReaderTouchAndWheelGestures({
         const absX = Math.abs(dx);
         const absY = Math.abs(dy);
 
-        if (absX > 26 && absX > absY * 1.4) {
-          const dir = dx < 0 ? 'next' : 'prev';
+        if (absX * swipeSensitivity/100 > 26 && absX > absY * 1.4) {
+          const dir = (dx < 0)!==reverse ? 'next' : 'prev';
           const curPage = pageNumberRef.current;
           const maxPage = totalPagesRef.current;
           const canGo = dir === 'next' ? curPage < maxPage : curPage > 1;
@@ -299,8 +303,8 @@ export function useReaderTouchAndWheelGestures({
           const atEdge =
             zoomRef.current <= 1.02 ||
             maxScrollLeft <= 6 ||
-            (dir === 'next' && activeSwipe.startScrollLeft >= maxScrollLeft - 6) ||
-            (dir === 'prev' && activeSwipe.startScrollLeft <= 6);
+            (dx < 0 && activeSwipe.startScrollLeft >= maxScrollLeft - 6) ||
+            (dx > 0 && activeSwipe.startScrollLeft <= 6);
 
           if (canGo && atEdge) {
             setSwipeHint({
@@ -363,8 +367,8 @@ export function useReaderTouchAndWheelGestures({
         }
 
         const t = e.changedTouches[0];
-        const decision = evaluatePageSwipe({
-          deltaX: t.clientX - swipe.startX,
+        const physical = evaluatePageSwipe({
+          deltaX: (t.clientX - swipe.startX)*swipeSensitivity/100,
           deltaY: t.clientY - swipe.startY,
           durationMs: Date.now() - swipe.startTime,
           zoom: zoomRef.current,
@@ -374,6 +378,7 @@ export function useReaderTouchAndWheelGestures({
           mode,
         });
 
+        const decision=!reverse?physical:physical==='next'?'prev':physical==='prev'?'next':physical;
         if (decision === 'next' && pageNumberRef.current < totalPagesRef.current) {
           cancelPendingSingleTap();
           lastSwipeFlipAtRef.current = Date.now();
@@ -452,6 +457,7 @@ export function useReaderTouchAndWheelGestures({
       container.removeEventListener('scroll', handleContainerScroll);
     };
   }, [
+    swipeSensitivity,pinchSensitivity,reverse,
     activePointerIdRef,
     applyZoomKeepingFocalPoint,
     autoInkPointerIdRef,

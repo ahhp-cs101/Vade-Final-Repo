@@ -26,6 +26,7 @@ import { isNativeAndroid } from '../lib/nativeSafBridge';
 import { isStrictEinkActiveInDom } from '../lib/displayTheme';
 import { withTimeout } from '../lib/jobResilience';
 import { computeSafeCanvasDpr } from '../lib/pdfZoom';
+import {maxRenderDpr,useSettings} from '../lib/settings';
 import type { PositionedPdfTextItem } from '../lib/pdfTextExtract';
 import {
   extractCanonicalPositionedTextItems,
@@ -55,6 +56,7 @@ import {
 import { computeSpreadPages, partitionSpreadMatches } from '../lib/readerSpread';
 import { logPageFlipTiming, nowPerfMs } from '../lib/pageFlipPerf';
 import { sharedPdfDocumentPool } from '../lib/pdfDocumentPool';
+import { useWorkspaceOptions } from '../lib/workspaceOptions';
 import {
   getPdfEnginePreference,
   renderNativePdfPageToCanvas,
@@ -163,6 +165,9 @@ export function usePdfDocumentLifecycle({
   eagerTextHydration = false,
   onPassivePageIndexed,
 }: UsePdfDocumentLifecycleOptions) {
+  const { powerSaving } = useWorkspaceOptions();
+  const {values:{render,adjacent}}=useSettings();
+  const lastVisible = useRef<{ page: number; key: string } | null>(null);
   const sourceKey = `${book.nativeSafUri ?? 'idb'}|${book.fileSizeBytes}|${book.lastPdfSavedAt ?? 0}`;
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(() => {
     const warm = sharedPdfDocumentPool.getEntry(book.id);
@@ -287,6 +292,13 @@ export function usePdfDocumentLifecycle({
     return () => {
       activeRenderTaskRef.current?.cancel();
       bgRenderTaskRef.current?.cancel();
+      const visible = lastVisible.current;
+      const poolEntry = sharedPdfDocumentPool.getEntry(book.id);
+      if (visible && !powerSaving && poolEntry?.sourceKey === sourceKey) {
+        const page = prerenderCacheRef.current?.take(visible.key, visible.page);
+        if (page) sharedPdfDocumentPool.putCachedBitmap(book.id, { ...page, geometryKey: visible.key });
+      }
+      lastVisible.current = null;
       prerenderCacheRef.current?.clear();
       const liveCanvas = canvasRef.current;
       if (liveCanvas) {
@@ -294,7 +306,7 @@ export function usePdfDocumentLifecycle({
         liveCanvas.height = 0;
       }
     };
-  }, [canvasRef]);
+  }, [canvasRef, book.id, sourceKey, powerSaving]);
 
   // Render active page with strict cancellation, fast preview during rapid flips,
   // deferred non-visual hydration (text layer / annots / links), and idle-only prerendering
@@ -486,7 +498,7 @@ export function usePdfDocumentLifecycle({
           viewport.height,
           window.devicePixelRatio || 1,
           nativeAndroid ? 6_000_000 : 8_000_000,
-          { preview: options.preview, maxDpr: 2.0 }
+          { preview: options.preview, maxDpr:maxRenderDpr(render) }
         );
 
         offscreen.width = Math.max(1, Math.floor(viewport.width * dpr));
@@ -630,18 +642,20 @@ export function usePdfDocumentLifecycle({
     };
 
     const scheduleIdlePrerender = (renderKey: string, safePage: number, targetWidth: number) => {
+      if (powerSaving || document.hidden) return;
       const cache = prerenderCacheRef.current!;
       const adjacentTargets = cache.getAdjacentTargetsToPrerender(
         renderKey,
         safePage,
         pdfDoc.numPages
-      );
+      ).slice(0,adjacent);
       if (adjacentTargets.length === 0 || isStale()) return;
 
       bgTimer = window.setTimeout(() => {
         void (async () => {
           for (const adjPage of adjacentTargets) {
             if (isStale()) return;
+            if (document.hidden) return;
             if (cache.has(renderKey, adjPage)) continue;
             try {
               const pre = await renderVisualPageOnly(adjPage, targetWidth, {
@@ -673,7 +687,7 @@ export function usePdfDocumentLifecycle({
           spreadPair.isSpreadActive && spreadPair.rightPage !== null
             ? Math.max(260, Math.min(Math.floor((measuredWidth - 40) / 2), 680))
             : Math.max(260, Math.min(measuredWidth - 24, 1020));
-        const renderKey = `${book.id}|${zoom.toFixed(3)}|${Math.round(targetWidth)}`;
+        const renderKey = `single|${book.id}|${sourceKey}|${zoom.toFixed(3)}|${Math.round(targetWidth)}|${window.devicePixelRatio}|${render}`;
         const cache = prerenderCacheRef.current!;
         cache.ensureRenderKey(renderKey);
 
@@ -688,6 +702,17 @@ export function usePdfDocumentLifecycle({
         }
 
         let entry = cache.get(renderKey, safePage);
+        if (!entry && !powerSaving) {
+          const pooled = sharedPdfDocumentPool.getEntry(book.id);
+          const warm = pooled?.pdfDoc === pdfDoc && pooled.sourceKey === sourceKey &&
+            sharedPdfDocumentPool.getCachedBitmap(book.id, safePage, renderKey);
+          if (warm) {
+            pooled.bitmapCache.delete(safePage);
+            entry = { ...warm, hydrated: false, positionedItems: [], embeddedAnnots: [], links: [] };
+            cache.set(renderKey, safePage, entry, safePage);
+          }
+        }
+        lastVisible.current = { key: renderKey, page: safePage };
         const wasCacheHit = Boolean(entry);
         let pdfGetPageMs = 0;
         let canvasRenderMs = 0;
@@ -915,10 +940,10 @@ export function usePdfDocumentLifecycle({
 
             // Only schedule adjacent page prerendering AFTER current page is painted & settled
             scheduleIdlePrerender(renderKey, safePage, targetWidth);
-            triggerNativePdfPrerender({
+            if (!powerSaving && adjacent > 0 && !document.hidden) triggerNativePdfPrerender({
               nativeSafUri: book.nativeSafUri,
               centerPage: safePage,
-              radius: 2,
+              radius: adjacent,
               targetWidthCss: activeEntry.viewportWidth,
               estAspectRatio: activeEntry.pdfHeight / Math.max(1, activeEntry.pdfWidth),
             });
@@ -945,6 +970,9 @@ export function usePdfDocumentLifecycle({
   }, [
     pdfDoc,
     primaryDisplayPage,
+    sourceKey,
+    powerSaving,
+    render,adjacent,
     spreadPair.isSpreadActive,
     spreadPair.rightPage,
     zoom,

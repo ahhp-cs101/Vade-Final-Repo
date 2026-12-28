@@ -1,7 +1,7 @@
 import { isOnDeviceOcrAvailable } from './ocrEngine';
 import { detectOcrRuntimeSupport } from './scannedPageOcr';
 
-const OCR_INDEXING_PREF_KEY = 'vade_ocr_indexing_enabled_v1';
+export const OCR_INDEXING_PREF_KEY = 'vade_ocr_indexing_enabled_v1';
 
 /** Minimum extracted character count below which a PDF page is considered image-only. */
 export const IMAGE_ONLY_TEXT_THRESHOLD_CHARS = 24;

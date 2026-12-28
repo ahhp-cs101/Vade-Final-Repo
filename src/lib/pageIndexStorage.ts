@@ -14,7 +14,12 @@ export async function savePageTextEntries(entries: IndexedPageTextEntry[]): Prom
   await writeTransaction(db, STORE_PAGE_TEXT, (tx) => {
     const store = tx.objectStore(STORE_PAGE_TEXT);
     for (const entry of entries) {
-      store.put(entry);
+      // Re-indexing, passive extraction and late OCR jobs cannot erase a manual fix.
+      const existing=store.get(entry.id);
+      existing.onsuccess=()=>{
+        const previous=existing.result as IndexedPageTextEntry|undefined;
+        if (!previous?.correctedAt || (entry.correctedAt ?? 0)>previous.correctedAt) store.put(entry);
+      };
     }
   });
 }

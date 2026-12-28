@@ -26,6 +26,13 @@ export class PagePrerenderCache<T> {
     return this.currentRenderKey;
   }
 
+  /** Transfer ownership to the document pool without disposing the backing canvas. */
+  take(renderKey: string, page: number) {
+    const entry = this.get(renderKey, page);
+    if (entry) this.entries.delete(page);
+    return entry;
+  }
+
   /**
    * Invalidates all cached bitmaps whenever the book, zoom level, or target width changes.
    */

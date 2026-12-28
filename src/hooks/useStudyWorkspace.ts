@@ -42,6 +42,7 @@ import {
   toggleTopicCompleted,
 } from '../lib/topicEngine';
 import { applyStudyCardEdits } from '../lib/reviewArchiveFilter';
+import {getSettings} from '../lib/settings';
 import { applyBookDraftToMeta, type BookMetadataDraft } from '../lib/bookMetadata';
 import { recordSyncTombstone } from '../lib/syncProvider';
 import {
@@ -60,7 +61,6 @@ import {
   getAllStudyNoteFolders,
   getAllStudyNotebooks,
   getAllStudyNotes,
-  getAnnotationsForBook,
   getPdfBlob,
   getStorageHealthDiagnostics,
   purgeOrphanedCardImages,
@@ -224,7 +224,8 @@ export function useStudyWorkspace() {
   // Active full-book reader session + multi-volume open tabs
   const [readerState, setReaderState] = useState<ReaderSessionState | null>(null);
   const [openReaderTabs, setOpenReaderTabs] = useState<OpenReaderTab[]>([]);
-  const [readerAnnotations, setReaderAnnotations] = useState<PdfAnnotation[]>([]);
+  const readerAnnotations = useMemo(() => allAnnotations.filter((a) => a.bookId === readerState?.bookId),
+    [allAnnotations,readerState?.bookId]);
 
   // 4-mode display theme synced with <html>
   const [displayTheme, setDisplayTheme] = useState<DisplayTheme>(() => {
@@ -618,25 +619,6 @@ export function useStudyWorkspace() {
     };
   }, []);
 
-  // Load annotations when entering the PDF Reader
-  useEffect(() => {
-    if (!readerState) {
-      setReaderAnnotations([]);
-      return;
-    }
-    let cancelled = false;
-    getAnnotationsForBook(readerState.bookId)
-      .then((list) => {
-        if (!cancelled) setReaderAnnotations(list);
-      })
-      .catch(() => {
-        if (!cancelled) setReaderAnnotations([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [readerState?.bookId]);
-
   // Live clock for Spaced Recall due queues so cards rated "Again" (+10 min) resurface on time
   const [reviewClockNow, setReviewClockNow] = useState<number>(() => Date.now());
 
@@ -1015,7 +997,6 @@ export function useStudyWorkspace() {
   }, []);
 
   const handleAddAnnotation = useCallback((ann: PdfAnnotation) => {
-    setReaderAnnotations((prev) => [...prev, ann]);
     setAllAnnotations((prev) => [ann, ...prev]);
     void saveAnnotation(ann);
     const targetBook = booksRef.current.find((b) => b.id === ann.bookId);
@@ -1035,9 +1016,6 @@ export function useStudyWorkspace() {
       previous && previous.source === 'vade' && previous.syncedToPdf && !updatedAnn.syncedToPdf
     );
 
-    setReaderAnnotations((prev) =>
-      prev.map((a) => (a.id === updatedAnn.id ? updatedAnn : a))
-    );
     setAllAnnotations((prev) =>
       prev.map((a) => (a.id === updatedAnn.id ? updatedAnn : a))
     );
@@ -1050,6 +1028,7 @@ export function useStudyWorkspace() {
           ...targetBook,
           unsavedAnnotationCount: (targetBook.unsavedAnnotationCount || 0) + 1,
         };
+        booksRef.current = booksRef.current.map((b) => b.id === nextBook.id ? nextBook : b);
         setBooks((prev) => prev.map((b) => (b.id === updatedAnn.bookId ? nextBook : b)));
         void saveBookMeta(nextBook);
       }
@@ -1059,7 +1038,6 @@ export function useStudyWorkspace() {
   const handleDeleteAnnotation = useCallback((id: string) => {
     const target = allAnnotationsRef.current.find((a) => a.id === id);
     setAllAnnotations((prev) => prev.filter((a) => a.id !== id));
-    setReaderAnnotations((prev) => prev.filter((a) => a.id !== id));
     recordSyncTombstone('annotation', id);
     void deleteAnnotation(id);
 
@@ -1083,7 +1061,6 @@ export function useStudyWorkspace() {
         a.bookId === source.id && a.source === 'vade' && !markSynced(a).syncedToPdf
       ).length;
       setAllAnnotations((prev) => prev.map(markSynced));
-      setReaderAnnotations((prev) => prev.map(markSynced));
       setBooks((prev) => prev.map((book) => book.id === source.id
         ? { ...book, ...fields, unsavedAnnotationCount } : book));
     },
@@ -1239,7 +1216,7 @@ export function useStudyWorkspace() {
     setCards((prev) =>
       prev.map((c) => {
         if (c.id !== cardId) return c;
-        const { updated } = scheduleFsrsCard(c, rating, now);
+        const { updated } = scheduleFsrsCard(c, rating, now,getSettings().values);
         void saveCard(updated);
         return updated;
       })
@@ -1614,7 +1591,7 @@ export function useStudyWorkspace() {
       studyNotesRef.current = next;
       return next;
     });
-    scheduleCoalescedStudyNoteSave(note, 450);
+    scheduleCoalescedStudyNoteSave(note, getSettings().values.autosave);
   }, []);
 
   const handleSaveNoteMediaAsset = useCallback(
@@ -1758,6 +1735,9 @@ export function useStudyWorkspace() {
     ): StudyNote => {
       const now = Date.now();
       let targetNote: StudyNote | null = null;
+      const book=booksRef.current.find((b)=>b.id===params.citation.bookId);
+      const source=book && {capturedAt:now,fileName:book.fileName,bytes:book.fileSizeBytes,
+        edition:book.bookInfo?.edition,ocr:params.markdownSnippet.includes('[OCR · check original PDF]')};
 
       if (params.destination.mode === 'daily') {
         targetNote = handleOpenOrCreateDailyStudyNote();
@@ -1778,6 +1758,7 @@ export function useStudyWorkspace() {
             {
               id: createVaultEntityId('cite'),
               ...params.citation,
+              source,
             },
           ],
           pinned: false,
@@ -1802,6 +1783,8 @@ export function useStudyWorkspace() {
         (c) =>
           c.bookId === params.citation.bookId &&
           c.pageNumber === params.citation.pageNumber &&
+          c.source?.edition===source?.edition && c.source?.bytes===source?.bytes &&
+          c.source?.fileName===source?.fileName && c.source?.ocr===source?.ocr &&
           (c.topicId ?? '') === (params.citation.topicId ?? '')
       );
       const nextCitations = alreadyCited
@@ -1811,6 +1794,7 @@ export function useStudyWorkspace() {
             {
               id: createVaultEntityId('cite'),
               ...params.citation,
+              source,
             },
           ];
 
@@ -1937,7 +1921,6 @@ export function useStudyWorkspace() {
     openReaderTabs,
     setOpenReaderTabs,
     readerAnnotations,
-    setReaderAnnotations,
     crossBookReturnStack,
     setCrossBookReturnStack,
     activeReaderBook,

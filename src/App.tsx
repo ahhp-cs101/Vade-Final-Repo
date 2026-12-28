@@ -1,4 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StudyPlans } from './components/StudyPlans';
+import { RecoveryReview } from './components/RecoveryReview';
+import { shortcuts, useWorkspaceOptions } from './lib/workspaceOptions';
+import { startupTab,useSettingsRuntime } from './hooks/useSettingsRuntime';
+import { Zap } from 'lucide-react';
 import {
   Compass,
   Layers,
@@ -107,7 +112,7 @@ const TocEditorModal = lazy(() =>
 );
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('today');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(startupTab);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
@@ -189,6 +194,17 @@ export default function App() {
 
   const isOnline = useOnlineStatus();
   const workspace = useStudyWorkspace();
+  const options = useWorkspaceOptions();
+  const alertSettings=useCallback((message:string)=>handleNotify({tone:'info',message}),[handleNotify]);
+  useSettingsRuntime(activeTab,workspace.activeReaderBook?.id,workspace.displayTheme,workspace.handleChangeDisplayTheme,
+    alertSettings,workspace.autoBackupSettings.lastAutoBackupError,workspace.storageHealth?.usagePercent,workspace.dueCards.length);
+  const [plansOpen, setPlansOpen] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.density = options.density;
+    root.dataset.amoled = String(options.amoled);
+    root.dir = options.rtl ? 'rtl' : 'ltr';
+  }, [options]);
 
   const resolvedClozeSeed = useMemo<SmartCardSeed | null>(() => {
     if (!smartClozeSeed) return null;
@@ -265,7 +281,6 @@ export default function App() {
     setNoteMediaMeta: workspace.setNoteMediaMeta,
     readerState: workspace.readerState,
     setReaderState: workspace.setReaderState,
-    setReaderAnnotations: workspace.setReaderAnnotations,
     setActiveTab,
     setStorageInfo: workspace.setStorageInfo,
     missingPdfBookIds: workspace.missingPdfBookIds,
@@ -296,6 +311,11 @@ export default function App() {
     if (workspace.needsFirstRunSetup) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if(document.querySelector('.settings-root')){
+          e.preventDefault();
+          document.querySelector<HTMLInputElement>('.settings-search input')?.focus();
+          return;
+        }
         e.preventDefault();
         setGlobalSearchOpen((prev) => !prev);
       }
@@ -584,6 +604,20 @@ export default function App() {
     !workspace.needsFirstRunSetup &&
     !indexing.autoIndexDismissed &&
     Boolean(indexing.autoIndexActiveBookId || indexing.autoIndexQueue.length > 0);
+  function runShortcut() {
+    switch (options.shortcut) {
+      case 'search': return handleOpenGlobalSearch();
+      case 'review': return handleOpenReviewTab();
+      case 'note': return handleOpenStudyNote(workspace.handleOpenOrCreateDailyStudyNote().id);
+      case 'plan': setActiveTab('today'); setPlansOpen(true); return;
+      case 'import': return handleTriggerImport();
+      case 'resume': {
+        const book = [...workspace.books].sort((a,b) => (b.lastOpenedAt ?? 0)-(a.lastOpenedAt ?? 0))[0];
+        if (book) workspace.handleOpenBook(book.id, book.lastViewedPage ?? book.coreStartPage);
+        else handleOpenLibraryTab();
+      }
+    }
+  }
   const hideBottomChrome =
     Boolean(workspace.activeReaderBook) ||
     workspace.needsFirstRunSetup ||
@@ -663,6 +697,9 @@ export default function App() {
         }}
       />
 
+      {!workspace.loading && !workspace.loadError && <RecoveryReview books={workspace.books} notes={workspace.studyNotes}
+        onBook={(book) => workspace.setBooks((prev) => prev.map((b) => b.id === book.id ? book : b))}
+        onNote={(note) => workspace.setStudyNotes((prev) => [note,...prev])}/>}
       {workspace.loadError ? (
         <main id="main-content" className="flex-1 pt-safe flex items-center justify-center p-6">
           <div role="alert" className="max-w-md space-y-4">
@@ -718,7 +755,7 @@ export default function App() {
           </Suspense>
         </ScopedErrorBoundary>
       ) : (
-        <>
+        <div className="contents" inert={Boolean(workspace.activeReaderBook && workspace.readerState)}>
           <header
             className={`${
               activeTab === 'notebook' && notebookMobileFullScreen ? 'hidden lg:block ' : ''
@@ -809,10 +846,21 @@ export default function App() {
           )}
 
           <main id="main-content" tabIndex={-1} className="flex-1 touch-manipulation focus:outline-hidden">
+            {activeTab === 'today' && plansOpen &&
+              <StudyPlans books={workspace.books} cards={workspace.cards} open={plansOpen}
+                setOpen={setPlansOpen} onRead={workspace.handleOpenBook}/>}
+            {!hideBottomChrome && options.shortcut !== 'off' && !plansOpen && (
+              <button className="vade-btn-primary fixed z-30 rounded-full shadow-lg"
+                style={{ [options.side]: '1rem', bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+                onClick={runShortcut} aria-label={shortcuts[options.shortcut]} title={shortcuts[options.shortcut]}>
+                <Zap size={20} aria-hidden="true"/>
+              </button>
+            )}
             <div key={activeTab} className="vade-view-enter">
               {activeTab === 'today' ? (
                 <ScopedErrorBoundary scopeLabel="Explore" resetKey={activeTab}>
                   <ExploreView
+                    onPlans={() => setPlansOpen(true)}
                     books={workspace.books}
                     dueCards={workspace.dueCards}
                     allCards={workspace.cards}
@@ -1028,7 +1076,7 @@ export default function App() {
               </div>
             </nav>
           )}
-        </>
+        </div>
       )}
 
       {workspace.activeReaderBook && workspace.readerState && (
@@ -1044,6 +1092,8 @@ export default function App() {
         >
           <Suspense fallback={<ReaderViewportSkeleton />}>
             <PdfReaderView
+              onOpenSettings={()=>setPrefsOpen(true)}
+              key={`${workspace.activeReaderBook.id}:${relink.relinkNonce}`}
               book={workspace.activeReaderBook}
               initialPage={workspace.readerState.pageNumber}
               initialReflowMode={workspace.readerState.initialReflowMode}
@@ -1315,6 +1365,10 @@ export default function App() {
       {prefsOpen && (
         <Suspense fallback={<TabPanelSkeleton />}>
           <WorkspacePreferencesDrawer
+            books={workspace.books}
+            health={workspace.storageHealth}
+            lastBackup={workspace.autoBackupSettings.lastAutoBackupAt}
+            activeBookId={workspace.activeReaderBook?.id}
             open={prefsOpen}
             onClose={handleClosePrefs}
             displayTheme={workspace.displayTheme}

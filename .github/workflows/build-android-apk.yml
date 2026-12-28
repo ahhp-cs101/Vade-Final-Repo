@@ -9,9 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'On the default branch, enter v<package version> to publish. Leave blank for unsigned validation.'
+        description: 'Enter v<package version> to publish from the default branch. Leave blank for build-only runs.'
         required: false
         type: string
+      sign_only:
+        description: 'Sign the APK without publishing (default branch only; leave release_tag blank)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +27,8 @@ jobs:
     timeout-minutes: 45
     outputs:
       tag: ${{ steps.metadata.outputs.tag }}
+      signing_version: ${{ steps.metadata.outputs.signing_version }}
+      version_code: ${{ steps.metadata.outputs.version_code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,10 +43,16 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          SIGN_ONLY: ${{ inputs.sign_only }}
         run: |
           node scripts/release-metadata.mjs
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"
+          elif [[ -n "$RELEASE_TAG" ]] && git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            if [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$GITHUB_SHA" ]]; then
+              echo "::error::Release tag already points to another commit. Choose a new release version."
+              exit 1
+            fi
           fi
       - name: Install locked dependencies
         run: npm ci
@@ -91,7 +103,26 @@ jobs:
           retention-days: 14
       - name: Build unsigned release APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease -PversionCode="$((23 + GITHUB_RUN_NUMBER))" --no-daemon
+        env:
+          VERSION_CODE: ${{ steps.metadata.outputs.version_code }}
+        run: ./gradlew :app:assembleRelease -PversionCode="$VERSION_CODE" --no-daemon
+      - name: Verify APK metadata, alignment, biometric permission and offline OCR
+        env:
+          VERSION_CODE: ${{ steps.metadata.outputs.version_code }}
+          VERSION_NAME: ${{ steps.metadata.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.vade.clinicalreader' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" "$RUNNER_TEMP/badging"
+          "$tools/aapt" dump permissions "$apk" | grep -F "name='android.permission.USE_BIOMETRIC'"
+          for asset in worker.min.js core.wasm.js ara.traineddata eng.traineddata; do
+            test -s "dist/ocr/$asset"
+            unzip -p "$apk" "assets/public/ocr/$asset" | cmp - "dist/ocr/$asset"
+          done
+          echo "Verified Vade **$VERSION_NAME** · Android versionCode **$VERSION_CODE**" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-apk
@@ -110,9 +141,9 @@ jobs:
   sign:
     needs: validate
     if: >-
-      needs.validate.outputs.tag != '' &&
-      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-       (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' &&
+      needs.validate.outputs.signing_version != '' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.validate.outputs.tag != '') ||
+       (github.event_name == 'workflow_dispatch' && (inputs.sign_only || inputs.release_tag != '') &&
         github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -128,28 +159,37 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
       - name: Sign and verify the validated APK
         env:
-          TAG: ${{ needs.validate.outputs.tag }}
+          TAG: ${{ needs.validate.outputs.signing_version }}
+          VERSION_CODE: ${{ needs.validate.outputs.version_code }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing $name in the android-release environment."
+              exit 1
+            fi
+          done
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
           tools="$ANDROID_HOME/build-tools/36.0.0"
           apk=unsigned/app-release-unsigned.apk
-          "$tools/zipalign" -c 4 "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.vade.clinicalreader'" "$RUNNER_TEMP/badging" | grep -F "versionName='${TAG#v}'"
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
+          grep -F "package: name='com.vade.clinicalreader' versionCode='$VERSION_CODE' versionName='${TAG#v}'" "$RUNNER_TEMP/badging"
           umask 077
           key="$(mktemp "$RUNNER_TEMP/vade.XXXXXXXX")"
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          unset KEYSTORE_BASE64
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --out "Vade-$TAG.apk" "$apk"
           "$tools/apksigner" verify --verbose --print-certs "Vade-$TAG.apk"
+          "$tools/zipalign" -c -P 16 4 "Vade-$TAG.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-apk
@@ -159,6 +199,7 @@ jobs:
 
   publish:
     needs: [validate, sign]
+    if: needs.validate.outputs.tag != '' && !inputs.sign_only
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

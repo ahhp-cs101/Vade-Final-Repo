@@ -51,7 +51,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
 
   return (
     <div
-      role="dialog"
+      role="alertdialog"
       aria-modal="true"
       aria-labelledby="delete-book-modal-title"
       data-testid="delete-book-modal"

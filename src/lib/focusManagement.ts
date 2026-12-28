@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -6,6 +6,7 @@ const FOCUSABLE_SELECTOR = [
   'input:not([disabled]):not([type="hidden"])',
   'select:not([disabled])',
   'textarea:not([disabled])',
+  'summary',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
@@ -16,6 +17,7 @@ export function getFocusableElements(container: HTMLElement | null): HTMLElement
   for (const el of nodes) {
     if (el.getAttribute('aria-hidden') === 'true') continue;
     if (el.closest('[aria-hidden="true"]')) continue;
+    if (el.closest('[inert],[hidden]') || !el.getClientRects().length) continue;
     result.push(el);
   }
   return result;
@@ -36,19 +38,30 @@ export function useDialogFocus(
     containerRef?: RefObject<HTMLElement | null>;
   }
 ): void {
-  const previousFocusRef = useRef<HTMLElement | null>(null);
   const initialFocusRef = options?.initialFocusRef;
   const containerRef = options?.containerRef;
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
+    return manageFocus(containerRef,initialFocusRef);
+  }, [open, initialFocusRef, containerRef]);
+}
+
+// React 19 calls the returned cleanup when a conditionally mounted sheet closes.
+export function modalFocusRef(node: HTMLElement | null) {
+  if (node) return manageFocus({current:node});
+}
+
+const layers = new Set<HTMLElement>();
+function manageFocus(containerRef?:RefObject<HTMLElement|null>, initialFocusRef?:RefObject<HTMLElement|null>) {
+    const host=containerRef?.current;
+    if (host) layers.add(host);
+    const isTop=()=> !host || Array.from(layers).at(-1)===host;
 
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active !== document.body) {
-      previousFocusRef.current = active;
-    }
 
     const focusTimer = window.setTimeout(() => {
+      if (!isTop() || host?.contains(document.activeElement)) return;
       const explicitTarget = initialFocusRef?.current;
       const target = explicitTarget ?? findFirstFocusable(containerRef?.current ?? null);
       if (target && target.isConnected) {
@@ -61,7 +74,7 @@ export function useDialogFocus(
     }, 30);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || e.defaultPrevented || !isTop()) return;
       const container = containerRef?.current;
       if (!container) return;
       const modalHost =
@@ -69,6 +82,7 @@ export function useDialogFocus(
           ? container
           : container.closest<HTMLElement>('[aria-modal="true"]');
       if (!modalHost) return;
+      if (container.querySelector('[aria-modal="true"]')) return;
 
       const focusables = getFocusableElements(container);
       if (focusables.length === 0) {
@@ -102,11 +116,12 @@ export function useDialogFocus(
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', onKeyDown);
-      const returnTarget = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (returnTarget && returnTarget !== document.body && returnTarget.isConnected) {
+      const restore=isTop();
+      if (host) layers.delete(host);
+      const returnTarget = active;
+      if (restore && returnTarget instanceof HTMLElement && returnTarget !== document.body && returnTarget.isConnected) {
         window.setTimeout(() => {
-          if (returnTarget.isConnected) {
+          if (returnTarget.isConnected && (document.activeElement===document.body || host?.contains(document.activeElement))) {
             try {
               returnTarget.focus({ preventScroll: true });
             } catch {
@@ -116,5 +131,4 @@ export function useDialogFocus(
         }, 0);
       }
     };
-  }, [open, initialFocusRef, containerRef]);
 }

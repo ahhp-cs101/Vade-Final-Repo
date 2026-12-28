@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../lib/focusManagement';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, BookOpen, X } from 'lucide-react';
 import type { PdfAnnotation, TextbookMeta } from '../types/vade';
@@ -5,6 +6,7 @@ import { getIndexedPageEntry } from '../lib/vadeStorage';
 import { findTopicForPage } from '../lib/topicEngine';
 import { HIGHLIGHT_SEMANTIC_META } from '../lib/clinicalNotebook';
 import { useBackHandler } from '../lib/backNavigation';
+import { SourcePreview } from './SourcePreview';
 
 export interface CitationPeekTarget {
   bookId: string;
@@ -29,6 +31,7 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
 }) => {
   const [pageSnippet, setPageSnippet] = useState<string | null>(null);
   const [loadingSnippet, setLoadingSnippet] = useState(false);
+  const [region,setRegion]=useState<string>();
 
   useBackHandler(
     () => {
@@ -98,6 +101,7 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
   return (
     <div
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label="Citation Peek"
       data-testid="citation-peek-modal"
@@ -163,6 +167,8 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
                           “{ann.selectedText.trim()}”
                         </p>
                       )}
+                      {book && ann.rects.length>0 && <button className="vade-choice text-xs" onClick={()=>setRegion(region===ann.id ? undefined : ann.id)}>Preview PDF region</button>}
+                      {book && region===ann.id && <SourcePreview book={book} page={target.pageNumber} rects={ann.rects}/>}
                       {ann.noteText && (
                         <p
                           dir="auto"

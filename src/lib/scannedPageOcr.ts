@@ -12,6 +12,8 @@ import {
 } from './searchIndexEngine';
 import { isRtlDominant, normalizeArabicPresentationForms } from './bidiText';
 import { savePageTextEntries } from './vadeStorage';
+import { orderColumns, prepareScan } from './ocrLayout';
+import { getSettings } from './settings';
 
 export interface OcrDetectedBox {
   text: string;
@@ -22,7 +24,15 @@ export interface OcrDetectedBox {
   confidence?: number;
 }
 
-export type OcrRuntimeSupport = 'native-bridge' | 'text-detector' | 'unavailable';
+export type OcrRuntimeSupport = 'native-bridge' | 'text-detector' | 'local' | 'unavailable';
+export type ScanLanguage = 'auto'|'ara'|'eng'|'ara+eng';
+export function scanLanguage():ScanLanguage {
+  try {
+    const value=localStorage.getItem('vade_scan_language');
+    if (value==='ara' || value==='ara+eng' || value==='eng') return value;
+  } catch { /* Default below */ }
+  return 'auto';
+}
 
 export interface ScannedPageOcrResult {
   ok: boolean;
@@ -82,7 +92,7 @@ export function detectOcrRuntimeSupport(): OcrRuntimeSupport {
   if (typeof w.TextDetector === 'function') {
     return 'text-detector';
   }
-  return 'unavailable';
+  return typeof Worker==='function' && typeof WebAssembly!=='undefined' ? 'local' : 'unavailable';
 }
 
 /**
@@ -272,6 +282,8 @@ async function detectBoxesOnCanvas(
  * rebuilds positioned Reflow blocks, and persists extracted text into the offline search index.
  */
 export async function recognizeScannedPdfPage(options: {
+  language?: ScanLanguage;
+  rotation?: 'auto'|number;
   pdfDoc: PDFDocumentProxy;
   bookId: string;
   pageNumber: number;
@@ -282,7 +294,8 @@ export async function recognizeScannedPdfPage(options: {
 }): Promise<ScannedPageOcrResult> {
   const { pdfDoc, bookId, pageNumber, bookTitle, topicTitle, saveToIndex = true, detectBoxes } =
     options;
-  const support = detectBoxes ? 'text-detector' : detectOcrRuntimeSupport();
+  const language=options.language ?? scanLanguage();
+  const support = detectBoxes ? 'text-detector' : language!=='auto' ? 'local' : detectOcrRuntimeSupport();
   if (support === 'unavailable') {
     return {
       ok: false,
@@ -318,8 +331,11 @@ export async function recognizeScannedPdfPage(options: {
 
   try {
     const baseVp = page.getViewport({ scale: 1 });
-    const maxScale = Math.min(2.2, 2200 / Math.max(1, baseVp.width, baseVp.height));
-    const renderScale = Math.max(1.25, maxScale);
+    const prefs=getSettings().values;
+    const rotation=options.rotation==='auto'||options.rotation===undefined?(prefs.rotate?'auto':0):options.rotation;
+    const resolution={fast:1500,balanced:2200,high:2800}[prefs.quality];
+    const maxScale = Math.min(resolution/1000, resolution / Math.max(1, baseVp.width, baseVp.height));
+    const renderScale = maxScale;
     const vp = page.getViewport({ scale: renderScale });
 
     offscreen.width = Math.max(1, Math.floor(vp.width));
@@ -332,9 +348,19 @@ export async function recognizeScannedPdfPage(options: {
     ctx.fillRect(0, 0, offscreen.width, offscreen.height);
     await page.render({ canvasContext: ctx, canvas: offscreen, viewport: vp }).promise;
 
-    const boxes = detectBoxes
-      ? await detectBoxes(offscreen)
-      : await detectBoxesOnCanvas(offscreen, support);
+    const detect=async (canvas:HTMLCanvasElement) => support==='local'
+      ? (await import('./offlineOcr')).recognizeLocal(canvas,language==='auto'?'ara+eng':language)
+      : detectBoxesOnCanvas(canvas,support);
+    let scan=detectBoxes ? null : prepareScan(offscreen,rotation,prefs.deskew);
+    let lines=scan ? await detect(scan.canvas) : await detectBoxes!(offscreen);
+    const quality=(rows:OcrDetectedBox[])=>rows.reduce((sum,b)=>sum+b.text.length*(b.confidence??1),0);
+    if (scan && rotation==='auto' && (quality(lines)<12 || lines.every((b)=>(b.confidence??1)<.5))) {
+      const opposite=prepareScan(offscreen,Math.round(scan.angle/90)*90+180,prefs.deskew);
+      const other=await detect(opposite.canvas);
+      if (quality(other)>quality(lines)) {scan=opposite;lines=other;}
+    }
+    const ordered=prefs.columns?orderColumns(lines,scan?.canvas.width ?? offscreen.width,language==='ara'?true:undefined):lines;
+    const boxes=scan ? ordered.map(scan.original) : ordered;
     if (!boxes || boxes.length === 0) {
       return {
         ok: false,
@@ -362,12 +388,9 @@ export async function recognizeScannedPdfPage(options: {
       bookTitle,
       topicTitle,
     });
-    const combinedText = normalizeIndexedPageText(
-      extractedBlocks.map((b) => b.text).filter(Boolean).join('\n\n') ||
-        positioned.spans.map((s) => s.str).join(' ')
-    );
+    const combinedText = normalizeIndexedPageText(ordered.map((b)=>b.text).join('\n'));
     const blocks =
-      extractedBlocks.length > 0
+      !scan && extractedBlocks.length > 0
         ? extractedBlocks
         : buildBlocksFromIndexedText(safePage, combinedText);
     const wordsDetected = combinedText.split(/\s+/).filter(Boolean).length;
@@ -393,6 +416,7 @@ export async function recognizeScannedPdfPage(options: {
           bookId,
           pageNumber: safePage,
           text: combinedText,
+          ocr:true,
           updatedAt: Date.now(),
           indexVersion: CURRENT_INDEX_VERSION,
         },
@@ -407,7 +431,7 @@ export async function recognizeScannedPdfPage(options: {
       positioned,
       text: combinedText,
       wordsDetected,
-      message: `Extracted ${wordsDetected} word${wordsDetected === 1 ? '' : 's'} on p. ${safePage}.`,
+      message: `${support==='local'?'Offline Tesseract':support} · ${wordsDetected} words · rotation ${scan?.angle??0}° · ${lines.filter((b)=>(b.confidence??1)<prefs.confidence/100).length} low-confidence lines. Verify against the PDF.`,
     };
   } catch (err) {
     return {

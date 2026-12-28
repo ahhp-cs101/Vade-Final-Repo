@@ -1,4 +1,6 @@
+import { getSettings,updateSettings } from '../lib/settings';
 import React, { useEffect, useRef, useState } from 'react';
+import { InterfaceOptions } from './InterfaceOptions';
 import {
   Check,
   Contrast,
@@ -22,7 +24,10 @@ import type { DisplayTheme, Md3ColorPreset } from '../types/vade';
 import { isAnyEinkTheme } from '../lib/displayTheme';
 import { getMd3PresetPreviewSwatch, MD3_COLOR_PRESETS } from '../lib/md3Theme';
 import type { NativeDynamicThemePalette } from '../lib/nativeSafBridge';
-import { useBackHandler } from '../lib/backNavigation';
+import { SettingsPanel } from './SettingsPanel';
+import { effectiveLanguage, useSettings } from '../lib/settings';
+import type { StorageHealthSummary } from '../lib/storageHygiene';
+import type { TextbookMeta } from '../types/vade';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
 import { PROSE_IME_PROPS } from '../lib/keyboardViewport';
@@ -66,7 +71,11 @@ import {
   type SpeechSessionHandle,
 } from '../lib/hybridSpeechEngine';
 
-interface WorkspacePreferencesDrawerProps {
+export interface WorkspacePreferencesDrawerProps {
+  books: TextbookMeta[];
+  health: StorageHealthSummary | null;
+  lastBackup?: number;
+  activeBookId?: string;
   open: boolean;
   onClose: () => void;
   displayTheme: DisplayTheme;
@@ -91,7 +100,8 @@ interface WorkspacePreferencesDrawerProps {
   onOpenSetup?: () => void;
 }
 
-export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProps> = ({
+export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProps> = (props) => {
+  const {
   open,
   onClose,
   displayTheme,
@@ -112,8 +122,11 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   onOpenBackup,
   onOpenStorageHealth,
   onOpenSetup,
-}) => {
+  } = props;
   const drawerRef = useRef<HTMLDivElement>(null);
+  const language=effectiveLanguage(useSettings().values);
+  const [category,setCategory]=useState(props.activeBookId?'reader':'');
+  const show=(page:string)=>category===page;
   const previewSessionRef = useRef<SpeechSessionHandle | null>(null);
   const previewNonceRef = useRef<number>(0);
   const [localSpeechPrefs, setLocalSpeechPrefs] = useState<SpeechPreferences>(() =>
@@ -134,7 +147,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
 
   const activeSpeechPrefs = speechPreferences ?? localSpeechPrefs;
 
-  const updateSpeechPrefs = (
+  const commitSpeechPrefs = (
     updater: SpeechPreferences | ((prev: SpeechPreferences) => SpeechPreferences)
   ) => {
     if (onChangeSpeechPreferences) {
@@ -167,19 +180,9 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || category!=='voice') return;
     setSpeechPreviewError(null);
     setSystemTtsNote(null);
-    if (
-      activeSpeechPrefs.voiceId !== null ||
-      activeSpeechPrefs.androidEnginePackage !== null
-    ) {
-      updateSpeechPrefs((prev) => ({
-        ...prev,
-        voiceId: null,
-        androidEnginePackage: null,
-      }));
-    }
     void refreshDeviceSpeechCapabilities();
     void refreshNeuralVoiceStatus(false);
     const unsub = subscribeDeviceVoicesChanged(() => {
@@ -197,20 +200,20 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
-  }, [open]);
+  }, [open,category]);
 
   useEffect(() => {
     previewSessionRef.current?.updatePreferences(activeSpeechPrefs);
   }, [activeSpeechPrefs]);
 
   useEffect(() => {
-    if (!open && previewSessionRef.current) {
+    if ((!open || category!=='voice') && previewSessionRef.current) {
       previewNonceRef.current += 1;
       previewSessionRef.current.stop();
       previewSessionRef.current = null;
       setIsPreviewingVoice(false);
     }
-  }, [open]);
+  }, [open,category]);
 
   useEffect(() => {
     return () => {
@@ -225,78 +228,15 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   useScrollLock(open);
   useDialogFocus(open, { containerRef: drawerRef });
 
-  useBackHandler(
-    () => {
-      if (open) {
-        onClose();
-        return true;
-      }
-      return false;
-    },
-    open,
-    { dismissOnEscape: true }
-  );
-
   if (!open) return null;
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="workspace-preferences-title"
-      data-testid="preferences-drawer"
-      className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end bg-black/50 backdrop-blur-xs overscroll-none vade-backdrop-in"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={drawerRef}
-        className="vade-md3-sheet w-full md:max-w-md vade-vv-sheet-max-h md:max-h-none md:h-full flex flex-col rounded-t-3xl md:rounded-tr-none md:rounded-l-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t md:border-t-0 md:border-l border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up md:vade-drawer-right"
-      >
-        {/* Mobile Sheet Grab Handle */}
-        <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0" aria-hidden="true">
-          <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
-        </div>
-
-        {/* Header */}
-        <div className="px-5 py-3.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <SlidersHorizontal
-              className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <h2
-                id="workspace-preferences-title"
-                className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
-              >
-                Display &amp; Settings
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300 truncate">
-                Themes, reading ergonomics &amp; backups
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close display and settings"
-            data-testid="preferences-drawer-close"
-            className="vade-icon-btn shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div
-          data-vade-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-6"
-        >
+  return <div ref={drawerRef} lang={language} dir={language==='ar'?'rtl':undefined} role="dialog" aria-modal="true" aria-labelledby="workspace-preferences-title"
+    data-testid="preferences-drawer" className="settings-root fixed inset-0 z-[350] flex flex-col pt-safe pb-safe">
+      <SettingsPanel {...props} category={category} setCategory={setCategory}>
+        {change=>{
+          const updateSpeechPrefs=(next:Parameters<typeof commitSpeechPrefs>[0])=>change(()=>commitSpeechPrefs(next));
+          return <>
           {/* 1. Display Mode */}
-          <section aria-labelledby="pref-display-heading" className="space-y-2.5">
+          <section hidden={!show('display')} aria-labelledby="pref-display-heading" className="space-y-2.5">
             <h3
               id="pref-display-heading"
               className="text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
@@ -325,7 +265,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     role="radio"
                     aria-checked={active}
                     data-testid={`theme-btn-${id}`}
-                    onClick={() => onChangeDisplayTheme(id)}
+                    onClick={() => change(()=>{ updateSettings({values:{...getSettings().values,themePolicy:'manual'}}); onChangeDisplayTheme(id); })}
                     className={`min-h-[48px] px-3.5 py-2 rounded-lg border text-left flex items-center gap-2.5 transition-colors ${
                       active
                         ? 'border-[var(--vade-accent)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black'
@@ -348,7 +288,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 role="switch"
                 aria-checked={einkSmoothMotion}
                 data-testid="eink-smooth-motion-toggle"
-                onClick={() => onChangeEinkSmoothMotion(!einkSmoothMotion)}
+                onClick={() => change(()=>onChangeEinkSmoothMotion(!einkSmoothMotion))}
                 className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg border-[1.5px] border-black dark:border-white bg-white dark:bg-black text-black dark:text-white flex items-center justify-between gap-3 text-left transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900"
               >
                 <span className="min-w-0">
@@ -417,7 +357,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                           role="radio"
                           aria-checked={active}
                           data-testid={`md3-preset-${preset.id}`}
-                          onClick={() => onChangeMd3ColorPreset(preset.id)}
+                          onClick={() => change(()=>onChangeMd3ColorPreset(preset.id))}
                           style={
                             active
                               ? {
@@ -468,6 +408,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
 
           {/* 2. Reading Ergonomics */}
           <section
+            hidden={!show('reading')}
             aria-labelledby="pref-ergonomics-heading"
             className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-4"
           >
@@ -507,7 +448,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       role="radio"
                       aria-checked={active}
                       data-testid={`ui-scale-${opt.id}`}
-                      onClick={() => onChangeUiTextScale(opt.id)}
+                      onClick={() => change(()=>onChangeUiTextScale(opt.id))}
                       className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
@@ -555,7 +496,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       role="radio"
                       aria-checked={active}
                       data-testid={`reader-handedness-${opt.id}`}
-                      onClick={() => onChangeReaderHandedness(opt.id)}
+                      onClick={() => change(()=>onChangeReaderHandedness(opt.id))}
                       className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
@@ -572,6 +513,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
 
           {/* 3. Backups & Search Index */}
           <section
+            hidden={!show('data')}
             aria-labelledby="pref-data-heading"
             className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-2.5"
           >
@@ -661,8 +603,10 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
             )}
           </section>
 
+          {show('interface') && <InterfaceOptions onDark={() => onChangeDisplayTheme('dark')}/>}
           {/* 4. Voice & Read Aloud */}
           <section
+            hidden={!show('voice')}
             aria-labelledby="pref-voice-heading"
             className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-4"
           >
@@ -1025,6 +969,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               <div
                 role="radiogroup"
                 aria-label="Read aloud playback speed"
+                data-setting="rate"
                 className="vade-segmented-track grid grid-cols-6 gap-1"
               >
                 {SPEECH_RATE_OPTIONS.map((rate) => {
@@ -1449,8 +1394,8 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               )}
             </div>
           </section>
-        </div>
-      </div>
-    </div>
-  );
+          </>;
+        }}
+    </SettingsPanel>
+  </div>;
 };

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PdfAnnotation } from '../types/vade';
 import {
   EMPTY_ANNOTATION_HISTORY,
@@ -11,6 +11,8 @@ import {
 } from '../lib/annotationHistory';
 
 export interface UseReaderAnnotationHistoryOptions {
+  bookKey: string;
+  annotations: PdfAnnotation[];
   onAddAnnotation: (ann: PdfAnnotation) => void;
   onUpdateAnnotation: (ann: PdfAnnotation) => void;
   onDeleteAnnotation: (id: string) => void;
@@ -24,6 +26,7 @@ export interface UseReaderAnnotationHistoryOptions {
  * replay, selection cleanup, and toast feedback encapsulated outside PdfReaderView.
  */
 export function useReaderAnnotationHistory({
+  bookKey, annotations,
   onAddAnnotation,
   onUpdateAnnotation,
   onDeleteAnnotation,
@@ -31,9 +34,23 @@ export function useReaderAnnotationHistory({
   setReflowSelectedAnnot,
   flashNotice,
 }: UseReaderAnnotationHistoryOptions) {
-  const [annotHistory, setAnnotHistory] = useState<AnnotationHistoryState>(
-    EMPTY_ANNOTATION_HISTORY
-  );
+  const key = `vade_annotation_history_v1:${bookKey}`;
+  const signature = () => JSON.stringify(annotations.map((a) => JSON.stringify([a.id,a.updatedAt ?? a.createdAt,a.syncedToPdf])).sort());
+  const [annotHistory, setAnnotHistory] = useState<AnnotationHistoryState>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+      if (saved && saved.signature === signature() && Array.isArray(saved.history.undo) && Array.isArray(saved.history.redo)) return saved.history;
+    } catch { /* No usable history. */ }
+    return EMPTY_ANNOTATION_HISTORY;
+  });
+  useEffect(() => {
+    try {
+      const history = { undo: annotHistory.undo.slice(-25), redo: annotHistory.redo.slice(-25) };
+      const raw = JSON.stringify({ signature: signature(), history });
+      if (raw.length <= 120_000 && (history.undo.length || history.redo.length)) localStorage.setItem(key,raw);
+      else localStorage.removeItem(key);
+    } catch { /* Retain session undo when storage is limited. */ }
+  }, [key,annotHistory,annotations]);
   const annotHistoryRef = useRef<AnnotationHistoryState>(annotHistory);
   annotHistoryRef.current = annotHistory;
 
@@ -82,7 +99,7 @@ export function useReaderAnnotationHistory({
           setReflowSelectedAnnot((prev) => (prev?.id === action.ann.id ? null : prev));
         }
       } else {
-        const targetAnn = { ...(direction === 'undo' ? action.before : action.after), updatedAt: Date.now() };
+        const targetAnn = { ...(direction === 'undo' ? action.before : action.after), updatedAt: Date.now(), syncedToPdf:false };
         onUpdateAnnotation(targetAnn);
         setReflowSelectedAnnot((prev) => (prev?.id === targetAnn.id ? targetAnn : prev));
       }

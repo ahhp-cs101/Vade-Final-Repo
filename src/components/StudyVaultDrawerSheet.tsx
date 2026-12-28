@@ -1,3 +1,4 @@
+import { modalFocusRef } from '../lib/focusManagement';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -121,6 +122,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-xs eink:backdrop-blur-none eink-dark:backdrop-blur-none lg:hidden vade-backdrop-in"
       onClick={onClose}
       role="dialog"
+      ref={modalFocusRef}
       aria-modal="true"
       aria-label="Vault notebooks, folders, and tags"
       data-testid="study-vault-drawer-sheet"
@@ -264,7 +266,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                 return (
                   <div
                     key={nb.id}
-                    className={`flex items-center gap-1 rounded-xl pr-1 transition-colors ${
+                    className={`flex items-center gap-1 rounded-xl pe-1 transition-colors ${
                       active
                         ? 'bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[var(--vade-accent-text)] eink:text-white eink-dark:text-black'
                         : 'text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-slate-100/80 dark:hover:bg-[#192029]'
@@ -276,7 +278,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
                         onSelectNotebook(nb.id);
                         onClose();
                       }}
-                      className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 flex items-center gap-2.5 text-left text-sm font-medium"
+                      className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 flex items-center gap-2.5 text-start text-sm font-medium"
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"

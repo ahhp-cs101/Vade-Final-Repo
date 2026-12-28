@@ -26,8 +26,10 @@ import {
   type CustomPronunciationRule,
 } from './speechPreferences';
 import { normalizeNoteAppearance } from './noteAppearance';
+import { validateStudy, type PortableStudy } from './portableStudy';
 
 export interface VadeWorkspaceSnapshot {
+  studyPreferences?: PortableStudy;
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
   cards: StudyCard[];
@@ -82,6 +84,7 @@ export function buildVadeBackupPayload(
     app: 'vade',
     schemaVersion: 1,
     exportedAt: nowMs,
+    ...(snapshot.studyPreferences && {studyPreferences:validateStudy(snapshot.studyPreferences)}),
     books: snapshot.books,
     annotations: snapshot.annotations,
     cards: snapshot.cards,
@@ -193,6 +196,10 @@ export async function streamSerializeVadeBackupToSink(
     await emit(',"noteMediaMeta":');
     await emit(JSON.stringify(snapshot.noteMediaMeta));
   }
+  if (snapshot.studyPreferences) {
+    await emit(',"studyPreferences":');
+    await emit(JSON.stringify(validateStudy(snapshot.studyPreferences)));
+  }
   if (snapshot.speechCustomRules && snapshot.speechCustomRules.length > 0) {
     await emit(',"speechCustomRules":');
     await emit(JSON.stringify(sanitizeCustomPronunciationRules(snapshot.speechCustomRules)));
@@ -300,6 +307,8 @@ export async function streamSerializeVadeBackupToSink(
             p: entry.pageNumber,
             t: entry.text ?? '',
             ...(entry.isReferencePage ? { r: 1 as const } : {}),
+            ...(entry.ocr ? { o: 1 as const } : {}),
+            ...(entry.correctedAt && {correctedAt:entry.correctedAt}),
           };
           if (j > 0) sliceStr += ',';
           sliceStr += JSON.stringify(compact);
@@ -653,7 +662,11 @@ export function validateVadeBackup(parsed: unknown): VadeBackupPayload {
     for (const note of obj.studyNotes) {
       if (typeof note.content !== 'string' || (note.bookCitations !== undefined &&
           (!Array.isArray(note.bookCitations) || note.bookCitations.some((c: StudyNote['bookCitations'][number]) =>
-            !c || !validId(c.bookId) || typeof c.bookTitle !== 'string' || !Number.isSafeInteger(c.pageNumber))))) {
+            !c || !validId(c.bookId) || typeof c.bookTitle !== 'string' || !Number.isSafeInteger(c.pageNumber) ||
+            (c.source !== undefined && (!c.source || typeof c.source.fileName!=='string' ||
+              !Number.isSafeInteger(c.source.bytes) || !Number.isSafeInteger(c.source.capturedAt) ||
+              (c.source.edition!==undefined && typeof c.source.edition!=='string') ||
+              (c.source.ocr!==undefined && typeof c.source.ocr!=='boolean'))))))) {
         throw new Error('Backup contains invalid study note content or citation.');
       }
     }
@@ -727,6 +740,7 @@ export function validateVadeBackup(parsed: unknown): VadeBackupPayload {
     app: 'vade',
     schemaVersion: 1,
     exportedAt: typeof obj.exportedAt === 'number' ? obj.exportedAt : Date.now(),
+    ...(obj.studyPreferences !== undefined && {studyPreferences:validateStudy(obj.studyPreferences)}),
     books: sanitizedBooks,
     annotations: obj.annotations as PdfAnnotation[],
     cards: obj.cards as StudyCard[],
