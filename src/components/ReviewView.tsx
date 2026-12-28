@@ -137,6 +137,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 }) => {
   const {values:prefs}=useSettings();
   const swipeStart=useRef<{x:number;y:number;card:string}|null>(null);
+  const [swipeOffset, setSwipeOffset] = useState(0);
   const [subMode, setSubMode] = useState<'queue' | 'archive'>('queue');
   const [revealed, setRevealed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1062,7 +1063,48 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     </div>
                   </form>
                 ) : (
-                  <>
+                  <div
+                    className={`relative transition-transform ${swipeOffset === 0 ? 'duration-150' : 'duration-0'}`}
+                    style={swipeOffset !== 0 ? { transform: `translateX(${swipeOffset}px)` } : undefined}
+                    onTouchStart={e=>{
+                      if(!revealed||!prefs.swipeGrade||e.touches.length!==1||(e.target as Element).closest('a,button,input'))return;
+                      swipeStart.current={x:e.touches[0].clientX,y:e.touches[0].clientY,card:activeCard.id};
+                    }}
+                    onTouchMove={e=>{
+                      const start=swipeStart.current;
+                      if(!start||start.card!==activeCard.id||!window.getSelection()?.isCollapsed)return;
+                      const dx=e.touches[0].clientX-start.x,dy=e.touches[0].clientY-start.y;
+                      if(Math.abs(dy)>56){swipeStart.current=null;setSwipeOffset(0);return;}
+                      if(Math.abs(dx)>12)setSwipeOffset(Math.max(-120,Math.min(120,dx)));
+                    }}
+                    onTouchCancel={()=>{swipeStart.current=null;setSwipeOffset(0);}}
+                    onTouchEnd={e=>{
+                      const start=swipeStart.current;swipeStart.current=null;setSwipeOffset(0);
+                      if(!start||start.card!==activeCard.id||!window.getSelection()?.isCollapsed)return;
+                      const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
+                      const dirDx=document.documentElement.dir==='rtl'?-dx:dx;
+                      if(Math.abs(dx)>90&&Math.abs(dy)<56)handleGrade(dirDx>0?'good':'again');
+                    }}
+                  >
+                {Math.abs(swipeOffset) > 32 && (() => {
+                  const dirDx = document.documentElement.dir === 'rtl' ? -swipeOffset : swipeOffset;
+                  const ready = Math.abs(swipeOffset) > 90;
+                  const isGood = dirDx > 0;
+                  return (
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-2 ${isGood ? 'end-2' : 'start-2'} z-10 px-2.5 py-1 rounded-md border text-xs font-semibold ${
+                        ready
+                          ? isGood
+                            ? 'bg-emerald-600 text-white border-emerald-700 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+                            : 'bg-rose-600 text-white border-rose-700 eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+                          : 'bg-[var(--vade-surface-card)] text-[var(--vade-ink-muted)] border-[var(--vade-border)]'
+                      }`}
+                    >
+                      {isGood ? 'Good' : 'Again'}
+                    </div>
+                  );
+                })()}
                 {/* Front (supports both standard prompts and native {{c1::...}} Cloze Deletions) */}
                 <div className="mt-5 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1106,17 +1148,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 {revealed && (
                   <div
                     data-testid="review-answer-section"
-                    onTouchStart={e=>{
-                      swipeStart.current=prefs.swipeGrade&&e.touches.length===1&&!(e.target as Element).closest('a,button,input')?
-                        {x:e.touches[0].clientX,y:e.touches[0].clientY,card:activeCard.id}:null;
-                    }}
-                    onTouchCancel={()=>{swipeStart.current=null;}}
-                    onTouchEnd={e=>{
-                      const start=swipeStart.current;swipeStart.current=null;
-                      if(!start||start.card!==activeCard.id||!window.getSelection()?.isCollapsed)return;
-                      const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
-                      if(Math.abs(dx)>90&&Math.abs(dy)<30)handleGrade(dx>0?'good':'again');
-                    }}
                     className="mt-6 pt-6 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white min-w-0"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1152,7 +1183,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     </div>
                   </div>
                 )}
-                  </>
+                  </div>
                 )}
               </div>
 

@@ -3,13 +3,17 @@ import type { OcrDetectedBox } from './scannedPageOcr';
 
 let worker:Worker|undefined, languages='';
 let queue=Promise.resolve();
-let timer:ReturnType<typeof setTimeout>;
+let timer:ReturnType<typeof setTimeout>|undefined;
+let idleToken=0;
 async function release() {
   const current=worker; worker=undefined;
+  languages='';
   await current?.terminate();
 }
 // A single worker bounds WASM memory during multi-page indexing.
 export function recognizeLocal(canvas:HTMLCanvasElement, lang:'ara'|'eng'|'ara+eng') {
+  const token=++idleToken;
+  clearTimeout(timer);
   const task=queue.then(async () => {
     clearTimeout(timer);
     try {
@@ -31,7 +35,14 @@ export function recognizeLocal(canvas:HTMLCanvasElement, lang:'ara'|'eng'|'ara+e
     } catch (error) {
       await release();
       throw error;
-    } finally { timer=setTimeout(()=>void release(),30000); }
+    } finally {
+      if (idleToken===token) {
+        timer=setTimeout(()=>{
+          if (idleToken!==token) return;
+          queue=queue.then(async ()=>{ if (idleToken===token) await release(); },()=>{});
+        },30000);
+      }
+    }
   });
   queue=task.then(()=>{},()=>{});
   return task;

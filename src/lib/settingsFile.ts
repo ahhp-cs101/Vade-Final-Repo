@@ -20,7 +20,7 @@ export function settingsFile(p:WorkspacePreferencesDrawerProps,reset=false) {
     ruler:reset?DEFAULT_READING_RULER_CONFIG:loadReadingRulerConfig(),
     ocr:reset?'auto' as const:scanLanguage(), indexing:reset?false:loadOcrIndexingEnabled(),
     speech:{...(reset?DEFAULT_SPEECH_PREFERENCES:p.speechPreferences??DEFAULT_SPEECH_PREFERENCES),
-      customPronunciations:p.speechPreferences?.customPronunciations??[],voiceId:null,androidEnginePackage:null}};
+      customPronunciations:reset?[]:p.speechPreferences?.customPronunciations??[],voiceId:null,androidEnginePackage:null}};
 }
 export type SettingsFile=ReturnType<typeof settingsFile>;
 export function persistSettingsFile(file:SettingsFile){

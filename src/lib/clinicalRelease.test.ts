@@ -23,6 +23,8 @@ test('source warnings require the same subject and comparable excerpts',()=>{
   assert.equal(possibleConflict(text,text.replace('10 mg','20 ml'),'aspirin'),undefined);
   assert.equal(possibleConflict(text,text.replace('aspirin','heparin'),'aspirin'),undefined);
   assert.equal(possibleConflict('Aspirin is recommended in adults','Aspirin is not recommended in adults','aspirin'),'Opposing wording');
+  assert.equal(possibleConflict('Drug A adult aspirin dose is 10 µg/kg','Drug A adult aspirin dose is 20 mcg/KG','aspirin'),'Different quantities');
+  assert.equal(possibleConflict('علاج الربو بجرعة 10 مغ يوميا','علاج الربو بجرعة 20 ملغ يوميا','الربو'),'Different quantities');
 });
 
 test('source location honors Arabic direction and missing PDF text',()=>{
@@ -38,6 +40,8 @@ test('rotation projection straightens skew and recognizes sideways lines',()=>{
   assert.equal(rotationEstimate(points),-3);
   assert.equal(rotationEstimate(points.map(([x,y])=>[y,x])),93);
   assert.equal(rotationEstimate([]),0);
+  const farPoints:[number,number][]=Array.from({length:120},(_,i)=>[i*20,1500]);
+  assert.equal(rotationEstimate(farPoints),0);
 });
 
 test('column reading order handles headings and right-to-left text',()=>{

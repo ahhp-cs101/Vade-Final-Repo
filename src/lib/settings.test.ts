@@ -6,6 +6,7 @@ import {previewFsrsIntervals,resolveReviewQueueState,scheduleFsrsCard} from './t
 import type { StudyCard } from '../types/vade';
 import {validateStudy} from './portableStudy';
 import {writePreferenceBatch} from './writePreferenceBatch';
+import {settingsFile} from './settingsFile';
 
 test('storage failure restores changed preferences and removes newly added keys',()=>{
   const data=new Map([['theme','dark']]);
@@ -75,4 +76,31 @@ test('protected backups round trip binary content and reject incorrect passwords
   await assert.rejects(unlockBackup(sealed,'incorrect password'));
   sealed[sealed.length-1]^=1;
   await assert.rejects(unlockBackup(sealed,password));
+});
+
+test('resetting settingsFile clears custom pronunciation rules',()=>{
+  const props={
+    displayTheme:'dark' as const,
+    uiTextScale:'standard' as const,
+    readerHandedness:'right' as const,
+    speechPreferences:{
+      provider:'device' as const,
+      rate:1,
+      pitch:1,
+      voiceId:null,
+      androidEnginePackage:null,
+      tableFigureMode:'summarize' as const,
+      highlightStyle:'word' as const,
+      cleanNarration:true,
+      autoAdvancePages:true,
+      autoReadReviewCards:false,
+      expandClinicalNotation:true,
+      naturalPauses:true,
+      sentenceTrack:true,
+      spotlightMode:false,
+      customPronunciations:[{id:'r1',pattern:'PEEP',replacement:'peep',enabled:true,wholeWord:true}],
+    },
+  } as unknown as Parameters<typeof settingsFile>[0];
+  assert.equal(settingsFile(props,false).speech.customPronunciations.length,1);
+  assert.deepEqual(settingsFile(props,true).speech.customPronunciations,[]);
 });

@@ -260,7 +260,7 @@ export function SettingsPanel(p:Props){
   const reset=()=>{
     const next={...v};
     for(const k of pageKeys)Object.assign(next,{[k]:initialValues[k]});
-    setPending({title:`Reset ${title(page)}?`,file:resetPage(settingsFile(p),settingsFile(p,true),page,{...state,values:next})});
+    setPending({title:ar?`إعادة ضبط ${title(page)}؟`:`Reset ${title(page)}?`,file:resetPage(settingsFile(p),settingsFile(p,true),page,{...state,values:next})});
   };
   const ruler=loadReadingRulerConfig();
   const resultCount=results.length+matchingPages.length;
@@ -281,7 +281,7 @@ export function SettingsPanel(p:Props){
       <h2 id="workspace-preferences-title" className="font-display font-semibold flex-1 truncate">{selected?title(page):ar?'الإعدادات':'Settings'}</h2>
       <button className="vade-icon-btn" onClick={p.onClose} data-testid="preferences-drawer-close" aria-label={ar?'إغلاق الإعدادات':'Close display and settings'}><X size={19}/></button>
     </header>
-    <div className="settings-search"><Search size={18}/><input ref={input} type="search" aria-label="Search settings" aria-controls="settings-navigation" aria-keyshortcuts="Control+k Meta+k"
+    <div className="settings-search"><Search size={18}/><input ref={input} type="search" aria-label={ar?'البحث في الإعدادات':'Search settings'} aria-controls="settings-navigation" aria-keyshortcuts="Control+k Meta+k"
       placeholder={ar?'البحث في الإعدادات':'Search settings…'} value={search} onChange={e=>searchFor(e.target.value)}
       onKeyDown={e=>{
         if(e.nativeEvent.isComposing)return;
@@ -292,7 +292,7 @@ export function SettingsPanel(p:Props){
       {search?<button className="vade-icon-btn" aria-label={ar?'مسح البحث':'Clear search'} onClick={back}><X size={17}/></button>:<kbd dir="ltr" aria-hidden="true">{/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'}</kbd>}
     </div>
     <div className="settings-body">
-      <nav ref={nav} id="settings-navigation" aria-label="Settings categories" data-vade-scroll-container="true" className={`settings-nav ${page?'settings-nav-away':''}`}>
+      <nav ref={nav} id="settings-navigation" aria-label={ar?'أقسام الإعدادات':'Settings categories'} data-vade-scroll-container="true" className={`settings-nav ${page?'settings-nav-away':''}`}>
         {!query&&<button className="settings-summary" onClick={()=>navigate('data')}>
           <Cloud size={22}/><span>{p.autoBackupDue?(ar?'تحقق من النسخ الاحتياطي':'Backup needs attention'):last?(ar?'آخر نسخة احتياطية':'Last backup'):title('data')}
           <small>{last?formatDate(last,v):ar?'لا توجد نسخة مسجلة':'No recorded backup'} · {ar?`عدد الكتب: ${p.books.length}`:`${p.books.length} textbook${p.books.length===1?'':'s'}`}</small></span><ChevronRight size={17}/>
@@ -338,10 +338,10 @@ export function SettingsPanel(p:Props){
         {['display','access','language','reading'].includes(page)&&<article className="vade-card space-y-2">
           <strong>Chapter 12 · Clinical pharmacology</strong><p>Monitor heart rate and blood pressure.</p><p dir="rtl">مراقبة معدل القلب وضغط الدم</p>
           <small>{formatDate(Date.now(),v)}</small></article>}
-        {['reader','ink'].includes(page)&&<div data-setting="overrides" className="space-y-2"><label>Apply on next open
-          <select className="vade-field" value={book} onChange={e=>setBook(e.target.value)}><option value="">Global defaults</option>
+        {['reader','ink'].includes(page)&&<div data-setting="overrides" className="space-y-2"><label>{ar?'تطبيق عند الفتح التالي':'Apply on next open'}
+          <select className="vade-field" value={book} onChange={e=>setBook(e.target.value)}><option value="">{ar?'الإعدادات العامة':'Global defaults'}</option>
             {p.books.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select></label>
-          {book&&<button className="vade-choice" onClick={()=>change(()=>{const books={...state.books};delete books[book];updateSettings({books});})}>Reset this book’s reader and pen overrides</button>}</div>}
+          {book&&<button className="vade-choice" onClick={()=>change(()=>{const books={...state.books};delete books[book];updateSettings({books});})}>{ar?'إعادة ضبط إعدادات القارئ والقلم لهذا الكتاب':'Reset this book’s reader and pen overrides'}</button>}</div>}
         {page==='profiles'&&<>
           <p>{ar?'اختر إعدادات جاهزة أو احفظ إعداداتك الحالية. لإعدادات كل كتاب الأولوية.':'Choose a preset or save your current settings. Textbook overrides take priority.'}</p>
           {Object.entries(profiles).map(([label,patch])=><button key={label} className="settings-link" onClick={()=>change(()=>{
@@ -362,40 +362,40 @@ export function SettingsPanel(p:Props){
           {state.profiles.some(a=>a.name===name.trim())&&<p role="alert">{ar?'هذا الاسم مستخدم بالفعل.':'A profile already uses this name.'}</p>}
           {state.profiles.length>=30&&<p role="status">{ar?'احذف ملفًا لإضافة ملف جديد.':'Remove a profile to save another. You can keep up to 30.'}</p>}
           <button className="vade-btn-secondary" disabled={!name.trim()||state.profiles.length>=30||state.profiles.some(a=>a.name===name.trim())}
-            onClick={()=>change(()=>{updateSettings({profiles:[...state.profiles,{name:name.trim(),values:v,preferences:profilePreferences(settingsFile(p)),accentColor:state.accentColor,weekdays:state.weekdays}]});setName('');})}>Save custom profile</button>
+            onClick={()=>change(()=>{updateSettings({profiles:[...state.profiles,{name:name.trim(),values:v,preferences:profilePreferences(settingsFile(p)),accentColor:state.accentColor,weekdays:state.weekdays}]});setName('');})}>{ar?'حفظ كملف مخصص':'Save custom profile'}</button>
         </>}
         <SettingsChange.Provider value={change}>{p.children(change)}</SettingsChange.Provider>
         {pageKeys.filter(k=>!['night','day'].includes(k)||v.themePolicy==='scheduled'||anchor===k).map(field)}
-        {page==='display'&&v.accent&&<label>Accent color <input type="color" value={state.accentColor} onChange={e=>change(()=>updateSettings({accentColor:e.target.value}))}/> {state.accentColor}</label>}
-        {page==='reader'&&!scope&&<fieldset className="space-y-3" data-setting="ruler"><legend>Reading ruler</legend>
-          <label><input type="checkbox" checked={ruler.enabled} onChange={e=>change(()=>saveReadingRulerConfig({...ruler,enabled:e.target.checked}))}/> Enable focus mask</label>
-          <label>Lines<select className="vade-field" value={ruler.lines} onChange={e=>change(()=>saveReadingRulerConfig({...ruler,lines:Number(e.target.value) as 1|2|3}))}>{[1,2,3].map(n=><option key={n}>{n}</option>)}</select></label>
-          <label>Dim level<select className="vade-field" value={ruler.dimLevel} onChange={e=>change(()=>saveReadingRulerConfig({...ruler,dimLevel:e.target.value as typeof ruler.dimLevel}))}>{['soft','medium','deep'].map(n=><option key={n}>{n}</option>)}</select></label>
+        {page==='display'&&v.accent&&<label className="flex items-center gap-2">{ar?'لون مخصص':'Accent color'} <input type="color" value={state.accentColor} onChange={e=>change(()=>updateSettings({accentColor:e.target.value}))}/> <span dir="ltr">{state.accentColor}</span></label>}
+        {page==='reader'&&!scope&&<fieldset className="space-y-3" data-setting="ruler"><legend>{ar?'مسطرة القراءة':'Reading ruler'}</legend>
+          <label><input type="checkbox" checked={ruler.enabled} onChange={e=>change(()=>saveReadingRulerConfig({...ruler,enabled:e.target.checked}))}/> {ar?'تفعيل قناع التركيز':'Enable focus mask'}</label>
+          <label>{ar?'عدد الأسطر':'Lines'}<select className="vade-field" value={ruler.lines} onChange={e=>change(()=>saveReadingRulerConfig({...ruler,lines:Number(e.target.value) as 1|2|3}))}>{[1,2,3].map(n=><option key={n}>{n}</option>)}</select></label>
+          <label>{ar?'درجة التعتيم':'Dim level'}<select className="vade-field" value={ruler.dimLevel} onChange={e=>change(()=>saveReadingRulerConfig({...ruler,dimLevel:e.target.value as typeof ruler.dimLevel}))}>{['soft','medium','deep'].map(n=><option key={n} value={n}>{ar?({soft:'خفيف',medium:'متوسط',deep:'عميق'}[n]??n):n}</option>)}</select></label>
         </fieldset>}
         {page==='search'&&<>
-          <label data-setting="ocr">OCR language<select className="vade-field" value={scanLanguage()} onChange={e=>change(()=>localStorage.setItem('vade_scan_language',e.target.value))}>
-            <option value="auto">Device default</option><option value="ara">العربية</option><option value="eng">English</option><option value="ara+eng">Arabic + English</option></select></label>
-          <label data-setting="ocr-index"><input type="checkbox" checked={loadOcrIndexingEnabled()} onChange={e=>change(()=>saveOcrIndexingEnabled(e.target.checked))}/> OCR image-only pages while indexing</label>
-          <p>English and Arabic models are bundled offline. Review each page in Ink & presets before replacing its indexed text.</p>
+          <label data-setting="ocr">{ar?'لغة التعرف الضوئي':'OCR language'}<select className="vade-field" value={scanLanguage()} onChange={e=>change(()=>localStorage.setItem('vade_scan_language',e.target.value))}>
+            <option value="auto">{ar?'حسب الجهاز':'Device default'}</option><option value="ara">العربية</option><option value="eng">English</option><option value="ara+eng">{ar?'العربية والإنجليزية':'Arabic + English'}</option></select></label>
+          <label data-setting="ocr-index"><input type="checkbox" checked={loadOcrIndexingEnabled()} onChange={e=>change(()=>saveOcrIndexingEnabled(e.target.checked))}/> {ar?'تحليل الصفحات المصوّرة أثناء الفهرسة':'OCR image-only pages while indexing'}</label>
+          <p>{ar?'نماذج الإنجليزية والعربية مدمجة للعمل دون إنترنت. راجع كل صفحة في القلم والإعدادات قبل استبدال نصها المفهرس.':'English and Arabic models are bundled offline. Review each page in Ink & presets before replacing its indexed text.'}</p>
         </>}
         {page==='notes'&&<div data-setting="note-style" className="space-y-2">{Object.entries({fontPreset:['sans','serif','mono'],fontSize:['compact','standard','comfortable'],lineSpacing:['tight','balanced','airy'],measure:['narrow','standard','wide'],cardStyle:['paper','framed','header_strip'],accentTone:['theme','teal','amber','rose','sky','violet']}).map(([key,choices])=>
-          <label key={key} className="capitalize">{key.replace(/[A-Z]/g,m=>' '+m.toLowerCase())}
+          <label key={key} className="capitalize">{ar?({fontPreset:'نوع الخط',fontSize:'حجم الخط',lineSpacing:'تباعد الأسطر',measure:'عرض السطر',cardStyle:'نمط البطاقة',accentTone:'درجة اللون'}[key]??key):key.replace(/[A-Z]/g,m=>' '+m.toLowerCase())}
             <select className="vade-field" value={loadWorkspaceNoteAppearance()[key as keyof ReturnType<typeof loadWorkspaceNoteAppearance>]} onChange={e=>change(()=>{
               saveWorkspaceNoteAppearance({...loadWorkspaceNoteAppearance(),[key]:e.target.value});window.dispatchEvent(new Event('vade-note-defaults'));
-            })}>{choices.map(c=><option key={c}>{c}</option>)}</select></label>)}</div>}
-        {page==='plans'&&<fieldset data-setting="weekdays"><legend>Default study weekdays</legend>
+            })}>{choices.map(c=><option key={c} value={c}>{ar?({sans:'بلا زوائد',serif:'بزوائد',mono:'ثابت العرض',compact:'مضغوط',standard:'قياسي',comfortable:'مريح',tight:'ضيق',balanced:'متوازن',airy:'واسع',narrow:'ضيق',wide:'عريض',paper:'ورقي',framed:'بإطار',header_strip:'شريط علوي',theme:'المظهر',teal:'أزرق مخضر',amber:'كهرماني',rose:'وردي',sky:'سماوي',violet:'بنفسجي'}[c]??c):c}</option>)}</select></label>)}</div>}
+        {page==='plans'&&<fieldset data-setting="weekdays"><legend>{ar?'أيام الدراسة الافتراضية':'Default study weekdays'}</legend>
           {Array.from({length:7},(_,i)=>(i+({saturday:6,sunday:0,monday:1}[v.weekStart]))%7).map(d=>
             <label key={d} className="inline-flex items-center p-2 gap-1"><input type="checkbox" checked={state.weekdays.includes(d)} disabled={state.weekdays.length===1&&state.weekdays.includes(d)}
-              onChange={e=>change(()=>updateSettings({weekdays:e.target.checked?[...state.weekdays,d]:state.weekdays.filter(day=>day!==d)}))}/>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]}</label>)}</fieldset>}
+              onChange={e=>change(()=>updateSettings({weekdays:e.target.checked?[...state.weekdays,d]:state.weekdays.filter(day=>day!==d)}))}/>{(ar?['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[d]}</label>)}</fieldset>}
         {page==='advanced'&&<>
-          <p>Preferences include profile names, pronunciation rules and book IDs. They exclude credentials, workspace content and device security settings.</p>
-          <button className="vade-btn-secondary" data-setting="portable" onClick={()=>void downloadJSON('Vade-preferences.json',settingsFile(p)).catch(()=>setMessage('Could not save preferences.'))}>Export preferences</button>
-          <label>Import preferences<input className="vade-field" type="file" accept=".json" onChange={async e=>{
+          <p>{ar?'تتضمن التفضيلات أسماء الملفات وقواعد النطق ومعرّفات الكتب، ولا تشمل بيانات الدخول أو المحتوى أو إعدادات أمان الجهاز.':'Preferences include profile names, pronunciation rules and book IDs. They exclude credentials, workspace content and device security settings.'}</p>
+          <button className="vade-btn-secondary" data-setting="portable" onClick={()=>void downloadJSON('Vade-preferences.json',settingsFile(p)).catch(()=>setMessage(ar?'تعذر حفظ التفضيلات.':'Could not save preferences.'))}>{ar?'تصدير التفضيلات':'Export preferences'}</button>
+          <label>{ar?'استيراد التفضيلات':'Import preferences'}<input className="vade-field" type="file" accept=".json" onChange={async e=>{
             const file=e.target.files?.[0];e.target.value='';if(!file)return;
-            try{if(file.size>2*1024*1024)throw Error();setPending({title:'Replace portable preferences and pronunciation rules?',file:parseSettingsFile(JSON.parse(await file.text()))});}
-            catch{setMessage('Invalid preference file or larger than 2 MiB. No changes applied.');}
+            try{if(file.size>2*1024*1024)throw Error();setPending({title:ar?'استبدال التفضيلات المحمولة وقواعد النطق؟':'Replace portable preferences and pronunciation rules?',file:parseSettingsFile(JSON.parse(await file.text()))});}
+            catch{setMessage(ar?'ملف التفضيلات غير صالح أو أكبر من 2 ميجابايت. لم يتم تطبيق أي تغييرات.':'Invalid preference file or larger than 2 MiB. No changes applied.');}
           }}/></label>
-          <button className="vade-choice" data-setting="reset" onClick={()=>setPending({title:'Reset preferences, profiles, favorites and book overrides?',file:settingsFile(p,true)})}>Reset preferences</button>
+          <button className="vade-choice" data-setting="reset" onClick={()=>setPending({title:ar?'إعادة ضبط التفضيلات والملفات والمفضلة وإعدادات الكتب؟':'Reset preferences, profiles, favorites and book overrides?',file:settingsFile(p,true)})}>{ar?'إعادة ضبط التفضيلات':'Reset preferences'}</button>
         </>}
         <SettingsExtras {...p} page={page} values={values} navigate={navigate} change={change} revision={revision}/>
         {targets.some(t=>t.page===page)&&<details><summary>{ar?'إضافة اختصارات إلى المفضلة':'Pin more shortcuts'}</summary>{targets.filter(t=>t.page===page).map(result)}</details>}
@@ -403,12 +403,12 @@ export function SettingsPanel(p:Props){
       </div>
     </div>
     {previousScale!==undefined&&<div className="settings-status"><span role="status">{ar?'سيعود الحجم السابق خلال ١٥ ثانية أو عند الإغلاق.':'Text size resets in 15 seconds or on close.'}</span><button className="vade-choice" onClick={()=>previewScale()}>{ar?'حفظ الحجم':'Keep size'}</button></div>}
-    {(message||undo)&&<div className="settings-status"><span role="status">{message||'Previous change'}</span>
-      {undo&&<button className="vade-choice inline-flex items-center gap-2" onClick={()=>{try{apply(undo,true);setUndo(undefined);setMessage(ar?'تم التراجع':'Undone');refresh(n=>n+1);}catch{setMessage('Unable to undo. Check storage.');}}}><Undo2 size={16}/>{ar?'تراجع':'Undo'}</button>}
+    {(message||undo)&&<div className="settings-status"><span role="status">{message||(ar?'التغيير السابق':'Previous change')}</span>
+      {undo&&<button className="vade-choice inline-flex items-center gap-2" onClick={()=>{try{apply(undo,true);setUndo(undefined);setMessage(ar?'تم التراجع':'Undone');refresh(n=>n+1);}catch{setMessage(ar?'تعذر التراجع. تحقق من مساحة التخزين.':'Unable to undo. Check storage.');}}}><Undo2 size={16}/>{ar?'تراجع':'Undo'}</button>}
       <button aria-label={ar?'إخفاء الرسالة':'Dismiss status'} className="vade-icon-btn" onClick={()=>{setMessage('');setUndo(undefined);}}><X size={16}/></button></div>}
-    {pending&&<WorkspaceSheet confirm title={pending.title} onClose={()=>setPending(undefined)}>
-      <p>Books, notes, study plans and annotations are preserved.</p><div className="flex gap-2">
-      <button className="vade-choice" onClick={()=>setPending(undefined)}>Cancel</button><button className="vade-btn-primary" onClick={()=>{change(()=>{apply(pending.file);navigate('');});setPending(undefined);}}>Confirm</button></div>
+    {pending&&<WorkspaceSheet confirm title={pending.title} onClose={()=>setPending(undefined)} closeLabel={ar?'إغلاق':'Close'}>
+      <p>{ar?'سيتم الاحتفاظ بالكتب والملاحظات وخطط الدراسة والتعليقات.':'Books, notes, study plans and annotations are preserved.'}</p><div className="flex gap-2">
+      <button className="vade-choice" onClick={()=>setPending(undefined)}>{ar?'إلغاء':'Cancel'}</button><button className="vade-btn-primary" onClick={()=>{change(()=>{apply(pending.file);navigate('');});setPending(undefined);}}>{ar?'تأكيد':'Confirm'}</button></div>
     </WorkspaceSheet>}
   </>;
 }

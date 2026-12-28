@@ -15,6 +15,7 @@ export function rotationEstimate(points: [number,number][], auto=true) {
       let score=0;
       for (const [x,y] of points) {
         const row=Math.round(x*s+y*c)+1024;
+        if (row<0 || row>=bins.length) continue;
         score+=2*bins[row]+1;
         bins[row]++;
       }
@@ -22,7 +23,7 @@ export function rotationEstimate(points: [number,number][], auto=true) {
       if (score>peak) { peak=score; best=angle; }
     }
   }
-  return peak>baseline*1.075 ? best : 0;
+  return baseline>0 && peak>baseline*1.075 ? best : 0;
 }
 
 export function prepareScan(source:HTMLCanvasElement,rotation:'auto'|number,deskew=true) {

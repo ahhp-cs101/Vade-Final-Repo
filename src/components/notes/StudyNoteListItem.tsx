@@ -55,7 +55,10 @@ export const StudyNoteListItem: React.FC<StudyNoteListItemProps> = React.memo(
                   aria-hidden="true"
                 />
               )}
-              <span className="text-sm lg:text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
+              <span
+                dir="auto"
+                className="text-sm lg:text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate"
+              >
                 {note.title || 'Untitled Note'}
               </span>
             </span>
@@ -65,26 +68,31 @@ export const StudyNoteListItem: React.FC<StudyNoteListItemProps> = React.memo(
             </span>
           </div>
           {cleanPreview && !hidePreviews && (
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-clamp-1">
+            <p
+              dir="auto"
+              className="mt-1 text-xs text-slate-600 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 line-clamp-1"
+            >
               {cleanPreview}
             </p>
           )}
           {(notebook || folderPathLabel || note.tags.length > 0 || note.bookCitations.length > 0) && (
             <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono-num text-slate-400 dark:text-slate-500 truncate">
-              {notebook && <span className="shrink-0">{notebook.name}</span>}
+              {notebook && <bdi className="shrink-0">{notebook.name}</bdi>}
               {folderPathLabel && (
                 <span className="inline-flex items-center gap-1 truncate">
                   {notebook ? '· ' : ''}
-                  {folderPathLabel}
+                  <bdi>{folderPathLabel}</bdi>
                 </span>
               )}
               {note.tags.length > 0 && (
                 <span className="truncate">
                   {notebook || folderPathLabel ? '· ' : ''}
-                  {note.tags
-                    .slice(0, 3)
-                    .map((t) => `#${t}`)
-                    .join(' ')}
+                  <bdi>
+                    {note.tags
+                      .slice(0, 3)
+                      .map((t) => `#${t}`)
+                      .join(' ')}
+                  </bdi>
                 </span>
               )}
               {note.bookCitations.length > 0 && (

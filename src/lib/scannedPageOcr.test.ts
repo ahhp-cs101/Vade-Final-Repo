@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildBlocksFromIndexedText,
   convertOcrBoxesToPositionedPage,
+  resolveOcrRuntimeSupport,
   type OcrDetectedBox,
 } from './scannedPageOcr';
 
@@ -68,5 +69,32 @@ test('buildBlocksFromIndexedText normalizes Arabic presentation forms, splits on
   assert.equal(pfBlocks[0].dir, 'rtl');
   assert.equal(pfBlocks[1].dir, 'rtl');
   assert.match(pfBlocks[1].text, /علاج حالة الطوارئ 2 mg\/kg/);
+});
+
+test('resolveOcrRuntimeSupport prefers offline Tesseract for Arabic locales and explicit languages', () => {
+  const prevWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const prevNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const prevWorker = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  try {
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: function MockWorker() {} });
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { Capacitor: { Plugins: { NativeOcr: { recognizePageImageText: async () => ({}) } } } },
+    });
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'en-US' } });
+    assert.equal(resolveOcrRuntimeSupport('auto'), 'native-bridge');
+    assert.equal(resolveOcrRuntimeSupport('ara'), 'local');
+    assert.equal(resolveOcrRuntimeSupport('ara+eng'), 'local');
+    assert.equal(resolveOcrRuntimeSupport('eng'), 'local');
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'ar-EG' } });
+    assert.equal(resolveOcrRuntimeSupport('auto'), 'local');
+  } finally {
+    if (prevWindow) Object.defineProperty(globalThis, 'window', prevWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+    if (prevNav) Object.defineProperty(globalThis, 'navigator', prevNav);
+    else Reflect.deleteProperty(globalThis, 'navigator');
+    if (prevWorker) Object.defineProperty(globalThis, 'Worker', prevWorker);
+    else Reflect.deleteProperty(globalThis, 'Worker');
+  }
 });
 

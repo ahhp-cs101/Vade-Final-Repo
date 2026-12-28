@@ -43,7 +43,8 @@ export function SourcePreview({book,page,terms='',snippet='',rects}: {
         y=Math.max(0,base.height-Math.max(...boxes.map((r)=>r.y2))-65);
         h=Math.min(h-y,base.height-Math.min(...boxes.map((r)=>r.y1))+65-y);
       }
-      const target=canvas.current!;
+      const target=canvas.current;
+      if (!target) return;
       const scale=Math.min(3,1200/w,1700/h);
       target.width=Math.ceil(w*scale); target.height=Math.ceil(h*scale);
       const ctx=target.getContext('2d')!;

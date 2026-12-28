@@ -1527,12 +1527,14 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-header h2 {font-size:1.35rem;line-height:1.35}
 .settings-header h2:first-child {padding-inline-start:.4rem}
 .settings-search > svg {position:absolute;inset-inline-start:2.1rem;color:var(--vade-ink-muted);pointer-events:none}
-.settings-search input {width:100%;height:max(46px,2.9rem);border:1px solid var(--vade-border);border-radius:1rem;background:var(--vade-surface-card);padding-inline:2.6rem 3rem;min-width:0}
+.settings-search input {flex:1;width:100%;height:max(46px,2.9rem);border:1px solid var(--vade-border);border-radius:1rem;background:var(--vade-surface-card);padding-inline:2.6rem 1rem;min-width:0}
 .settings-search input::-webkit-search-cancel-button {display:none}
-.settings-search:has(button) input {margin-inline-end:48px;padding-inline-end:.8rem;width:calc(100% - 48px)}
-.settings-search button,.settings-search kbd {position:absolute;inset-inline-end:1.4rem}
-.settings-search kbd {display:none;pointer-events:none;inset-inline-end:2rem;border:1px solid var(--vade-border);background:var(--vade-surface-subtle);padding:.15rem .4rem;border-radius:.4rem;font-size:.75rem;color:var(--vade-ink-muted)}
-@media(pointer:fine) and (min-width:800px){.settings-search kbd {display:block}}
+.settings-search button {flex-shrink:0}
+.settings-search kbd {display:none;position:absolute;pointer-events:none;inset-inline-end:2rem;border:1px solid var(--vade-border);background:var(--vade-surface-subtle);padding:.15rem .4rem;border-radius:.4rem;font-size:.75rem;color:var(--vade-ink-muted)}
+@media(pointer:fine) and (min-width:800px){
+  .settings-search kbd {display:block}
+  .settings-search:not(:has(button)) input {padding-inline-end:5.75rem}
+}
 .settings-root :is(button,input,select,a,summary):focus-visible {outline:2px solid var(--vade-accent-text);outline-offset:-3px}
 .settings-root :is(button,select,summary) {min-height:44px}
 .settings-root button:disabled {opacity:.45;cursor:default}
@@ -1578,9 +1580,9 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-themes button {gap:.35rem;justify-content:center;padding:.5rem;font-size:.8rem;background:var(--vade-surface-card)}
 .settings-themes button[aria-pressed=true] {background:var(--vade-accent);color:var(--vade-on-accent);border-color:var(--vade-accent-text)}
 .settings-shortcuts button:hover,.settings-profile-link:hover,.settings-themes button:hover {border-color:var(--vade-accent-text)}
-.settings-phone-links .settings-shortcuts {grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.8rem;gap:.35rem}
-.settings-phone-links button {flex-direction:column;gap:.4rem;padding:.7rem .15rem;font-size:.75rem;text-align:center;background:var(--vade-surface-card)}
-.settings-phone-links small {display:none}
+.settings-phone-links .settings-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:.8rem;gap:.5rem}
+.settings-phone-links button {flex-direction:row;gap:.65rem;padding:.7rem .85rem;font-size:.82rem;text-align:start;background:var(--vade-surface-card)}
+.settings-phone-links small {display:block;font-size:.72rem}
 .settings-panel {padding:1.2rem;flex:1;overflow-wrap:anywhere;margin-bottom:.6rem}
 .settings-panel > :not([hidden]) + :not([hidden]) {margin-top:1rem}
 .settings-panel label,.settings-panel summary {cursor:pointer}
@@ -1606,6 +1608,10 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-status {border-top:1px solid var(--vade-border);font-size:.8rem;background:var(--vade-surface-card)}
 .settings-status span {min-width:0;overflow-wrap:anywhere;max-height:4.5em;overflow:auto}
 .settings-nav-away,.settings-empty {display:none}
+@media(min-width:520px) and (max-width:799px){
+  .settings-phone-links .settings-shortcuts {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .settings-phone-links button {flex-direction:column;gap:.35rem;padding:.65rem .35rem;text-align:center}
+}
 @media(min-width:800px){
   .settings-phone-links {display:none}
   .settings-nav {width:35%;padding-inline-end:.4rem}
@@ -1615,14 +1621,11 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 @media(max-width:480px){
   .settings-search {padding-inline:.75rem}
   .settings-search > svg {inset-inline-start:1.6rem}
-  .settings-search button {inset-inline-end:.9rem}
   .settings-body {padding:0 .65rem}
   .settings-panel {padding:.85rem}
   .settings-panel .grid-cols-3 {grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr))}
 }
 @media(max-width:23rem){
-  .settings-phone-links .settings-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .settings-phone-links button {flex-direction:row;padding:.55rem}
   .settings-field>div:first-child {flex-wrap:wrap}
   .settings-field label {flex-basis:100%}
   .settings-field .vade-icon-btn:first-of-type {margin-inline-start:auto}
@@ -1632,23 +1635,42 @@ html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=r
 }
 html[data-contrast=true]:not(.dark):not(.eink-dark){--vade-ink:#000!important;--vade-ink-muted:#191919!important;--vade-border:#222!important}
 html[data-contrast=true]:is(.dark,.eink-dark){--vade-ink:white!important;--vade-ink-muted:#eee!important;--vade-border:#ddd!important}
-html[data-bold=true] :is(button,label,p,li,summary,span,input,select){font-weight:650}
+html[data-bold=true] :is(button,label,p,li,summary,input,select){font-weight:600}
+html[data-bold=true] :is(h1,h2,h3,h4,h5,h6,strong,b,.font-bold,.font-semibold){font-weight:750}
 html[data-flat=true] :is(.vade-card,button,.vade-md3-sheet,.shadow-xl,.shadow-2xl){box-shadow:none!important}
 html[data-shape=square] :is(.vade-card,.settings-panel,.settings-nav section,.settings-summary){border-radius:.25rem}
 html[data-shape=round] :is(.vade-card,.settings-panel,.settings-nav section,.settings-summary){border-radius:1.75rem}
-html[data-targets=true] :is(button,.vade-icon-btn,select){min-height:48px;min-width:48px}
+html[data-targets=true] :is(button,.vade-icon-btn,select){min-height:48px}
+html[data-targets=true] :is(.vade-icon-btn,select){min-width:48px}
 html:not(.dark,.eink,.eink-dark) :is(.settings-panel,.vade-card,.settings-nav section){
   background-color:color-mix(in srgb,#ecc07a var(--settings-warm,0%),var(--vade-surface-card));
 }
 html[data-settings-font] body {font-family:var(--settings-font)}
-html[data-strong-borders] :is(.border,.vade-card,.settings-nav section,.settings-panel){border-width:2px}
+html[data-strong-borders] :is(.border,.vade-card,.vade-field,.vade-choice,.settings-nav section,.settings-panel,.settings-search input,.settings-summary,.settings-results,.settings-no-results){border-width:2px}
 html[data-custom-accent]:not(.eink,.eink-dark){
   --vade-accent:var(--settings-accent)!important;
+  --vade-accent-hover:color-mix(in srgb,var(--settings-accent) 88%,black)!important;
   --vade-on-accent:var(--settings-on-accent)!important;
+  --vade-accent-text:var(--settings-accent-text-light,var(--settings-accent))!important;
+  --vade-accent-muted:var(--settings-accent-text-light,var(--settings-accent))!important;
   --vade-accent-soft:color-mix(in srgb,var(--settings-accent) 12%,transparent)!important;
+  --vade-accent-tint:color-mix(in srgb,var(--settings-accent) 18%,transparent)!important;
+  --vade-accent-container:color-mix(in srgb,var(--settings-accent) 14%,transparent)!important;
+  --vade-accent-border:color-mix(in srgb,var(--settings-accent) 38%,transparent)!important;
   --vade-accent-ring:color-mix(in srgb,var(--settings-accent) 36%,transparent)!important;
 }
+html.dark[data-custom-accent]:not(.eink,.eink-dark){
+  --vade-accent-hover:color-mix(in srgb,var(--settings-accent) 88%,white)!important;
+  --vade-accent-text:var(--settings-accent-text-dark,var(--settings-accent))!important;
+  --vade-accent-muted:var(--settings-accent-text-dark,var(--settings-accent))!important;
+  --vade-accent-soft:color-mix(in srgb,var(--settings-accent) 18%,transparent)!important;
+  --vade-accent-tint:color-mix(in srgb,var(--settings-accent) 24%,transparent)!important;
+  --vade-accent-container:color-mix(in srgb,var(--settings-accent) 22%,transparent)!important;
+  --vade-accent-border:color-mix(in srgb,var(--settings-accent) 48%,transparent)!important;
+  --vade-accent-ring:color-mix(in srgb,var(--settings-accent) 42%,transparent)!important;
+}
 html:not([dir=rtl]) :is(.settings-root,main,nav) {letter-spacing:var(--settings-spacing,normal)}
+html:not([dir=rtl]) :is(.settings-root,main,nav) :dir(rtl) {letter-spacing:normal!important}
 html[data-review-scale] :is([data-testid="review-card-front"],[data-testid="review-answer-section"]) {font-size:var(--settings-card-size)}
 @media (orientation: landscape) and (min-width: 900px) {
   .vade-study-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(255px,29%); gap: 1.25rem; align-items: start; }

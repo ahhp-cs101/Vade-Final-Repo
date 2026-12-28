@@ -539,11 +539,11 @@ async function runSmokeSuite() {
       await navigation.getByRole('button',{name:/Settings language.*Language/}).first().click({timeout:5000});
       await settings.locator('#setting-language').selectOption('ar');
       assert.equal(await settings.getAttribute('dir'),'rtl');
-      await settings.getByLabel('Search settings').fill('سُمْك القلم');
+      await settings.getByLabel('البحث في الإعدادات').fill('سُمْك القلم');
       await navigation.getByRole('button',{name:/سمك القلم/}).first().click({timeout:5000});
       await auditViewportGeometry(page,'Arabic pen settings',vp);
       await maybeShot(page,screenshotDir,`${vp.name}-arabic.png`);
-      await settings.getByLabel('Search settings').fill('Settings language');
+      await settings.getByLabel('البحث في الإعدادات').fill('Settings language');
       await navigation.getByRole('button',{name:/لغة الإعدادات/}).first().click({timeout:5000});
       await settings.locator('#setting-language').selectOption('en');
       await page.getByLabel('Search settings').fill('OCR language');

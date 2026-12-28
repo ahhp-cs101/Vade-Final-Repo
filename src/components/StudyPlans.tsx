@@ -98,9 +98,13 @@ export function StudyPlans({ books, cards, open, setOpen, onRead }: {
               const done = t.status === 'completed';
               const started = book.visitedPages?.some((p) => p >= t.startPage && p <= t.endPage);
               const label = `${t.title}, page ${t.startPage}, ${done ? 'complete' : started ? 'started' : 'unread'}`;
-              return <button key={t.id} className="vade-choice min-w-10" aria-label={label} title={label}
-                style={{background:done ? 'var(--vade-accent)' : started ? 'var(--vade-accent-soft)' : undefined,
-                  color:done ? 'var(--vade-on-accent)' : undefined}} onClick={() => jump(t)}>{done ? '✓' : started ? '◐' : '○'}</button>;
+              return <button key={t.id} className={`vade-choice min-w-10 ${
+                done
+                  ? 'bg-[var(--vade-accent)] text-[var(--vade-on-accent)] border-[var(--vade-accent)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
+                  : started
+                  ? 'bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white'
+                  : ''
+              }`} aria-label={label} title={label} onClick={() => jump(t)}>{done ? '✓' : started ? '◐' : '○'}</button>;
             })}
           </div></details>;
         })}

@@ -46,10 +46,11 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
     return ()=>{live=false;};
   },[book.id,page]);
   const pointer = useRef<number | null>(null);
+  const polygonRef = useRef<PdfInkPoint[]>([]);
   const paintPreview = useCallback((target: HTMLCanvasElement | null) => {
-    if (!target || !canvas || !canvas.width) return;
+    if (!target || !canvas || !canvas.width || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
     target.width = 650;
-    target.height = Math.min(2400, Math.round(650*height/width));
+    target.height = Math.max(1, Math.min(2400, Math.round(650*height/width)));
     target.getContext('2d')?.drawImage(canvas,0,0,target.width,target.height);
   },[canvas,height,width]);
   const editable = annotations.filter((a) => a.source === 'vade');
@@ -123,11 +124,12 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
       <div className="relative mx-auto my-2 max-w-full" style={{width:`min(100%, ${42*width/height}dvh)`,aspectRatio:`${width}/${height}`}}>
         <canvas className="w-full h-full" ref={paintPreview}/>
         <svg className="absolute inset-0 w-full h-full touch-none" viewBox={`0 0 ${width} ${height}`} aria-label="Handwriting lasso"
-          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pointer.current=e.pointerId; setPolygon([point(e)]); }}
-          onPointerMove={(e) => { if (pointer.current===e.pointerId) { const p=point(e); setPolygon((prev) => prev.length<512 ? [...prev,p] : prev); } }}
-          onPointerCancel={() => { pointer.current=null; setPolygon([]); }}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pointer.current=e.pointerId; const start=[point(e)]; polygonRef.current=start; setPolygon(start); }}
+          onPointerMove={(e) => { if (pointer.current===e.pointerId && polygonRef.current.length<512) { const next=[...polygonRef.current,point(e)]; polygonRef.current=next; setPolygon(next); } }}
+          onPointerCancel={() => { pointer.current=null; polygonRef.current=[]; setPolygon([]); }}
           onPointerUp={(e) => { if (pointer.current!==e.pointerId) return; pointer.current=null;
-            setSelected(lassoHits(editable,polygon).map((a) => a.id)); setPolygon([]); }}>
+            const finalPolygon = polygonRef.current; polygonRef.current=[];
+            setSelected(lassoHits(editable,finalPolygon).map((a) => a.id)); setPolygon([]); }}>
           {editable.map((a) => <g key={a.id} stroke={selected.includes(a.id) ? '#007cff' : HIGHLIGHT_SEMANTIC_META[a.color]?.swatchHex ?? '#cc9900'} strokeWidth={4}>
             {a.kind === 'ink' ? a.strokes?.map((s,i) => <polyline key={i} fill="none" points={s.map((p) => `${p.x},${height-p.y}`).join(' ')}/>) :
               a.rects.map((r,i) => <rect key={i} x={r.x1} y={height-r.y2} width={r.x2-r.x1} height={r.y2-r.y1} fill="none"/>)}
@@ -165,7 +167,10 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
         {HIGHLIGHT_COLOR_LIST.map((c) => <option key={c}>{c}</option>)}</select>
     </div>
     {preset.tool === 'pen' && <label className="flex gap-2">Width {preset.width} pt<input type="range" min="1" max="12" step=".1" value={preset.width} onChange={(e) => setPreset({...preset,width:Number(e.target.value)})}/></label>}
-    <div className="flex gap-2"><button className="vade-btn-secondary" disabled={!preset.name.trim()} onClick={() => save([...presets.filter((p) => p.name!==preset.name),preset])}>Save preset</button>
+    <div className="flex gap-2"><button className="vade-btn-secondary" disabled={!preset.name.trim()} onClick={() => {
+      const normalized = { ...preset, name: preset.name.trim() };
+      save([...presets.filter((p) => p.name.trim() !== normalized.name), normalized]);
+    }}>Save preset</button>
       <button className="vade-btn-primary" onClick={() => onPreset(preset)}>Use now</button></div>
     <p role="status">{message}</p>
   </WorkspaceSheet>;

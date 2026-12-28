@@ -382,6 +382,12 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       setLastSyncSummary(null);
       setLastSyncMergedPayload(null);
       setConflictPickerOpen(false);
+      setPassword('');
+      setRepeat('');
+      setUnlock('');
+      setReplaceConfirm(false);
+      setRestorePreferences(false);
+      setSecurityOpen(false);
     } else {
       setModalTab(initialTab);
       setLastBackupAt(readStoredLastBackupAt());
@@ -590,7 +596,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       setLastBackupAt(now);
       try {
         localStorage.setItem(LAST_BACKUP_KEY, String(now));
-        const history=JSON.parse(localStorage.getItem('vade_export_history')??'[]');
+        const rawHistory=JSON.parse(localStorage.getItem('vade_export_history')??'[]');
+        const history=Array.isArray(rawHistory)?rawHistory:[];
         localStorage.setItem('vade_export_history',JSON.stringify([{at:now,bytes:stats.bytesWritten,verified:verifyExport||protectedExport,protectedExport,missingCount},...history].slice(0,20)));
       } catch {
         // Ignore private browsing quota errors

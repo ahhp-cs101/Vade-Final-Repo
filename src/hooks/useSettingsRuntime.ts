@@ -24,9 +24,22 @@ export function useSettingsRuntime(tab:ActiveTab,bookId:string|undefined,theme:D
     root.toggleAttribute('data-strong-borders',v.borders);
     root.toggleAttribute('data-custom-accent',v.accent);
     root.style.setProperty('--settings-accent',settings.accentColor);
-    const rgb=[1,3,5].map(i=>parseInt(settings.accentColor.slice(i,i+2),16)/255)
-      .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
-    root.style.setProperty('--settings-on-accent',rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#000':'#fff');
+    const channels=[1,3,5].map(i=>parseInt(settings.accentColor.slice(i,i+2),16));
+    const lin=channels.map(v=>{const c=v/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;});
+    const lum=lin[0]*.2126+lin[1]*.7152+lin[2]*.0722;
+    const contrastWith=(a:number,b:number)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    const mixHex=(target:number,t:number)=>`#${channels.map(c=>Math.round(c+(target-c)*t).toString(16).padStart(2,'0')).join('')}`;
+    const lumOf=(hex:string)=>{
+      const l=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+      return l[0]*.2126+l[1]*.7152+l[2]*.0722;
+    };
+    let lightText=settings.accentColor;
+    for(let t=0.1;contrastWith(lumOf(lightText),1)<4.5&&t<=1;t+=0.1)lightText=mixHex(0,t);
+    let darkText=settings.accentColor;
+    for(let t=0.1;contrastWith(lumOf(darkText),0.011)<4.5&&t<=1;t+=0.1)darkText=mixHex(255,t);
+    root.style.setProperty('--settings-on-accent',lum>.179?'#000':'#fff');
+    root.style.setProperty('--settings-accent-text-light',lightText);
+    root.style.setProperty('--settings-accent-text-dark',darkText);
     root.style.setProperty('--settings-spacing',`${v.spacing}px`);
     root.style.setProperty('--settings-card-size',`${v.reviewSize}%`);
     root.style.setProperty('--settings-warm',`${v.warmth*.28}%`);
@@ -68,8 +81,9 @@ export function useSettingsRuntime(tab:ActiveTab,bookId:string|undefined,theme:D
     document.addEventListener('visibilitychange',tick);
     return ()=>{clearInterval(timer);system.removeEventListener('change',tick);document.removeEventListener('visibilitychange',tick);};
   },[theme,changeTheme,v,notify,backupError,used,due]);
+  const wakeLockActive = Boolean(bookId && readerSettings(bookId,settings).awake);
   useEffect(()=>{
-    if(!bookId||!readerSettings(bookId,settings).awake||!navigator.wakeLock)return;
+    if(!wakeLockActive||!navigator.wakeLock)return;
     let lock:WakeLockSentinel|undefined,live=true;
     async function request(){
       if(document.hidden||lock&&!lock.released)return;
@@ -79,5 +93,5 @@ export function useSettingsRuntime(tab:ActiveTab,bookId:string|undefined,theme:D
     void request();
     document.addEventListener('visibilitychange',request);
     return ()=>{live=false;document.removeEventListener('visibilitychange',request);void lock?.release();};
-  },[bookId,settings,notify]);
+  },[wakeLockActive,notify]);
 }

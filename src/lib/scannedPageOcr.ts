@@ -80,6 +80,18 @@ interface WindowWithOcr extends Window {
   };
 }
 
+function canUseLocalOfflineOcr(): boolean {
+  return typeof Worker === 'function' && typeof WebAssembly !== 'undefined';
+}
+
+function isArabicDeviceLocale(): boolean {
+  try {
+    return typeof navigator !== 'undefined' && /^ar(?:[-_]|$)/i.test(navigator.language || '');
+  } catch {
+    return false;
+  }
+}
+
 export function detectOcrRuntimeSupport(): OcrRuntimeSupport {
   if (typeof window === 'undefined') return 'unavailable';
   const w = window as WindowWithOcr;
@@ -92,7 +104,20 @@ export function detectOcrRuntimeSupport(): OcrRuntimeSupport {
   if (typeof w.TextDetector === 'function') {
     return 'text-detector';
   }
-  return typeof Worker==='function' && typeof WebAssembly!=='undefined' ? 'local' : 'unavailable';
+  return canUseLocalOfflineOcr() ? 'local' : 'unavailable';
+}
+
+export function resolveOcrRuntimeSupport(
+  language: ScanLanguage,
+  hasCustomDetector = false
+): OcrRuntimeSupport {
+  if (hasCustomDetector) return 'text-detector';
+  if (language !== 'auto') return canUseLocalOfflineOcr() ? 'local' : 'unavailable';
+  const detected = detectOcrRuntimeSupport();
+  if (detected === 'native-bridge' && isArabicDeviceLocale() && canUseLocalOfflineOcr()) {
+    return 'local';
+  }
+  return detected;
 }
 
 /**
@@ -295,7 +320,7 @@ export async function recognizeScannedPdfPage(options: {
   const { pdfDoc, bookId, pageNumber, bookTitle, topicTitle, saveToIndex = true, detectBoxes } =
     options;
   const language=options.language ?? scanLanguage();
-  const support = detectBoxes ? 'text-detector' : language!=='auto' ? 'local' : detectOcrRuntimeSupport();
+  const support = resolveOcrRuntimeSupport(language, Boolean(detectBoxes));
   if (support === 'unavailable') {
     return {
       ok: false,
@@ -329,6 +354,8 @@ export async function recognizeScannedPdfPage(options: {
   const page = await pdfDoc.getPage(safePage);
   const offscreen = document.createElement('canvas');
 
+  const tempCanvases: HTMLCanvasElement[] = [];
+
   try {
     const baseVp = page.getViewport({ scale: 1 });
     const prefs=getSettings().values;
@@ -348,23 +375,44 @@ export async function recognizeScannedPdfPage(options: {
     ctx.fillRect(0, 0, offscreen.width, offscreen.height);
     await page.render({ canvasContext: ctx, canvas: offscreen, viewport: vp }).promise;
 
-    const detect=async (canvas:HTMLCanvasElement) => support==='local'
+    let activeSupport: OcrRuntimeSupport = support;
+    const detect=async (canvas:HTMLCanvasElement, mode: OcrRuntimeSupport = activeSupport) => mode==='local'
       ? (await import('./offlineOcr')).recognizeLocal(canvas,language==='auto'?'ara+eng':language)
-      : detectBoxesOnCanvas(canvas,support);
+      : detectBoxesOnCanvas(canvas,mode);
     let scan=detectBoxes ? null : prepareScan(offscreen,rotation,prefs.deskew);
+    if (scan) tempCanvases.push(scan.canvas);
     let lines=scan ? await detect(scan.canvas) : await detectBoxes!(offscreen);
     const quality=(rows:OcrDetectedBox[])=>rows.reduce((sum,b)=>sum+b.text.length*(b.confidence??1),0);
     if (scan && rotation==='auto' && (quality(lines)<12 || lines.every((b)=>(b.confidence??1)<.5))) {
       const opposite=prepareScan(offscreen,Math.round(scan.angle/90)*90+180,prefs.deskew);
+      tempCanvases.push(opposite.canvas);
       const other=await detect(opposite.canvas);
       if (quality(other)>quality(lines)) {scan=opposite;lines=other;}
+    }
+    // Native ML Kit is Latin-only; on auto language, fall back to offline Arabic+English Tesseract when ML Kit finds no text.
+    if (
+      scan &&
+      language === 'auto' &&
+      activeSupport === 'native-bridge' &&
+      quality(lines) === 0 &&
+      canUseLocalOfflineOcr()
+    ) {
+      try {
+        const localLines = await detect(scan.canvas, 'local');
+        if (quality(localLines) > 0) {
+          lines = localLines;
+          activeSupport = 'local';
+        }
+      } catch {
+        // Preserve empty native-bridge result if local worker cannot initialize.
+      }
     }
     const ordered=prefs.columns?orderColumns(lines,scan?.canvas.width ?? offscreen.width,language==='ara'?true:undefined):lines;
     const boxes=scan ? ordered.map(scan.original) : ordered;
     if (!boxes || boxes.length === 0) {
       return {
         ok: false,
-        support,
+        support: activeSupport,
         pageNumber: safePage,
         blocks: [],
         positioned: null,
@@ -425,13 +473,13 @@ export async function recognizeScannedPdfPage(options: {
 
     return {
       ok: true,
-      support,
+      support: activeSupport,
       pageNumber: safePage,
       blocks,
       positioned,
       text: combinedText,
       wordsDetected,
-      message: `${support==='local'?'Offline Tesseract':support} · ${wordsDetected} words · rotation ${scan?.angle??0}° · ${lines.filter((b)=>(b.confidence??1)<prefs.confidence/100).length} low-confidence lines. Verify against the PDF.`,
+      message: `${activeSupport==='local'?'Offline Tesseract':activeSupport} · ${wordsDetected} words · rotation ${scan?.angle??0}° · ${lines.filter((b)=>(b.confidence??1)<prefs.confidence/100).length} low-confidence lines. Verify against the PDF.`,
     };
   } catch (err) {
     return {
@@ -446,6 +494,10 @@ export async function recognizeScannedPdfPage(options: {
       message: err instanceof Error ? err.message : `OCR failed on page ${safePage}.`,
     };
   } finally {
+    for (const c of tempCanvases) {
+      c.width = 0;
+      c.height = 0;
+    }
     offscreen.width = 0;
     offscreen.height = 0;
     page.cleanup();

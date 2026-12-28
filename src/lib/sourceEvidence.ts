@@ -30,8 +30,15 @@ export function possibleConflict(a:string,b:string,terms:string) {
   if (!subject.every((word) => first.has(word) && second.has(word))) return;
   const common = [...first].filter((w) => second.has(w)).length;
   if (common < 2 || common/Math.max(first.size,second.size)<.45) return;
+  const normalizeUnit = (unit: string) => {
+    const lower = unit.toLowerCase();
+    if (lower === 'µg' || lower === 'μg') return 'mcg';
+    if (lower === 'مغ' || lower === 'ملغ') return 'mg';
+    return lower;
+  };
   const x = a.match(numberUnit), y = b.match(numberUnit);
-  if (x && y && x[2].toLowerCase()===y[2].toLowerCase() && x[3]===y[3] &&
+  if (x && y && normalizeUnit(x[2])===normalizeUnit(y[2]) &&
+      (x[3]?.toLowerCase()??'')===(y[3]?.toLowerCase()??'') &&
       Number(x[1].replace(',','.'))!==Number(y[1].replace(',','.'))) return 'Different quantities';
   if (negative.test(a)!==negative.test(b) && affirmative.test(negative.test(a)?b:a)) return 'Opposing wording';
 }
