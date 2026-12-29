@@ -100,6 +100,7 @@ interface ReflowLine {
   column: string;
   columnIndex: number;
   bandIndex: number;
+  isRtl?: boolean;
   spans: PositionedSpan[];
 }
 
@@ -960,7 +961,8 @@ function buildLinesFromSpans(
   column: string,
   columnIndex: number,
   bandIndex: number,
-  medianSpanFont?: number
+  medianSpanFont?: number,
+  baseDir?: 'rtl' | 'ltr'
 ): ReflowLine[] {
   if (spans.length === 0) return [];
   const baseFontRef = medianSpanFont ?? computeMedianSpanFont(spans);
@@ -1035,7 +1037,7 @@ function buildLinesFromSpans(
 
   const lines: ReflowLine[] = [];
   for (const group of mergedGroups) {
-    const ordered = orderRowSpansForReading(group);
+    const ordered = orderRowSpansForReading(group, baseDir ? { baseDir } : undefined);
     const orderedGroup = ordered.spans;
     const runs: ReflowInlineSpan[] = [];
     let fullText = '';
@@ -1045,6 +1047,7 @@ function buildLinesFromSpans(
     let sansChars = 0;
     let totalChars = 0;
     let prevEdge: number | null = null;
+    let prevSpanBounds: { left: number; right: number } | null = null;
     const fontKeyCounts = new Map<string, number>();
     const colorCounts = new Map<string, number>();
 
@@ -1065,7 +1068,8 @@ function buildLinesFromSpans(
         prevEdge,
         lineBaseFont,
         lineBaseY,
-        ordered.isRtl
+        ordered.isRtl,
+        prevSpanBounds
       );
 
       const piece = needSpace ? ` ${clean.trimStart()}` : clean;
@@ -1108,6 +1112,7 @@ function buildLinesFromSpans(
 
       const effW = getEffectiveSpanWidth(sp, trimmedLen);
       prevEdge = ordered.isRtl ? sp.x : sp.x + effW;
+      prevSpanBounds = { left: sp.x, right: sp.x + effW };
     }
 
     const trimmed = fullText.replace(/\s+/g, ' ').trim();
@@ -1163,6 +1168,7 @@ function buildLinesFromSpans(
       column,
       columnIndex,
       bandIndex,
+      ...(ordered.isRtl ? { isRtl: true } : undefined),
       spans: group,
     });
   }
@@ -1205,12 +1211,14 @@ function buildOrderedLinesForPage(
     chromeSpans.size > 0 ? sideCleanSpans.filter((sp) => !chromeSpans.has(sp)) : sideCleanSpans;
   if (bodySpans.length === 0) return { lines: [], gutters: [] };
 
+  const pageIsRtl = isRtlDominant(bodySpans.map((sp) => sp.str).join(' '));
+  const pageBaseDir = pageIsRtl ? 'rtl' : undefined;
   const medianSpanFont = computeMedianSpanFont(bodySpans);
   const layout = detectMultiColumnLayout(bodySpans, pageWidth, pageHeight);
 
   if (layout.gutters.length === 0) {
     return {
-      lines: buildLinesFromSpans(bodySpans, pageHeight, 'full', -1, 0, medianSpanFont),
+      lines: buildLinesFromSpans(bodySpans, pageHeight, 'full', -1, 0, medianSpanFont, pageBaseDir),
       gutters: [],
     };
   }
@@ -1272,7 +1280,7 @@ function buildOrderedLinesForPage(
         idx++;
       }
       resultLines.push(
-        ...buildLinesFromSpans(fullSpans, pageHeight, 'full', -1, bandIndex++, medianSpanFont)
+        ...buildLinesFromSpans(fullSpans, pageHeight, 'full', -1, bandIndex++, medianSpanFont, pageBaseDir)
       );
     } else {
       const colBuckets: PositionedSpan[][] = Array.from(
@@ -1318,7 +1326,8 @@ function buildOrderedLinesForPage(
             colTag,
             c,
             thisBand,
-            medianSpanFont
+            medianSpanFont,
+            bandIsRtl ? 'rtl' : undefined
           )
         );
       }
@@ -1823,7 +1832,9 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind,
-        ...(isRtlDominant(text) ? { dir: 'rtl' as const } : undefined),
+        ...(isRtlDominant(text) || paraBuffer.some((l) => l.isRtl)
+          ? { dir: 'rtl' as const }
+          : undefined),
         calloutGroupId: hasBoxCallout ? shadedBoxGroupIds.get(paraCalloutBox!) : undefined,
         calloutColor: hasBoxCallout ? paraCalloutBox?.fillHex : undefined,
         columnIndex: first.columnIndex,
@@ -1855,7 +1866,7 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'heading',
-        ...(isRtlDominant(line.text) ? { dir: 'rtl' as const } : undefined),
+        ...(isRtlDominant(line.text) || line.isRtl ? { dir: 'rtl' as const } : undefined),
         headingLevel: headingMeta.headingLevel,
         headingStyle: headingMeta.headingStyle,
         accentColor: headingMeta.accentColor,
@@ -1927,7 +1938,9 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'list-item',
-        ...(isRtlDominant(joinedKvText) ? { dir: 'rtl' as const } : undefined),
+        ...(isRtlDominant(joinedKvText) || kvLines.some((l) => l.isRtl)
+          ? { dir: 'rtl' as const }
+          : undefined),
         listLevel: kvLevel,
         keyValueLabel: keyValueMatch.label,
         calloutGroupId: inCalloutBox ? shadedBoxGroupIds.get(inCalloutBox) : undefined,
@@ -2038,7 +2051,9 @@ export function buildReflowBlocksFromPositionedPage(
         id: `p${pageNumber}-b${blockSeq++}`,
         pageNumber,
         kind: 'list-item',
-        ...(isRtlDominant(joinedText) ? { dir: 'rtl' as const } : undefined),
+        ...(isRtlDominant(joinedText) || itemLines.some((l) => l.isRtl)
+          ? { dir: 'rtl' as const }
+          : undefined),
         listMarker: marker,
         listLevel,
         calloutGroupId: inCalloutBox ? shadedBoxGroupIds.get(inCalloutBox) : undefined,

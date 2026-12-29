@@ -74,7 +74,7 @@ interface LibraryViewProps {
   onAutoRelinkMissingPdfs: (mode?: 'saved_or_pick' | 'pick_new') => void;
   onIndexBookOffline: (
     bookId: string,
-    options?: { forceReindex?: boolean; ocrScannedOnly?: boolean }
+    options?: { forceReindex?: boolean; ocrScannedOnly?: boolean; forceOcrAllPages?: boolean }
   ) => void;
   onIndexRemainingBooks?: () => void;
   onCancelIndexing: () => void;
@@ -1205,6 +1205,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       >
                         <ScanText className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
                         <span className="truncate">Re-OCR Scanned Pages</span>
+                      </button>
+                    )}
+
+                    {!isIndexingThis && (
+                      <button
+                        type="button"
+                        disabled={Boolean(indexingBookId)}
+                        data-testid={`sheet-verify-ocr-book-${actionSheetBook.id}`}
+                        onClick={() => {
+                          const id = actionSheetBook.id;
+                          closeSheet();
+                          onIndexBookOffline(id, { forceOcrAllPages: true });
+                        }}
+                        className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] disabled:opacity-50"
+                      >
+                        <ScanText className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
+                        <span className="truncate">Verify Text Layer with OCR</span>
                       </button>
                     )}
                   </>

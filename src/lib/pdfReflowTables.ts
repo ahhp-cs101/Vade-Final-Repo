@@ -232,6 +232,12 @@ export function extractStructuredTableDataFromSpans(
   const allFontSamples = insideSpans.map((s) => s.fontSize).sort((a, b) => a - b);
   const medianFont = allFontSamples[Math.floor(allFontSamples.length * 0.5)] || 9.5;
 
+  const rawTableSample = [
+    resolvedCaption ?? '',
+    ...filteredRowGroups.flatMap((g) => g.map((s) => normalizePdfTextLigatures(s.str))),
+  ].join(' ');
+  const tableBaseDir = getTextDirection(rawTableSample) === 'rtl' ? 'rtl' : undefined;
+
   for (const group of filteredRowGroups) {
     const primary = group.filter((g) => g.fontSize >= medianFont * 0.8);
     const baseSource = primary.length > 0 ? primary : group;
@@ -257,7 +263,7 @@ export function extractStructuredTableDataFromSpans(
 
     const chunks: RawTableChunk[] = [];
     for (const cSpans of chunkSpansList) {
-      const styled = buildStyledInlineRunsForChunk(cSpans, lineBaseFont, lineBaseY);
+      const styled = buildStyledInlineRunsForChunk(cSpans, lineBaseFont, lineBaseY, tableBaseDir);
       if (!styled.text) continue;
       chunks.push({
         x1: Math.min(...cSpans.map((s) => s.x)),
@@ -479,6 +485,31 @@ export function extractStructuredTableDataFromSpans(
   const maxAllowedCellChars = isConciseLabelProseTable ? 1600 : 220;
   if (mappedRows.some((r) => r.slots.some((s) => s && s.chunk.text.length > maxAllowedCellChars))) {
     return null;
+  }
+
+  // For RTL tables, reverse physical left-to-right column slots into logical right-to-left order
+  // so <table dir="rtl"> and TTS token extraction both read from the rightmost column leftward.
+  const preTableSample = [
+    resolvedCaption ?? '',
+    ...mappedRows.slice(0, 7).flatMap((r) => r.slots.filter((s): s is PlacedGridCell => Boolean(s)).map((s) => s.chunk.text)),
+  ].join(' ');
+  const detectedTableDir = getTextDirection(preTableSample);
+  if (detectedTableDir === 'rtl') {
+    for (const r of mappedRows) {
+      const revSlots: Array<PlacedGridCell | null> = new Array(colCount).fill(null);
+      const revCovered = new Array(colCount).fill(false);
+      for (let c = 0; c < colCount; c++) {
+        const cell = r.slots[c];
+        if (!cell) continue;
+        const newStart = colCount - (c + cell.colSpan);
+        revSlots[newStart] = { ...cell, startCol: newStart };
+        for (let k = newStart + 1; k < newStart + cell.colSpan; k++) {
+          revCovered[k] = true;
+        }
+      }
+      r.slots = revSlots;
+      r.coveredByColSpan = revCovered;
+    }
   }
 
   const toTableCell = (

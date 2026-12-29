@@ -193,6 +193,48 @@ export function resolveWebSpeechVoiceAndLang<T extends WebVoiceLike>(
   };
 }
 
+const ARABIC_LANG_TAG_RE = /^ar(?:a|b)?(?:-|_| |$)/i;
+const ARABIC_VOICE_NAME_RE =
+  /(?:\barabic\b|العربية|\bmajed\b|\bmaged\b|\btarik\b|\blaila\b|\bzeina\b|\bhoda\b|\bnaayf\b|\bshakir\b|\bsalma\b|\bzariyah\b|\bhamed\b)/i;
+const MULTILINGUAL_VOICE_NAME_RE = /\bmulti[- ]?lingual\b/i;
+
+function isArabicVoice<T extends WebVoiceLike>(voice: T | null | undefined): boolean {
+  if (!voice) return false;
+  const lang = (voice.lang ?? '').trim();
+  if (ARABIC_LANG_TAG_RE.test(lang)) return true;
+  // Some browsers/WebViews omit or use non-standard lang tags for Arabic voices
+  if ((!lang || /^und$/i.test(lang)) && ARABIC_VOICE_NAME_RE.test(voice.name ?? '')) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Returns installed Arabic voices ordered with an exact preferred Arabic voice first,
+ * followed by offline/local Arabic voices, then remote/online Arabic voices.
+ */
+export function listArabicVoiceCandidates<T extends WebVoiceLike>(
+  voices: ReadonlyArray<T>,
+  preferredVoiceId: string | null | undefined
+): T[] {
+  const exactPreferred = preferredVoiceId
+    ? voices.find(
+        (v) => (v.voiceURI && v.voiceURI === preferredVoiceId) || v.name === preferredVoiceId
+      )
+    : undefined;
+  const arVoices = voices.filter((v) => isArabicVoice(v));
+  arVoices.sort((a, b) => {
+    const aPref = exactPreferred && a === exactPreferred ? 0 : 1;
+    const bPref = exactPreferred && b === exactPreferred ? 0 : 1;
+    if (aPref !== bPref) return aPref - bPref;
+    const aLocal = a.localService !== false ? 0 : 1;
+    const bLocal = b.localService !== false ? 0 : 1;
+    if (aLocal !== bLocal) return aLocal - bLocal;
+    return a.name.localeCompare(b.name);
+  });
+  return arVoices;
+}
+
 /**
  * Resolves the best voice for an Arabic or English segment inside a bilingual passage.
  * If the segment is Arabic and the user's preferred voice is non-Arabic, automatically
@@ -205,21 +247,7 @@ export function resolveVoiceForBidiSegment<T extends WebVoiceLike>(
   navigatorLang?: string | null
 ): { voice: T | null; lang: string } {
   if (segmentLang === 'ar') {
-    if (preferredVoiceId) {
-      const exact = voices.find(
-        (v) => (v.voiceURI && v.voiceURI === preferredVoiceId) || v.name === preferredVoiceId
-      );
-      if (exact && /^ar(?:-|_| |$)/i.test(exact.lang ?? '')) {
-        return { voice: exact, lang: exact.lang || 'ar-SA' };
-      }
-    }
-    const localFirst = [...voices].sort((a, b) => {
-      const aLocal = a.localService !== false ? 0 : 1;
-      const bLocal = b.localService !== false ? 0 : 1;
-      if (aLocal !== bLocal) return aLocal - bLocal;
-      return a.name.localeCompare(b.name);
-    });
-    const arVoice = localFirst.find((v) => /^ar(?:-|_| |$)/i.test(v.lang ?? ''));
+    const arVoice = listArabicVoiceCandidates(voices, preferredVoiceId)[0];
     if (arVoice) {
       return { voice: arVoice, lang: arVoice.lang || 'ar-SA' };
     }
@@ -230,7 +258,7 @@ export function resolveVoiceForBidiSegment<T extends WebVoiceLike>(
     const exact = voices.find(
       (v) => (v.voiceURI && v.voiceURI === preferredVoiceId) || v.name === preferredVoiceId
     );
-    if (exact && /^ar(?:-|_| |$)/i.test(exact.lang ?? '')) {
+    if (isArabicVoice(exact)) {
       return resolveWebSpeechVoiceAndLang(voices, undefined, navigatorLang);
     }
   }
@@ -653,6 +681,9 @@ export function startHybridSpeechSession(params: {
   let notationDirty = false;
   let sessionForceDevice = false;
   let neuralFallbackNotice: string | undefined = undefined;
+  let arabicFallbackNotice: string | undefined = undefined;
+  const failedArabicVoiceKeys = new Set<string>();
+  const getActiveFallbackNotice = () => neuralFallbackNotice ?? arabicFallbackNotice;
   let androidBidiVoiceCache: {
     engineKey: string;
     preferredKey: string;
@@ -1347,11 +1378,7 @@ export function startHybridSpeechSession(params: {
           return;
         }
 
-        const utterance = new SpeechSynthesisUtterance(seg.text);
-        utterance.rate = currentPrefs.rate;
-        utterance.pitch = effectivePitch;
-
-        if (seg.lang === 'ar' && !availableVoices.some((v) => /^ar(?:-|_| |$)/i.test(v.lang ?? ''))) {
+        if (seg.lang === 'ar' && listArabicVoiceCandidates(availableVoices, currentPrefs.voiceId).length === 0) {
           try {
             const refreshed = window.speechSynthesis.getVoices?.() ?? [];
             if (refreshed.length > 0) availableVoices = refreshed;
@@ -1360,16 +1387,88 @@ export function startHybridSpeechSession(params: {
           }
         }
 
-        const picked = resolveVoiceForBidiSegment(
-          availableVoices,
-          seg.lang,
-          currentPrefs.voiceId,
-          navLang
-        );
-        if (picked.voice) {
-          utterance.voice = picked.voice;
-        }
-        utterance.lang = picked.lang;
+        type SegmentVoiceAttempt = {
+          key: string;
+          voice: SpeechSynthesisVoice | null;
+          lang: string;
+          isArabicTarget: boolean;
+        };
+
+        const buildSegmentAttempts = (): SegmentVoiceAttempt[] => {
+          if (seg.lang !== 'ar') {
+            const picked = resolveVoiceForBidiSegment(
+              availableVoices,
+              seg.lang,
+              currentPrefs.voiceId,
+              navLang
+            );
+            return [
+              {
+                key: `en:${picked.voice?.voiceURI ?? picked.voice?.name ?? picked.lang}`,
+                voice: picked.voice,
+                lang: picked.lang,
+                isArabicTarget: false,
+              },
+            ];
+          }
+
+          const attempts: SegmentVoiceAttempt[] = [];
+          const seenKeys = new Set<string>();
+          const pushAttempt = (attempt: SegmentVoiceAttempt) => {
+            if (seenKeys.has(attempt.key) || failedArabicVoiceKeys.has(attempt.key)) return;
+            seenKeys.add(attempt.key);
+            attempts.push(attempt);
+          };
+
+          for (const arVoice of listArabicVoiceCandidates(availableVoices, currentPrefs.voiceId)) {
+            pushAttempt({
+              key: `voice:${arVoice.voiceURI || arVoice.name}`,
+              voice: arVoice,
+              lang: arVoice.lang || 'ar-SA',
+              isArabicTarget: true,
+            });
+          }
+
+          if (attempts.length === 0) {
+            pushAttempt({ key: 'lang:ar-SA', voice: null, lang: 'ar-SA', isArabicTarget: true });
+            pushAttempt({ key: 'lang:ar', voice: null, lang: 'ar', isArabicTarget: true });
+          }
+
+          const multilingualVoice = availableVoices.find((v) =>
+            MULTILINGUAL_VOICE_NAME_RE.test(v.name ?? '')
+          );
+          if (multilingualVoice) {
+            pushAttempt({
+              key: `multi:${multilingualVoice.voiceURI || multilingualVoice.name}`,
+              voice: multilingualVoice,
+              lang: 'ar-SA',
+              isArabicTarget: true,
+            });
+          }
+
+          // Last resort: let the browser/OS default or preferred voice read without forcing an
+          // unavailable 'ar-SA' tag (some engines auto-detect Arabic script when lang is omitted).
+          const fallbackEn = resolveWebSpeechVoiceAndLang(
+            availableVoices,
+            currentPrefs.voiceId,
+            navLang
+          );
+          pushAttempt({
+            key: `default:${fallbackEn.voice?.voiceURI ?? fallbackEn.voice?.name ?? 'system'}`,
+            voice: fallbackEn.voice,
+            lang: fallbackEn.voice?.lang || '',
+            isArabicTarget: false,
+          });
+
+          return attempts;
+        };
+
+        const attempts = buildSegmentAttempts();
+        const arabicLetterCount =
+          seg.lang === 'ar'
+            ? (seg.text.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g) ?? []).length
+            : 0;
+        let attemptIdx = 0;
 
         hasReliableBoundary = false;
         boundaryCount = 0;
@@ -1397,12 +1496,14 @@ export function startHybridSpeechSession(params: {
             return;
           }
           if (isMultiLangChunk && segIdx + 1 < effectiveSegments.length) {
+            const nextSeg = effectiveSegments[segIdx + 1];
+            const handoffMs = nextSeg && nextSeg.lang !== seg.lang ? 45 : 18;
             segIdx += 1;
             // Defer next segment slightly so Chromium/WebView releases the previous voice cleanly
             segmentAdvanceTimer = window.setTimeout(() => {
               segmentAdvanceTimer = null;
               speakCurrentSegment();
-            }, 18);
+            }, handoffMs);
             return;
           }
           if (!wasError) {
@@ -1411,55 +1512,157 @@ export function startHybridSpeechSession(params: {
           finish('completed');
         };
 
-        const watchdogBase = seg.lang === 'ar' && !picked.voice ? 4_000 : 8_000;
-        segmentWatchdogTimer = window.setTimeout(() => {
+        const notifyArabicVoiceFallback = () => {
+          if (arabicFallbackNotice || seg.lang !== 'ar') return;
+          arabicFallbackNotice =
+            'No working Arabic voice found in this browser — install an Arabic system voice or switch to Neural Voice.';
+          emitStatus('playing', 'device', lastWordIdx ?? chunk.startWordIndex, getActiveFallbackNotice());
+        };
+
+        const runAttempt = () => {
+          clearSegmentTimers();
           if (segFinished || settled || sessionRunToken.cancelled || segIdx !== mySegIdx) return;
+          const attempt = attempts[attemptIdx];
+          if (!attempt) {
+            if (seg.lang === 'ar') notifyArabicVoiceFallback();
+            advanceOrComplete(true);
+            return;
+          }
+
+          if (seg.lang === 'ar' && !attempt.isArabicTarget) {
+            notifyArabicVoiceFallback();
+          }
+
+          const utterance = new SpeechSynthesisUtterance(seg.text);
+          utterance.rate = currentPrefs.rate;
+          utterance.pitch = effectivePitch;
+          if (attempt.voice) {
+            utterance.voice = attempt.voice;
+          }
+          if (attempt.lang) {
+            utterance.lang = attempt.lang;
+          }
+
+          let attemptSettled = false;
+          let attemptStarted = false;
+          const attemptStartedAt = Date.now();
+
+          const retryNextArabicAttempt = (markFailed: boolean) => {
+            if (attemptSettled || segFinished || settled || sessionRunToken.cancelled || segIdx !== mySegIdx) {
+              return false;
+            }
+            attemptSettled = true;
+            if (markFailed && attempt.isArabicTarget) {
+              failedArabicVoiceKeys.add(attempt.key);
+            }
+            if (seg.lang === 'ar' && attemptIdx + 1 < attempts.length) {
+              attemptIdx += 1;
+              clearSegmentTimers();
+              segmentAdvanceTimer = window.setTimeout(() => {
+                segmentAdvanceTimer = null;
+                runAttempt();
+              }, 20);
+              return true;
+            }
+            return false;
+          };
+
+          const watchdogBase = seg.lang === 'ar' && !attempt.voice ? 4_000 : 8_000;
+          segmentWatchdogTimer = window.setTimeout(() => {
+            if (attemptSettled || segFinished || settled || sessionRunToken.cancelled || segIdx !== mySegIdx) {
+              return;
+            }
+            try {
+              window.speechSynthesis.cancel();
+            } catch {
+              // Ignore
+            }
+            if (!retryNextArabicAttempt(true)) {
+              advanceOrComplete(true);
+            }
+          }, Math.max(watchdogBase, Math.round(segEstDurationMs * 2.5)));
+
+          utterance.onstart = () => {
+            if (attemptSettled || sessionRunToken.cancelled || settled || segIdx !== mySegIdx) return;
+            attemptStarted = true;
+            segStartedAt = Date.now();
+            if (speechStartedAt === 0) {
+              speechStartedAt = segStartedAt;
+            }
+          };
+
+          utterance.onboundary = (event) => {
+            if (attemptSettled || sessionRunToken.cancelled || settled || segFinished || segIdx !== mySegIdx) {
+              return;
+            }
+            // Many voices fire a single 'sentence' boundary at charIndex=0; ignore non-word boundaries
+            if (event.name && event.name !== 'word') return;
+            const localCharIdx = typeof event.charIndex === 'number' ? event.charIndex : 0;
+            const segSpan = Math.max(1, seg.end - seg.start);
+            const charIdx = seg.start + Math.max(0, Math.min(segSpan, localCharIdx));
+            const now = Date.now();
+            attemptStarted = true;
+            if (speechStartedAt === 0) {
+              speechStartedAt = now;
+            }
+            if (charIdx > lastBoundaryChar) {
+              lastBoundaryChar = charIdx;
+            }
+            boundaryCount += 1;
+            lastBoundaryAt = now;
+            if (localCharIdx > 0 || boundaryCount >= 2) {
+              hasReliableBoundary = true;
+            }
+            emitWordProgress(resolveChunkWordIndexAtCharOffset(chunk, charIdx, textToSpeak.length));
+          };
+
+          utterance.onend = () => {
+            if (attemptSettled || segFinished || settled || segIdx !== mySegIdx) return;
+            const elapsedMs = Date.now() - attemptStartedAt;
+            // Chromium silently drops unsupported `lang: 'ar-SA'` utterances by firing onend
+            // immediately without onstart. Detect that and try the next Arabic fallback.
+            if (
+              seg.lang === 'ar' &&
+              attempt.isArabicTarget &&
+              !attemptStarted &&
+              arabicLetterCount >= 2 &&
+              elapsedMs < 120 &&
+              retryNextArabicAttempt(true)
+            ) {
+              return;
+            }
+            attemptSettled = true;
+            advanceOrComplete(false);
+          };
+
+          utterance.onerror = (event) => {
+            if (attemptSettled || segFinished || settled || segIdx !== mySegIdx) return;
+            const errCode = (event as { error?: string } | undefined)?.error ?? '';
+            if (errCode === 'canceled' || errCode === 'interrupted') {
+              attemptSettled = true;
+              advanceOrComplete(true);
+              return;
+            }
+            if (seg.lang === 'ar' && retryNextArabicAttempt(true)) {
+              return;
+            }
+            attemptSettled = true;
+            advanceOrComplete(true);
+          };
+
           try {
-            window.speechSynthesis.cancel();
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume?.();
+            }
+            window.speechSynthesis.speak(utterance);
           } catch {
-            // Ignore
-          }
-          advanceOrComplete(true);
-        }, Math.max(watchdogBase, Math.round(segEstDurationMs * 2.5)));
-
-        utterance.onstart = () => {
-          if (sessionRunToken.cancelled || settled || segIdx !== mySegIdx) return;
-          segStartedAt = Date.now();
-          if (speechStartedAt === 0) {
-            speechStartedAt = segStartedAt;
+            if (!retryNextArabicAttempt(true)) {
+              advanceOrComplete(true);
+            }
           }
         };
 
-        utterance.onboundary = (event) => {
-          if (sessionRunToken.cancelled || settled || segFinished || segIdx !== mySegIdx) return;
-          // Many voices fire a single 'sentence' boundary at charIndex=0; ignore non-word boundaries
-          if (event.name && event.name !== 'word') return;
-          const localCharIdx = typeof event.charIndex === 'number' ? event.charIndex : 0;
-          const segSpan = Math.max(1, seg.end - seg.start);
-          const charIdx = seg.start + Math.max(0, Math.min(segSpan, localCharIdx));
-          const now = Date.now();
-          if (speechStartedAt === 0) {
-            speechStartedAt = now;
-          }
-          if (charIdx > lastBoundaryChar) {
-            lastBoundaryChar = charIdx;
-          }
-          boundaryCount += 1;
-          lastBoundaryAt = now;
-          if (localCharIdx > 0 || boundaryCount >= 2) {
-            hasReliableBoundary = true;
-          }
-          emitWordProgress(resolveChunkWordIndexAtCharOffset(chunk, charIdx, textToSpeak.length));
-        };
-
-        utterance.onend = () => advanceOrComplete(false);
-        utterance.onerror = () => advanceOrComplete(true);
-
-        try {
-          window.speechSynthesis.speak(utterance);
-        } catch {
-          advanceOrComplete(true);
-        }
+        runAttempt();
       };
 
       progressIntervalId = window.setInterval(() => {
@@ -1753,7 +1956,7 @@ export function startHybridSpeechSession(params: {
       lastWordIdx = effectiveChunk.startWordIndex;
       callbacks.onChunkStart?.(effectiveChunk, activeSource);
       callbacks.onWordChange?.(effectiveChunk.pageNumber, effectiveChunk.startWordIndex);
-      emitStatus('playing', activeSource, effectiveChunk.startWordIndex, neuralFallbackNotice);
+      emitStatus('playing', activeSource, effectiveChunk.startWordIndex, getActiveFallbackNotice());
       emitGlobalPlaybackSnapshot('playing');
 
       // Pre-normalize & pre-cache up to 2 upcoming chunks off the critical playback start path
@@ -1995,6 +2198,8 @@ export function startHybridSpeechSession(params: {
     const engineChanged = nextPrefs.androidEnginePackage !== prevPrefs.androidEnginePackage;
     if (engineChanged || voiceChanged) {
       androidBidiVoiceCache = null;
+      failedArabicVoiceKeys.clear();
+      arabicFallbackNotice = undefined;
     }
     const providerChanged =
       nextPrefs.voiceProvider !== prevPrefs.voiceProvider ||

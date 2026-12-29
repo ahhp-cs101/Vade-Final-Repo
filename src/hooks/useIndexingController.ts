@@ -464,7 +464,12 @@ export function useIndexingController({
   const handleIndexBookOffline = useCallback(
     async (
       bookId: string,
-      options?: { forceReindex?: boolean; upgradeLegacyOnly?: boolean; ocrScannedOnly?: boolean }
+      options?: {
+        forceReindex?: boolean;
+        upgradeLegacyOnly?: boolean;
+        ocrScannedOnly?: boolean;
+        forceOcrAllPages?: boolean;
+      }
     ) => {
       const book = booksRef.current.find((b) => b.id === bookId);
       if (!book || indexingBookId) return;
@@ -475,19 +480,31 @@ export function useIndexingController({
       setAutoIndexQueue((prev) => prev.filter((id) => id !== bookId));
       const controller = new AbortController();
       indexingAbortRef.current = controller;
-      const isOcrScannedOnly = Boolean(options?.ocrScannedOnly);
+      const isForceOcrAllPages = Boolean(options?.forceOcrAllPages);
+      const isOcrScannedOnly = Boolean(options?.ocrScannedOnly) && !isForceOcrAllPages;
+      const isOcrMode = isForceOcrAllPages || isOcrScannedOnly;
       setIndexingBookId(bookId);
       setIndexingProgressLabel(
-        isOcrScannedOnly ? `Scanning OCR pages…` : `Indexing 0/${book.totalPages}…`
+        isForceOcrAllPages
+          ? `Verifying OCR 0/${book.totalPages}…`
+          : isOcrScannedOnly
+            ? `Scanning OCR pages…`
+            : `Indexing 0/${book.totalPages}…`
       );
       const failures: BookIndexingFailure[] = [];
       let totalPagesIndexed = 0;
 
       void startNativeForegroundIndexing({
-        title: isOcrScannedOnly ? `OCR Scanning ${book.title}` : `Indexing ${book.title}`,
-        subtitle: isOcrScannedOnly
-          ? `Checking scanned pages…`
-          : `0 / ${book.totalPages} pages`,
+        title: isForceOcrAllPages
+          ? `Verifying ${book.title} with OCR`
+          : isOcrScannedOnly
+            ? `OCR Scanning ${book.title}`
+            : `Indexing ${book.title}`,
+        subtitle: isForceOcrAllPages
+          ? `Comparing text layer against OCR…`
+          : isOcrScannedOnly
+            ? `Checking scanned pages…`
+            : `0 / ${book.totalPages} pages`,
         processed: 0,
         total: book.totalPages,
       });
@@ -503,7 +520,7 @@ export function useIndexingController({
             skippedPages: [],
           });
         } else {
-          if (!isOcrScannedOnly && (options?.forceReindex || options?.upgradeLegacyOnly)) {
+          if (!isOcrMode && (options?.forceReindex || options?.upgradeLegacyOnly)) {
             await intelligenceEngine.removeBook(book.id).catch(() => {});
           }
           const { indexBookFullTextOffline } = await import('../lib/pdfReaderEngine');
@@ -512,7 +529,8 @@ export function useIndexingController({
             forceReindex: options?.forceReindex,
             upgradeLegacyOnly: options?.upgradeLegacyOnly,
             ocrScannedOnly: isOcrScannedOnly,
-            enableOcr: isOcrScannedOnly ? true : loadOcrIndexingEnabled(),
+            forceOcrAllPages: isForceOcrAllPages,
+            enableOcr: isOcrMode ? true : loadOcrIndexingEnabled(),
             onDetailedProgress: (p) => {
               const ratePart = p.pagesPerSec > 0 ? ` · ${p.pagesPerSec} p/s` : '';
               const etaPart =
@@ -521,12 +539,18 @@ export function useIndexingController({
                     ? ` · ~${Math.ceil(p.etaSeconds / 60)}m`
                     : ` · ~${p.etaSeconds}s`
                   : '';
-              const label = isOcrScannedOnly
-                ? `OCR ${p.indexedCount}/${p.totalPages}${ratePart}${etaPart}`
-                : `p. ${p.indexedCount}/${p.totalPages}${ratePart}${etaPart}`;
+              const label = isForceOcrAllPages
+                ? `Verify OCR ${p.indexedCount}/${p.totalPages}${ratePart}${etaPart}`
+                : isOcrScannedOnly
+                  ? `OCR ${p.indexedCount}/${p.totalPages}${ratePart}${etaPart}`
+                  : `p. ${p.indexedCount}/${p.totalPages}${ratePart}${etaPart}`;
               setIndexingProgressLabel(label);
               void updateNativeForegroundIndexing({
-                title: isOcrScannedOnly ? `OCR Scanning ${book.title}` : `Indexing ${book.title}`,
+                title: isForceOcrAllPages
+                  ? `Verifying ${book.title} with OCR`
+                  : isOcrScannedOnly
+                    ? `OCR Scanning ${book.title}`
+                    : `Indexing ${book.title}`,
                 subtitle: label,
                 processed: p.indexedCount,
                 total: p.totalPages,
@@ -572,13 +596,28 @@ export function useIndexingController({
                 : undefined,
             });
           } else if (!res.aborted) {
-            const msg = isOcrScannedOnly
-              ? res.ocrPages.length > 0
-                ? `OCR updated ${res.ocrPages.length} scanned page${res.ocrPages.length === 1 ? '' : 's'} in "${book.title}".`
-                : `No unreadable scanned pages needed OCR in "${book.title}".`
-              : `Indexed ${Math.min(res.totalPages, totalPagesIndexed)}/${res.totalPages} pages of "${book.title}" with Search Engine v2.`;
+            let msg: string;
+            if (isOcrMode && res.ocrUnavailableMessage) {
+              msg = res.ocrUnavailableMessage;
+            } else if (isForceOcrAllPages) {
+              const matched = res.ocrMatchedPages?.length ?? 0;
+              const updated = res.ocrUpdatedPages?.length ?? 0;
+              const mismatches = res.ocrMismatchPages ?? [];
+              const mismatchSample =
+                mismatches.length > 0
+                  ? ` (p. ${mismatches.slice(0, 6).join(', ')}${mismatches.length > 6 ? '…' : ''})`
+                  : '';
+              msg = `OCR checked ${res.ocrPages.length}/${res.totalPages} pages in "${book.title}": ${matched} matched, ${updated} updated, ${mismatches.length} need review${mismatchSample}.`;
+            } else if (isOcrScannedOnly) {
+              msg =
+                res.ocrPages.length > 0
+                  ? `OCR updated ${res.ocrPages.length} scanned page${res.ocrPages.length === 1 ? '' : 's'} in "${book.title}".`
+                  : `No low-text pages needed OCR in "${book.title}". Use Verify Text Layer with OCR to check pages that already have text.`;
+            } else {
+              msg = `Indexed ${Math.min(res.totalPages, totalPagesIndexed)}/${res.totalPages} pages of "${book.title}" with Search Engine v2.`;
+            }
             setLibraryStatusMessage(msg);
-            window.setTimeout(() => setLibraryStatusMessage(null), 4000);
+            window.setTimeout(() => setLibraryStatusMessage(null), 6000);
           }
         }
       } catch (err) {

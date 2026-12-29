@@ -257,3 +257,195 @@ test('mixed RTL/LTR ordering keeps embedded phrases intact and TTS offsets stay 
   assert.equal(resolveVoiceForBidiSegment(voices, 'ar', 'ar-sa-1', 'en-US').voice?.voiceURI, 'ar-sa-1');
 });
 
+test('majority-Arabic mixed pages keep English-heavy lines, kerning pairs, tables, and highlights in RTL reading order', async () => {
+  const { extractTextForPdfRects } = await import('./pdfTextExtract');
+
+  // A wrapped line inside an Arabic paragraph where Latin chars outnumber Arabic chars
+  const englishHeavyLine: PositionedSpan[] = [
+    { str: 'مثبطات', x: 40, y: 700, width: 38, height: 10, fontSize: 10 },
+    { str: 'Acetylcholinesterase', x: 90, y: 700, width: 108, height: 10, fontSize: 10 },
+    { str: 'inhibitors', x: 204, y: 700, width: 48, height: 10, fontSize: 10 },
+    { str: 'أو', x: 260, y: 700, width: 16, height: 10, fontSize: 10 },
+  ];
+  const withBaseRtl = orderRowSpansForReading(englishHeavyLine, { baseDir: 'rtl' });
+  assert.equal(withBaseRtl.isRtl, true);
+  assert.deepEqual(
+    withBaseRtl.spans.map((s) => s.str),
+    ['أو', 'Acetylcholinesterase', 'inhibitors', 'مثبطات']
+  );
+
+  // Pure-English lines stay strictly LTR even inside an RTL baseDir context
+  const pureEnglish: PositionedSpan[] = [
+    { str: 'inhibitors', x: 160, y: 680, width: 52, height: 10, fontSize: 10 },
+    { str: 'Acetylcholinesterase', x: 40, y: 680, width: 112, height: 10, fontSize: 10 },
+  ];
+  const englishOrdered = orderRowSpansForReading(pureEnglish, { baseDir: 'rtl' });
+  assert.equal(englishOrdered.isRtl, false);
+  assert.deepEqual(
+    englishOrdered.spans.map((s) => s.str),
+    ['Acetylcholinesterase', 'inhibitors']
+  );
+
+  // Page View reading order on a majority-Arabic page must keep English-heavy line RTL
+  // AND merge touching Arabic kerning fragments right-to-left without fusing Arabic+Latin
+  const words = buildReadingOrderWords(
+    [
+      // Pure Arabic header line establishing majority-Arabic page context
+      { str: 'التخدير العام وعلاج المضاعفات السريرية في غرفة العمليات الكبرى', x1: 80, y1: 760, x2: 380, y2: 772 },
+      // English-heavy wrapped Arabic line (more Latin chars than Arabic chars)
+      { str: 'مثبطات', x1: 40, y1: 720, x2: 78, y2: 732 },
+      { str: 'Acetylcholinesterase', x1: 90, y1: 720, x2: 198, y2: 732 },
+      { str: 'inhibitors', x1: 204, y1: 720, x2: 252, y2: 732 },
+      { str: 'أو', x1: 260, y1: 720, x2: 276, y2: 732 },
+      // Touching Arabic kerning pair (left="ير", right="تخد") -> logical "تخدير"
+      { str: 'ير', x1: 100, y1: 690, x2: 114, y2: 702 },
+      { str: 'تخد', x1: 114, y1: 690, x2: 136, y2: 702 },
+      // Touching Latin+Arabic boundary must NOT fuse into one token
+      { str: 'Propofol', x1: 40, y1: 660, x2: 80, y2: 672 },
+      { str: 'يعطى', x1: 80, y1: 660, x2: 106, y2: 672 },
+    ],
+    595
+  );
+  const line720 = words.filter((w) => w.y1 === 720).map((w) => w.text);
+  assert.deepEqual(line720, ['أو', 'Acetylcholinesterase', 'inhibitors', 'مثبطات']);
+  const line690 = words.filter((w) => w.y1 === 690).map((w) => w.text);
+  assert.deepEqual(line690, ['تخدير']);
+  const line660 = words.filter((w) => w.y1 === 660).map((w) => w.text);
+  assert.deepEqual(line660, ['يعطى', 'Propofol']);
+
+  // Reflow preserves RTL reading order and embedded LTR inter-word spacing on majority-Arabic pages
+  const reflowBlocks = buildReflowBlocksFromPositionedPage({
+    pageNumber: 9,
+    pageWidth: 595,
+    pageHeight: 842,
+    spans: [
+      { str: 'التخدير العام وعلاج المضاعفات السريرية في المرضى البالغين', x: 100, y: 760, width: 320, height: 11, fontSize: 11, fontName: 'Arial' },
+      { str: 'مثبطات', x: 40, y: 740, width: 38, height: 11, fontSize: 11, fontName: 'Arial' },
+      { str: 'Acetylcholinesterase', x: 90, y: 740, width: 108, height: 11, fontSize: 11, fontName: 'Arial' },
+      { str: 'inhibitors', x: 204, y: 740, width: 48, height: 11, fontSize: 11, fontName: 'Arial' },
+      { str: 'أو', x: 260, y: 740, width: 16, height: 11, fontSize: 11, fontName: 'Arial' },
+    ],
+  });
+  assert.ok(reflowBlocks.length >= 1);
+  assert.ok(reflowBlocks.every((b) => b.dir === 'rtl'));
+  assert.ok(reflowBlocks.some((b) => b.text.includes('أو Acetylcholinesterase inhibitors مثبطات')));
+
+  // RTL table emits rightmost column first so <table dir="rtl"> and TTS both read right-to-left
+  const tableSpans: PositionedSpan[] = [
+    { str: 'الدواء', x: 320, y: 600, width: 40, height: 10, fontSize: 10, fontName: 'Arial-Bold' },
+    { str: 'الجرعة', x: 180, y: 600, width: 42, height: 10, fontSize: 10, fontName: 'Arial-Bold' },
+    { str: 'بروبوفول', x: 320, y: 580, width: 48, height: 10, fontSize: 10, fontName: 'Arial' },
+    { str: '2 mg/kg', x: 180, y: 580, width: 44, height: 10, fontSize: 10, fontName: 'Arial' },
+    { str: 'كيتامين', x: 320, y: 560, width: 44, height: 10, fontSize: 10, fontName: 'Arial' },
+    { str: '1.5 mg/kg', x: 180, y: 560, width: 48, height: 10, fontSize: 10, fontName: 'Arial' },
+  ];
+  const rtlTable = extractStructuredTableDataFromSpans(tableSpans, { x1: 150, y1: 545, x2: 390, y2: 615 });
+  assert.ok(rtlTable);
+  assert.equal(rtlTable.dir, 'rtl');
+  assert.deepEqual(
+    rtlTable.headers.map((h) => h.text),
+    ['الدواء', 'الجرعة']
+  );
+  assert.deepEqual(
+    rtlTable.rows[0].map((c) => c.text),
+    ['بروبوفول', '2 mg/kg']
+  );
+
+  // Highlight text extraction reads RTL mixed PDF items in logical right-to-left order
+  const extracted = extractTextForPdfRects(
+    [
+      { str: 'وريدياً', x1: 40, y1: 700, x2: 78, y2: 712 },
+      { str: 'Propofol', x1: 90, y1: 700, x2: 138, y2: 712 },
+      { str: 'يعطى دواء', x1: 150, y1: 700, x2: 204, y2: 712 },
+    ],
+    [{ x1: 35, y1: 695, x2: 210, y2: 718 }]
+  );
+  assert.equal(extracted, 'يعطى دواء Propofol وريدياً');
+
+  // End-to-end TTS chunks and BiDi segments preserve Arabic-first order
+  const speechChunks = buildPageSpeechChunks(
+    1,
+    words
+      .filter((w) => w.y1 === 720)
+      .map((w, idx) => ({
+        index: idx,
+        text: w.text,
+        blockIndex: 0,
+        top: 100,
+        left: w.x1,
+        width: w.x2 - w.x1,
+        height: w.y2 - w.y1,
+        isHeaderOrFooter: false,
+      }))
+  );
+  assert.equal(speechChunks.length, 1);
+  const ttsSegs = splitTextByBidiScriptWithOffsets(speechChunks[0].spokenText);
+  assert.deepEqual(
+    ttsSegs.map((s) => ({ lang: s.lang, text: s.text })),
+    [
+      { lang: 'ar', text: 'أو' },
+      { lang: 'en', text: 'Acetylcholinesterase inhibitors' },
+      { lang: 'ar', text: 'مثبطات' },
+    ]
+  );
+});
+
+test('multi-word logical Arabic PDF.js spans, ellipsis separators, left-edge periods, and tanween near digits stay in logical RTL order', () => {
+  // Multi-word logical Arabic PDF.js span must NOT reverse inside Page View
+  const pageViewLine = buildReadingOrderWords(
+    [
+      { str: 'أيوة. أمال أنا بعرف إنها شغالة إزاي؟ من الـ', x1: 343.2, y1: 779.4, x2: 552.8, y2: 791 },
+      { str: 'effect', x1: 307.8, y1: 779.4, x2: 339.8, y2: 791 },
+      { str: 'بتاعها.', x1: 260, y1: 779.4, x2: 304, y2: 791 },
+    ],
+    595
+  );
+  assert.equal(
+    pageViewLine.map((w) => w.text).join(' '),
+    'أيوة. أمال أنا بعرف إنها شغالة إزاي؟ من الـ effect بتاعها.'
+  );
+
+  // Ellipsis ("...") between two English terms inside Arabic prose must preserve order
+  const ellipsisWords = buildReadingOrderWords(
+    [
+      { str: 'خلي بالك إن منطقة الـ', x1: 412.5, y1: 520.4, x2: 534.8, y2: 532 },
+      { str: 'SA node', x1: 360.9, y1: 520.4, x2: 409.1, y2: 532 },
+      { str: '...', x1: 347.1, y1: 520.4, x2: 357.6, y2: 532 },
+      { str: 'AV node', x1: 299.3, y1: 520.4, x2: 347.1, y2: 532 },
+      { str: 'دي منطقة صغيرة', x1: 180, y1: 520.4, x2: 295.9, y2: 532 },
+    ],
+    595
+  );
+  assert.equal(
+    ellipsisWords.map((w) => w.text).join(' '),
+    'خلي بالك إن منطقة الـ SA node ... AV node دي منطقة صغيرة'
+  );
+
+  // Left-edge sentence-ending period on a wrapped LTR word inside an RTL document moves to the end
+  const contLine = orderRowSpansForReading(
+    [
+      { str: 'wave', x: 505.4, y: 620, width: 29.4, height: 11, fontSize: 11 },
+      { str: '.', x: 501.7, y: 620, width: 3.7, height: 11, fontSize: 11 },
+    ],
+    { baseDir: 'rtl' }
+  );
+  assert.deepEqual(
+    contLine.spans.map((s) => s.str),
+    ['wave', '.']
+  );
+
+  // Zero-width Arabic tanween must never attach onto an adjacent English number ("45")
+  const tanweenLine = buildReadingOrderWords(
+    [
+      { str: 'ده الـ', x1: 527.9, y1: 753.4, x2: 552.7, y2: 765 },
+      { str: 'axis of the P', x1: 453.9, y1: 753.4, x2: 524.6, y2: 765 },
+      { str: ' ً', x1: 403.5, y1: 753.4, x2: 403.5, y2: 765 },
+      { str: 'زاوية مثلا', x1: 404.1, y1: 753.4, x2: 450.5, y2: 765 },
+      { str: 'positive 45', x1: 338.7, y1: 753.4, x2: 400.7, y2: 765 },
+      { str: '، قصده بيها إن الـ', x1: 249.9, y1: 753.4, x2: 338.7, y2: 765 },
+    ],
+    595
+  );
+  assert.ok(!tanweenLine.some((w) => w.text.includes('45ً')), 'tanween must not attach to 45');
+  assert.ok(tanweenLine.map((w) => w.text).join(' ').includes('positive 45'));
+});

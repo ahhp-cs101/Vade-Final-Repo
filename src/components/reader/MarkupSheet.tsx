@@ -3,6 +3,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PdfAnnotation, PdfInkPoint, HighlightColor, TextbookMeta } from '../../types/vade';
 import { adjustMarkup, lassoHits, ocrWarnings, type MarkupPreset } from '../../lib/markupTools';
 import { HIGHLIGHT_COLOR_LIST, HIGHLIGHT_SEMANTIC_META } from '../../lib/clinicalNotebook';
+import { hasArabicScript } from '../../lib/bidiText';
+import { compareTextLayerWithOcr, type OcrVerificationResult } from '../../lib/ocrPreferences';
 import { recognizeScannedPdfPage, scanLanguage, type ScanLanguage } from '../../lib/scannedPageOcr';
 import { getIndexedPageEntry,savePageTextEntries } from '../../lib/pageIndexStorage';
 import { buildPageTextEntryId,CURRENT_INDEX_VERSION,sharedPageTextLruCache,detectReferenceOrIndexPage } from '../../lib/searchIndexEngine';
@@ -34,17 +36,33 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
   const [ocrMessage,setOcrMessage] = useState('');
   const [language,setLanguage]=useState(scanLanguage);
   const [rotation,setRotation]=useState<'auto'|number>('auto');
+  const [existingTextLayer,setExistingTextLayer]=useState('');
+  const [comparison,setComparison]=useState<OcrVerificationResult | null>(null);
   const edited=useRef(false);
   useEffect(()=>{
     let live=true;
-    void getIndexedPageEntry(book.id,page).then((entry)=>{
+    setExistingTextLayer('');
+    setComparison(null);
+    void getIndexedPageEntry(book.id,page).then(async (entry)=>{
+      if (!live) return;
+      if (entry?.text) {
+        setExistingTextLayer(entry.text);
+      } else if (pdfDoc) {
+        try {
+          const { extractCleanPageTextForIndex } = await import('../../lib/pdfReaderEngine');
+          const extracted = await extractCleanPageTextForIndex(pdfDoc, page);
+          if (live && extracted.text) setExistingTextLayer(extracted.text);
+        } catch {
+          // Ignore PDF extraction failure for reference preview
+        }
+      }
       if (live && !edited.current && entry?.ocr) {
         setText(entry.text);
         setOcrMessage(entry.correctedAt ? 'Showing your saved correction.' : 'Showing indexed OCR.');
       }
     }).catch(()=>{});
     return ()=>{live=false;};
-  },[book.id,page]);
+  },[book.id,page,pdfDoc]);
   const pointer = useRef<number | null>(null);
   const polygonRef = useRef<PdfInkPoint[]>([]);
   const paintPreview = useCallback((target: HTMLCanvasElement | null) => {
@@ -73,9 +91,17 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
     if (!pdfDoc) return;
     edited.current=true;
     setRunning(true);
+    setComparison(null);
     try {
-      const result = await recognizeScannedPdfPage({pdfDoc,bookId:book.id,pageNumber:page,saveToIndex:false,language,rotation});
-      if (result.ok) setText(result.text);
+      const effectiveLanguage: ScanLanguage =
+        language === 'auto' && hasArabicScript(existingTextLayer) ? 'ara+eng' : language;
+      const result = await recognizeScannedPdfPage({pdfDoc,bookId:book.id,pageNumber:page,saveToIndex:false,language:effectiveLanguage,rotation});
+      if (result.ok) {
+        setText(result.text);
+        if (existingTextLayer.trim()) {
+          setComparison(compareTextLayerWithOcr(existingTextLayer, result.text));
+        }
+      }
       setOcrMessage(result.message);
     } catch { setOcrMessage('Recognition failed. Try again or enter text manually.'); }
     finally { setRunning(false); }
@@ -113,6 +139,23 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
       </select></label>
       <button className="vade-choice" disabled={running || !pdfDoc} onClick={recognize}>{running ? 'Recognizing…' : 'Run page OCR'}</button>
       <p role="status">{ocrMessage}</p>
+      {comparison && (
+        <p className="text-xs font-medium mt-1" role="status">
+          {comparison.status === 'match'
+            ? `Matches PDF text layer (${Math.round(comparison.similarity * 100)}% word overlap).`
+            : comparison.status === 'partial'
+              ? `OCR captured less text than the PDF text layer (${Math.round(comparison.similarity * 100)}% overlap). Review before replacing.`
+              : comparison.status === 'mismatch'
+                ? `Differs strongly from the PDF text layer (${Math.round(comparison.similarity * 100)}% overlap). Review carefully before replacing.`
+                : `OCR differs from the PDF text layer (${Math.round(comparison.similarity * 100)}% overlap).`}
+        </p>
+      )}
+      {existingTextLayer.trim() && (
+        <details className="my-2">
+          <summary className="text-xs cursor-pointer py-1">Current PDF text layer ({existingTextLayer.trim().length} chars)</summary>
+          <textarea className="vade-field text-xs" rows={4} dir="auto" readOnly value={existingTextLayer} aria-label="Current PDF text layer" />
+        </details>
+      )}
       <textarea className="vade-field my-2" rows={6} dir="auto" aria-label="Correct recognized text" disabled={running} value={text} onChange={(e) => {edited.current=true;setText(e.target.value);}}/>
       {text && ocrWarnings(text).map((alert) => <p key={alert}>⚠ {alert}</p>)}
       <button disabled={!text.trim() || running} className="vade-btn-secondary mt-2" onClick={correct}>Replace indexed page text</button>

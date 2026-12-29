@@ -227,23 +227,48 @@ export interface BidiOrderableSpan {
   height?: number;
 }
 
+export interface OrderRowSpansOptions {
+  /** Base reading direction of the enclosing paragraph, column, table, or page. */
+  baseDir?: 'rtl' | 'ltr';
+}
+
 /**
  * Orders positioned spans inside a single horizontal PDF line in true reading order.
- * Pure LTR lines sort ascending by `x`. RTL-dominant lines sort descending by `x`
- * while keeping contiguous embedded LTR runs (English terms, drug doses, numbers) in LTR order.
+ * Pure LTR lines sort ascending by `x`. RTL-dominant lines (or lines with RTL text inside
+ * an RTL `baseDir` context) sort descending by `x` while keeping contiguous embedded LTR
+ * runs (English terms, drug doses, numbers) in LTR order.
  */
 export function orderRowSpansForReading<T extends BidiOrderableSpan>(
-  spans: ReadonlyArray<T>
+  spans: ReadonlyArray<T>,
+  options?: OrderRowSpansOptions
 ): { spans: T[]; isRtl: boolean } {
   if (spans.length <= 1) {
     const onlyText = spans[0]?.str ?? '';
-    return { spans: [...spans], isRtl: isRtlDominant(onlyText) };
+    const isRtl =
+      options?.baseDir === 'rtl'
+        ? hasRtlScript(onlyText)
+        : isRtlDominant(onlyText);
+    return { spans: [...spans], isRtl };
   }
 
   const combinedText = spans.map((s) => s.str).join(' ');
-  const isRtl = isRtlDominant(combinedText);
+  const isRtl =
+    options?.baseDir === 'rtl'
+      ? hasRtlScript(combinedText)
+      : isRtlDominant(combinedText);
   if (!isRtl) {
-    return { spans: [...spans].sort((a, b) => a.x - b.x), isRtl: false };
+    const ltrSorted = [...spans].sort((a, b) => a.x - b.x);
+    // In RTL-context documents, a wrapped line like "wave." often puts "." on the left edge
+    // with no Arabic chars on that line; move that sentence-ending mark back to the end.
+    if (
+      options?.baseDir === 'rtl' &&
+      ltrSorted.length >= 2 &&
+      /^[.!?،؛؟]+$/.test(ltrSorted[0].str.trim())
+    ) {
+      const [leadingPunct, ...rest] = ltrSorted;
+      return { spans: [...rest, leadingPunct], isRtl: true };
+    }
+    return { spans: ltrSorted, isRtl: false };
   }
 
   // Sort right-to-left visually first, then reverse any contiguous embedded LTR runs
@@ -264,9 +289,11 @@ export function orderRowSpansForReading<T extends BidiOrderableSpan>(
 
   // Neutral punctuation/connectors (e.g. "-", ",", "/", ":", "≤", "%") that bridge two LTR
   // tokens inside an RTL line belong to the embedded LTR phrase rather than breaking it.
+  // Exclude ellipsis ("...", "…") because in bilingual RTL prose it separates two distinct terms.
   const isNeutralConnector = (sp: T): boolean => {
     const s = sp.str.trim();
     if (!s || RTL_CHAR_RE.test(s)) return false;
+    if (/\.{2,}|…/.test(s)) return false;
     return !/[A-Za-z0-9]/.test(s) && /^[-–—,:;/.%+=<>≤≥±×÷()[\]°µμ]+$/.test(s);
   };
 

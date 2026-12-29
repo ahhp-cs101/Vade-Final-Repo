@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ocrLinesToPositionedPage, runScannedPageOcr } from './ocrEngine';
+import { compareTextLayerWithOcr } from './ocrPreferences';
 
 test('runScannedPageOcr reports unavailable gracefully on non-native environments', async () => {
   const res = await runScannedPageOcr({ pageNumber: 4 });
@@ -67,3 +68,42 @@ test('runScannedPageOcr routes to unified Capacitor NativeOcr plugin and surface
   }
 });
 
+test('compareTextLayerWithOcr confirms matches, updates noisy layers, and protects against partial or mismatched OCR', () => {
+  // Exact / Arabic-diacritic normalized match confirms the existing PDF text layer
+  const exact = compareTextLayerWithOcr(
+    'التخدير العام وإدارة مجرى الهواء في غرفة العمليات',
+    'التَّخْدِير العام وادارة مجرى الهواء في غرفة العمليات'
+  );
+  assert.equal(exact.status, 'match');
+  assert.equal(exact.shouldReplace, false);
+  assert.ok(exact.similarity >= 0.92);
+
+  // Full-coverage OCR with meaningful corrections safely replaces noisy text
+  const improved = compareTextLayerWithOcr(
+    'SA node AV node surface ECG depolarization ventricular complex QRS lead 2 positive 45',
+    'SA node AV node surface ECG depolarization ventricular complex QRS lead 2 positive 45 axis upright vector'
+  );
+  assert.equal(improved.status, 'improved');
+  assert.equal(improved.shouldReplace, true);
+
+  // Low-text / image-only page is replaced whenever OCR extracts text
+  const scanned = compareTextLayerWithOcr('12', 'Propofol 2 mg/kg IV induction dose');
+  assert.equal(scanned.status, 'improved');
+  assert.equal(scanned.shouldReplace, true);
+
+  // Partial OCR (e.g. English-only ML Kit on a bilingual Arabic+English PDF) must NOT overwrite existing text
+  const partial = compareTextLayerWithOcr(
+    'يعطى دواء Propofol بجرعة مناسبة في غرفة العمليات الكبرى لتخدير المرضى البالغين',
+    'Propofol'
+  );
+  assert.equal(partial.status, 'partial');
+  assert.equal(partial.shouldReplace, false);
+
+  // Unrelated garbage OCR of similar length must NOT overwrite a real text layer
+  const mismatch = compareTextLayerWithOcr(
+    'Anesthesia considerations for laparoscopic surgery include pneumoperitoneum effects on cardiac output and pulmonary compliance.',
+    'Quantum mechanics explains discrete energy states inside atomic orbitals across thermodynamic equilibrium ensembles thoroughly.'
+  );
+  assert.equal(mismatch.status, 'mismatch');
+  assert.equal(mismatch.shouldReplace, false);
+});

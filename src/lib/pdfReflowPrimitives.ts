@@ -677,7 +677,8 @@ export function shouldInsertSpaceBetweenSpans(
   prevEdge: number | null,
   lineBaseFont: number,
   lineBaseY: number,
-  isRtl = false
+  isRtl = false,
+  prevSpanBounds?: { left: number; right: number } | null
 ): boolean {
   if (prevEdge === null || !fullText || fullText.endsWith(' ') || clean.startsWith(' ')) {
     return false;
@@ -691,7 +692,11 @@ export function shouldInsertSpaceBetweenSpans(
     Math.abs(sp.y - lineBaseY) >= 1.2 &&
     trimmedClean.length <= 6;
   const spWidth = getEffectiveSpanWidth(sp, trimmedClean.length);
-  const gap = isRtl ? prevEdge - (sp.x + spWidth) : sp.x - prevEdge;
+  const gap = isRtl
+    ? prevSpanBounds && sp.x >= prevSpanBounds.right - 2
+      ? sp.x - prevSpanBounds.right
+      : (prevSpanBounds ? prevSpanBounds.left : prevEdge) - (sp.x + spWidth)
+    : sp.x - prevEdge;
   if (isTinyScript && gap < sp.fontSize * 0.55) {
     return false;
   }
@@ -747,13 +752,15 @@ export function joinReflowLines(lines: string[]): string {
 export function buildStyledInlineRunsForChunk(
   chunkSpans: PositionedSpan[],
   lineBaseFont: number,
-  lineBaseY: number
+  lineBaseY: number,
+  baseDir?: 'rtl' | 'ltr'
 ): { text: string; runs: ReflowInlineSpan[]; isBold: boolean; isSans: boolean; hasNumericUnit: boolean } {
-  const ordered = orderRowSpansForReading(chunkSpans);
+  const ordered = orderRowSpansForReading(chunkSpans, baseDir ? { baseDir } : undefined);
   const sorted = ordered.spans;
   const runs: ReflowInlineSpan[] = [];
   let fullText = '';
   let prevEdge: number | null = null;
+  let prevSpanBounds: { left: number; right: number } | null = null;
   let boldChars = 0;
   let sansChars = 0;
   let totalChars = 0;
@@ -770,7 +777,8 @@ export function buildStyledInlineRunsForChunk(
       prevEdge,
       lineBaseFont,
       lineBaseY,
-      ordered.isRtl
+      ordered.isRtl,
+      prevSpanBounds
     );
     const piece = needSpace ? ` ${clean.trimStart()}` : clean;
     const bold = isFontBold(sp.fontName);
@@ -798,6 +806,7 @@ export function buildStyledInlineRunsForChunk(
     if (sans) sansChars += trimmedClean.length;
     const effW = getEffectiveSpanWidth(sp, trimmedClean.length);
     prevEdge = ordered.isRtl ? sp.x : sp.x + effW;
+    prevSpanBounds = { left: sp.x, right: sp.x + effW };
   }
 
   const trimmed = fullText.replace(/\s+/g, ' ').trim();

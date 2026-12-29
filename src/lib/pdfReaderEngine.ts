@@ -56,8 +56,9 @@ import {
   extractColumnAwarePageLines,
   type AbbreviationScanOptions,
 } from './pdfAbbreviationScanner';
-import { shouldRunOcrOnPageText } from './ocrPreferences';
-import { recognizeScannedPdfPage } from './scannedPageOcr';
+import { hasArabicScript } from './bidiText';
+import { compareTextLayerWithOcr, shouldRunOcrOnPageText } from './ocrPreferences';
+import { recognizeScannedPdfPage, scanLanguage } from './scannedPageOcr';
 
 export {
   BlobRangeTransport,
@@ -1338,7 +1339,7 @@ export async function readPageInternalLinks(
  * Extracts clean, ligature-normalized, de-hyphenated, column-ordered text for a single PDF page
  * alongside a reference/subject-index flag for Indexing v2.
  */
-async function extractCleanPageTextForIndex(
+export async function extractCleanPageTextForIndex(
   pdfDoc: PDFDocumentProxy,
   pageNumber: number
 ): Promise<{ text: string; isReferencePage: boolean }> {
@@ -1519,6 +1520,8 @@ export async function indexBookFullTextOffline(
     enableOcr?: boolean;
     /** Re-scan only unindexed or low-text (< 24 non-space chars) pages with OCR enabled. */
     ocrScannedOnly?: boolean;
+    /** Run OCR across all pages (including pages with embedded text) to verify or refresh the text layer. */
+    forceOcrAllPages?: boolean;
     /** Optional OCR hook for testing or custom OCR engines. */
     ocrPageFn?: (pdfDoc: PDFDocumentProxy, pageNumber: number) => Promise<string>;
     onProgress?: (indexedCount: number, totalPages: number) => void;
@@ -1528,6 +1531,10 @@ export async function indexBookFullTextOffline(
   indexedCount: number;
   totalPages: number;
   ocrPages: number[];
+  ocrMatchedPages?: number[];
+  ocrUpdatedPages?: number[];
+  ocrMismatchPages?: number[];
+  ocrUnavailableMessage?: string;
   skippedPages: number[];
   skippedPageReasons?: Record<number, string>;
   aborted: boolean;
@@ -1542,9 +1549,14 @@ export async function indexBookFullTextOffline(
   const pageTimeoutMs = Math.max(5_000, options?.pageTimeoutMs ?? 20_000);
   const forceReindex = Boolean(options?.forceReindex);
   const upgradeLegacyOnly = Boolean(options?.upgradeLegacyOnly);
-  const ocrScannedOnly = Boolean(options?.ocrScannedOnly);
-  const enableOcr = Boolean(options?.enableOcr) || ocrScannedOnly;
+  const forceOcrAllPages = Boolean(options?.forceOcrAllPages);
+  const ocrScannedOnly = Boolean(options?.ocrScannedOnly) && !forceOcrAllPages;
+  const enableOcr = Boolean(options?.enableOcr) || ocrScannedOnly || forceOcrAllPages;
   const ocrPages: number[] = [];
+  const ocrMatchedPages: number[] = [];
+  const ocrUpdatedPages: number[] = [];
+  const ocrMismatchPages: number[] = [];
+  let ocrUnavailableMessage: string | undefined;
   // Recycle the PDF.js worker document every ~350 pages so XRef/stream/font caches stay flat on 4,000+ page textbooks
   const recycleHandleEveryPages = 350;
 
@@ -1552,7 +1564,7 @@ export async function indexBookFullTextOffline(
   // Use a lightweight cursor returning only metadata so huge books never
   // deserialize tens of megabytes of text into RAM just to resume indexing.
   const satisfiedSet = new Set<number>();
-  if (!forceReindex) {
+  if (!forceReindex && !forceOcrAllPages) {
     try {
       if (ocrScannedOnly) {
         const stats = await withTimeout(
@@ -1622,23 +1634,56 @@ export async function indexBookFullTextOffline(
 
   const extractWithOptionalOcr = async (pdfDoc: PDFDocumentProxy, pageNum: number) => {
     const base = await extractCleanPageTextForIndex(pdfDoc, pageNum);
-    if (!shouldRunOcrOnPageText(base.text, enableOcr) || signal?.aborted) {
+    if (
+      signal?.aborted ||
+      ocrUnavailableMessage ||
+      (!forceOcrAllPages && !shouldRunOcrOnPageText(base.text, enableOcr))
+    ) {
       return base;
     }
     try {
-      const ocrText = options?.ocrPageFn
-        ? await options.ocrPageFn(pdfDoc, pageNum)
-        : (
-            await recognizeScannedPdfPage({
-              pdfDoc,
-              bookId,
-              pageNumber: pageNum,
-              saveToIndex: false,
-            })
-          ).text;
-      const cleaned = ocrText.trim();
+      let cleaned = '';
+      if (options?.ocrPageFn) {
+        cleaned = (await options.ocrPageFn(pdfDoc, pageNum)).trim();
+      } else {
+        const preferredLang = scanLanguage();
+        const effectiveLang =
+          preferredLang === 'auto' && hasArabicScript(base.text) ? 'ara+eng' : preferredLang;
+        const ocrResult = await recognizeScannedPdfPage({
+          pdfDoc,
+          bookId,
+          pageNumber: pageNum,
+          saveToIndex: false,
+          language: effectiveLang,
+        });
+        if (!ocrResult.ok && ocrResult.reason === 'unsupported') {
+          ocrUnavailableMessage = ocrResult.message;
+          return base;
+        }
+        cleaned = ocrResult.text.trim();
+      }
+
+      if (forceOcrAllPages) {
+        const check = compareTextLayerWithOcr(base.text, cleaned);
+        if (cleaned.length > 0) {
+          ocrPages.push(pageNum);
+          if (check.status === 'match') {
+            ocrMatchedPages.push(pageNum);
+          } else if (check.shouldReplace) {
+            ocrUpdatedPages.push(pageNum);
+            return { text: cleaned, isReferencePage: detectReferenceOrIndexPage(cleaned) };
+          } else {
+            ocrMismatchPages.push(pageNum);
+          }
+        } else {
+          ocrMismatchPages.push(pageNum);
+        }
+        return base;
+      }
+
       if (cleaned.length > base.text.trim().length) {
         ocrPages.push(pageNum);
+        ocrUpdatedPages.push(pageNum);
         return { text: cleaned, isReferencePage: detectReferenceOrIndexPage(cleaned) };
       }
     } catch {
@@ -1714,7 +1759,7 @@ export async function indexBookFullTextOffline(
             bookId,
             pageNumber: res.pageNumber,
             text: res.text,
-            ...(ocrPages.includes(res.pageNumber) ? {ocr:true} : {}),
+            ...(ocrUpdatedPages.includes(res.pageNumber) ? { ocr: true } : {}),
             updatedAt: Date.now(),
             indexVersion: CURRENT_INDEX_VERSION,
             ...(res.isReferencePage ? { isReferencePage: true } : {}),
@@ -1931,6 +1976,10 @@ export async function indexBookFullTextOffline(
       indexedCount,
       totalPages,
       ocrPages,
+      ...(forceOcrAllPages
+        ? { ocrMatchedPages, ocrUpdatedPages, ocrMismatchPages }
+        : {}),
+      ...(ocrUnavailableMessage ? { ocrUnavailableMessage } : {}),
       skippedPages,
       ...(Object.keys(skippedPageReasons).length > 0 ? { skippedPageReasons } : {}),
       aborted: Boolean(signal?.aborted),

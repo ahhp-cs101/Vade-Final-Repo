@@ -1,3 +1,4 @@
+import { normalizeArabicForSearch } from './bidiText';
 import { isOnDeviceOcrAvailable } from './ocrEngine';
 import { detectOcrRuntimeSupport } from './scannedPageOcr';
 
@@ -47,4 +48,75 @@ export function shouldRunOcrOnPageText(
 ): boolean {
   if (!enableOcr) return false;
   return extractedText.trim().length < IMAGE_ONLY_TEXT_THRESHOLD_CHARS;
+}
+
+export interface OcrVerificationResult {
+  status: 'match' | 'improved' | 'mismatch' | 'partial';
+  similarity: number;
+  shouldReplace: boolean;
+}
+
+function tokenizeForOcrCompare(raw: string): Set<string> {
+  const normalized = normalizeArabicForSearch(raw)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!normalized) return new Set();
+  return new Set(normalized.split(' ').filter((tok) => tok.length >= 2 || /\d/.test(tok)));
+}
+
+/**
+ * Compares an OCR recognition result against a PDF page's existing embedded text layer.
+ * - `match`: high token agreement (>= 92%); existing text layer is confirmed accurate.
+ * - `improved`: full-coverage OCR differs meaningfully from a noisy/low-text layer; safe to replace.
+ * - `partial`: OCR captured significantly less text (< 85% length); keep existing text intact and flag.
+ * - `mismatch`: full-length OCR bears little similarity (< 45%); keep existing text intact and flag for review.
+ */
+export function compareTextLayerWithOcr(
+  baseText: string,
+  ocrText: string
+): OcrVerificationResult {
+  const baseCompactLen = (baseText ?? '').replace(/\s+/g, '').length;
+  const ocrCompactLen = (ocrText ?? '').replace(/\s+/g, '').length;
+
+  if (baseCompactLen < IMAGE_ONLY_TEXT_THRESHOLD_CHARS) {
+    return {
+      status: 'improved',
+      similarity: 0,
+      shouldReplace: ocrCompactLen > 0,
+    };
+  }
+
+  if (ocrCompactLen === 0 || ocrCompactLen < baseCompactLen * 0.85) {
+    const baseTokens = tokenizeForOcrCompare(baseText);
+    const ocrTokens = tokenizeForOcrCompare(ocrText);
+    let overlap = 0;
+    for (const tok of ocrTokens) {
+      if (baseTokens.has(tok)) overlap++;
+    }
+    const union = baseTokens.size + ocrTokens.size - overlap;
+    return {
+      status: 'partial',
+      similarity: union > 0 ? Math.round((overlap / union) * 100) / 100 : 0,
+      shouldReplace: false,
+    };
+  }
+
+  const baseTokens = tokenizeForOcrCompare(baseText);
+  const ocrTokens = tokenizeForOcrCompare(ocrText);
+  let overlap = 0;
+  for (const tok of ocrTokens) {
+    if (baseTokens.has(tok)) overlap++;
+  }
+  const union = baseTokens.size + ocrTokens.size - overlap;
+  const similarity = union > 0 ? Math.round((overlap / union) * 100) / 100 : 0;
+
+  if (similarity >= 0.92) {
+    return { status: 'match', similarity, shouldReplace: false };
+  }
+  if (similarity < 0.45 && baseCompactLen >= 80) {
+    return { status: 'mismatch', similarity, shouldReplace: false };
+  }
+  return { status: 'improved', similarity, shouldReplace: true };
 }

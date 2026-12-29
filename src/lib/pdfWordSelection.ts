@@ -3,6 +3,7 @@ import type { PositionedPdfTextItem } from './pdfTextExtract';
 import { normalizeHighlightRects } from './annotationGeometry';
 import { classifyPageMarginChromeLines } from './pdfMarginChrome';
 import {
+  hasRtlScript,
   isRtlDominant,
   normalizeArabicPresentationForms,
   orderRowSpansForReading,
@@ -58,6 +59,7 @@ interface RawWordBox {
   y2: number;
   fontHeight: number;
   isBodyContent?: boolean;
+  sourceItemId?: number;
 }
 
 interface WordLine {
@@ -97,7 +99,8 @@ export function estimateCharAdvanceWeight(ch: string): number {
 function extractRawWordBoxes(items: PositionedPdfTextItem[]): RawWordBox[] {
   const splitBoxes: RawWordBox[] = [];
 
-  for (const item of items) {
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+    const item = items[itemIdx];
     if (!item.str || !item.str.trim()) continue;
     const rawStr = normalizeArabicPresentationForms(item.str);
     const totalLen = rawStr.length;
@@ -107,6 +110,7 @@ function extractRawWordBoxes(items: PositionedPdfTextItem[]): RawWordBox[] {
     const spanY2 = Math.max(item.y1, item.y2);
     const spanW = Math.max(1, spanX2 - spanX1);
     const fontHeight = Math.max(4, spanY2 - spanY1);
+    const itemIsRtl = isRtlDominant(rawStr);
 
     const cumWeights = new Float64Array(totalLen + 1);
     for (let i = 0; i < totalLen; i++) {
@@ -120,8 +124,16 @@ function extractRawWordBoxes(items: PositionedPdfTextItem[]): RawWordBox[] {
       const token = match[0];
       const startFrac = cumWeights[match.index] / totalWeight;
       const endFrac = cumWeights[match.index + token.length] / totalWeight;
-      const wx1 = spanX1 + spanW * startFrac;
-      const wx2 = Math.max(wx1 + 1.5, spanX1 + spanW * endFrac);
+      // Logical RTL text runs visually from spanX2 (right) down to spanX1 (left)
+      let wx1: number;
+      let wx2: number;
+      if (itemIsRtl) {
+        wx2 = spanX2 - spanW * startFrac;
+        wx1 = Math.min(wx2 - 1.5, spanX2 - spanW * endFrac);
+      } else {
+        wx1 = spanX1 + spanW * startFrac;
+        wx2 = Math.max(wx1 + 1.5, spanX1 + spanW * endFrac);
+      }
       splitBoxes.push({
         text: token,
         x1: wx1,
@@ -129,6 +141,7 @@ function extractRawWordBoxes(items: PositionedPdfTextItem[]): RawWordBox[] {
         x2: wx2,
         y2: spanY2,
         fontHeight,
+        sourceItemId: itemIdx,
       });
     }
   }
@@ -144,6 +157,10 @@ function extractRawWordBoxes(items: PositionedPdfTextItem[]): RawWordBox[] {
     return a.x1 - b.x1;
   });
 
+  const isArabicDiacriticOnly = (s: string) =>
+    /^[\u0610-\u061A\u064B-\u065F\u0670]+$/.test(s);
+  const isTrailingSentencePunct = (s: string) => /^[.!?،؛؟:;…]+$/.test(s);
+
   const merged: RawWordBox[] = [splitBoxes[0]];
   for (let i = 1; i < splitBoxes.length; i++) {
     const cur = splitBoxes[i];
@@ -153,17 +170,69 @@ function extractRawWordBoxes(items: PositionedPdfTextItem[]): RawWordBox[] {
     const minH = Math.min(prev.fontHeight, cur.fontHeight);
     const sameBaseline = Math.abs(curMidY - prevMidY) <= Math.max(2.5, minH * 0.42);
     const gap = cur.x1 - prev.x2;
+    const sameSourceItem =
+      prev.sourceItemId !== undefined && prev.sourceItemId === cur.sourceItemId;
     // Kerning split threshold: touching or slightly overlapping horizontally on same baseline
-    const isKerningJoin = sameBaseline && gap >= -minH * 0.25 && gap <= Math.max(0.9, minH * 0.14);
+    const isKerningJoin =
+      sameBaseline &&
+      !sameSourceItem &&
+      gap >= -minH * 0.25 &&
+      gap <= Math.max(0.9, minH * 0.14);
 
-    if (isKerningJoin) {
+    const prevIsDiacritic = isArabicDiacriticOnly(prev.text);
+    const curIsDiacritic = isArabicDiacriticOnly(cur.text);
+
+    // Avoid fusing RTL and Latin fragments across script boundaries so BiDi reordering stays intact;
+    // avoid gluing left-side RTL sentence punctuation (".", "؟") onto the front of a word (".wave");
+    // avoid gluing ellipsis ("...") onto adjacent English terms so it still separates distinct runs.
+    const prevHasRtl = hasRtlScript(prev.text);
+    const curHasRtl = hasRtlScript(cur.text);
+    const prevHasLatin = /[A-Za-z\u00C0-\u024F]/.test(prev.text);
+    const curHasLatin = /[A-Za-z\u00C0-\u024F]/.test(cur.text);
+    const crossesBidiScript =
+      !prevIsDiacritic &&
+      !curIsDiacritic &&
+      ((prevHasRtl && curHasLatin) || (curHasRtl && prevHasLatin));
+    const isLeadingPunctJoin = isTrailingSentencePunct(prev.text) && !isTrailingSentencePunct(cur.text);
+    const isEllipsisJoin =
+      /^(?:\.{2,}|…)+$/.test(prev.text) || /^(?:\.{2,}|…)+$/.test(cur.text);
+    const isRtlPair =
+      !prevIsDiacritic &&
+      !curIsDiacritic &&
+      prevHasRtl &&
+      curHasRtl &&
+      !prevHasLatin &&
+      !curHasLatin;
+    const isRtlDiacriticAttach =
+      (prevIsDiacritic && curHasRtl && !curIsDiacritic) ||
+      (curIsDiacritic && prevHasRtl && !prevIsDiacritic);
+
+    if (isKerningJoin && isRtlDiacriticAttach) {
       merged[merged.length - 1] = {
-        text: prev.text + cur.text,
+        text: prevIsDiacritic ? cur.text + prev.text : prev.text + cur.text,
         x1: Math.min(prev.x1, cur.x1),
         y1: Math.min(prev.y1, cur.y1),
         x2: Math.max(prev.x2, cur.x2),
         y2: Math.max(prev.y2, cur.y2),
         fontHeight: Math.max(prev.fontHeight, cur.fontHeight),
+        sourceItemId: cur.sourceItemId,
+      };
+    } else if (
+      isKerningJoin &&
+      !prevIsDiacritic &&
+      !curIsDiacritic &&
+      !crossesBidiScript &&
+      !isLeadingPunctJoin &&
+      !isEllipsisJoin
+    ) {
+      merged[merged.length - 1] = {
+        text: isRtlPair ? cur.text + prev.text : prev.text + cur.text,
+        x1: Math.min(prev.x1, cur.x1),
+        y1: Math.min(prev.y1, cur.y1),
+        x2: Math.max(prev.x2, cur.x2),
+        y2: Math.max(prev.y2, cur.y2),
+        fontHeight: Math.max(prev.fontHeight, cur.fontHeight),
+        sourceItemId: cur.sourceItemId,
       };
     } else {
       merged.push(cur);
@@ -320,7 +389,11 @@ export function detectTwoColumnGutterX(
  * Groups words within a single column (or single-column page) into horizontal lines,
  * ordered top-to-bottom (descending PDF Y) and left-to-right within each line.
  */
-function groupWordsIntoLines(words: RawWordBox[], column: 0 | 1 | 2): WordLine[] {
+function groupWordsIntoLines(
+  words: RawWordBox[],
+  column: 0 | 1 | 2,
+  baseDir?: 'rtl' | 'ltr'
+): WordLine[] {
   if (words.length === 0) return [];
   const sorted = [...words].sort((a, b) => (b.y1 + b.y2) / 2 - (a.y1 + a.y2) / 2 || a.x1 - b.x1);
   const lines: WordLine[] = [];
@@ -364,7 +437,8 @@ function groupWordsIntoLines(words: RawWordBox[], column: 0 | 1 | 2): WordLine[]
         x: w.x1,
         width: Math.max(0, w.x2 - w.x1),
         height: Math.max(0, w.y2 - w.y1),
-      }))
+      })),
+      baseDir ? { baseDir } : undefined
     );
     line.words = ordered.spans.map((entry) => entry.word);
   }
@@ -388,7 +462,8 @@ export function buildReadingOrderWords(
   // Pre-classify full-page horizontal baseline bands so split top/bottom margin lines
   // (e.g. left running book title + right page number) are evaluated together and tagged
   // non-destructively with `isBodyContent = false`.
-  const preBaselineLines = groupWordsIntoLines(rawWords, 0);
+  const pageIsRtl = isRtlDominant(rawWords.map((w) => w.text).join(' '));
+  const preBaselineLines = groupWordsIntoLines(rawWords, 0, pageIsRtl ? 'rtl' : undefined);
   const chromeLineIndices = classifyPageMarginChromeLines(
     preBaselineLines.map((line) => ({
       y1: line.y1,
@@ -468,12 +543,13 @@ export function buildReadingOrderWords(
       const leftWords = bandWords.filter((w) => (w.x1 + w.x2) / 2 < gutterX);
       const rightWords = bandWords.filter((w) => (w.x1 + w.x2) / 2 >= gutterX);
       const isBandRtl = isRtlDominant(bandWords.map((w) => w.text).join(' '));
+      const bandBaseDir = isBandRtl ? 'rtl' : undefined;
       if (isBandRtl) {
-        orderedLines.push(...groupWordsIntoLines(rightWords, 2));
-        orderedLines.push(...groupWordsIntoLines(leftWords, 1));
+        orderedLines.push(...groupWordsIntoLines(rightWords, 2, bandBaseDir));
+        orderedLines.push(...groupWordsIntoLines(leftWords, 1, bandBaseDir));
       } else {
-        orderedLines.push(...groupWordsIntoLines(leftWords, 1));
-        orderedLines.push(...groupWordsIntoLines(rightWords, 2));
+        orderedLines.push(...groupWordsIntoLines(leftWords, 1, bandBaseDir));
+        orderedLines.push(...groupWordsIntoLines(rightWords, 2, bandBaseDir));
       }
     };
 

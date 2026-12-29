@@ -9,7 +9,7 @@
  *  - Per-book index health & v1 -> v2 upgrade detection.
  */
 
-import { normalizeArabicPresentationForms, orderRowSpansForReading } from './bidiText';
+import { isRtlDominant, normalizeArabicPresentationForms, orderRowSpansForReading } from './bidiText';
 
 export const CURRENT_INDEX_VERSION = 2;
 
@@ -137,18 +137,28 @@ function buildOrderedLinesFromSpans(spans: IndexableSpan[]): string[] {
 
   rows.sort((a, b) => b.y - a.y);
 
+  const pageIsRtl = isRtlDominant(
+    rows.flatMap((r) => r.items.map((sp) => sp.str)).join(' ')
+  );
+  const pageBaseDir = pageIsRtl ? 'rtl' : undefined;
+
   const lines: string[] = [];
   for (const row of rows) {
-    const ordered = orderRowSpansForReading(row.items);
+    const ordered = orderRowSpansForReading(row.items, pageBaseDir ? { baseDir: pageBaseDir } : undefined);
     const items = ordered.spans;
     let buf = '';
     let prevEdge = ordered.isRtl ? Infinity : -Infinity;
+    let prevSpanBounds: { left: number; right: number } | null = null;
     for (const sp of items) {
       const effWidth = sp.width > 0 ? sp.width : sp.str.length * sp.height * 0.48;
       if (!buf) {
         buf = sp.str;
       } else {
-        const gap = ordered.isRtl ? prevEdge - (sp.x + effWidth) : sp.x - prevEdge;
+        const gap = ordered.isRtl
+          ? prevSpanBounds && sp.x >= prevSpanBounds.right - 2
+            ? sp.x - prevSpanBounds.right
+            : (prevSpanBounds ? prevSpanBounds.left : prevEdge) - (sp.x + effWidth)
+          : sp.x - prevEdge;
         const spaceThreshold = Math.max(1.2, sp.height * 0.14);
         const endsWithPunct = /[;:,.\])،؛؟]$/.test(buf) && /^[\p{L}\p{N}(]/u.test(sp.str);
         const needsSpace =
@@ -157,6 +167,7 @@ function buildOrderedLinesFromSpans(spans: IndexableSpan[]): string[] {
         buf += (needsSpace ? ' ' : '') + sp.str;
       }
       prevEdge = ordered.isRtl ? Math.min(prevEdge, sp.x) : Math.max(prevEdge, sp.x + effWidth);
+      prevSpanBounds = { left: sp.x, right: sp.x + effWidth };
     }
     const trimmed = buf.replace(/[ \t]+/g, ' ').trim();
     if (trimmed) lines.push(trimmed);

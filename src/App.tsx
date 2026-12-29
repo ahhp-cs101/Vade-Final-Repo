@@ -406,8 +406,10 @@ export default function App() {
     [relink.handleAutoRelinkMissingPdfs]
   );
   const handleIndexBookOffline = useCallback(
-    (bookId: string, options?: { forceReindex?: boolean; ocrScannedOnly?: boolean }) =>
-      void indexing.handleIndexBookOffline(bookId, options),
+    (
+      bookId: string,
+      options?: { forceReindex?: boolean; ocrScannedOnly?: boolean; forceOcrAllPages?: boolean }
+    ) => void indexing.handleIndexBookOffline(bookId, options),
     [indexing.handleIndexBookOffline]
   );
   const handleImportFiles = useCallback(
@@ -552,8 +554,10 @@ export default function App() {
     [indexing.handleIndexAllBooksOffline]
   );
   const handleIndexSingleBook = useCallback(
-    (bookId: string, options?: { forceReindex?: boolean; ocrScannedOnly?: boolean }) =>
-      indexing.handleIndexBookOffline(bookId, options),
+    (
+      bookId: string,
+      options?: { forceReindex?: boolean; ocrScannedOnly?: boolean; forceOcrAllPages?: boolean }
+    ) => indexing.handleIndexBookOffline(bookId, options),
     [indexing.handleIndexBookOffline]
   );
   const handleJumpToLibraryForRelink = useCallback(() => {
