@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { useBackHandler } from '../lib/backNavigation';
+import { modalFocusRef } from '../lib/focusManagement';
+import { useScrollLock } from '../lib/scrollLock';
 
 export interface VadeSelectOption {
   value: string;
@@ -48,6 +51,12 @@ export function VadeSelect({
   const accessibleLabel = ariaLabel ?? label ?? placeholder;
   const [position, setPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  useScrollLock(open);
+  useBackHandler(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+    return true;
+  }, open);
 
   useEffect(() => {
     if (!open) return;
@@ -95,7 +104,7 @@ export function VadeSelect({
       activeBtn?.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(raf);
-  }, [open]);
+  }, [open, isMobile, position]);
 
   function handleSelect(nextValue: string) {
     setOpen(false);
@@ -127,10 +136,11 @@ export function VadeSelect({
     <div
       ref={listRef}
       role="listbox"
+      data-vade-scroll-container="true"
       aria-labelledby={isMobile ? titleId : undefined}
       aria-label={!isMobile ? accessibleLabel : undefined}
       onKeyDown={handleListKeyDown}
-      className="overflow-y-auto overscroll-contain p-1.5 space-y-0.5"
+      className="min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 space-y-1"
       style={!isMobile && position ? { maxHeight: position.maxHeight } : undefined}
     >
       {options.map((opt) => {
@@ -174,7 +184,7 @@ export function VadeSelect({
         data-testid={testId}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? label}
         onClick={() => {
           if (!disabled) setOpen((prev) => !prev);
         }}
@@ -204,6 +214,7 @@ export function VadeSelect({
             >
               <div
                 role="dialog"
+                ref={modalFocusRef}
                 aria-modal="true"
                 aria-labelledby={titleId}
                 className="vade-sheet-up w-full rounded-t-[1.25rem] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] shadow-2xl overflow-hidden flex flex-col max-h-[75dvh] pb-safe"
@@ -238,6 +249,10 @@ export function VadeSelect({
             >
               {position && (
                 <div
+                  ref={modalFocusRef}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={accessibleLabel}
                   style={{ top: position.top, left: position.left, width: position.width }}
                   className="fixed rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] shadow-xl overflow-hidden"
                 >
@@ -280,13 +295,7 @@ export function VadeDisclosure({
         type="button"
         aria-expanded={open}
         aria-controls={contentId}
-        onClick={() =>
-          setOpen((prev) => {
-            const next = !prev;
-            onToggle?.(next);
-            return next;
-          })
-        }
+        onClick={() => {setOpen(!open); onToggle?.(!open);}}
         className="w-full min-h-[48px] px-4 py-3 flex items-center gap-3 text-left transition-colors hover:bg-[var(--vade-surface-subtle)]"
       >
         <span className="min-w-0 flex-1">
@@ -305,14 +314,10 @@ export function VadeDisclosure({
           <ChevronRight className="w-4 h-4 shrink-0 text-[var(--vade-ink-muted)]" aria-hidden="true" />
         )}
       </button>
-      {open && (
-        <div
-          id={contentId}
-          className="px-4 pb-4 pt-3 border-t border-[var(--vade-border-subtle)] space-y-3"
-        >
-          {children}
-        </div>
-      )}
+      <div hidden={!open} id={contentId}
+        className="p-4 border-t border-[var(--vade-border-subtle)] space-y-3">
+        {children}
+      </div>
     </div>
   );
 }

@@ -56,10 +56,9 @@ import {
   extractColumnAwarePageLines,
   type AbbreviationScanOptions,
 } from './pdfAbbreviationScanner';
-import { hasArabicScript } from './bidiText';
 import { shouldRunOcrOnPageText } from './ocrPreferences';
 import { verifyBookOcr } from './verifyBookOcr';
-import { recognizeScannedPdfPage, scanLanguage } from './scannedPageOcr';
+import { recognizeScannedPdfPage } from './scannedPageOcr';
 
 export {
   BlobRangeTransport,

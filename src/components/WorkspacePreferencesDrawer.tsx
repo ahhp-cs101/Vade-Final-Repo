@@ -1042,9 +1042,9 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               >
                 {(
                   [
-                    { id: 'summary' as SpeechTableFigureMode, label: 'Summary Cue' },
+                    { id: 'read' as SpeechTableFigureMode, label: 'Read' },
                     { id: 'skip' as SpeechTableFigureMode, label: 'Skip' },
-                    { id: 'read' as SpeechTableFigureMode, label: 'Read All' },
+                    { id: 'summary' as SpeechTableFigureMode, label: 'Summarize' },
                   ] as const
                 ).map((modeOpt) => {
                   const active = activeSpeechPrefs.tableFigureMode === modeOpt.id;
@@ -1074,7 +1074,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                 {activeSpeechPrefs.tableFigureMode === 'summary'
-                  ? 'Announces table titles and continues seamlessly with the main prose.'
+                  ? 'Reads the caption or column headings once, then continues after the table.'
                   : activeSpeechPrefs.tableFigureMode === 'skip'
                   ? 'Skips dense comparison tables and figure captions during hands-free listening.'
                   : 'Reads every cell and figure caption sequentially.'}

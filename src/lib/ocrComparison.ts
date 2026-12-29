@@ -1,5 +1,3 @@
-import { normalizeArabicForSearch } from './bidiText';
-
 export type OcrStatus = 'match'|'critical'|'partial'|'mismatch'|'missing'|'failed';
 export interface OcrVerificationResult {
   status: OcrStatus;
@@ -14,14 +12,14 @@ function normalize(text:string) {
 }
 function clinicalTokens(text:string) {
   // Keep order, repeated doses, signs, decimal separators, exponents and unit case.
-  return text.match(/[+−\-±<>≤≥=×%‰/]|(?:\d+(?:[.,٬]\d+)*|[.,]\d+)|(?<!\p{L})(?:mg|mcg|µg|μg|ng|kg|g|mL|L|mmol|mol|mEq|IU|units?|mmHg|bpm|ml|hr|min|sec|cm|mm|mgm|U|h|ملغ|مجم|ميكروغرام|كغ|مل|وحدة|ساعة|دقيقة)(?!\p{L})/gu)??[];
+  return text.match(/[+−\-±<>≤≥=×%‰/]|(?:\d+(?:[.,٬]\d+)*|[.,]\d+)|(?<!\p{L})(?:mg|mcg|µg|μg|ng|kg|g|mL|L|mmol|mol|mEq|IU|units?|mmHg|bpm|ml|hr|min|sec|cm|mm|mgm|U|h)(?!\p{L})/gu)??[];
 }
 function negations(text:string) {
-  return text.toLowerCase().match(/(?<!\p{L})(?:no|not|never|without|avoid|except|contraindicated|absent|negative|positive|لا|ليس|لم|لن|غير|دون|ممنوع|تجنب)(?!\p{L})/gu)??[];
+  return text.toLowerCase().match(/(?<!\p{L})(?:no|not|never|without|avoid|except|contraindicated|absent|negative|positive)(?!\p{L})/gu)??[];
 }
 export function compareTextLayerWithOcr(base:string, candidate:string):OcrVerificationResult {
   const a=normalize(base), b=normalize(candidate);
-  const left=normalizeArabicForSearch(a), right=normalizeArabicForSearch(b);
+  const left=a, right=b;
   const tokens=(s:string)=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]);
   const x=tokens(left), y=tokens(right);
   const overlap=[...x].filter(t=>y.has(t)).length;

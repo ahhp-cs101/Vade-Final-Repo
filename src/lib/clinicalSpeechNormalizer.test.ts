@@ -492,6 +492,20 @@ test('extractReflowPageWordTokens keeps visual-only tables and captioned figures
   assert.equal(skipChunks[0].spokenText, 'Continue hemodynamic monitoring.');
 });
 
+test('table mode keeps surrounding prose, isolates cells and preserves the summary when seeking',()=>{
+  const tokens=[{text:'Before'},...['Drug','Dose','Propofol','5','mg'].map(text=>({
+    text,blockKind:'table' as const,blockId:'table1',visualLabel:'Drug, Dose',
+  })),{text:'After'}];
+  const chunks=(tableFigureMode:'read'|'skip'|'summary')=>buildPageSpeechChunks(1,tokens,{tableFigureMode});
+  assert.deepEqual(chunks('skip').map(c=>c.displayText),['Before','After']);
+  assert.deepEqual(chunks('read').map(c=>c.displayText),['Before','Drug Dose Propofol 5 mg','After']);
+  const summary=chunks('summary');
+  assert.equal(summary.length,3);
+  assert.match(summary[1].spokenText,/Drug, Dose/i);
+  assert.doesNotMatch(summary[1].spokenText,/Propofol/i);
+  assert.equal(sliceSpeechChunkFromWord(summary[1],3)?.spokenText,summary[1].spokenText);
+});
+
 test('annotatePdfWordsWithTableRegions tags borderless PDF table rows for Original View TTS', () => {
   const mkRow = (y: number, cols: string[]) =>
     cols.map((text, idx) => ({

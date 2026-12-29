@@ -10,7 +10,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 const ocrFiles = new Map([
   ['worker.min.js','tesseract.js/dist/worker.min.js'],
   ['core.wasm.js','tesseract.js-core/tesseract-core-lstm.wasm.js'],
-  ...['ara','eng'].map((lang):[string,string] => [`${lang}.traineddata`,`@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`]),
+  ['eng.traineddata','@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'],
 ].map(([name,file]):[string,string]=>[name,path.resolve(import.meta.dirname,'node_modules',file)]));
 // Android's asset packager expands .gz and strips its suffix. Use identical
 // model bytes and paths for Vite dev, service-worker cache and Capacitor.

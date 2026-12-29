@@ -64,7 +64,7 @@ test('extractBookAbbreviationsOffline immediately honors pre-aborted AbortSignal
   assert.deepEqual(result.scannedPages, []);
 });
 
-test('findMatchesInPageTextItems matches ligatures and Arabic diacritics/presentation forms', () => {
+test('findMatchesInPageTextItems matches PDF ligatures', () => {
   const ligMatches = findMatchesInPageTextItems(
     [{ str: 'In\uFB01ltration and \uFB02uid therapy', x: 10, y: 100, width: 200, height: 12 }],
     'infiltration',
@@ -74,22 +74,6 @@ test('findMatchesInPageTextItems matches ligatures and Arabic diacritics/present
   assert.equal(ligMatches[0].pageNumber, 5);
   assert.ok(ligMatches[0].rects[0].x2 > ligMatches[0].rects[0].x1);
 
-  const arabicMatches = findMatchesInPageTextItems(
-    [{ str: 'ارتفاع ضَغْط الدم الشرياني', x: 10, y: 80, width: 220, height: 12 }],
-    'ضغط',
-    9
-  );
-  assert.equal(arabicMatches.length, 1);
-  assert.equal(arabicMatches[0].pageNumber, 9);
-  assert.ok(arabicMatches[0].excerpt.includes('ضَغْط'));
-
-  const alefMatches = findMatchesInPageTextItems(
-    [{ str: 'إدارة الألم بعد الجراحة', x: 10, y: 60, width: 220, height: 12 }],
-    'ادارة الالم',
-    11
-  );
-  assert.equal(alefMatches.length, 1);
-  assert.equal(alefMatches[0].pageNumber, 11);
 });
 
 test('Android native autocomplete preserves Unicode/Arabic letters and SafPdfPlugin scales ioExecutor', () => {

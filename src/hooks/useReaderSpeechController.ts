@@ -175,18 +175,23 @@ export function useReaderSpeechController({
       const maxPages = Math.max(1, totalPagesRef.current);
       let scanPg = Math.max(1, Math.min(maxPages, requestedPage));
       const prefs = speechPrefsRef.current;
-      let resolvedWords: ReadonlyArray<{ text: string }> = [];
+      let chunks: SpeechSentenceChunk[] = [];
 
       // Resolve readable body words, auto-skipping scanned image pages when auto-advance is on
       while (scanPg >= 1 && scanPg <= maxPages) {
         if (speechRunNonceRef.current !== runNonce) return;
         const words = await extractReadableWordsForPage(scanPg);
         if (speechRunNonceRef.current !== runNonce) return;
-        if (findFirstReadableWordIndex(words) !== null) {
-          resolvedWords = words;
-          break;
-        }
-        if (!prefs.autoAdvancePages || scanPg >= maxPages) {
+        chunks = buildPageSpeechChunks(scanPg, words, {
+          expandClinicalNotation: prefs.expandClinicalNotation,
+          cleanNarration: prefs.cleanNarration,
+          naturalPauses: prefs.naturalPauses,
+          tableFigureMode: prefs.tableFigureMode,
+          customRules: prefs.customPronunciations,
+          bookAbbreviations: bookAbbreviationsRef.current,
+        });
+        if (chunks.length && (preferLastChunk || chunks[chunks.length-1].endWordIndex >= targetWordIndex)) break;
+        if (!prefs.autoAdvancePages || (preferLastChunk ? scanPg <= 1 : scanPg >= maxPages)) {
           setSpeechStatus('idle');
           flashNotice(
             scanPg >= maxPages
@@ -195,21 +200,13 @@ export function useReaderSpeechController({
           );
           return;
         }
-        scanPg += 1;
+        scanPg += preferLastChunk ? -1 : 1;
+        targetWordIndex = 0;
       }
 
       if (scanPg !== requestedPage) {
-        flashNotice(`Skipped scanned page → p. ${scanPg}`);
+        flashNotice(`Continuing on p. ${scanPg}`);
       }
-
-      const chunks = buildPageSpeechChunks(scanPg, resolvedWords, {
-        expandClinicalNotation: prefs.expandClinicalNotation,
-        cleanNarration: prefs.cleanNarration,
-        naturalPauses: prefs.naturalPauses,
-        tableFigureMode: prefs.tableFigureMode,
-        customRules: prefs.customPronunciations,
-        bookAbbreviations: bookAbbreviationsRef.current,
-      });
 
       if (chunks.length === 0) {
         setSpeechStatus('idle');

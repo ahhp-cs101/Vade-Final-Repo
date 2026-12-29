@@ -4,7 +4,6 @@ import {
   createSpeechNormalizationCache,
   estimateUtteranceDurationMs,
   getGlobalSpeechStateSnapshot,
-  listArabicVoiceCandidates,
   resolveWebSpeechVoiceAndLang,
   splitTextIntoSpeechSegments,
   startHybridSpeechSession,
@@ -24,23 +23,23 @@ test('resolveWebSpeechVoiceAndLang honors selected voice and falls back cleanly 
   ];
 
   // 1. User-selected voice wins even if non-US
-  const pickedExplicit = resolveWebSpeechVoiceAndLang(voices, 'uri-es', 'en-US');
-  assert.equal(pickedExplicit.voice?.name, 'Monica');
-  assert.equal(pickedExplicit.lang, 'es-ES');
+  const pickedExplicit = resolveWebSpeechVoiceAndLang(voices, 'uri-gb-net', 'en-US');
+  assert.equal(pickedExplicit.voice?.name, 'Google UK Network');
+  assert.equal(pickedExplicit.lang, 'en-GB');
 
   // 2. When US English is missing, falls back to local en-GB voice cleanly
   const pickedFallbackEnglish = resolveWebSpeechVoiceAndLang(voices, null, 'es-ES');
   assert.equal(pickedFallbackEnglish.voice?.name, 'Daniel');
   assert.equal(pickedFallbackEnglish.lang, 'en-GB');
 
-  // 3. When only a non-English device locale voice is installed, selects it instead of failing
+  // 3. A stale selection cannot switch narration away from English.
   const pickedDeviceOnly = resolveWebSpeechVoiceAndLang(
     [{ voiceURI: 'uri-es', name: 'Monica', lang: 'es-ES', localService: true }],
-    null,
+    'uri-es',
     'es-ES'
   );
-  assert.equal(pickedDeviceOnly.voice?.name, 'Monica');
-  assert.equal(pickedDeviceOnly.lang, 'es-ES');
+  assert.equal(pickedDeviceOnly.voice, null);
+  assert.equal(pickedDeviceOnly.lang, 'en-US');
 });
 
 test('estimateUtteranceDurationMs scales accurately with playback rate and spaced acronyms', () => {
@@ -699,181 +698,3 @@ test('startHybridSpeechSession uses Neural TTS with Audio Memory caching and fal
     }
   }
 });
-
-test('listArabicVoiceCandidates and Web Speech retry/fallback prevent silently dropping Arabic segments', async () => {
-  const candidates = listArabicVoiceCandidates(
-    [
-      { voiceURI: 'en-1', name: 'English US', lang: 'en-US', localService: true },
-      { voiceURI: 'ar-remote', name: 'Google Arabic', lang: 'ar-XA', localService: false },
-      { voiceURI: 'ar-local-eg', name: 'Salma', lang: 'ar_EG', localService: true },
-      { voiceURI: 'ar-local-ara', name: 'Hoda', lang: 'ara', localService: true },
-      { voiceURI: 'ar-unnamed-lang', name: 'Majed Arabic', lang: '', localService: true },
-    ],
-    'ar-remote'
-  );
-  assert.deepEqual(
-    candidates.map((v) => v.voiceURI),
-    ['ar-remote', 'ar-local-ara', 'ar-unnamed-lang', 'ar-local-eg']
-  );
-
-  class MockUtterance {
-    text: string;
-    rate = 1;
-    pitch = 1;
-    lang = '';
-    voice: WebVoiceLike | null = null;
-    onstart: (() => void) | null = null;
-    onboundary: ((ev: { name?: string; charIndex: number }) => void) | null = null;
-    onend: (() => void) | null = null;
-    onerror: ((ev?: { error?: string }) => void) | null = null;
-    constructor(text: string) {
-      this.text = text;
-    }
-  }
-
-  const prevWindow = (globalThis as Record<string, unknown>).window;
-  const prevUtt = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
-  const prevNav = (globalThis as Record<string, unknown>).navigator;
-
-  const spokenAttempts: Array<{ text: string; lang: string; voiceURI?: string }> = [];
-  let mockVoices: WebVoiceLike[] = [];
-  let handleSpeak: (utt: MockUtterance) => void = () => {};
-
-  Object.defineProperty(globalThis, 'window', {
-    value: {
-      setInterval: globalThis.setInterval.bind(globalThis),
-      clearInterval: globalThis.clearInterval.bind(globalThis),
-      setTimeout: globalThis.setTimeout.bind(globalThis),
-      clearTimeout: globalThis.clearTimeout.bind(globalThis),
-      location: { origin: 'https://localhost' },
-      speechSynthesis: {
-        speaking: false,
-        pending: false,
-        paused: false,
-        getVoices: () => mockVoices,
-        speak: (utt: MockUtterance) => {
-          spokenAttempts.push({ text: utt.text, lang: utt.lang, voiceURI: utt.voice?.voiceURI });
-          handleSpeak(utt);
-        },
-        cancel: () => {},
-        resume: () => {},
-      },
-    },
-    configurable: true,
-  });
-  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
-    value: MockUtterance,
-    configurable: true,
-  });
-  Object.defineProperty(globalThis, 'navigator', {
-    value: { onLine: false, language: 'en-US' },
-    configurable: true,
-  });
-
-  try {
-    // 1. First Arabic voice errors with synthesis-failed -> retries second Arabic voice with no fallback notice
-    mockVoices = [
-      { voiceURI: 'en-us', name: 'English US', lang: 'en-US', localService: true },
-      { voiceURI: 'ar-bad', name: 'Bad Arabic', lang: 'ar-SA', localService: true },
-      { voiceURI: 'ar-good', name: 'Good Arabic', lang: 'ar-EG', localService: false },
-    ];
-    handleSpeak = (utt) => {
-      if (utt.voice?.voiceURI === 'ar-bad') {
-        queueMicrotask(() => utt.onerror?.({ error: 'synthesis-failed' }));
-        return;
-      }
-      queueMicrotask(() => {
-        utt.onstart?.();
-        utt.onend?.();
-      });
-    };
-
-    const retryNotices: string[] = [];
-    const retryChunks = buildPageSpeechChunks(1, [
-      { text: 'يبقى', isBodyContent: true },
-      { text: 'aVR', isBodyContent: true },
-      { text: 'مقلوبة', isBodyContent: true },
-    ]);
-    const s1 = startHybridSpeechSession({
-      chunks: retryChunks,
-      prefs: { ...DEFAULT_SPEECH_PREFERENCES, voiceProvider: 'device', naturalPauses: false },
-      callbacks: {
-        onStatusChange: (snap) => {
-          if (snap.fallbackNotice) retryNotices.push(snap.fallbackNotice);
-        },
-      },
-    });
-    await new Promise((r) => setTimeout(r, 260));
-    s1.stop();
-
-    assert.ok(
-      spokenAttempts.some((a) => a.voiceURI === 'ar-bad' && a.text === 'يبقى'),
-      'should attempt first Arabic voice'
-    );
-    assert.ok(
-      spokenAttempts.some((a) => a.voiceURI === 'ar-good' && a.text === 'يبقى'),
-      'should retry with second installed Arabic voice after failure'
-    );
-    assert.ok(
-      spokenAttempts.some((a) => a.voiceURI === 'en-us' && a.text === 'aVR'),
-      'should still speak English segment with English voice'
-    );
-    assert.equal(retryNotices.length, 0, 'should not emit missing-Arabic notice when backup Arabic voice works');
-
-    // 2. No Arabic voice installed + Chrome silently drops lang='ar-SA' (onend with no onstart)
-    //    -> tries 'ar', falls back to default voice without forcing 'ar-SA', emits one-time notice
-    spokenAttempts.length = 0;
-    mockVoices = [{ voiceURI: 'en-us', name: 'English US', lang: 'en-US', localService: true }];
-    handleSpeak = (utt) => {
-      if (utt.lang === 'ar-SA' || utt.lang === 'ar') {
-        // Simulate silent drop in Chromium: onend fires immediately without onstart
-        queueMicrotask(() => utt.onend?.());
-        return;
-      }
-      queueMicrotask(() => {
-        utt.onstart?.();
-        utt.onend?.();
-      });
-    };
-
-    const missingNotices: string[] = [];
-    const arOnlyChunks = buildPageSpeechChunks(1, [
-      { text: 'أيوة.', isBodyContent: true },
-      { text: 'تمام؟', isBodyContent: true },
-    ]);
-    const s2 = startHybridSpeechSession({
-      chunks: arOnlyChunks,
-      prefs: { ...DEFAULT_SPEECH_PREFERENCES, voiceProvider: 'device', naturalPauses: false },
-      callbacks: {
-        onStatusChange: (snap) => {
-          if (snap.fallbackNotice) missingNotices.push(snap.fallbackNotice);
-        },
-      },
-    });
-    await new Promise((r) => setTimeout(r, 260));
-    s2.stop();
-
-    assert.ok(spokenAttempts.some((a) => a.lang === 'ar-SA' && !a.voiceURI));
-    assert.ok(spokenAttempts.some((a) => a.lang === 'ar' && !a.voiceURI));
-    assert.ok(
-      spokenAttempts.some((a) => a.voiceURI === 'en-us' && a.text === 'أيوة.'),
-      'should fall back to default voice without crashing'
-    );
-  } finally {
-    stopAllActiveVadeSpeech();
-    if (prevWindow === undefined) delete (globalThis as Record<string, unknown>).window;
-    else Object.defineProperty(globalThis, 'window', { value: prevWindow, configurable: true });
-    if (prevUtt === undefined) {
-      delete (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
-    } else {
-      Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
-        value: prevUtt,
-        configurable: true,
-      });
-    }
-    if (prevNav !== undefined) {
-      Object.defineProperty(globalThis, 'navigator', { value: prevNav, configurable: true });
-    }
-  }
-});
-

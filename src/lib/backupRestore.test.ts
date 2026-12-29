@@ -674,6 +674,42 @@ test('streamSerializeVadeBackupToGzipSink compresses combined workspace + search
   await assert.rejects(() => parseAndValidateVadeBackupInput(idxBuf), /Search Index Backup/i);
 });
 
+test('combined gzip restore retains note media and corrected page text across books', async () => {
+  // VADE_LARGE_BACKUP=1 exercises the 32,523-page case (>274 MiB before gzip).
+  const large = process.env.VADE_LARGE_BACKUP === '1';
+  const books = Array.from({length:20}, (_,i)=>({
+    ...BASE_SNAPSHOT.books[0], id:`b${i+1}`, topics:[],
+    totalPages:large ? (i===19 ? 1610 : 1627) : 16,
+  }));
+  const text = 'Clinical observation 0.5 mg. '.repeat(large ? 305 : 1);
+  const studyNotes = Array.from({length:large ? 1793 : 2}, (_,i)=>({
+    id:`note${i}`,title:`Note ${i}`,content:`![Scan](vade-media://scan) ${i}`,
+    tags:[],bookCitations:[],createdAt:100,updatedAt:200,
+  }));
+  const noteMedia={scan:'data:image/png;base64,AAAA'};
+  const chunks:Uint8Array[]=[];
+  await streamSerializeVadeBackupToGzipSink({
+    ...BASE_SNAPSHOT,books,studyNotes,noteMedia,
+    noteMediaMeta:[{id:'scan',kind:'image',fileName:'scan.png',mimeType:'image/png',sizeBytes:3,createdAt:100}],
+  },chunk=>{chunks.push(chunk.slice());},{
+    loadBookPages:async bookId=>Array.from({length:books.find(b=>b.id===bookId)!.totalPages},(_,i)=>({
+      id:`${bookId}::${i+1}`,bookId,pageNumber:i+1,text:text+bookId+i,updatedAt:123,correctedAt:111,ocr:true,
+    })),
+  });
+  const restored=await parseAndValidateVadeBackupInput(Buffer.concat(chunks));
+  assert.deepEqual({...restored.noteMedia},noteMedia);
+  assert.deepEqual(restored.studyNotes?.map(n=>n.content),studyNotes.map(n=>n.content));
+  assert.equal(restored.searchIndex?.length,20);
+  for(const [i,entry] of restored.searchIndex!.entries()){
+    assert.equal(entry.pages.length,books[i].totalPages);
+    entry.pages.forEach((p,j)=>{
+      assert.equal(p.t,text+books[i].id+j);
+      assert.equal(p.correctedAt,111);
+      assert.equal(p.o,1);
+    });
+  }
+});
+
 test('formatBackupTimestampSlug includes filesystem-safe date and time down to seconds', () => {
   const sampleMs = new Date(2026, 11, 8, 3, 15, 28).getTime();
   assert.equal(formatBackupTimestampSlug(sampleMs), '2026-12-08_03-15-28');

@@ -31,7 +31,7 @@ import java.util.Set;
  * Supports:
  * - Selecting among installed Android TTS engines (Google TTS, Samsung TTS, RHVoice, eSpeak, etc.)
  * - Listing and applying installed device voices + pitch & playback speed controls
- * - Multi-tier locale fallback beyond US English (device default, en-GB/AU/IN/CA, any available voice)
+ * - English narration using the selected voice or an installed English variant
  * - Opening Android Text-to-Speech system settings directly when no usable voice/engine is ready
  * - Real-time word-range progress (`ttsProgress`), completion (`ttsDone`), and media controls (`mediaAction`)
  */
@@ -65,10 +65,6 @@ public class NativeTtsPlugin extends Plugin {
     private String pendingVoiceId = null;
     private String pendingLang = null;
 
-    private static final java.util.regex.Pattern ARABIC_SCRIPT_PATTERN =
-        java.util.regex.Pattern.compile("[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]");
-    private static final java.util.regex.Pattern LATIN_LETTER_PATTERN =
-        java.util.regex.Pattern.compile("[A-Za-z\\u00C0-\\u024F]");
 
     public static void emitMediaActionFromService(String action) {
         NativeTtsPlugin plugin = activePluginRef.get();
@@ -314,107 +310,6 @@ public class NativeTtsPlugin extends Plugin {
         return code >= TextToSpeech.LANG_AVAILABLE;
     }
 
-    private boolean configureArabicVoiceOrLocaleLocked(TextToSpeech instance, String preferredVoiceId) {
-        if (instance == null) return false;
-        String cleanVoiceId = normalizeOptionalString(preferredVoiceId);
-
-        // 0. Fast-path: avoid redundant getVoices/setVoice calls when already on matching Arabic voice
-        if (activeLocaleTag != null && activeLocaleTag.toLowerCase(Locale.US).startsWith("ar")) {
-            if (cleanVoiceId == null || cleanVoiceId.equals(activeVoiceId)) {
-                return true;
-            }
-        }
-
-        // 1. Honor preferredVoiceId if it is an installed Arabic voice
-        if (cleanVoiceId != null) {
-            try {
-                Set<Voice> voices = instance.getVoices();
-                if (voices != null) {
-                    for (Voice v : voices) {
-                        if (v == null || !cleanVoiceId.equals(v.getName())) continue;
-                        Locale vLoc = v.getLocale();
-                        if (vLoc != null && "ar".equalsIgnoreCase(vLoc.getLanguage())
-                            && isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
-                            if (instance.setVoice(v) == TextToSpeech.SUCCESS) {
-                                activeVoiceId = v.getName();
-                                activeLocaleTag = vLoc.toLanguageTag();
-                                return true;
-                            }
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-                // Fall through to automatic Arabic voice lookup
-            }
-        }
-
-        // 3. Pick best usable installed Arabic voice (offline first, highest quality first)
-        try {
-            Set<Voice> voices = instance.getVoices();
-            if (voices != null && !voices.isEmpty()) {
-                List<Voice> arVoices = new ArrayList<>();
-                for (Voice v : voices) {
-                    if (v == null || v.getName() == null) continue;
-                    Locale vLoc = v.getLocale();
-                    if (vLoc == null || !"ar".equalsIgnoreCase(vLoc.getLanguage())) continue;
-                    try {
-                        if (isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
-                            arVoices.add(v);
-                        }
-                    } catch (Throwable ignored) {
-                        // Skip unusable voice
-                    }
-                }
-                Collections.sort(arVoices, (a, b) -> {
-                    if (a.isNetworkConnectionRequired() != b.isNetworkConnectionRequired()) {
-                        return a.isNetworkConnectionRequired() ? 1 : -1;
-                    }
-                    int qCmp = Integer.compare(b.getQuality(), a.getQuality());
-                    if (qCmp != 0) return qCmp;
-                    return a.getName().compareToIgnoreCase(b.getName());
-                });
-                for (Voice v : arVoices) {
-                    if (instance.setVoice(v) == TextToSpeech.SUCCESS) {
-                        activeVoiceId = v.getName();
-                        activeLocaleTag = v.getLocale() != null ? v.getLocale().toLanguageTag() : "ar";
-                        return true;
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-            // Fall through to locale fallback
-        }
-
-        // 4. Fallback to setLanguage across common Arabic regions
-        Locale[] arLocales = new Locale[] {
-            new Locale("ar", "SA"),
-            new Locale("ar", "EG"),
-            new Locale("ar", "AE"),
-            new Locale("ar", "JO"),
-            new Locale("ar", "KW"),
-            new Locale("ar", "QA"),
-            new Locale("ar")
-        };
-        for (Locale loc : arLocales) {
-            try {
-                if (isLanguageCodeUsable(instance.isLanguageAvailable(loc))) {
-                    int setRes = instance.setLanguage(loc);
-                    if (isLanguageCodeUsable(setRes)) {
-                        Voice currentVoice = safeGetCurrentVoice(instance);
-                        activeVoiceId = currentVoice != null ? currentVoice.getName() : null;
-                        activeLocaleTag = currentVoice != null && currentVoice.getLocale() != null
-                            ? currentVoice.getLocale().toLanguageTag()
-                            : loc.toLanguageTag();
-                        return true;
-                    }
-                }
-            } catch (Throwable ignored) {
-                // Try next Arabic region
-            }
-        }
-
-        return false;
-    }
 
     private boolean configureLanguageAndVoiceLocked(
         TextToSpeech instance,
@@ -424,11 +319,6 @@ public class NativeTtsPlugin extends Plugin {
         if (instance == null) return false;
 
         boolean isExplicitEnglish = langHint != null && langHint.toLowerCase(Locale.US).startsWith("en");
-        if (langHint != null && langHint.toLowerCase(Locale.US).startsWith("ar")) {
-            if (configureArabicVoiceOrLocaleLocked(instance, preferredVoiceId)) {
-                return true;
-            }
-        }
 
         String cleanVoiceId = normalizeOptionalString(preferredVoiceId);
 
@@ -448,7 +338,7 @@ public class NativeTtsPlugin extends Plugin {
                     for (Voice v : voices) {
                         if (v != null && cleanVoiceId.equals(v.getName())) {
                             Locale vLoc = v.getLocale();
-                            if (isExplicitEnglish && vLoc != null && "ar".equalsIgnoreCase(vLoc.getLanguage())) {
+                            if (vLoc == null || !"en".equalsIgnoreCase(vLoc.getLanguage())) {
                                 continue;
                             }
                             if (vLoc == null || isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
@@ -467,7 +357,7 @@ public class NativeTtsPlugin extends Plugin {
             }
         }
 
-        // 2. Build ordered locale candidates: device default (if English) -> English variants -> device default -> any installed voice/language
+        // 2. Prefer the local English variant.
         List<Locale> candidates = new ArrayList<>();
         Locale deviceDefault = Locale.getDefault();
         if (deviceDefault != null && "en".equalsIgnoreCase(deviceDefault.getLanguage())) {
@@ -479,9 +369,6 @@ public class NativeTtsPlugin extends Plugin {
         candidates.add(new Locale("en", "AU"));
         candidates.add(new Locale("en", "IN"));
         candidates.add(new Locale("en"));
-        if (deviceDefault != null) {
-            candidates.add(deviceDefault);
-        }
 
         for (Locale loc : candidates) {
             if (loc == null) continue;
@@ -513,7 +400,7 @@ public class NativeTtsPlugin extends Plugin {
         if (defaultVoice != null) {
             try {
                 Locale vLoc = defaultVoice.getLocale();
-                if (vLoc == null || isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
+                if (vLoc != null && "en".equals(vLoc.getLanguage()) && isLanguageCodeUsable(instance.isLanguageAvailable(vLoc))) {
                     if (instance.setVoice(defaultVoice) == TextToSpeech.SUCCESS) {
                         activeVoiceId = defaultVoice.getName();
                         activeLocaleTag = vLoc != null ? vLoc.toLanguageTag() : null;
@@ -525,7 +412,7 @@ public class NativeTtsPlugin extends Plugin {
             }
         }
 
-        // 4. Fallback to ANY installed usable voice (prefer offline non-network voice first)
+        // 4. Prefer offline English voices.
         List<Voice> usableVoices = safeGetSortedVoices(instance);
         for (Voice v : usableVoices) {
             try {
@@ -539,12 +426,12 @@ public class NativeTtsPlugin extends Plugin {
             }
         }
 
-        // 5. Fallback to ANY available language reported by the engine
+        // 5. Other English locales reported by the engine.
         try {
             Set<Locale> availableLangs = instance.getAvailableLanguages();
             if (availableLangs != null) {
                 for (Locale loc : availableLangs) {
-                    if (loc == null) continue;
+                    if (loc == null || !"en".equals(loc.getLanguage())) continue;
                     int setRes = instance.setLanguage(loc);
                     if (isLanguageCodeUsable(setRes)) {
                         Voice currentVoice = safeGetCurrentVoice(instance);
@@ -601,6 +488,7 @@ public class NativeTtsPlugin extends Plugin {
         for (Voice v : rawVoices) {
             if (v == null || v.getName() == null || !seenNames.add(v.getName())) continue;
             Locale loc = v.getLocale();
+            if (loc == null || !"en".equals(loc.getLanguage())) continue;
             if (loc != null) {
                 try {
                     if (!isLanguageCodeUsable(instance.isLanguageAvailable(loc))) {
@@ -619,9 +507,8 @@ public class NativeTtsPlugin extends Plugin {
             String langA = la != null ? la.getLanguage() : "";
             String langB = lb != null ? lb.getLanguage() : "";
 
-            // Prioritize English, then Arabic & device default language so Arabic voices stay visible
-            int prioA = "en".equalsIgnoreCase(langA) ? 0 : ("ar".equalsIgnoreCase(langA) || defLang.equalsIgnoreCase(langA) ? 1 : 2);
-            int prioB = "en".equalsIgnoreCase(langB) ? 0 : ("ar".equalsIgnoreCase(langB) || defLang.equalsIgnoreCase(langB) ? 1 : 2);
+            int prioA = "en".equalsIgnoreCase(langA) ? 0 : (defLang.equalsIgnoreCase(langA) ? 1 : 2);
+            int prioB = "en".equalsIgnoreCase(langB) ? 0 : (defLang.equalsIgnoreCase(langB) ? 1 : 2);
             if (prioA != prioB) return Integer.compare(prioA, prioB);
 
             // Offline voices ahead of network-only voices
@@ -780,11 +667,6 @@ public class NativeTtsPlugin extends Plugin {
         String langHint
     ) {
         String effectiveLang = normalizeOptionalString(langHint);
-        if (effectiveLang == null && text != null
-            && ARABIC_SCRIPT_PATTERN.matcher(text).find()
-            && !LATIN_LETTER_PATTERN.matcher(text).find()) {
-            effectiveLang = "ar";
-        }
         TextToSpeech localTts;
         synchronized (ttsLock) {
             if (tts == null || !ttsAvailable) return false;

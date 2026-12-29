@@ -3,16 +3,11 @@ import assert from 'node:assert/strict';
 import {
   getTextDirection,
   isRtlDominant,
-  normalizeArabicDigits,
-  normalizeArabicForSearch,
   normalizeArabicPresentationForms,
   orderRowSpansForReading,
-  splitTextByBidiScript,
-  splitTextByBidiScriptWithOffsets,
 } from './bidiText';
 import { normalizeSearchToken, tokenizeForSearchIndex } from './textTokenizer';
 import { sanitizeFtsToken } from './nativeSqliteBackend';
-import { resolveVoiceForBidiSegment } from './hybridSpeechEngine';
 import {
   buildReflowBlocksFromPositionedPage,
   extractStructuredTableDataFromSpans,
@@ -25,13 +20,8 @@ import {
 } from './clinicalSpeechNormalizer';
 import { buildReadingOrderWords } from './pdfWordSelection';
 
-test('Arabic normalization unifies presentation forms, diacritics, alef/ya/ta-marbuta variants, and digits', () => {
-  // Arabic Presentation Form "م" + diacritics + variant alefs + ta marbuta + Arabic-Indic digits
+test('PDF presentation forms retain their text',()=>{
   assert.equal(normalizeArabicPresentationForms('\uFEE3\uFEA4\uFEE4\uFEAA'), 'محمد');
-  assert.equal(normalizeArabicDigits('جرعة ٢٥٠ ملغ أو ۵۰'), 'جرعة 250 ملغ أو 50');
-  assert.equal(normalizeArabicForSearch('الإِنْعَاشُ القَلْبِيُّ'), 'الانعا' + 'ش القلبي');
-  assert.equal(normalizeArabicForSearch('أحمد'), normalizeArabicForSearch('احمد'));
-  assert.equal(normalizeArabicForSearch('العناية المركزة'), normalizeArabicForSearch('العنايه المركزه'));
 });
 
 test('isRtlDominant and getTextDirection distinguish Arabic, English, and bilingual lines', () => {
@@ -74,45 +64,12 @@ test('orderRowSpansForReading orders Arabic lines right-to-left while preserving
   );
 });
 
-test('search tokenizer and FTS5 sanitizer index Arabic + English bilingual text cleanly', () => {
-  const tokens = tokenizeForSearchIndex('التخديرُ العام في Anaesthesia مع دواء الإبينيفرين');
-  assert.ok(tokens.includes(normalizeArabicForSearch('التخدير')));
-  assert.ok(tokens.includes(normalizeArabicForSearch('العام')));
-  assert.ok(tokens.includes(normalizeArabicForSearch('الابينيفرين')));
+test('English search filters stop words and preserves clinical terms',()=>{
+  const tokens=tokenizeForSearchIndex('Anaesthesia and propofol');
+  assert.ok(!tokens.includes('and'));
+  assert.equal(normalizeSearchToken('Propofol'),'propofol');
   assert.ok(tokens.includes('anesth') || tokens.includes('anesthesia'));
-  // Stop words filtered out
-  assert.equal(tokens.includes('في'), false);
-  assert.equal(tokens.includes('مع'), false);
-
-  assert.equal(normalizeSearchToken('التَّخْدِير'), normalizeSearchToken('التخدير'));
-  assert.equal(sanitizeFtsToken('التخديرُ'), normalizeArabicForSearch('التخدير'));
   assert.equal(sanitizeFtsToken('Propofol-20'), 'propofol20');
-});
-
-test('bilingual TTS splitting and automatic Arabic/English voice selection work seamlessly', () => {
-  assert.deepEqual(splitTextByBidiScript('Give propofol 2 mg/kg IV.'), [
-    { text: 'Give propofol 2 mg/kg IV.', lang: 'en' },
-  ]);
-  assert.deepEqual(splitTextByBidiScript('يعطى دواء البروبوفول بجرعة مناسبة'), [
-    { text: 'يعطى دواء البروبوفول بجرعة مناسبة', lang: 'ar' },
-  ]);
-
-  const mixed = splitTextByBidiScript('يعطى دواء Propofol بجرعة 2 mg/kg وريدياً');
-  assert.deepEqual(mixed, [
-    { text: 'يعطى دواء', lang: 'ar' },
-    { text: 'Propofol', lang: 'en' },
-    { text: 'بجرعة', lang: 'ar' },
-    { text: '2 mg/kg', lang: 'en' },
-    { text: 'وريدياً', lang: 'ar' },
-  ]);
-
-  const voices = [
-    { name: 'English US', lang: 'en-US', voiceURI: 'en-us-1', localService: true },
-    { name: 'Arabic SA', lang: 'ar-SA', voiceURI: 'ar-sa-1', localService: true },
-  ];
-  assert.equal(resolveVoiceForBidiSegment(voices, 'ar', 'en-us-1', 'en-US').voice?.voiceURI, 'ar-sa-1');
-  assert.equal(resolveVoiceForBidiSegment(voices, 'en', 'en-us-1', 'en-US').voice?.voiceURI, 'en-us-1');
-  assert.equal(resolveVoiceForBidiSegment([voices[0]], 'ar', 'en-us-1', 'en-US').lang, 'ar-SA');
 });
 
 test('PDF reflow marks Arabic blocks and Arabic tables as dir=rtl while keeping English blocks LTR', () => {
@@ -149,7 +106,7 @@ test('PDF reflow marks Arabic blocks and Arabic tables as dir=rtl while keeping 
   assert.equal(table.dir, 'rtl');
 });
 
-test('bilingual Arabic + English TTS keeps all Arabic words, normalizes presentation forms, and splits glued scripts', () => {
+test('Existing mixed-script documents retain readable tokens', () => {
   // Arabic tokens must be recognized as readable words and never split mid-glyph by bionic reading
   assert.equal(isReadableWordToken('التخدير'), true);
   assert.equal(isReadableWordToken('بروبوفول'), true);
@@ -161,11 +118,6 @@ test('bilingual Arabic + English TTS keeps all Arabic words, normalizes presenta
 
   // PDF Arabic presentation forms must normalize to logical Unicode before speech
   assert.equal(normalizeClinicalTextForSpeech('\uFEE3\uFEA4\uFEE4\uFEAA'), 'محمد');
-
-  // Glued mixed-script tokens without spaces must split across script boundaries
-  const glued = splitTextByBidiScript('Propofol(بروبوفول)');
-  assert.ok(glued.some((s) => s.lang === 'en' && s.text.includes('Propofol')));
-  assert.ok(glued.some((s) => s.lang === 'ar' && s.text.includes('بروبوفول')));
 
   // buildPageSpeechChunks must preserve ALL Arabic AND English words and split on Arabic question mark
   const rawWords = [
@@ -203,7 +155,7 @@ test('bilingual Arabic + English TTS keeps all Arabic words, normalizes presenta
   assert.ok(joinedSpoken.includes('milligrams per kilogram'));
 });
 
-test('mixed RTL/LTR ordering keeps embedded phrases intact and TTS offsets stay exact without voice ping-pong', () => {
+test('mixed RTL/LTR ordering keeps embedded phrases intact', () => {
   // Neutral connectors ("-", ",", "/") bridging LTR tokens inside an RTL line must not reverse the English phrase
   const spans: PositionedSpan[] = [
     { str: 'وريدياً', x: 40, y: 700, width: 38, height: 10, fontSize: 10 },
@@ -236,25 +188,6 @@ test('mixed RTL/LTR ordering keeps embedded phrases intact and TTS offsets stay 
     ['يعطى', 'Propofol', '2', 'mg/kg', 'وريدياً']
   );
 
-  // Exact-offset segmentation must stay monotonically increasing even with glued scripts
-  const gluedSentence = 'يعطى Propofol(بروبوفول) أو Propofol بجرعة 2 mg/kg وريدياً';
-  const offsetSegs = splitTextByBidiScriptWithOffsets(gluedSentence);
-  assert.ok(offsetSegs.length >= 3);
-  for (let i = 0; i < offsetSegs.length; i++) {
-    const seg = offsetSegs[i];
-    assert.ok(seg.start >= 0 && seg.end > seg.start && seg.end <= gluedSentence.length);
-    if (i > 0) {
-      assert.ok(seg.start >= offsetSegs[i - 1].end, 'Segment offsets must be strictly non-overlapping and monotonic');
-    }
-  }
-
-  // If user selects an Arabic primary voice, English segments must still resolve an English voice
-  const voices = [
-    { name: 'English US', lang: 'en-US', voiceURI: 'en-us-1', localService: true },
-    { name: 'Arabic SA', lang: 'ar-SA', voiceURI: 'ar-sa-1', localService: true },
-  ];
-  assert.equal(resolveVoiceForBidiSegment(voices, 'en', 'ar-sa-1', 'en-US').voice?.voiceURI, 'en-us-1');
-  assert.equal(resolveVoiceForBidiSegment(voices, 'ar', 'ar-sa-1', 'en-US').voice?.voiceURI, 'ar-sa-1');
 });
 
 test('majority-Arabic mixed pages keep English-heavy lines, kerning pairs, tables, and highlights in RTL reading order', async () => {
@@ -379,15 +312,6 @@ test('majority-Arabic mixed pages keep English-heavy lines, kerning pairs, table
       }))
   );
   assert.equal(speechChunks.length, 1);
-  const ttsSegs = splitTextByBidiScriptWithOffsets(speechChunks[0].spokenText);
-  assert.deepEqual(
-    ttsSegs.map((s) => ({ lang: s.lang, text: s.text })),
-    [
-      { lang: 'ar', text: 'أو' },
-      { lang: 'en', text: 'Acetylcholinesterase inhibitors' },
-      { lang: 'ar', text: 'مثبطات' },
-    ]
-  );
 });
 
 test('multi-word logical Arabic PDF.js spans, ellipsis separators, left-edge periods, and tanween near digits stay in logical RTL order', () => {

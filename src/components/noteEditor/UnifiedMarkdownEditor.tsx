@@ -611,7 +611,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
                 commitEditedText(toggled, cursorRange.start, cursorRange.end, 'toolbar');
               }
             }}
-            onResizeTable={(tableIdx, nextCols, nextRows) => {
+            onResizeTable={viewMode !== 'split' ? undefined : (tableIdx, nextCols, nextRows) => {
               const updated = updateNthMarkdownTableSizing(value, tableIdx, nextCols, nextRows);
               if (updated !== value) {
                 commitEditedText(updated, cursorRange.start, cursorRange.end, 'toolbar');

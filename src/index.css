@@ -1,3 +1,4 @@
+@layer vadeCorners;
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant eink (&:where(.eink, .eink *));
@@ -1483,15 +1484,11 @@ html[data-density="compact"] :is(.vade-card,.vade-field,.vade-choice,.vade-btn-p
 html[data-density="spacious"] :is(.vade-card,.vade-field,.vade-choice,.vade-btn-primary,.vade-btn-secondary) {
   padding-block: .8rem; min-height: 48px;
 }
-html[dir="rtl"] .text-left { text-align: start; }
-html[dir="rtl"] .text-right { text-align: end; }
-html[dir="rtl"] :is(.lucide-chevron-right,.lucide-chevron-left,.lucide-arrow-left) { transform: scaleX(-1); }
-html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: plaintext; text-align: start; }
 [role="dialog"][aria-modal="true"],[role="alertdialog"] { overscroll-behavior: contain; }
 :is([role="dialog"],[role="alertdialog"]) > :is(.vade-sheet-up,.vade-modal-in,.rounded-t-3xl,.rounded-2xl) {
   border: 1px solid var(--vade-border);
   background-color: var(--vade-surface-card);
-  border-start-start-radius: 1.25rem; border-start-end-radius: 1.25rem;
+  border-radius: var(--ui-corner);
 }
 /* Modal surfaces share a scrim and controls. Keep full-screen viewers and
    nonmodal reader panels independent of bottom-sheet geometry. */
@@ -1505,13 +1502,9 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
   background-color: var(--vade-surface-card);
   color: var(--vade-ink);
   border: 1px solid var(--vade-border);
-  border-radius: 1.25rem 1.25rem 0 0;
+  border-radius: var(--ui-corner);
   min-width: 0;
   overscroll-behavior: contain;
-}
-@media (min-width: 640px) {
-  :is([role="dialog"],[role="alertdialog"])[aria-modal="true"].fixed.items-end.sm\:items-center > .w-full,
-  [aria-modal="true"].vade-sheet-up { border-radius: 1.25rem; }
 }
 [role="alertdialog"] button, [aria-modal="true"] button[aria-label^="Close"] {
   min-height: 44px; min-width: 44px;
@@ -1546,8 +1539,6 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-root :is(button,select,summary) {min-height:44px}
 .settings-root button:disabled {opacity:.45;cursor:default}
 .settings-root :is(button,a):active:not(:disabled) {background-color:var(--vade-accent-tint)}
-.settings-root:dir(rtl) :is(.lucide-chevron-right,.lucide-arrow-left,.lucide-undo-2){transform:scaleX(-1)}
-.settings-root:dir(rtl) {letter-spacing:normal!important}
 .settings-body {flex:1;min-height:0;align-items:stretch;gap:1rem;padding-bottom:1rem}
 .settings-nav,.settings-panel {min-width:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:1rem}
 .settings-nav {width:100%;display:flex;flex-direction:column;gap:.75rem;padding-bottom:1rem}
@@ -1632,8 +1623,40 @@ html[data-contrast=true]:is(.dark,.eink-dark){--vade-ink:white!important;--vade-
 html[data-bold=true] :is(button,label,p,li,summary,input,select){font-weight:600}
 html[data-bold=true] :is(h1,h2,h3,h4,h5,h6,strong,b,.font-bold,.font-semibold){font-weight:750}
 html[data-flat=true] :is(.vade-card,button,.vade-md3-sheet,.shadow-xl,.shadow-2xl){box-shadow:none!important}
-html[data-shape=square] {--vade-radius-card:.25rem;--vade-radius-control:.2rem;--vade-radius-inner:.125rem}
-html[data-shape=round] {--vade-radius-card:1.25rem;--vade-radius-control:.875rem;--vade-radius-inner:.625rem}
+/* One geometry for controls, overlays (including portals), and utility-styled surfaces.
+   Do not clip document canvases, PDF text layers or SVG artwork. */
+@layer vadeCorners {
+  html:root {
+    --ui-corner: 10px;
+    --vade-radius-card:var(--ui-corner);
+    --vade-radius-control:var(--ui-corner);
+    --vade-radius-inner:var(--ui-corner);
+  }
+  html:root[data-shape=square] { --ui-corner:0px }
+  body :is(button,input,select,textarea,fieldset,progress,kbd,dialog,[role=dialog],[role=alertdialog],
+    [role=listbox],[role=option],[role=menu],[role=menuitem],[role=tab],[role=switch],
+    [class*="rounded"],[style*="border-radius"],.vade-card,.vade-md3-sheet,.vade-segmented-track,
+    .settings-summary,.settings-panel,.settings-nav section,.settings-field-group,.settings-preview,
+    .vade-nav-pill,.vade-md3-tab-active,.vade-md3-tonal-badge,.vade-pacer-word[data-pacer-active=true],
+    .settings-profiles,.settings-range output,.settings-no-results,.settings-results),
+  body .settings-toggle::before,body .settings-toggle::after {
+    border-radius:var(--ui-corner) !important;
+  }
+  ::-webkit-scrollbar-thumb {border-radius:var(--ui-corner)!important}
+  input::-webkit-slider-thumb {border-radius:var(--ui-corner)!important}
+  input::-webkit-slider-runnable-track {border-radius:var(--ui-corner)!important}
+  progress::-webkit-progress-value {border-radius:var(--ui-corner)!important}
+  progress::-webkit-progress-bar {border-radius:var(--ui-corner)!important}
+}
+.settings-panel > * {flex-shrink:0}
+.settings-body .settings-panel {padding:1rem; gap:1rem; min-height:0}
+.settings-profiles {border:1px solid var(--vade-border);overflow:hidden;background:var(--vade-surface-card)}
+.settings-profiles .settings-link {padding:1rem;gap:1rem}
+.settings-profiles small {margin-top:.25rem;font-weight:400}
+.settings-root .settings-search {flex-shrink:0}
+.settings-root .settings-body {padding-bottom:var(--settings-pad)}
+.settings-root .settings-nav {padding-bottom:0}
+.settings-body .settings-panel:not(.settings-empty) {background:transparent;border:0;padding:0}
 html[data-targets=true] :is(button,.vade-icon-btn,select){min-height:48px}
 html[data-targets=true] :is(.vade-icon-btn,select){min-width:48px}
 html:not(.dark,.eink,.eink-dark) :is(.settings-panel,.vade-card,.settings-nav section){
@@ -1663,8 +1686,8 @@ html.dark[data-custom-accent]:not(.eink,.eink-dark){
   --vade-accent-border:color-mix(in srgb,var(--settings-accent) 48%,transparent)!important;
   --vade-accent-ring:color-mix(in srgb,var(--settings-accent) 42%,transparent)!important;
 }
-html:not([dir=rtl]) :is(.settings-root,main,nav) {letter-spacing:var(--settings-spacing,normal)}
-html:not([dir=rtl]) :is(.settings-root,main,nav) :dir(rtl) {letter-spacing:normal!important}
+html :is(.settings-root,main,nav) {letter-spacing:var(--settings-spacing,normal)}
+html :is(.settings-root,main,nav) :dir(rtl) {letter-spacing:normal!important}
 html[data-review-scale] :is([data-testid="review-card-front"],[data-testid="review-answer-section"]) {font-size:var(--settings-card-size)}
 @media (orientation: landscape) and (min-width: 900px) {
   .vade-study-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(255px,29%); gap: 1.25rem; align-items: start; }

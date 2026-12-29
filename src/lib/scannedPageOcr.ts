@@ -64,7 +64,7 @@ interface WindowWithOcr extends Window {
           imageBase64: string;
           width: number;
           height: number;
-          script?: 'auto' | 'latin' | 'arabic';
+          script?: 'auto' | 'latin';
         }) => Promise<{ boxes?: OcrDetectedBox[]; lines?: OcrDetectedBox[]; text?: string }>;
       };
       SafPdf?: {

@@ -16,9 +16,9 @@ export function locateSource(items: (PdfRect & {str:string})[], terms:string, pa
   }
 }
 
-const numberUnit = /(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg|μg|g|ml|mmhg|%|ملغ|مغ)(\/kg|\/كغ)?(?![\p{L}])/iu;
-const negative = /\b(?:not|never|avoid|contraindicated|unsafe|shouldn't)\b|لا ينصح|يمنع/iu;
-const affirmative = /\b(?:recommended|indicated|safe|should|use|administer)\b|ينصح|يوصى/iu;
+const numberUnit = /(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg|μg|g|ml|mmhg|%)(\/kg)?(?![\p{L}])/iu;
+const negative = /\b(?:not|never|avoid|contraindicated|unsafe|shouldn't)\b/iu;
+const affirmative = /\b(?:recommended|indicated|safe|should|use|administer)\b/iu;
 function tokens(text:string) {
   return new Set((text.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) =>
     !['the','for','with','and','are','not','should','from','this','that'].includes(w)));
@@ -33,7 +33,6 @@ export function possibleConflict(a:string,b:string,terms:string) {
   const normalizeUnit = (unit: string) => {
     const lower = unit.toLowerCase();
     if (lower === 'µg' || lower === 'μg') return 'mcg';
-    if (lower === 'مغ' || lower === 'ملغ') return 'mg';
     return lower;
   };
   const x = a.match(numberUnit), y = b.match(numberUnit);

@@ -1888,10 +1888,12 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     pacerCursorStore.setCursor(1, null, false);
   }, [activeNote?.id, handleStopNoteSpeech, pacerCursorStore]);
 
+  const pendingSpeechRebuild = useRef(false);
   const startNoteSpeechFromWord = useCallback(
     (targetWordIndex = 0, preferLastChunk = false) => {
       if (!activeNote) return;
       const runNonce = ++noteSpeechRunNonceRef.current;
+      pendingSpeechRebuild.current = false;
       setPacerIsPlaying(false);
       stopAllActiveVadeSpeech();
       if (noteSpeechSessionRef.current) {
@@ -1923,7 +1925,12 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         startChunkIdx = chunks.length - 1;
       } else if (targetWordIndex > 0) {
         const matchedIdx = chunks.findIndex((c) => c.endWordIndex >= targetWordIndex);
-        startChunkIdx = matchedIdx >= 0 ? matchedIdx : 0;
+        if (matchedIdx < 0) {
+          setNoteSpeechStatus('idle');
+          pacerCursorStore.setCursor(1,null,false);
+          return;
+        }
+        startChunkIdx = matchedIdx;
       }
 
       const startWord = chunks[startChunkIdx].startWordIndex;
@@ -2018,10 +2025,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     ) {
       const snap = pacerCursorStore.getSnapshot();
       const wasPaused = noteSpeechStatusRef.current === 'paused';
-      startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
-      if (wasPaused) {
-        noteSpeechSessionRef.current?.pause();
-      }
+      if (wasPaused) pendingSpeechRebuild.current = true;
+      else startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
     }
     lastNoteSpeechNotationRef.current = notationKey;
   }, [localSpeechPrefs, pacerCursorStore, startNoteSpeechFromWord]);
@@ -2216,7 +2221,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       return;
     }
     if (noteSpeechStatusRef.current === 'paused' && noteSpeechSessionRef.current) {
-      noteSpeechSessionRef.current.resume();
+      if (pendingSpeechRebuild.current) startNoteSpeechFromWord(pacerCursorStore.getSnapshot().wordIndex ?? 0);
+      else noteSpeechSessionRef.current.resume();
       return;
     }
     const snap = pacerCursorStore.getSnapshot();
@@ -2328,7 +2334,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     if (noteSpeechStatusRef.current === 'paused' && noteSpeechSessionRef.current) {
       persistNoteDockOpen(true);
       updateNoteSpeechPrefs((prev) => ({ ...prev, dockMode: 'speech' }));
-      noteSpeechSessionRef.current.resume();
+      if (pendingSpeechRebuild.current) startNoteSpeechFromWord(pacerCursorStore.getSnapshot().wordIndex ?? 0);
+      else noteSpeechSessionRef.current.resume();
       return;
     }
 
@@ -3205,6 +3212,45 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             </div>
           ) : (
             <div className={isMobileNoteOpen ? 'flex flex-col flex-1 min-h-0' : 'space-y-4'}>
+              {/* Follow & Listen Dock in Notes Read Mode */}
+              {isNoteDockActive && !focusReadOpen && (
+                <ReaderWordPacerDock
+                  config={{ ...pacerConfig, enabled: true }}
+                  paperMode={toPaperMode(displayTheme)}
+                  isPlaying={pacerIsPlaying}
+                  chromeVisible={false}
+                  activePage={1}
+                  totalPages={1}
+                  activePageWordCount={noteWordsCount}
+                  hasScannedNoWords={noteWordsCount === 0}
+                  dockMode={localSpeechPrefs.dockMode}
+                  speechPrefs={localSpeechPrefs}
+                  speechStatus={noteSpeechStatus}
+                  speechActiveSource={noteSpeechSource}
+                  onChangeDockMode={handleChangeNoteDockMode}
+                  onToggleSpeechPlay={handleToggleNoteSpeechPlay}
+                  onSpeechRewind={() => handleNoteSpeechRewindSeconds(10)}
+                  onSpeechStepPrevWord={() => handleNoteSpeechStepWord(-1)}
+                  onSpeechStepNextWord={() => handleNoteSpeechStepWord(1)}
+                  onSpeechStepPrevSentence={() => handleNoteSpeechStepSentence(-1)}
+                  onSpeechStepNextSentence={() => handleNoteSpeechStepSentence(1)}
+                  onSetSpeechRate={(nextRate) =>
+                    updateNoteSpeechPrefs((prev) => ({ ...prev, rate: clampSpeechRate(nextRate) }))
+                  }
+                  onTogglePlay={handleToggleNotePacerPlay}
+                  onStepPrev={() => handleStepNotePacer(-1)}
+                  onStepNext={() => handleStepNotePacer(1)}
+                  onStepPrevSentence={() => handleStepNotePacerSentence(-1)}
+                  onStepNextSentence={() => handleStepNotePacerSentence(1)}
+                  onAdjustWpm={handleAdjustNotePacerWpm}
+                  onCycleChunkSize={handleCycleNotePacerChunkSize}
+                  onSkipToNextReadablePage={() => {}}
+                  onClose={handleCloseNoteDock}
+                  inline={isDesktopSplit}
+                  contextLabel="note"
+                />
+              )}
+
               {/* TOP NOTE BAR */}
               <div
                 className={
@@ -4344,44 +4390,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           )}
         </section>
       </div>
-
-      {/* Floating Follow & Listen Dock in Notes Read Mode */}
-      {isNoteDockActive && !focusReadOpen && (
-        <ReaderWordPacerDock
-          config={{ ...pacerConfig, enabled: true }}
-          paperMode={toPaperMode(displayTheme)}
-          isPlaying={pacerIsPlaying}
-          chromeVisible={false}
-          activePage={1}
-          totalPages={1}
-          activePageWordCount={noteWordsCount}
-          hasScannedNoWords={noteWordsCount === 0}
-          dockMode={localSpeechPrefs.dockMode}
-          speechPrefs={localSpeechPrefs}
-          speechStatus={noteSpeechStatus}
-          speechActiveSource={noteSpeechSource}
-          onChangeDockMode={handleChangeNoteDockMode}
-          onToggleSpeechPlay={handleToggleNoteSpeechPlay}
-          onSpeechRewind={() => handleNoteSpeechRewindSeconds(10)}
-          onSpeechStepPrevWord={() => handleNoteSpeechStepWord(-1)}
-          onSpeechStepNextWord={() => handleNoteSpeechStepWord(1)}
-          onSpeechStepPrevSentence={() => handleNoteSpeechStepSentence(-1)}
-          onSpeechStepNextSentence={() => handleNoteSpeechStepSentence(1)}
-          onSetSpeechRate={(nextRate) =>
-            updateNoteSpeechPrefs((prev) => ({ ...prev, rate: clampSpeechRate(nextRate) }))
-          }
-          onTogglePlay={handleToggleNotePacerPlay}
-          onStepPrev={() => handleStepNotePacer(-1)}
-          onStepNext={() => handleStepNotePacer(1)}
-          onStepPrevSentence={() => handleStepNotePacerSentence(-1)}
-          onStepNextSentence={() => handleStepNotePacerSentence(1)}
-          onAdjustWpm={handleAdjustNotePacerWpm}
-          onCycleChunkSize={handleCycleNotePacerChunkSize}
-          onSkipToNextReadablePage={() => {}}
-          onClose={handleCloseNoteDock}
-          contextLabel="note"
-        />
-      )}
 
       <StudyNotesModalsHost
         activeNote={activeNote}

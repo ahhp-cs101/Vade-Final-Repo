@@ -4,7 +4,7 @@
 
 Run `./gradlew :app:testDebugUnitTest` from `android/`. On a device, set a secure Android screen lock and enable **Privacy & security → Require Android device authentication**. Check cold start, prompt cancellation, timeout on return, screenshot blocking and the recent-apps preview. If Android’s screen lock is removed, set one again in Android Settings and reopen Vade. Authentication uses the device credential or supported strong biometrics; this gate does not encrypt the workspace database.
 
-Test a `.vade-sec` manual export and restore preview through the Android document picker. Confirm TalkBack navigation, Arabic layout, stylus pressure and battery saver on hardware. Keep test archives and passwords out of release artifacts.
+Test a `.vade-sec` manual export and restore preview through the Android document picker. Confirm TalkBack navigation, stylus pressure and battery saver on hardware. Keep test archives and passwords out of release artifacts.
 
 Vade includes a complete **Capacitor 8** native Android wrapper under `/android/` plus a custom **Android Storage Access Framework (`SafPdfPlugin`)** plugin that enables:
 
@@ -22,8 +22,8 @@ Android automatic backup and device transfer are disabled. Keep independent copi
 
 - On a test profile, interrupt a note save by stopping the app. Reopen it and check the committed note or recover the draft as a separate copy. Repeat with low storage. Keep an independent backup throughout.
 - With a pressure-capable pen, compare light and heavy strokes with pressure enabled and disabled. Lasso two strokes, move them, reopen the book, and undo. Save twice after editing a highlight and check the result in another reader.
-- In airplane mode, use **Ink & presets → OCR** on a sideways two-column page containing decimals and units. Select **Arabic + English** for mixed scripts. Check reading order and numbers, save a distinctive correction to the index, restart, and search for the corrected text. Compare the cited note with the original PDF.
-- Check mixed Arabic and English notes with TalkBack in both orientations, with the keyboard open. Confirm that closing **Check sources** restores focus to its trigger and that navigation behind the PDF reader is inaccessible while reading.
+- In airplane mode, use **Annotations & OCR** on a sideways two-column page containing decimals and units. Check reading order and numbers, save a distinctive correction to the index, restart, and search for the corrected text. Compare the cited note with the original PDF.
+- Check notes containing tables with TalkBack in both orientations, with the keyboard open. Confirm that closing **Check sources** restores focus to its trigger and that navigation behind the PDF reader is inaccessible while reading.
 - Restore a full backup on a second device. Verify plan dates and weekdays, preset colors and widths, pen pressure and toolbar order. Relink PDFs separately. Include the search index when testing OCR correction portability.
 - Alternate between two large books at fixed zoom. Record switching latency, peak memory, and battery use for identical reading sessions with battery saver enabled and disabled. Use the same display brightness and refresh rate.
 

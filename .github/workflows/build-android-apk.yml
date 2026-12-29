@@ -118,7 +118,7 @@ jobs:
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.vade.clinicalreader' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" "$RUNNER_TEMP/badging"
           "$tools/aapt" dump permissions "$apk" | grep -F "name='android.permission.USE_BIOMETRIC'"
-          for asset in worker.min.js core.wasm.js ara.traineddata eng.traineddata; do
+          for asset in worker.min.js core.wasm.js eng.traineddata; do
             test -s "dist/ocr/$asset"
             unzip -p "$apk" "assets/public/ocr/$asset" | cmp - "dist/ocr/$asset"
           done

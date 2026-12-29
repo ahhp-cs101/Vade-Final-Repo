@@ -57,6 +57,7 @@ export interface SpeechSentenceChunk {
   blockKind?: SpeechWordBlockKind;
   calloutGroupId?: string;
   isHeading?: boolean;
+  isVisualSummary?: boolean;
   /** Natural breath pause (ms) after this chunk completes before the next chunk begins. */
   pauseAfterMs?: number;
 }
@@ -1298,6 +1299,7 @@ export function buildPageSpeechChunks(
           pageNumber,
           displayText: wordTexts.join(' '),
           spokenText: summaryText,
+          isVisualSummary: true,
           startWordIndex: groupTokens[0].wordIndex,
           endWordIndex: groupTokens[groupTokens.length - 1].wordIndex,
           wordWeights,
@@ -1317,9 +1319,9 @@ export function buildPageSpeechChunks(
     // Never merge tokens from different structural blocks (heading vs paragraph vs callout vs bullet)
     if (
       bucket.length > 0 &&
-      bucket[0].blockId &&
-      entry.blockId &&
-      bucket[0].blockId !== entry.blockId
+      ((bucket[0].blockId && entry.blockId && bucket[0].blockId !== entry.blockId) ||
+        (bucket[0].blockKind !== entry.blockKind &&
+          [bucket[0].blockKind,entry.blockKind].some(kind=>kind==='table'||kind==='figure')))
     ) {
       flushBucket();
     }
@@ -1438,6 +1440,8 @@ export function sliceSpeechChunkFromWord(
   fromWordIndex: number,
   options: NormalizeSpeechOptions = {}
 ): SpeechSentenceChunk | null {
+  // Seeking inside a summary should replay its cue, never the underlying cells.
+  if (chunk.isVisualSummary) return chunk;
   if (!chunk.wordTexts || chunk.wordTexts.length !== chunk.wordWeights.length) {
     return null;
   }

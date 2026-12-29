@@ -1,4 +1,4 @@
-import { checkArchiveSize, checkJsonSize, decodeArchive } from './archiveInput';
+import { checkArchiveSize, checkJsonSize, decodeArchive, MAX_WORKSPACE_EXPANDED, readCompressedWorkspace } from './archiveInput';
 import type {
   BookAbbreviationEntry,
   PdfAnnotation,
@@ -150,6 +150,7 @@ export async function streamSerializeVadeBackupToSink(
     };
     loadBookPages?: (bookId: string) => Promise<IndexedPageTextEntry[]>;
     pagesPerChunk?: number;
+    expandedLimit?: number;
     onIndexProgress?: (booksDone: number, totalBooks: number, pagesExported: number) => void;
   }
 ): Promise<{ bytesWritten: number; exportedIndexPages: number; exportedIndexBooks: number }> {
@@ -159,7 +160,7 @@ export async function streamSerializeVadeBackupToSink(
     if (!text) return;
     const bytes = encoder.encode(text);
     bytesWritten += bytes.byteLength;
-    checkArchiveSize(bytesWritten);
+    checkArchiveSize(bytesWritten, options?.expandedLimit);
     await onChunk(bytes);
   };
 
@@ -211,7 +212,7 @@ export async function streamSerializeVadeBackupToSink(
     let openedImages = false;
     for (let i = 0; i < entries.length; i++) {
       const [id, blob] = entries[i];
-      checkArchiveSize(bytesWritten + 4 * Math.ceil(blob.size / 3));
+      checkArchiveSize(bytesWritten + 4 * Math.ceil(blob.size / 3), options.expandedLimit);
       const dataUrl = await options.streamCardImages.encodeBlob(blob);
       if (!openedImages) {
         await emit(',"cardImages":{');
@@ -241,7 +242,7 @@ export async function streamSerializeVadeBackupToSink(
     let openedMedia = false;
     for (let i = 0; i < entries.length; i++) {
       const [id, blob] = entries[i];
-      checkArchiveSize(bytesWritten + 4 * Math.ceil(blob.size / 3));
+      checkArchiveSize(bytesWritten + 4 * Math.ceil(blob.size / 3), options.expandedLimit);
       const dataUrl = await options.streamNoteMedia.encodeBlob(blob);
       if (!openedMedia) {
         await emit(',"noteMedia":{');
@@ -378,7 +379,7 @@ export async function streamSerializeVadeBackupToGzipSink(
               await writer.write(chunk as unknown as BufferSource);
             }
           },
-          options
+          {...options, expandedLimit: MAX_WORKSPACE_EXPANDED}
         );
         await writer.close();
       } catch (err) {
@@ -763,6 +764,12 @@ export function validateVadeBackup(parsed: unknown): VadeBackupPayload {
 export async function parseAndValidateVadeBackupInput(
   input: string | Uint8Array | ArrayBuffer
 ): Promise<VadeBackupPayload> {
+  if (typeof input !== 'string') {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      return validateVadeBackup(await readCompressedWorkspace(bytes));
+    }
+  }
   return parseAndValidateVadeBackup(await decodeArchive(input));
 }
 

@@ -29,7 +29,7 @@ test('clinical intents distinguish indications and contraindications without rew
   assert.deepEqual(clinicalQuestion('What are the contraindications to spinal anesthesia?'),{terms:'spinal anesthesia',intent:'Contraindications'});
   assert.equal(clinicalCategory('Indications for surgery'),'Indications');
   assert.equal(clinicalQuestion('"causes of shock"').terms,'"causes of shock"');
-  assert.equal(clinicalQuestion('علاج الربو').terms,'الربو');
+  assert.equal(clinicalQuestion('treatment of asthma').terms,'asthma');
 });
 test('lasso selects crossing segments, transforms retain pressure and stay in bounds', () => {
   const ink = {kind:'ink',source:'vade',rects:[{x1:0,y1:0,x2:10,y2:10}],strokes:[[{x:0,y:5,p:.3},{x:10,y:5}]]} as PdfAnnotation;

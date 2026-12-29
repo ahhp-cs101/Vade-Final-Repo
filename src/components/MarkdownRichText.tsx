@@ -1303,6 +1303,7 @@ const ResizableMarkdownTableBlock: React.FC<{
   return (
     <div
       data-testid="markdown-table-wrap"
+      style={{touchAction:'pan-x pan-y pinch-zoom'}}
       className="relative max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black"
     >
       {activeDragLabel && (

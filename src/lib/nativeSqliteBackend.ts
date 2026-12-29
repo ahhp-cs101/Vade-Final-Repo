@@ -33,11 +33,9 @@ import {
   type NativeVocabDeltaItem,
 } from './nativeSearchBridge';
 
-import { hasArabicScript, normalizeArabicForSearch } from './bidiText';
 
 export function sanitizeFtsToken(raw: string): string {
-  const prepared = hasArabicScript(raw) ? normalizeArabicForSearch(raw) : raw;
-  return prepared
+  return raw
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '')
     .trim();

@@ -85,7 +85,6 @@ public class NativeOcrPlugin extends Plugin {
         JSArray scripts = new JSArray();
         scripts.put("latin");
         ret.put("supportedScripts", scripts);
-        ret.put("arabicBundled", false);
         call.resolve(ret);
     }
 
@@ -356,7 +355,6 @@ public class NativeOcrPlugin extends Plugin {
         out.put("lines", lines);
         out.put("boxes", boxes);
         out.put("requestedScript", requestedScript != null ? requestedScript : "auto");
-        out.put("arabicBundled", false);
         return out;
     }
 }

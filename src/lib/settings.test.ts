@@ -29,6 +29,8 @@ test('backups accept legacy profiles and reject duplicate names or invalid study
 });
 
 test('old defaults retain their preferences and gain newly added fields',()=>{
+  assert.equal(validateValues({shape:'standard'}).shape,'round');
+  assert.equal(validateValues({shape:'square'}).shape,'square');
   const s=validateSettings({...initialSettings,values:{width:3.4,render:'high'},favorites:['width','width']});
   assert.equal(s.values.width,3.4);
   assert.equal(s.values.zoom,100);

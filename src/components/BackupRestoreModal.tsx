@@ -1088,9 +1088,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
             <>
               {/* Export / Restore Workspace */}
               <section className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                    Workspace Backup (.json / .vade.json.gz / .vade-sec)
+                    Workspace backup
                   </h3>
                   {lastBackupAt && (
                     <span className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
@@ -1099,8 +1099,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 leading-relaxed">
-                  Exports all textbook metadata, reading progress, highlights, notes, and flashcards
-                  (including diagram occlusion images). Original PDF files stay on your device.
+                  Includes your library, progress, highlights, notes, flashcards and media. PDFs stay on this device.
                 </p>
                 <button className="vade-choice text-xs" aria-expanded={securityOpen} onClick={()=>setSecurityOpen(!securityOpen)}>Manual backup protection & verification {protectedExport?'· Password required':''}</button>
                 {securityOpen&&<div className="space-y-2 text-xs">
@@ -1126,16 +1125,16 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       onChange={(e) => setIncludeSearchIndex(e.target.checked)}
  className="rounded border-slate-300 accent-[var(--vade-accent)] text-[var(--vade-accent-text)] focus:ring-[var(--vade-accent)]"
                     />
-                    <span>Include offline search index (compressed .vade.json.gz)</span>
+                    <span>Include offline search index</span>
                   </label>
                   {includeSearchIndex && (
                     <p className="pl-6 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
                       {totalIndexedPages > 0
-                        ? `Bundles ${totalIndexedPages.toLocaleString()} indexed pp. across ${
+                        ? `Compresses ${totalIndexedPages.toLocaleString()} pages from ${
                             books.filter(
                               (b) => (storageHealth?.indexStatsByBook[b.id]?.total ?? 0) > 0
                             ).length
-                          } textbook(s) into a compressed .vade.json.gz archive.`
+                          } textbooks, including OCR corrections.`
                         : 'No indexed textbook pages found yet — run Index All Books in Search Index & Storage first to include search text.'}
                     </p>
                   )}

@@ -3,7 +3,6 @@
  * and bounded Damerau-Levenshtein typo matcher for Vade's full-text search index.
  */
 
-import { hasArabicScript, normalizeArabicForSearch } from './bidiText';
 
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were',
@@ -16,11 +15,6 @@ const STOP_WORDS = new Set([
   'often', 'usually', 'generally', 'however', 'therefore', 'because', 'since',
   'although', 'though', 'used', 'using', 'patient', 'patients', 'clinical',
   'study', 'studies', 'figure', 'table', 'chapter', 'section', 'page',
-  // Common Arabic stop words (normalized forms: alef variants -> ا, ى -> ي, ة -> ه)
-  'في', 'من', 'علي', 'الي', 'عن', 'مع', 'هذا', 'هذه', 'التي', 'الذي',
-  'كان', 'كانت', 'ان', 'لا', 'ما', 'او', 'ثم', 'حتي', 'كل', 'بين',
-  'عند', 'قد', 'لقد', 'بعد', 'قبل', 'هو', 'هي', 'هم', 'كما', 'ذلك',
-  'تلك', 'لكن', 'بل', 'غير', 'دون', 'حول', 'خلال', 'يمكن', 'يتم', 'تكون',
 ]);
 
 /** Common British -> American medical spelling canonicalizations for consistent search recall. */
@@ -57,14 +51,9 @@ const UK_TO_US_ORTHOGRAPHY: Array<[RegExp, string]> = [
   [/^salbutamol$/i, 'albuterol'],
 ];
 
-/** Normalizes a single token (Unicode-safe, diacritics stripped, Arabic variants unified, UK/US medical canonicalization). */
+/** Normalizes a single token (Unicode-safe, diacritics stripped, UK/US medical canonicalization). */
 export function normalizeSearchToken(raw: string): string {
   if (!raw) return '';
-  if (hasArabicScript(raw)) {
-    const ar = normalizeArabicForSearch(raw).replace(/[^\p{L}\p{N}]/gu, '');
-    return ar.length >= 2 ? ar : '';
-  }
-
   let token = raw
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -85,11 +74,10 @@ export function normalizeSearchToken(raw: string): string {
   return token;
 }
 
-/** Tokenizes free text (English, Arabic, and mixed bilingual text) into normalized, stopword-filtered terms for BM25 / FTS5 indexing. */
+/** Tokenizes free text into normalized, stopword-filtered terms for BM25 / FTS5 indexing. */
 export function tokenizeForSearchIndex(text: string): string[] {
   if (!text) return [];
-  const prepared = hasArabicScript(text) ? normalizeArabicForSearch(text) : text;
-  const rawMatches = prepared.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'-]{1,}/gu);
+  const rawMatches = text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'-]{1,}/gu);
   if (!rawMatches) return [];
 
   const tokens: string[] = [];

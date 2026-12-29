@@ -75,6 +75,7 @@ interface ReaderWordPacerDockProps {
   onSkipToNextReadablePage: () => void;
   onClose: () => void;
   contextLabel?: 'book' | 'note';
+  inline?: boolean;
   zClassName?: string;
 }
 
@@ -114,6 +115,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
   onSkipToNextReadablePage,
   onClose,
   contextLabel = 'book',
+  inline = false,
   zClassName = 'z-40',
 }) => {
   const [openMenu, setOpenMenu] = useState<DockMenuKind>('none');
@@ -280,6 +282,10 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
   const formattedRate = formatSpeechRate(speechPrefs.rate);
   const canSlowDown = speechPrefs.rate > MIN_SPEECH_RATE + 0.005;
   const canSpeedUp = speechPrefs.rate < MAX_SPEECH_RATE - 0.005;
+  const placement = inline
+    ? 'sticky top-[calc(4rem+env(safe-area-inset-top,0px))]'
+    : `fixed inset-x-2 sm:inset-x-4 ${bottomOffsetClass}`;
+  const menuPosition = inline ? 'top-[calc(100%+8px)]' : 'bottom-[calc(100%+8px)]';
 
   return (
     <div
@@ -292,7 +298,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
       data-testid="reader-word-pacer-dock"
       data-paper-mode={paperMode}
       onClick={(e) => e.stopPropagation()}
-      className={`pointer-events-none fixed inset-x-2 sm:inset-x-4 ${bottomOffsetClass} ${zClassName} flex flex-col items-center gap-2`}
+      className={`pointer-events-none ${placement} ${zClassName} flex flex-col items-center gap-2`}
     >
       {hasScannedNoWords && (
         <div
@@ -325,7 +331,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             role="menu"
             aria-label="Follow or Listen mode"
             data-testid="pacer-mode-menu"
-            className={`absolute bottom-[calc(100%+8px)] left-0 z-50 min-w-[176px] max-w-[calc(100vw-16px)] rounded-xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
+            className={`absolute ${menuPosition} left-0 z-50 min-w-[176px] max-w-[calc(100vw-16px)] rounded-xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
               isEinkLight || isEinkDark ? '' : 'vade-popover-in'
             }`}
           >
@@ -380,7 +386,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
             aria-label="Playback speed controls"
             data-testid="speech-rate-menu"
             style={{ right: `${speedMenuRightPx}px` }}
-            className={`absolute bottom-[calc(100%+8px)] z-50 w-[178px] max-w-[calc(100vw-16px)] rounded-xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${
+            className={`absolute ${menuPosition} z-50 w-[178px] max-w-[calc(100vw-16px)] rounded-xl overflow-hidden flex flex-col ${popoverSurfaceClass} ${
               isEinkLight || isEinkDark ? '' : 'vade-popover-in'
             }`}
           >

@@ -1,5 +1,4 @@
 import type { PdfRect } from '../types/vade';
-import { normalizeArabicPresentationForms } from './bidiText';
 import { isRtlDominant } from './bidiText';
 
 export interface SearchableTextSpan {
@@ -18,8 +17,6 @@ export interface InDocPageMatch {
   rects: PdfRect[];
 }
 
-const ARABIC_DIACRITIC_RE = /[\u064B-\u065F\u0670\u0640]/;
-
 function normalizeCharForInDocSearch(ch: string): string {
   // Expand common PDF ligatures
   if (ch === '\uFB00') return 'ff';
@@ -28,14 +25,7 @@ function normalizeCharForInDocSearch(ch: string): string {
   if (ch === '\uFB03') return 'ffi';
   if (ch === '\uFB04') return 'ffl';
   if (ch === '\uFB05' || ch === '\uFB06') return 'st';
-  // Strip Arabic tashkeel / tatweel for tolerant dual-language matching
-  if (ARABIC_DIACRITIC_RE.test(ch)) return '';
-  // Normalize Arabic presentation forms and alef/taa marbuta/alef maksura variants
-  const form = normalizeArabicPresentationForms(ch);
-  if (form === '\u0622' || form === '\u0623' || form === '\u0625' || form === '\u0671') return '\u0627';
-  if (form === '\u0649') return '\u064A';
-  if (form === '\u0629') return '\u0647';
-  return form.toLowerCase();
+  return ch.toLowerCase();
 }
 
 function buildNormalizedSearchString(raw: string): {
@@ -59,7 +49,7 @@ function buildNormalizedSearchString(raw: string): {
 }
 
 /**
- * Finds all case-insensitive (and ligature / Arabic-variant tolerant) occurrences of `query`
+ * Finds all case-insensitive (and ligature-tolerant) occurrences of `query`
  * inside a page's PDF text spans and returns exact PDF user-space highlight bounding rectangles.
  */
 export function findMatchesInPageTextItems(

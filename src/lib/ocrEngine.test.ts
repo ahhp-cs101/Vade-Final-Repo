@@ -26,7 +26,7 @@ test('ocrLinesToPositionedPage converts normalized top-left OCR boxes to PDF bot
   assert.equal(page.spans[0].x, 60);
 });
 
-test('runScannedPageOcr routes to unified Capacitor NativeOcr plugin and surfaces Arabic script status', async () => {
+test('runScannedPageOcr routes to unified Capacitor NativeOcr plugin with Latin recognition', async () => {
   const prevCap = (globalThis as Record<string, unknown>).Capacitor;
   const calls: Array<Record<string, unknown>> = [];
   (globalThis as Record<string, unknown>).Capacitor = {
@@ -36,7 +36,6 @@ test('runScannedPageOcr routes to unified Capacitor NativeOcr plugin and surface
           calls.push(params);
           return {
             text: 'Sugammadex 16 mg/kg',
-            arabicBundled: false,
             lines: [
               { text: 'Sugammadex 16 mg/kg', x: 0.1, y: 0.2, width: 0.5, height: 0.04, confidence: 0.96 },
             ],
@@ -50,15 +49,13 @@ test('runScannedPageOcr routes to unified Capacitor NativeOcr plugin and surface
     const res = await runScannedPageOcr({
       pageNumber: 12,
       nativeSafUri: 'content://book/1',
-      script: 'arabic',
+      script: 'latin',
     });
     assert.equal(res.ok, true);
     assert.equal(res.provider, 'android-mlkit');
-    assert.equal(res.arabicBundled, false);
     assert.equal(res.lines.length, 1);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].script, 'arabic');
-    assert.match(res.message ?? '', /Arabic/i);
+    assert.equal(calls[0].script, 'latin');
   } finally {
     if (prevCap === undefined) {
       delete (globalThis as Record<string, unknown>).Capacitor;
@@ -69,10 +66,10 @@ test('runScannedPageOcr routes to unified Capacitor NativeOcr plugin and surface
 });
 
 test('OCR verification reports differences without approving any replacement', () => {
-  // Exact / Arabic-diacritic normalized match confirms the existing PDF text layer
+  // Whitespace-normalized match confirms the existing PDF text layer
   const exact = compareTextLayerWithOcr(
-    'التخدير العام وإدارة مجرى الهواء في غرفة العمليات',
-    'التَّخْدِير العام وادارة مجرى الهواء في غرفة العمليات'
+    'Airway management in theatre',
+    'Airway management  in theatre'
   );
   assert.equal(exact.status, 'match');
   assert.equal(exact.shouldReplace, false);

@@ -287,7 +287,7 @@ async function runSmokeSuite() {
                 },
               ],
               content:
-                '# Airway Reversal\n\nUse sugammadex 16 mg/kg when immediate rescue is required ([Miller p. 12](vade://book/book_smoke_miller/page/12?topic=topic_airway_smoke)).',
+                '# Airway Reversal\n\nUse sugammadex 16 mg/kg when immediate rescue is required ([Miller p. 12](vade://book/book_smoke_miller/page/12?topic=topic_airway_smoke)).\n\n| Drug | Monitoring |\n| --- | --- |\n| Propofol | Oxygen saturation |\n\nAfter the table.',
               createdAt: now - 3000,
               updatedAt: now - 3000,
             });
@@ -306,6 +306,37 @@ async function runSmokeSuite() {
         });
       }, pdfBase64);
 
+      if(vp.width>=800){
+        // Capture actual browser utterances after rendering Markdown and applying preferences.
+        const speechPage=await context.newPage();
+        await speechPage.addInitScript(()=>{
+          window.spoken=[];
+          Object.defineProperty(window,'speechSynthesis',{value:{
+            getVoices:()=>[],cancel(){},resume(){},pause(){},
+            speak(u){
+              window.spoken.push(u.text);
+              u.onstart?.();
+              setTimeout(()=>u.onend?.(),20);
+            }
+          }});
+        });
+        for(const mode of ['read','skip','summary']){
+          await page.evaluate(mode=>localStorage.setItem('vade_speech_preferences_v1',JSON.stringify({
+            tableFigureMode:mode,voiceProvider:'device',naturalPauses:false,
+          })),mode);
+          await speechPage.goto(targetUrl,{waitUntil:'networkidle'});
+          await speechPage.locator('nav button:visible').filter({hasText:'Notebook'}).first().click({timeout:5000});
+          await speechPage.getByTestId('study-note-list-item-note_smoke_1').click({timeout:5000});
+          await speechPage.getByRole('button',{name:'Open Follow & Listen bar and read aloud'}).first().click({timeout:5000});
+          await speechPage.waitForFunction(()=>window.spoken.some(t=>/After the table/i.test(t)),undefined,{timeout:10000});
+          const spoken=await speechPage.evaluate(()=>window.spoken.join(' '));
+          assert.equal(/Propofol/i.test(spoken),mode==='read',`${mode}: ${spoken}`);
+          assert.equal(/Monitoring/i.test(spoken),mode!=='skip',`${mode}: ${spoken}`);
+          assert.equal(/tap to inspect/i.test(spoken),mode==='summary',`${mode}: ${spoken}`);
+        }
+        await speechPage.close();
+        await page.evaluate(()=>localStorage.removeItem('vade_speech_preferences_v1'));
+      }
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForSelector('nav button:visible', { timeout: 10_000 });
       await auditViewportGeometry(page, 'WorkspaceExplore', vp);
@@ -353,9 +384,6 @@ async function runSmokeSuite() {
       await page.locator('nav button:visible').filter({ hasText: 'Notebook' }).first().click();
       await page.waitForTimeout(350);
       await auditViewportGeometry(page, 'Notebook-List', vp);
-      await page.evaluate(()=>document.documentElement.dir='rtl');
-      await auditViewportGeometry(page,'Notebook-RTL',vp);
-      await page.evaluate(()=>document.documentElement.dir='ltr');
       await maybeShot(page, screenshotDir, `${vp.name}-03-notebook.png`);
 
       const seededNoteBtn = page.getByTestId('study-note-list-item-note_smoke_1');
@@ -363,7 +391,16 @@ async function runSmokeSuite() {
         await seededNoteBtn.click();
         await page.waitForTimeout(300);
         await auditViewportGeometry(page, 'Notebook-ReadNote', vp);
+        const table=page.getByTestId('markdown-table-wrap').first();
+        await table.waitFor({state:'visible',timeout:5000});
+        assert.equal(await table.locator('[data-testid^="table-col-resize"],[data-testid^="table-row-resize"]').count(),0);
+        // Chromium serializes pan-x pan-y pinch-zoom as manipulation.
+        assert.match(await table.evaluate(el=>getComputedStyle(el).touchAction),/pan-y|manipulation/);
         await maybeShot(page, screenshotDir, `${vp.name}-04-note-read.png`);
+        if(vp.width>=800){
+          await page.getByTestId('pacer-close-btn').click({timeout:5000});
+          await page.getByTestId('reader-word-pacer-dock').waitFor({state:'hidden',timeout:4000});
+        }
 
         // Click Textbook Citation entry to open CitationPeekPopover & inspect snippet
         const citeBtn = page
@@ -474,6 +511,23 @@ async function runSmokeSuite() {
       const navigation=settings.locator('#settings-navigation');
       await maybeShot(page,screenshotDir,`${vp.name}-settings.png`);
       const queryField=settings.getByLabel('Search settings');
+      await queryField.fill('Tables & figures');
+      await queryField.press('Enter');
+      for(const mode of ['read','skip','summary']){
+        await settings.getByTestId(`speech-table-mode-${mode}`).click({timeout:5000});
+        await page.waitForFunction(m=>JSON.parse(localStorage.vade_speech_preferences_v1??'{}').tableFigureMode===m,mode,{timeout:4000});
+      }
+      await settings.getByRole('button',{name:'Back to settings'}).click();
+      await queryField.fill('Rounded corners');
+      await queryField.press('Enter');
+      const corners=settings.locator('#setting-shape');
+      for(const [checked,radius] of [[false,'0px'],[true,'10px']]){
+        await corners.setChecked(checked,{timeout:5000});
+        await page.waitForFunction(r=>getComputedStyle(document.querySelector('#setting-shape')).borderRadius===r,radius,{timeout:4000});
+        assert.equal(await queryField.evaluate(el=>getComputedStyle(el).borderRadius),radius);
+      }
+      await settings.getByRole('button',{name:'Back to settings'}).click();
+      await queryField.fill('');
       if (vp.width >= 800) {
         await settings.locator('.settings-shortcuts:visible').getByRole('button',{name:/Text size/}).click({timeout:4000});
       } else {
@@ -532,6 +586,18 @@ async function runSmokeSuite() {
       await page.getByRole('button',{name:'Undo',exact:true}).last().click();
       assert.equal(await page.locator('#setting-width').inputValue(),'2.6');
       const bookSelector=settings.locator('[data-setting="overrides"] button[aria-haspopup="listbox"]');
+      // Short landscape windows force the options to scroll in both picker layouts.
+      await page.setViewportSize({width:vp.width,height:340});
+      await settings.locator('#setting-color').click({timeout:5000});
+      const pickerList=page.getByRole('listbox');
+      await pickerList.waitFor({state:'visible',timeout:4000});
+      assert.ok(await pickerList.evaluate(el=>el.scrollHeight>el.clientHeight));
+      await pickerList.hover();
+      await page.mouse.wheel(0,500);
+      await page.waitForFunction(()=>document.querySelector('[role=listbox]')?.scrollTop>0,undefined,{timeout:4000});
+      await page.keyboard.press('Escape');
+      await pickerList.waitFor({state:'hidden',timeout:4000});
+      await page.setViewportSize({width:vp.width,height:vp.height});
       await bookSelector.click();
       await page.getByRole('option').nth(1).click();
       await page.locator('#setting-width').press('ArrowRight');
@@ -547,6 +613,17 @@ async function runSmokeSuite() {
       assert.ok(await settings.getByLabel('Search settings').evaluate(el=>el===document.activeElement));
       await settings.getByLabel('Search settings').fill('Profiles');
       await navigation.getByRole('button',{name:'Profiles',exact:true}).click({timeout:4000});
+      const presets=settings.locator('.settings-profiles');
+      assert.equal(await presets.locator('button').count(),7);
+      assert.ok(await presets.evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+      const lastPreset=presets.locator('button').last();
+      await lastPreset.scrollIntoViewIfNeeded();
+      assert.ok(await lastPreset.evaluate(el=>{
+        const panel=el.closest('.settings-panel').getBoundingClientRect();
+        const rect=el.getBoundingClientRect();
+        return rect.top>=panel.top-1&&rect.bottom<=panel.bottom+1;
+      }));
+      await maybeShot(page,screenshotDir,`${vp.name}-profiles.png`);
       await settings.getByLabel('Profile name').fill('Study setup');
       await settings.getByText('Save custom profile').click();
       await settings.getByText('Study setup',{exact:true}).click();

@@ -1,13 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
-import { decodeArchive, MAX_ARCHIVE_BYTES, readBoundedText } from './archiveInput';
+import { decodeArchive, MAX_ARCHIVE_BYTES, readBoundedText, readCompressedWorkspace } from './archiveInput';
 import { buildVadeBackupPayload, streamSerializeVadeBackupToSink, validateVadeBackup } from './backupRestore';
 import { DEFAULT_SYNC_CONFIG, runWebDavIncrementalSync } from './syncProvider';
 import { validateIndexBackupBooks } from './searchIndexBackup';
 import { BlobRangeTransport, openPdfDocumentFromSafUri, openPdfSourceWithTimeout } from './pdfRangeTransports';
 
 const empty = buildVadeBackupPayload({ books: [], annotations: [], cards: [], logs: [] });
+
+test('streamed workspace decoding preserves UTF-8, bounds expansion and rejects incomplete records',async()=>{
+  const data={text:'µg × 0.5 ✚'.repeat(20000),tags:['demo','__proto__'],note:'__proto__'};
+  const file=gzipSync(JSON.stringify(data));
+  assert.deepEqual(await readCompressedWorkspace(file),data);
+  await assert.rejects(readCompressedWorkspace(file,65536),/limit/);
+  await assert.rejects(readCompressedWorkspace(gzipSync('{"books":[')));
+  await assert.rejects(readCompressedWorkspace(gzipSync('{"__proto__":{}}')));
+});
 const book = { id: 'test', fileName: 'test.pdf', title: 'Test', fileSizeBytes: 1, totalPages: 1, topics: [] };
 
 test('backup size applies to actual UTF-8 bytes and decompressed data', async () => {

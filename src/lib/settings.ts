@@ -14,7 +14,7 @@ export const fields = {
   night:range('display','Dark mode starts',19,0,23,1,':00'),
   day:range('display','Light mode starts',7,0,23,1,':00'),
   warmth:range('display','Paper warmth',0,0,100,5,'%','Sepia tint on light surfaces'),
-  shape:choice('display','Card corners','standard',['square','standard','round']),
+  shape:choice('display','Rounded corners','round',['square','round'],'Turn off for square corners throughout Vade.'),
   shadows:toggle('display','Remove shadows'),
   borders:toggle('display','Emphasize borders'),
   accent:toggle('display','Custom accent color'),
@@ -100,7 +100,8 @@ export function validateValues(raw:unknown):Values {
   if (!raw || typeof raw!=='object'||Array.isArray(raw)) throw Error('Invalid settings.');
   const out={...initialValues};
   for (const k of fieldKeys) {
-    const f=fields[k],value=(raw as Partial<Values>)[k];
+    const f=fields[k],saved=(raw as Record<string,unknown>)[k];
+    const value=k==='shape' && saved==='standard'?'round':saved;
     if (value===undefined) continue;
     if (typeof value!==typeof f.initial ||
         ('choices' in f && !(f.choices as readonly unknown[]).includes(value)) ||
