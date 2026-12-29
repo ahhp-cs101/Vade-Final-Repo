@@ -340,6 +340,10 @@ async function runSmokeSuite() {
         const reocrBtn = page.getByTestId('sheet-reocr-book-book_smoke_miller');
         await reocrBtn.waitFor({ state: 'visible', timeout: 5_000 });
         assert.match(await reocrBtn.innerText(), /Re-OCR/i);
+        await page.getByTestId('sheet-verify-ocr-book-book_smoke_miller').click();
+        await page.getByRole('heading',{name:'OCR quality report'}).waitFor({timeout:5000});
+        await page.getByRole('button',{name:'Verify Text Layer with OCR'}).waitFor({timeout:5000});
+        await auditViewportGeometry(page,'OCR report',vp);
         await page.keyboard.press('Escape');
         await page.waitForTimeout(200);
       }
@@ -652,6 +656,8 @@ async function runSmokeSuite() {
       const corrected=page.getByLabel('Correct recognized text');
       assert.match(await corrected.inputValue(),/Reader|test|page/i);
       await corrected.fill('Corrected OCR · المجرى الهوائي');
+      assert.ok(await page.getByRole('button',{name:'Replace indexed page text'}).isDisabled());
+      await page.getByRole('checkbox',{name:/I checked the edited text/}).check();
       await page.getByRole('button',{name:'Replace indexed page text'}).click();
       await page.getByText(/Correction saved to the search index/).waitFor({timeout:10000});
       await page.keyboard.press('Escape');
@@ -659,6 +665,10 @@ async function runSmokeSuite() {
       await page.getByText('OCR · review and correct text',{exact:true}).click();
       await page.getByText('Showing your saved correction.').waitFor({timeout:5000});
       assert.match(await corrected.inputValue(),/المجرى الهوائي/);
+      await page.getByText('Previous revision',{exact:true}).click();
+      await page.getByRole('button',{name:'Load previous revision'}).click();
+      assert.doesNotMatch(await corrected.inputValue(),/المجرى الهوائي/);
+      assert.ok(await page.getByRole('button',{name:'Replace indexed page text'}).isDisabled());
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Save 1 highlights into PDF' }).click();
       const [download] = await Promise.all([

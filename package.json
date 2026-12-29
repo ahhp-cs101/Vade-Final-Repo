@@ -1,7 +1,7 @@
 {
   "name": "vade-clinical-reader",
   "private": true,
-  "version": "6.9.0",
+  "version": "7.0.0",
   "packageManager": "npm@10.9.7",
   "type": "module",
   "scripts": {

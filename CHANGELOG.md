@@ -1,5 +1,13 @@
 # Vade Changelog
 
+## v7.0.0 — OCR review and safer textbook search
+
+- Open **Library → Book actions → OCR quality report** to verify a textbook offline, resume unfinished scans, retry failures and jump to the original PDF.
+- Review differences in doses, numbers, units, negations, wording and reading order. A match means normalized text agrees; always check clinical details against the source.
+- Whole-book verification leaves indexed text untouched. Compare text side by side, approve corrections and restore the previous revision. Passive indexing preserves existing OCR and manual corrections.
+- Improved Arabic and English reading order, voice selection, reflow and text selection.
+- The offline database upgrades to version 8. Close older tabs before upgrading. Include the search index in backups to preserve approved corrections. Reports and undo history stay on this device.
+
 ## v6.9.0 — Settings, study tools and recovery
 
 - Replaced the preferences drawer with 21 adaptive Settings categories, individual search, favorites, profiles, previews, undo, section resets, portable preferences and Arabic labels.

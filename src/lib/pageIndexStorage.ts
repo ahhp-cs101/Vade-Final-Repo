@@ -1,5 +1,5 @@
-import { openDb, txPromise, writeTransaction, STORE_PAGE_TEXT, STORE_INDEX_META } from './workspaceDb';
-import { buildPageTextEntryId, CURRENT_INDEX_VERSION, type IndexedPageTextEntry } from './searchIndexEngine';
+import { openDb, txPromise, writeTransaction, STORE_PAGE_TEXT, STORE_INDEX_META, STORE_OCR_REVIEW } from './workspaceDb';
+import { buildPageTextEntryId, CURRENT_INDEX_VERSION, sharedPageTextLruCache, type IndexedPageTextEntry } from './searchIndexEngine';
 import type { BookIndexStorageStats } from './storageHygiene';
 import {
   STUDY_VAULT_BOOK_ID,
@@ -11,6 +11,7 @@ import {
 export async function savePageTextEntries(entries: IndexedPageTextEntry[]): Promise<void> {
   if (entries.length === 0) return;
   const db = await openDb();
+  const committed = new Map<string,IndexedPageTextEntry>();
   await writeTransaction(db, STORE_PAGE_TEXT, (tx) => {
     const store = tx.objectStore(STORE_PAGE_TEXT);
     for (const entry of entries) {
@@ -18,10 +19,16 @@ export async function savePageTextEntries(entries: IndexedPageTextEntry[]): Prom
       const existing=store.get(entry.id);
       existing.onsuccess=()=>{
         const previous=existing.result as IndexedPageTextEntry|undefined;
-        if (!previous?.correctedAt || (entry.correctedAt ?? 0)>previous.correctedAt) store.put(entry);
+        const current=committed.get(entry.id)??previous;
+        const preserve=current && (current.correctedAt
+          ? (entry.correctedAt??0)<=current.correctedAt
+          : !entry.correctedAt && (current.ocr || (entry.ocr && current.text.trim()) || (!entry.text.trim() && current.text.trim())));
+        if (!preserve) store.put(entry);
+        committed.set(entry.id,preserve ? current! : entry);
       };
     }
   });
+  for(const row of committed.values())sharedPageTextLruCache.set(row.bookId,row.pageNumber,row.text);
 }
 
 export async function savePageTextEntriesChunked(
@@ -320,7 +327,8 @@ export async function getIndexedPageNumbersByBook(): Promise<Record<string, Set<
 
 export async function deletePageTextIndexForBook(bookId: string): Promise<void> {
   const db = await openDb();
-  await writeTransaction(db, STORE_PAGE_TEXT, (tx) => {
+  await writeTransaction(db, [STORE_PAGE_TEXT,STORE_OCR_REVIEW], (tx) => {
+    tx.objectStore(STORE_OCR_REVIEW).delete(IDBKeyRange.bound([bookId], [bookId, []]));
     const idx = tx.objectStore(STORE_PAGE_TEXT).index('by_book');
     const req = idx.openCursor(IDBKeyRange.only(bookId));
     req.onsuccess = () => {
@@ -331,6 +339,7 @@ export async function deletePageTextIndexForBook(bookId: string): Promise<void> 
       }
     };
   });
+  sharedPageTextLruCache.deleteBook(bookId);
 }
 
 export async function getStudyVaultSlotMap(): Promise<StudyVaultSlotMap | null> {
@@ -366,8 +375,10 @@ export async function applyStudyVaultIndexEntries(plan: StudyVaultIndexPlan): Pr
 
 export async function clearAllPageTextIndexes(): Promise<void> {
   const db = await openDb();
-  await writeTransaction(db, [STORE_PAGE_TEXT, STORE_INDEX_META], (tx) => {
+  await writeTransaction(db, [STORE_PAGE_TEXT, STORE_INDEX_META,STORE_OCR_REVIEW], (tx) => {
+    tx.objectStore(STORE_OCR_REVIEW).clear();
     tx.objectStore(STORE_PAGE_TEXT).clear();
     tx.objectStore(STORE_INDEX_META).delete(STUDY_VAULT_SLOTS_META_ID);
   });
+  sharedPageTextLruCache.clear();
 }

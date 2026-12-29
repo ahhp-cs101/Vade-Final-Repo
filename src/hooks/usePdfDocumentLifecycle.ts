@@ -1090,7 +1090,6 @@ export function usePdfDocumentLifecycle({
             if (cachedText === undefined) {
               const cleaned = buildCleanIndexedPageTextFromSpans(indexSpans, vp.width);
               const isReferencePage = detectReferenceOrIndexPage(cleaned);
-              sharedPageTextLruCache.set(book.id, p, cleaned);
               pendingPersist.push({
                 id: `${book.id}::${p}`,
                 bookId: book.id,

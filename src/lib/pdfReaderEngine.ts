@@ -57,7 +57,8 @@ import {
   type AbbreviationScanOptions,
 } from './pdfAbbreviationScanner';
 import { hasArabicScript } from './bidiText';
-import { compareTextLayerWithOcr, shouldRunOcrOnPageText } from './ocrPreferences';
+import { shouldRunOcrOnPageText } from './ocrPreferences';
+import { verifyBookOcr } from './verifyBookOcr';
 import { recognizeScannedPdfPage, scanLanguage } from './scannedPageOcr';
 
 export {
@@ -766,7 +767,6 @@ export async function analyzeOpenPdfStructure(
     for (const s of samples.values()) {
       const cleanText = normalizePdfTextLigatures(s.text ?? '').trim();
       if (cleanText.length < 16) continue;
-      sharedPageTextLruCache.set(bookId, s.pageNumber, cleanText);
       const isReferencePage = detectReferenceOrIndexPage(cleanText);
       entries.push({
         id: buildPageTextEntryId(bookId, s.pageNumber),
@@ -1393,7 +1393,6 @@ export async function persistPassivePageIndex(
       return false;
     }
     const { text, isReferencePage } = await extractCleanPageTextForIndex(pdfDoc, pageNumber);
-    sharedPageTextLruCache.set(bookId, pageNumber, text);
     await savePageTextEntries([
       {
         id: buildPageTextEntryId(bookId, pageNumber),
@@ -1465,7 +1464,6 @@ export async function extractTargetedBookPagesOffline(
           12_000,
           `Page ${p} targeted scan timed out`
         );
-        sharedPageTextLruCache.set(bookId, p, text);
         extracted.push({
           id: buildPageTextEntryId(bookId, p),
           bookId,
@@ -1553,9 +1551,7 @@ export async function indexBookFullTextOffline(
   const ocrScannedOnly = Boolean(options?.ocrScannedOnly) && !forceOcrAllPages;
   const enableOcr = Boolean(options?.enableOcr) || ocrScannedOnly || forceOcrAllPages;
   const ocrPages: number[] = [];
-  const ocrMatchedPages: number[] = [];
   const ocrUpdatedPages: number[] = [];
-  const ocrMismatchPages: number[] = [];
   let ocrUnavailableMessage: string | undefined;
   // Recycle the PDF.js worker document every ~350 pages so XRef/stream/font caches stay flat on 4,000+ page textbooks
   const recycleHandleEveryPages = 350;
@@ -1611,6 +1607,8 @@ export async function indexBookFullTextOffline(
       { rangeChunkSize: 512 * 1024, signal }
     );
 
+  if(forceOcrAllPages)return verifyBookOcr(bookId,openHandle,extractCleanPageTextForIndex,options??{});
+
   const reportProgress = (indexedCount: number, totalPages: number) => {
     options?.onProgress?.(indexedCount, totalPages);
     if (options?.onDetailedProgress) {
@@ -1637,7 +1635,7 @@ export async function indexBookFullTextOffline(
     if (
       signal?.aborted ||
       ocrUnavailableMessage ||
-      (!forceOcrAllPages && !shouldRunOcrOnPageText(base.text, enableOcr))
+      !shouldRunOcrOnPageText(base.text, enableOcr)
     ) {
       return base;
     }
@@ -1663,25 +1661,7 @@ export async function indexBookFullTextOffline(
         cleaned = ocrResult.text.trim();
       }
 
-      if (forceOcrAllPages) {
-        const check = compareTextLayerWithOcr(base.text, cleaned);
-        if (cleaned.length > 0) {
-          ocrPages.push(pageNum);
-          if (check.status === 'match') {
-            ocrMatchedPages.push(pageNum);
-          } else if (check.shouldReplace) {
-            ocrUpdatedPages.push(pageNum);
-            return { text: cleaned, isReferencePage: detectReferenceOrIndexPage(cleaned) };
-          } else {
-            ocrMismatchPages.push(pageNum);
-          }
-        } else {
-          ocrMismatchPages.push(pageNum);
-        }
-        return base;
-      }
-
-      if (cleaned.length > base.text.trim().length) {
+      if (!base.text.trim() && cleaned && !(await getIndexedPageEntry(bookId,pageNum))?.text.trim()) {
         ocrPages.push(pageNum);
         ocrUpdatedPages.push(pageNum);
         return { text: cleaned, isReferencePage: detectReferenceOrIndexPage(cleaned) };
@@ -1744,7 +1724,6 @@ export async function indexBookFullTextOffline(
               pageTimeoutMs,
               `Page ${p} timed out after ${Math.round(pageTimeoutMs / 1000)}s`
             );
-            sharedPageTextLruCache.set(bookId, p, text);
             return { ok: true as const, pageNumber: p, text, isReferencePage };
           } catch (pageErr) {
             return { ok: false as const, pageNumber: p, error: pageErr };
@@ -1903,7 +1882,6 @@ export async function indexBookFullTextOffline(
               25_000,
               `Page ${item.pageNumber} timed out on retry (25s)`
             );
-            sharedPageTextLruCache.set(bookId, item.pageNumber, text);
             recoveredBatch.push({
               id: buildPageTextEntryId(bookId, item.pageNumber),
               bookId,
@@ -1931,7 +1909,6 @@ export async function indexBookFullTextOffline(
               failedPages: failedAfterRetry,
             });
           for (const placeholder of trailingPlaceholders) {
-            sharedPageTextLruCache.set(bookId, placeholder.pageNumber, '');
             recoveredBatch.push(placeholder);
             indexedCount++;
           }
@@ -1956,9 +1933,6 @@ export async function indexBookFullTextOffline(
             })),
           });
         if (trailingPlaceholders.length > 0) {
-          for (const placeholder of trailingPlaceholders) {
-            sharedPageTextLruCache.set(bookId, placeholder.pageNumber, '');
-          }
           indexedCount += trailingPlaceholders.length;
           await safeSavePageTextEntries(trailingPlaceholders);
           reportProgress(indexedCount, totalPages);
@@ -1976,9 +1950,6 @@ export async function indexBookFullTextOffline(
       indexedCount,
       totalPages,
       ocrPages,
-      ...(forceOcrAllPages
-        ? { ocrMatchedPages, ocrUpdatedPages, ocrMismatchPages }
-        : {}),
       ...(ocrUnavailableMessage ? { ocrUnavailableMessage } : {}),
       skippedPages,
       ...(Object.keys(skippedPageReasons).length > 0 ? { skippedPageReasons } : {}),
@@ -2089,7 +2060,6 @@ export async function searchPdfBookTextPages(
             `Page ${p} search read timed out`
           );
           pageText = sample.text;
-          sharedPageTextLruCache.set(bookId, p, pageText);
         } catch {
           scannedCount++;
           await new Promise((r) => setTimeout(r, 0));
@@ -2170,8 +2140,7 @@ export async function extractTopicOpeningExcerpt(
             12_000,
             `Page ${p} excerpt read timed out`
           );
-          text = sample.text;
-          sharedPageTextLruCache.set(bookId, p, text);
+          text = (await getIndexedPageEntry(bookId,p))?.text??sample.text;
         } catch {
           continue;
         }

@@ -20,7 +20,7 @@ import {
 import { collectReferencedNoteMediaIds } from './noteMedia';
 import {
   openDb, txPromise, writeTransaction, STORE_BLOBS, STORE_BOOKS, STORE_ANNOTATIONS,
-  STORE_CARDS, STORE_LOGS, STORE_CARD_IMAGES, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS,
+  STORE_CARDS, STORE_LOGS, STORE_CARD_IMAGES, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS, STORE_OCR_REVIEW,
   STORE_STUDY_NOTEBOOKS, STORE_STUDY_NOTE_FOLDERS, STORE_STUDY_NOTES,
   STORE_NOTE_MEDIA, STORE_NOTE_MEDIA_META,
 } from './workspaceDb';
@@ -127,11 +127,11 @@ export async function relinkStoredBook(book: TextbookMeta, pdf?: Blob) {
   if (!pdf && !book.nativeSafUri) throw new Error('Missing PDF source.');
   await bookSaves.flush(book.id);
   const db = await openDb();
-  const stores = [STORE_BOOKS, STORE_BLOBS, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS];
+  const stores = [STORE_BOOKS, STORE_BLOBS, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS, STORE_OCR_REVIEW];
   await writeTransaction(db, stores, (tx) => {
     tx.objectStore(STORE_BOOKS).put(book);
     if (pdf) tx.objectStore(STORE_BLOBS).put(pdf, book.id);
-    for (const name of [STORE_PAGE_TEXT, STORE_CONCEPT_FACTS]) {
+    for (const name of [STORE_PAGE_TEXT, STORE_CONCEPT_FACTS, STORE_OCR_REVIEW]) {
       const req = tx.objectStore(name).index('by_book').openCursor(IDBKeyRange.only(book.id));
       req.onsuccess = () => {
         const cursor = req.result;
@@ -192,7 +192,8 @@ export async function deleteBookWithOptions(
       ]
     : [STORE_BOOKS, STORE_BLOBS, STORE_ANNOTATIONS, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS];
 
-  await writeTransaction(db, stores, (tx) => {
+  await writeTransaction(db, [...stores, STORE_OCR_REVIEW], (tx) => {
+    tx.objectStore(STORE_OCR_REVIEW).delete(IDBKeyRange.bound([bookId], [bookId, []]));
     tx.objectStore(STORE_BOOKS).delete(bookId);
     tx.objectStore(STORE_BLOBS).delete(bookId);
 

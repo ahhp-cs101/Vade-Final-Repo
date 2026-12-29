@@ -1,6 +1,7 @@
 export const VADE_DB_NAME = 'vade_offline_library_v1';
 // v6 databases opened first by the search worker may lack all note stores.
-export const VADE_DB_VERSION = 7;
+export const VADE_DB_VERSION = 8;
+export const STORE_OCR_REVIEW = 'ocr_review';
 
 export const STORE_BLOBS = 'pdf_blobs';
 export const STORE_BOOKS = 'books';
@@ -34,6 +35,7 @@ function upgrade(db: IDBDatabase, tx: IDBTransaction) {
   store(STORE_LOGS);
   store(STORE_CARD_IMAGES, null);
   index(store(STORE_PAGE_TEXT), 'by_book', 'bookId');
+  index(store(STORE_OCR_REVIEW), 'by_book', 'bookId');
   store(STORE_INVERTED_POSTINGS, 'token');
   store(STORE_INDEX_META);
   const facts = store(STORE_CONCEPT_FACTS);

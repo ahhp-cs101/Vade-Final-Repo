@@ -68,7 +68,7 @@ test('runScannedPageOcr routes to unified Capacitor NativeOcr plugin and surface
   }
 });
 
-test('compareTextLayerWithOcr confirms matches, updates noisy layers, and protects against partial or mismatched OCR', () => {
+test('OCR verification reports differences without approving any replacement', () => {
   // Exact / Arabic-diacritic normalized match confirms the existing PDF text layer
   const exact = compareTextLayerWithOcr(
     'التخدير العام وإدارة مجرى الهواء في غرفة العمليات',
@@ -78,18 +78,18 @@ test('compareTextLayerWithOcr confirms matches, updates noisy layers, and protec
   assert.equal(exact.shouldReplace, false);
   assert.ok(exact.similarity >= 0.92);
 
-  // Full-coverage OCR with meaningful corrections safely replaces noisy text
+  // Additional content is a proposal, not proof of improvement.
   const improved = compareTextLayerWithOcr(
     'SA node AV node surface ECG depolarization ventricular complex QRS lead 2 positive 45',
     'SA node AV node surface ECG depolarization ventricular complex QRS lead 2 positive 45 axis upright vector'
   );
-  assert.equal(improved.status, 'improved');
-  assert.equal(improved.shouldReplace, true);
+  assert.equal(improved.status, 'mismatch');
+  assert.equal(improved.shouldReplace, false);
 
-  // Low-text / image-only page is replaced whenever OCR extracts text
+  // A short page may contain a clinically meaningful number.
   const scanned = compareTextLayerWithOcr('12', 'Propofol 2 mg/kg IV induction dose');
-  assert.equal(scanned.status, 'improved');
-  assert.equal(scanned.shouldReplace, true);
+  assert.equal(scanned.status, 'critical');
+  assert.equal(scanned.shouldReplace, false);
 
   // Partial OCR (e.g. English-only ML Kit on a bilingual Arabic+English PDF) must NOT overwrite existing text
   const partial = compareTextLayerWithOcr(

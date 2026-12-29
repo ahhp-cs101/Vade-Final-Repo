@@ -1,6 +1,6 @@
 import { createContext,useEffect,useRef,useState,type ReactNode } from 'react';
-import { Accessibility,ArrowLeft,BookOpen,CalendarDays,ChevronRight,Cloud,Compass,Database,Globe,Headphones,Check,Sun,Moon,Type,Undo2,
-  HelpCircle,Info,Layers,Layout,Notebook,Palette,PenTool,RotateCcw,Search,Settings,Shield,Star,X,Zap,Bell,SlidersHorizontal } from 'lucide-react';
+import {ArrowLeft,BookOpen,ChevronRight,Cloud,Check,Sun,Moon,Type,Undo2,
+  Palette,PenTool,RotateCcw,Search,Star,X,SlidersHorizontal} from 'lucide-react';
 import type { WorkspacePreferencesDrawerProps } from './WorkspacePreferencesDrawer';
 import { useBackHandler } from '../lib/backNavigation';
 import { effectiveLanguage,fieldKeys,fields,formatDate,getSettings,initialValues,readerSettings,updateSettings,useSettings,
@@ -16,89 +16,7 @@ import { profilePreferences } from '../lib/profilePreferences';
 import { choiceLabel } from '../lib/settingsLabels';
 import { WorkspaceSheet } from './WorkspaceSheet';
 
-const groups=['Personalization','Reading','Study','Data & system','Support'];
-const arGroups=['التخصيص','القراءة','الدراسة','البيانات والنظام','المساعدة'];
-const pages=[
-  ['profiles','Profiles','ملفات الإعدادات',SlidersHorizontal,0],
-  ['display','Appearance','المظهر',Palette,0],
-  ['interface','Interface & layout','الواجهة والتخطيط',Layout,0],
-  ['language','Language & region','اللغة والمنطقة',Globe,0],
-  ['access','Accessibility','إمكانية الوصول',Accessibility,0],
-  ['reader','PDF reader','قارئ الكتب',BookOpen,1],
-  ['reading','Reading ergonomics','راحة القراءة',Compass,1],
-  ['ink','Annotations & stylus','التعليقات والقلم',PenTool,1],
-  ['voice','Read aloud & speech','القراءة الصوتية',Headphones,1],
-  ['search','Search & OCR','البحث والتعرف الضوئي',Search,1],
-  ['notes','Notes & editor','الملاحظات والمحرر',Notebook,2],
-  ['review','Flashcards & review','البطاقات والمراجعة',Layers,2],
-  ['plans','Study planning','تخطيط الدراسة',CalendarDays,2],
-  ['data','Backup & sync','النسخ الاحتياطي والمزامنة',Cloud,3],
-  ['storage','Storage & downloads','التخزين والتنزيلات',Database,3],
-  ['performance','Performance & battery','الأداء والبطارية',Zap,3],
-  ['privacy','Privacy & security','الخصوصية والأمان',Shield,3],
-  ['alerts','Notifications & reminders','الإشعارات والتذكيرات',Bell,3],
-  ['help','Help & tutorials','المساعدة والدروس',HelpCircle,4],
-  ['advanced','Advanced & diagnostics','متقدم والتشخيص',Settings,4],
-  ['about','About Vade','حول التطبيق',Info,4],
-] as const;
-const targets=[
-  ['display','Display mode','display-theme-switcher','light dark eink night paper theme المظهر'],
-  ['display','Accent color','md3-preset-grid','material palette dynamic ألوان'],
-  ['reading','Text size presets','ui-scale-switcher','font حجم الخط'],
-  ['reading','Handedness','reader-handedness-switcher','left right اليد'],
-  ['interface','Interface density','density','compact spacious كثافة'],
-  ['interface','Reader toolbar','toolbar','shortcuts icons شريط الأدوات'],
-  ['interface','Floating quick action','quick','shortcut عائم'],
-  ['interface','Right-to-left layout','rtl','rtl arabic العربية'],
-  ['interface','AMOLED black','amoled','dark أسود'],
-  ['interface','Distraction-free study mode','focus','focus تركيز'],
-  ['interface','Pressure-sensitive pen','pressure','stylus ضغط القلم'],
-  ['performance','Battery saver','powerSaving','preload بطارية'],
-  ['data','Backup & Restore','pref-open-backup-btn','export import sync webdav automatic نسخ احتياطي'],
-  ['storage','Storage health','storage','cleanup missing index إصلاح'],
-  ['voice','Voice source','speech-voice-provider-selector','tts device neural صوت'],
-  ['voice','Playback speed','rate','speech rate سرعة'],
-  ['voice','Voice pitch','speech-pitch-selector','درجة الصوت'],
-  ['voice','Tables & figures','speech-table-figure-mode-selector','speech جداول'],
-  ['voice','Word highlighting','speech-highlight-style-selector','speech follow'],
-  ['voice','Medical pronunciation','custom-pron-pattern-input','dictionary pronunciation rules نطق'],
-  ['voice','Skip citations','speech-toggle-cleanNarration','clean narration'],
-  ['voice','Automatic page advance','speech-toggle-autoAdvancePages','speech'],
-  ['voice','Read review cards','speech-toggle-autoReadReviewCards','flashcards'],
-  ['voice','Clinical abbreviations','speech-toggle-expandClinicalNotation','dose'],
-  ['voice','Natural pauses','speech-toggle-naturalPauses','heading cadence'],
-  ['voice','Sentence track','speech-toggle-sentenceTrack','speech'],
-  ['voice','Spotlight','speech-toggle-spotlightMode','dim'],
-  ['reader','Reading ruler','ruler','focus mask'],
-  ['reader','Textbook overrides','overrides','per book defaults'],
-  ['search','OCR language','ocr','arabic english العربية'],
-  ['search','OCR indexing','ocr-index','scanned pages'],
-  ['plans','Study weekdays','weekdays','rest days'],
-  ['advanced','Export or import preferences','portable','backup settings file'],
-  ['advanced','Reset settings','reset','restore defaults'],
-  ['privacy','Android screen protection','protection','lock screenshot biometric'],
-  ['notes','Note font and spacing','note-style','appearance defaults'],
-].map(([page,title,id,keywords])=>({page,title,id,keywords}));
-const controls=[...targets,...fieldKeys.map(id=>({id,page:fields[id].page,title:fields[id].title,keywords:`${fields[id].ar} ${fields[id].hint}`}))];
-const profiles:Record<string,Partial<Values>>={
-  Reading:{paper:'paper',mode:'vertical',hide:true,warmth:40},
-  Annotation:{mode:'horizontal',palm:true,hide:false,zoom:125},
-  'Night study':{paper:'night',reduceMotion:true,themePolicy:'manual'},
-  'Exam preparation':{hide:true,awake:true,duplicates:true,reminder:true},
-  Listening:{mode:'reflow',hide:true,awake:true},
-  'Battery saver':{quality:'fast',prefetch:0,reduceMotion:true,awake:false},
-  'E-Ink':{paper:'eink',contrast:true,reduceMotion:true,shadows:true,themePolicy:'manual'},
-};
-const profileDetails:Record<string,[string,string,string]>={
-  Reading:['Continuous pages, warmer paper and hidden controls','القراءة','صفحات متصلة وورق دافئ وإخفاء الأدوات'],
-  Annotation:['Horizontal pages, 125% zoom and palm rejection','التعليق','صفحات أفقية وتكبير ١٢٥٪ وتجاهل راحة اليد'],
-  'Night study':['Dark theme, night paper and reduced motion','الدراسة الليلية','مظهر داكن وورق ليلي وحركة أقل'],
-  'Exam preparation':['Focus mode, a daily reminder and screen wake lock','الاستعداد للاختبار','وضع التركيز وتذكير يومي وإبقاء الشاشة نشطة'],
-  Listening:['Reflow, automatic page advance and screen wake lock','الاستماع','إعادة تدفق النص وتقليب تلقائي وإبقاء الشاشة نشطة'],
-  'Battery saver':['Less preloading, faster OCR and reduced motion','توفير البطارية','تحميل مسبق أقل وتعرّف سريع وحركة أقل'],
-  'E-Ink':['High contrast, no shadows and reduced motion','الحبر الإلكتروني','تباين عالٍ وبدون ظلال وحركة أقل'],
-};
-const normalizeQuery=(s:string)=>s.normalize('NFKD').replace(/\p{M}|\u0640/gu,'').toLocaleLowerCase().trim();
+import {groups,arGroups,pages,targets,controls,profiles,profileDetails,normalizeQuery} from './settingsCatalog';
 type Props=WorkspacePreferencesDrawerProps & {children:(change:(fn:()=>void)=>void)=>ReactNode;category:string;setCategory:(id:string)=>void};
 export const SettingsChange=createContext<(action:()=>void)=>void>(action=>action());
 export function SettingsPanel(p:Props){

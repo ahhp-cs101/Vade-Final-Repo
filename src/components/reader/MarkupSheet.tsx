@@ -1,14 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PdfAnnotation, PdfInkPoint, HighlightColor, TextbookMeta } from '../../types/vade';
-import { adjustMarkup, lassoHits, ocrWarnings, type MarkupPreset } from '../../lib/markupTools';
+import { adjustMarkup, lassoHits, type MarkupPreset } from '../../lib/markupTools';
 import { HIGHLIGHT_COLOR_LIST, HIGHLIGHT_SEMANTIC_META } from '../../lib/clinicalNotebook';
-import { hasArabicScript } from '../../lib/bidiText';
-import { compareTextLayerWithOcr, type OcrVerificationResult } from '../../lib/ocrPreferences';
-import { recognizeScannedPdfPage, scanLanguage, type ScanLanguage } from '../../lib/scannedPageOcr';
-import { getIndexedPageEntry,savePageTextEntries } from '../../lib/pageIndexStorage';
-import { buildPageTextEntryId,CURRENT_INDEX_VERSION,sharedPageTextLruCache,detectReferenceOrIndexPage } from '../../lib/searchIndexEngine';
-import { intelligenceEngine } from '../../lib/intelligenceClient';
+import { OcrEditor } from './OcrEditor';
 import { WorkspaceSheet } from '../WorkspaceSheet';
 
 import { presetsKey as presetKey } from '../../lib/portableStudy';
@@ -31,38 +26,6 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
   const [preset,setPreset] = useState(initial);
   const [presets,setPresets] = useState(loadPresets);
   const [message,setMessage] = useState('');
-  const [text,setText] = useState('');
-  const [running,setRunning] = useState(false);
-  const [ocrMessage,setOcrMessage] = useState('');
-  const [language,setLanguage]=useState(scanLanguage);
-  const [rotation,setRotation]=useState<'auto'|number>('auto');
-  const [existingTextLayer,setExistingTextLayer]=useState('');
-  const [comparison,setComparison]=useState<OcrVerificationResult | null>(null);
-  const edited=useRef(false);
-  useEffect(()=>{
-    let live=true;
-    setExistingTextLayer('');
-    setComparison(null);
-    void getIndexedPageEntry(book.id,page).then(async (entry)=>{
-      if (!live) return;
-      if (entry?.text) {
-        setExistingTextLayer(entry.text);
-      } else if (pdfDoc) {
-        try {
-          const { extractCleanPageTextForIndex } = await import('../../lib/pdfReaderEngine');
-          const extracted = await extractCleanPageTextForIndex(pdfDoc, page);
-          if (live && extracted.text) setExistingTextLayer(extracted.text);
-        } catch {
-          // Ignore PDF extraction failure for reference preview
-        }
-      }
-      if (live && !edited.current && entry?.ocr) {
-        setText(entry.text);
-        setOcrMessage(entry.correctedAt ? 'Showing your saved correction.' : 'Showing indexed OCR.');
-      }
-    }).catch(()=>{});
-    return ()=>{live=false;};
-  },[book.id,page,pdfDoc]);
   const pointer = useRef<number | null>(null);
   const polygonRef = useRef<PdfInkPoint[]>([]);
   const paintPreview = useCallback((target: HTMLCanvasElement | null) => {
@@ -87,79 +50,10 @@ export function MarkupSheet({ book, page, width, height, canvas, pdfDoc, annotat
     try { localStorage.setItem(presetKey,JSON.stringify(next)); setPresets(next); setMessage('Presets updated.'); }
     catch { setMessage('Unable to save presets. Check storage.'); }
   }
-  async function recognize() {
-    if (!pdfDoc) return;
-    edited.current=true;
-    setRunning(true);
-    setComparison(null);
-    try {
-      const effectiveLanguage: ScanLanguage =
-        language === 'auto' && hasArabicScript(existingTextLayer) ? 'ara+eng' : language;
-      const result = await recognizeScannedPdfPage({pdfDoc,bookId:book.id,pageNumber:page,saveToIndex:false,language:effectiveLanguage,rotation});
-      if (result.ok) {
-        setText(result.text);
-        if (existingTextLayer.trim()) {
-          setComparison(compareTextLayerWithOcr(existingTextLayer, result.text));
-        }
-      }
-      setOcrMessage(result.message);
-    } catch { setOcrMessage('Recognition failed. Try again or enter text manually.'); }
-    finally { setRunning(false); }
-  }
-  async function correct() {
-    setRunning(true);
-    try {
-      const now=Date.now();
-      const entry={id:buildPageTextEntryId(book.id,page),bookId:book.id,pageNumber:page,text:text.trim(),
-        ocr:true,correctedAt:now,updatedAt:now,indexVersion:CURRENT_INDEX_VERSION,isReferencePage:detectReferenceOrIndexPage(text)};
-      await savePageTextEntries([entry]);
-      const stored=await getIndexedPageEntry(book.id,page);
-      if (stored?.text!==entry.text) throw new Error();
-      sharedPageTextLruCache.set(book.id,page,entry.text);
-      try {
-        await intelligenceEngine.indexPagesBatch(book.id,book.title,[entry]);
-        setOcrMessage('Correction saved to the search index. Original PDF unchanged.');
-      } catch { setOcrMessage('Correction stored. Search refresh failed; retry saving to refresh.'); }
-    } catch {setOcrMessage('Correction could not be saved. Check storage or reload this page.');}
-    finally {setRunning(false);}
-  }
   return <WorkspaceSheet title={`Page ${page} · Ink & presets`} onClose={onClose}>
     <details open={startOcr}>
       <summary className="py-2 cursor-pointer font-semibold">OCR · review and correct text</summary>
-      <label>Recognition for this page and future scans
-        <select className="vade-field" disabled={running} value={language} onChange={(e)=>{
-          setLanguage(e.target.value as ScanLanguage);
-          try {localStorage.setItem('vade_scan_language',e.target.value);} catch {setOcrMessage('Language applies to this page only.');}
-        }}><option value="auto">Automatic · device default</option><option value="ara">العربية</option>
-          <option value="ara+eng">Arabic + English</option><option value="eng">English</option></select>
-      </label>
-      <label>Rotation and deskew<select className="vade-field mb-2" value={rotation} disabled={running}
-        onChange={(e)=>setRotation(e.target.value==='auto'?'auto':Number(e.target.value))}>
-        <option value="auto">Automatic</option>{[0,90,180,270].map((r)=><option key={r} value={r}>{r}° clockwise</option>)}
-      </select></label>
-      <button className="vade-choice" disabled={running || !pdfDoc} onClick={recognize}>{running ? 'Recognizing…' : 'Run page OCR'}</button>
-      <p role="status">{ocrMessage}</p>
-      {comparison && (
-        <p className="text-xs font-medium mt-1" role="status">
-          {comparison.status === 'match'
-            ? `Matches PDF text layer (${Math.round(comparison.similarity * 100)}% word overlap).`
-            : comparison.status === 'partial'
-              ? `OCR captured less text than the PDF text layer (${Math.round(comparison.similarity * 100)}% overlap). Review before replacing.`
-              : comparison.status === 'mismatch'
-                ? `Differs strongly from the PDF text layer (${Math.round(comparison.similarity * 100)}% overlap). Review carefully before replacing.`
-                : `OCR differs from the PDF text layer (${Math.round(comparison.similarity * 100)}% overlap).`}
-        </p>
-      )}
-      {existingTextLayer.trim() && (
-        <details className="my-2">
-          <summary className="text-xs cursor-pointer py-1">Current PDF text layer ({existingTextLayer.trim().length} chars)</summary>
-          <textarea className="vade-field text-xs" rows={4} dir="auto" readOnly value={existingTextLayer} aria-label="Current PDF text layer" />
-        </details>
-      )}
-      <textarea className="vade-field my-2" rows={6} dir="auto" aria-label="Correct recognized text" disabled={running} value={text} onChange={(e) => {edited.current=true;setText(e.target.value);}}/>
-      {text && ocrWarnings(text).map((alert) => <p key={alert}>⚠ {alert}</p>)}
-      <button disabled={!text.trim() || running} className="vade-btn-secondary mt-2" onClick={correct}>Replace indexed page text</button>
-      <button disabled={!text.trim() || running} className="vade-btn-primary mt-2" onClick={() => onOcr(text.trim())}>Save corrected text to study notes</button>
+      <OcrEditor book={book} page={page} pdfDoc={pdfDoc} onOcr={onOcr}/>
     </details>
     <details open={!startOcr}>
       <summary className="py-2 cursor-pointer font-semibold">Select and edit annotations ({editable.length})</summary>

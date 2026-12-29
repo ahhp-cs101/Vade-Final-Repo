@@ -39,7 +39,8 @@ import { checkArchiveSize } from '../lib/archiveInput';
 import { attachmentReport, previewRestore } from '../lib/restorePreview';
 import { ConfirmAction } from './WorkspaceSheet';
 import { readPortableStudy } from '../lib/portableStudy';
-import {isProtected,protectBackup,unlockBackup} from '../lib/protectedBackup';
+import {isProtected,unlockBackup} from '../lib/protectedBackup';
+import {verifiedExport} from '../lib/verifiedExport';
 import {saveBinaryFileWithAndroidSafFallback} from '../lib/nativeSafBridge';
 import {formatDate} from '../lib/settings';
 import {
@@ -479,20 +480,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
       if(protectedExport||verifyExport){
         if(protectedExport&&(password.length<12||password!==repeat))throw Error('Use at least 12 characters and matching passwords.');
-        const parts:BlobPart[]=[];
-        let size=0;
-        const info=await streamSerializeVadeBackupToGzipSink(snapshotCore,chunk=>{
-          size+=chunk.byteLength;
-          if(size>64*1024*1024)throw Error('Protected or verified exports are limited to 64 MiB. Export the search index separately.');
-          parts.push(new Uint8Array(chunk).buffer);
-        },{...streamOptions,preferGzip:includeSearchIndex||protectedExport});
-        const plain=new Uint8Array(await new Blob(parts).arrayBuffer());
-        parts.length=0;
-        const output=protectedExport?await protectBackup(plain,password):plain;
-        setExportProgressLabel('Verifying generated archive…');
-        const parsed=await parseAndValidateVadeBackupInput(protectedExport?await unlockBackup(output,password):output);
-        if(parsed.books.length!==books.length||(parsed.studyNotes?.length??0)!==snapshotCore.studyNotes.length)
-          throw Error('Generated backup record counts differ. Export stopped.');
+        const {info,output}=await verifiedExport(snapshotCore,{...streamOptions,preferGzip:includeSearchIndex||protectedExport},
+          protectedExport?password:undefined,()=>setExportProgressLabel('Verifying generated archive…'));
         const saved=await saveBinaryFileWithAndroidSafFallback(`vade-backup-${timestampSlug}${protectedExport?'.vade-sec':info.extension}`,
           output,protectedExport?'application/octet-stream':info.mimeType.split(';')[0]);
         if(saved.cancelled)return;

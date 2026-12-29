@@ -601,13 +601,12 @@ export function useIndexingController({
               msg = res.ocrUnavailableMessage;
             } else if (isForceOcrAllPages) {
               const matched = res.ocrMatchedPages?.length ?? 0;
-              const updated = res.ocrUpdatedPages?.length ?? 0;
               const mismatches = res.ocrMismatchPages ?? [];
               const mismatchSample =
                 mismatches.length > 0
                   ? ` (p. ${mismatches.slice(0, 6).join(', ')}${mismatches.length > 6 ? '…' : ''})`
                   : '';
-              msg = `OCR checked ${res.ocrPages.length}/${res.totalPages} pages in "${book.title}": ${matched} matched, ${updated} updated, ${mismatches.length} need review${mismatchSample}.`;
+              msg = `OCR checked ${res.ocrPages.length}/${res.totalPages} pages in "${book.title}": ${matched} matched, ${mismatches.length} need review${mismatchSample}. Open the OCR quality report in book actions. Index unchanged.`;
             } else if (isOcrScannedOnly) {
               msg =
                 res.ocrPages.length > 0
@@ -643,6 +642,7 @@ export function useIndexingController({
           .catch(() => {});
       }
 
+      if(isForceOcrAllPages&&!failures.length)return;
       const alert = buildIndexingJobAlert({
         totalBooksAttempted: 1,
         totalPagesIndexed,

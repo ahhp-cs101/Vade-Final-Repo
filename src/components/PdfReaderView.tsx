@@ -19,7 +19,6 @@ import type {
   PdfAnnotation,
   PdfInkPoint,
   PdfRect,
-  ReaderPaperMode,
   ReaderScrollMode,
   StudyCard,
   StudyNote,
@@ -29,7 +28,6 @@ import type {
   TopicSection,
 } from '../types/vade';
 import {
-  getDefaultReaderPaperMode,
   isStrictEinkActiveInDom,
 } from '../lib/displayTheme';
 import {
@@ -126,6 +124,7 @@ import { ReaderBottomDock } from './reader/ReaderBottomDock';
 import { useWorkspaceOptions } from '../lib/workspaceOptions';
 import { readerSettings,useSettings } from '../lib/settings';
 import { MarkupSheet } from './reader/MarkupSheet';
+import {useReaderPaper} from '../hooks/useReaderPaper';
 import { ReaderTopicDivider } from './reader/ReaderTopicDivider';
 import { ReaderFocusRuler } from './reader/ReaderFocusRuler';
 import { ReaderPdfBionicOverlay } from './reader/ReaderPdfBionicOverlay';
@@ -366,9 +365,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       ? clampPdfZoom(initialZoom)
       : clampPdfZoom(prefs.zoom/100)
   );
-  const [paperMode, setPaperMode] = useState<ReaderPaperMode>(() =>
-    prefs.paper==='global'?getDefaultReaderPaperMode(displayTheme):prefs.paper
-  );
+  const {paperMode,einkRefreshing,handleSelectPaperMode,triggerEinkFullRefresh}=
+    useReaderPaper(displayTheme,prefs.paper,onChangeDisplayTheme);
   const [reflowMode, setReflowMode] = useState<boolean>(initialReflowMode||prefs.mode==='reflow');
   const reflowModeRef = useRef<boolean>(reflowMode);
   reflowModeRef.current = reflowMode;
@@ -390,7 +388,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     nonce: number;
   } | null>(null);
   const [einkTapZones, setEinkTapZones] = useState<boolean>(prefs.tapZones);
-  const [einkRefreshing, setEinkRefreshing] = useState<boolean>(false);
   const [tool, setTool] = useState<ReaderTool>('read');
   const [highlightColor, setHighlightColor] = useState<HighlightColor>(prefs.color);
   const [straightLineHighlight, setStraightLineHighlight] = useState<boolean>(prefs.straight);
@@ -431,11 +428,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     }
   }, [scrollMode]);
 
-  // Keep reader paper synced when global DisplayTheme changes (e.g. toggling E-Ink / E-Ink Dark)
-  useEffect(() => {
-    setPaperMode(prefs.paper==='global'?getDefaultReaderPaperMode(displayTheme):prefs.paper);
-  }, [displayTheme,prefs.paper]);
-
   const openCrossLookup = useCallback(
     (seedQuery = '') => {
       setShowOverflowMenu(false);
@@ -445,27 +437,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     },
     [onRequestLoadIndexedPages]
   );
-
-  const handleSelectPaperMode = useCallback(
-    (nextMode: ReaderPaperMode) => {
-      setPaperMode(nextMode);
-      if (nextMode === 'eink') {
-        onChangeDisplayTheme('eink');
-      } else if (nextMode === 'eink-dark') {
-        onChangeDisplayTheme('eink-dark');
-      } else if (displayTheme === 'eink' || displayTheme === 'eink-dark') {
-        onChangeDisplayTheme(nextMode === 'night' ? 'dark' : 'light');
-      }
-    },
-    [displayTheme, onChangeDisplayTheme]
-  );
-
-  const triggerEinkFullRefresh = useCallback(() => {
-    setEinkRefreshing(true);
-    window.setTimeout(() => {
-      setEinkRefreshing(false);
-    }, 160);
-  }, []);
 
   const [jumpHistory, setJumpHistory] = useState<PdfJumpHistoryEntry[]>([]);
   const jumpHistoryRef = useRef<PdfJumpHistoryEntry[]>([]);

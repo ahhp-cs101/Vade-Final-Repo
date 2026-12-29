@@ -14,7 +14,7 @@ android {
             throw new GradleException("versionCode must be an integer from ${baseCode} to 2100000000")
         }
         versionCode rawVersionCode.toInteger()
-        versionName "6.9.0"
+        versionName "7.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -1,5 +1,6 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import {OcrQualityReport} from './OcrQualityReport';
 import {
   AlertTriangle,
   AudioLines,
@@ -127,6 +128,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   );
   const [inspectingBookId, setInspectingBookId] = useState<string | null>(null);
   const [actionSheetBookId, setActionSheetBookId] = useState<string | null>(null);
+  const [reportId,setReportId]=useState<string>();
+  const reportBook=books.find(b=>b.id===reportId);
   const [rangeStart, setRangeStart] = useState(1);
   const [rangeEnd, setRangeEnd] = useState(1);
   const [inspectorExpandedParentIds, setInspectorExpandedParentIds] = useState<Set<string>>(
@@ -1023,6 +1026,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       )}
 
       {/* Book Actions Sheet */}
+      {reportBook&&onIndexBookOffline&&createPortal(<OcrQualityReport book={reportBook} busy={Boolean(indexingBookId)}
+        onClose={()=>setReportId(undefined)}
+        openPage={page=>{setReportId(undefined);onOpenBook(reportBook.id,page);}}
+        start={()=>{setReportId(undefined);onIndexBookOffline(reportBook.id,{forceOcrAllPages:true});}}/>,document.body)}
       {actionSheetBook && (() => {
         const isMissingPdf = missingPdfBookIds.has(actionSheetBook.id);
         const indexedPages = Math.min(
@@ -1216,12 +1223,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         onClick={() => {
                           const id = actionSheetBook.id;
                           closeSheet();
-                          onIndexBookOffline(id, { forceOcrAllPages: true });
+                          setReportId(id);
                         }}
                         className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-left text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)] disabled:opacity-50"
                       >
                         <ScanText className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0" aria-hidden="true" />
-                        <span className="truncate">Verify Text Layer with OCR</span>
+                        <span>OCR quality report · Verify text layer</span>
                       </button>
                     )}
                   </>

@@ -51,7 +51,7 @@ After configuring the four signing secrets below, go to **Actions → Build & Re
    - **Tag:** Push a matching `v<version>` tag on a commit already in the default branch.
 3. Review the commit and approve the `android-release` deployment. CI verifies the app ID, version name, version code, alignment and signature before publishing `Vade-v<version>.apk` on **Releases**. Existing release assets are never overwritten.
 
-Local builds default to `vadeVersionCode` in `android/gradle.properties` (currently `102`). CI adds `GITHUB_RUN_NUMBER` to that base, so run 53 produces `155` and a rerun keeps the same code. The workflow checks the packaged code and version name before signing and reports both in the Actions summary. Keep the workflow run history when migrating the project, or raise the base above the highest shipped code. Use a new version name for a new release if the old tag already points to another commit.
+Local builds default to `vadeVersionCode` in `android/gradle.properties` (currently `200`). CI adds `GITHUB_RUN_NUMBER` to that base, so run 60 produces `260` and a rerun keeps the same code. The workflow checks the packaged code and version name before signing and reports both in the Actions summary. Keep the workflow run history when migrating the project, or raise the base above the highest shipped code. Use a new version name for a new release if the old tag already points to another commit.
 
 ---
 
@@ -100,7 +100,7 @@ Without signing variables, the build produces `android/app/build/outputs/apk/rel
   export VADE_KEY_ALIAS="vade"
   export VADE_KEY_PASSWORD="your-key-password"
   cd android
-   ./gradlew assembleRelease -PversionCode=156
+   ./gradlew assembleRelease -PversionCode=261
   ```
    Choose a `versionCode` higher than the installed build. The signed APK is generated at:
   `android/app/build/outputs/apk/release/app-release.apk`
