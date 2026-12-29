@@ -1,4 +1,5 @@
 import { getSettings } from '../lib/settings';
+import { VadeDisclosure, VadeSelect } from './VadeSelect';
 import { useStudyNoteSuggestions, type AutocompleteOption } from '../hooks/useStudyNoteSuggestions';
 import { useStudyNoteFind } from '../hooks/useStudyNoteFind';
 import React, {
@@ -3089,15 +3090,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
           )}
 
           {/* Notes List — Natural scroll on Mobile, bounded rail scroll on Desktop */}
-          {notes.length > 1 && <details className="px-4 py-2 text-xs" onToggle={(e) => setCheckingDuplicates(e.currentTarget.open)}>
-            <summary className="cursor-pointer py-2">Find duplicate notes</summary>
-            <p role="status">{duplicates.length} groups with matching text across the vault. Review before deleting.</p>
-            {duplicates.map((group,i) => <div key={group[0].id} className="my-2 border-t border-[var(--vade-border)]">
-              <strong>Group {i+1}</strong>
-              {group.map((note) => <button key={note.id} className="block py-2 text-start underline" onClick={() => openExistingNoteInReadMode(note.id)}>
+          {notes.length > 1 && <div className="px-4 py-2"><VadeDisclosure title="Find duplicate notes" onToggle={setCheckingDuplicates}>
+            <p role="status" className="text-xs text-[var(--vade-ink-muted)]">{duplicates.length} groups with matching text across the vault. Review before deleting.</p>
+            {duplicates.map((group,i) => <div key={group[0].id} className="my-2 border-t border-[var(--vade-border-subtle)] pt-2">
+              <strong className="text-xs">Group {i+1}</strong>
+              {group.map((note) => <button key={note.id} className="block py-1.5 text-xs text-start underline" onClick={() => openExistingNoteInReadMode(note.id)}>
                 <bdi>{note.title}</bdi> · {new Date(note.updatedAt).toLocaleString()}</button>)}
             </div>)}
-          </details>}
+          </VadeDisclosure></div>}
           <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 lg:max-h-[480px] lg:overflow-y-auto lg:overscroll-contain">
             {filteredNotes.length === 0 ? (
               isFolderNavActive && childFolderNodes.length > 0 && !includeSubfolderNotes ? (
@@ -3258,49 +3258,47 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
 
                   {/* Desktop Inline Notebook / Folder placement */}
                   <div className="hidden lg:flex items-center gap-2 min-w-0">
-                    <select
-                      aria-label="Assign study notebook"
-                      value={activeNote.notebookId ?? ''}
-                      onChange={(e) => {
-                        const nextNbId = e.target.value || undefined;
-                        const curFolder = activeNote.folderId
-                          ? folders.find((f) => f.id === activeNote.folderId)
-                          : undefined;
-                        const keepFolder =
-                          curFolder && (!curFolder.notebookId || curFolder.notebookId === nextNbId);
-                        handleUpdateActiveNote(
-                          {
-                            notebookId: nextNbId,
-                            folderId: keepFolder ? activeNote.folderId : undefined,
-                          },
-                          true
-                        );
-                      }}
-                      className="min-h-[36px] max-w-[125px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white truncate"
-                    >
-                      <option value="">Unfiled</option>
-                      {notebooks.map((nb) => (
-                        <option key={nb.id} value={nb.id}>
-                          {nb.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-[132px]">
+                      <VadeSelect
+                        aria-label="Assign study notebook"
+                        value={activeNote.notebookId ?? ''}
+                        className="!min-h-[36px] !py-1.5 !px-2.5 text-xs"
+                        options={[
+                          { value: '', label: 'Unfiled' },
+                          ...notebooks.map((nb) => ({ value: nb.id, label: nb.name })),
+                        ]}
+                        onChange={(next) => {
+                          const nextNbId = next || undefined;
+                          const curFolder = activeNote.folderId
+                            ? folders.find((f) => f.id === activeNote.folderId)
+                            : undefined;
+                          const keepFolder =
+                            curFolder && (!curFolder.notebookId || curFolder.notebookId === nextNbId);
+                          handleUpdateActiveNote(
+                            {
+                              notebookId: nextNbId,
+                              folderId: keepFolder ? activeNote.folderId : undefined,
+                            },
+                            true
+                          );
+                        }}
+                      />
+                    </div>
 
-                    <select
-                      aria-label="Assign folder"
-                      value={activeNote.folderId ?? ''}
-                      onChange={(e) =>
-                        handleUpdateActiveNote({ folderId: e.target.value || undefined }, true)
-                      }
-                      className="min-h-[36px] max-w-[125px] px-2.5 rounded-lg bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white text-xs text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white truncate"
-                    >
-                      <option value="">No Folder</option>
-                      {availableFoldersForActiveNote.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.pathLabel}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-[132px]">
+                      <VadeSelect
+                        aria-label="Assign folder"
+                        value={activeNote.folderId ?? ''}
+                        className="!min-h-[36px] !py-1.5 !px-2.5 text-xs"
+                        options={[
+                          { value: '', label: 'No Folder' },
+                          ...availableFoldersForActiveNote.map((f) => ({ value: f.id, label: f.pathLabel })),
+                        ]}
+                        onChange={(next) =>
+                          handleUpdateActiveNote({ folderId: next || undefined }, true)
+                        }
+                      />
+                    </div>
 
                     {saveLabel && (
                       <span className="font-mono-num text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">
@@ -3727,14 +3725,13 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       data-bionic-dim={bionicConfig.dimSuffix ? 'true' : 'false'}
                       className="relative min-h-[220px]"
                     >
-                      {noteOutline.length >= 3 && <details className="vade-card mb-3 text-sm" key={activeNote.id}>
-                        <summary className="cursor-pointer font-semibold">Table of contents · {noteOutline.length}</summary>
-                        <div className="overflow-auto max-h-64">
+                      {noteOutline.length >= 3 && <VadeDisclosure key={activeNote.id} className="mb-3" title={`Table of contents · ${noteOutline.length}`}>
+                        <div className="overflow-auto max-h-64 space-y-1">
                           {noteOutline.map((heading) => <button key={heading.lineIndex}
-                            className="block text-start py-2 underline" style={{paddingInlineStart:`${heading.depth-1}rem`}}
+                            className="block text-start py-1.5 text-sm underline" style={{paddingInlineStart:`${Math.max(0, heading.depth-1)}rem`}}
                             onClick={() => handleSelectOutlineItem(heading)}><bdi>{heading.text}</bdi></button>)}
                         </div>
-                      </details>}
+                      </VadeDisclosure>}
                       <NoteStyledCanvas
                         appearance={effectiveNoteAppearance}
                         headerLabel={activeNotebookMeta?.name}

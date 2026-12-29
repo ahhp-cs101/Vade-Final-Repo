@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VadeSelect } from './VadeSelect';
 import {
   AlertCircle,
   AlertTriangle,
@@ -1419,22 +1420,25 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     <span>Remember password on this device</span>
                   </label>
                   <div className="flex items-center gap-2">
-                    <select
-                      aria-label="WebDAV conflict resolution strategy"
-                      data-testid="webdav-conflict-strategy"
-                      value={syncConfig.conflictStrategy ?? 'prefer_newest'}
-                      onChange={(e) =>
-                        setSyncConfig((prev) => ({
-                          ...prev,
-                          conflictStrategy: e.target.value as SyncConflictStrategy,
-                        }))
-                      }
-                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-[11px] text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                    >
-                      <option value="prefer_newest">Conflicts: Keep newest</option>
-                      <option value="prefer_local">Conflicts: Keep this device</option>
-                      <option value="prefer_remote">Conflicts: Keep remote</option>
-                    </select>
+                    <div className="min-w-[190px]">
+                      <VadeSelect
+                        aria-label="WebDAV conflict resolution strategy"
+                        testId="webdav-conflict-strategy"
+                        value={syncConfig.conflictStrategy ?? 'prefer_newest'}
+                        className="!min-h-[36px] !py-1.5 text-[11px]"
+                        options={[
+                          { value: 'prefer_newest', label: 'Conflicts: Keep newest' },
+                          { value: 'prefer_local', label: 'Conflicts: Keep this device' },
+                          { value: 'prefer_remote', label: 'Conflicts: Keep remote' },
+                        ]}
+                        onChange={(next) =>
+                          setSyncConfig((prev) => ({
+                            ...prev,
+                            conflictStrategy: next as SyncConflictStrategy,
+                          }))
+                        }
+                      />
+                    </div>
                     <button
                       type="button"
                       disabled={syncBusy || busy || !syncConfig.endpointUrl.trim()}

@@ -264,7 +264,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     aria-checked={active}
                     data-testid={`theme-btn-${id}`}
                     onClick={() => change(()=>{ updateSettings({values:{...getSettings().values,themePolicy:'manual'}}); onChangeDisplayTheme(id); })}
-                    className={`min-h-[48px] px-3.5 py-2 rounded-lg border text-left flex items-center gap-2.5 transition-colors ${
+                    className={`min-h-[52px] px-3.5 py-2.5 rounded-[var(--vade-radius-control)] border text-left flex items-center gap-2.5 transition-colors ${
                       active
                         ? 'border-[var(--vade-accent)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white bg-[var(--vade-accent-soft)] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black'
                         : 'border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]'
@@ -287,7 +287,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 aria-checked={einkSmoothMotion}
                 data-testid="eink-smooth-motion-toggle"
                 onClick={() => change(()=>onChangeEinkSmoothMotion(!einkSmoothMotion))}
-                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg border-[1.5px] border-black dark:border-white bg-white dark:bg-black text-black dark:text-white flex items-center justify-between gap-3 text-left transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                className="w-full min-h-[48px] px-4 py-3 rounded-[var(--vade-radius-control)] border-[1.5px] border-black dark:border-white bg-white dark:bg-black text-black dark:text-white flex items-center justify-between gap-3 text-left transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900"
               >
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold">Smooth animations</span>
@@ -324,7 +324,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 </div>
 
                 {isAnyEinkTheme(displayTheme) ? (
-                  <p className="rounded-xl border border-black dark:border-white px-3 py-2 text-[11px] leading-snug text-black dark:text-white">
+                  <p className="rounded-[var(--vade-radius-card)] border border-black dark:border-white px-4 py-3 text-[11px] leading-snug text-black dark:text-white">
                     Color palettes pause automatically in E-Ink mode to preserve crisp monochrome contrast.
                   </p>
                 ) : (
@@ -364,7 +364,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                                 }
                               : undefined
                           }
-                          className={`min-h-[48px] px-3 py-2 rounded-2xl border text-left flex items-center gap-2.5 transition-colors ${
+                          className={`min-h-[52px] px-3 py-2.5 rounded-[var(--vade-radius-control)] border text-left flex items-center gap-2.5 transition-colors ${
                             active
                               ? 'text-slate-950 dark:text-white font-semibold'
                               : 'border-[var(--vade-border)] bg-white/80 dark:bg-[#10151B] text-slate-700 dark:text-slate-200 hover:bg-[var(--vade-surface-hover)]'
@@ -408,7 +408,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
           <section
             hidden={!show('reading')}
             aria-labelledby="pref-ergonomics-heading"
-            className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-4"
+            className="space-y-4"
           >
             <h3
               id="pref-ergonomics-heading"
@@ -435,7 +435,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 role="radiogroup"
                 aria-label="Interface text size"
                 data-testid="ui-scale-switcher"
-                className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]"
+                className="grid grid-cols-3 gap-1 p-[3px] rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]"
               >
                 {UI_TEXT_SCALE_OPTIONS.map((opt) => {
                   const active = uiTextScale === opt.id;
@@ -447,7 +447,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       aria-checked={active}
                       data-testid={`ui-scale-${opt.id}`}
                       onClick={() => change(()=>onChangeUiTextScale(opt.id))}
-                      className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap text-center ${
+                      className={`min-h-[40px] px-2 py-1.5 rounded-[var(--vade-radius-inner)] text-xs font-medium transition-colors whitespace-nowrap text-center ${
                         active
                           ? 'bg-[var(--vade-surface-card)] eink:bg-black eink-dark:bg-white text-[var(--vade-ink)] eink:text-white eink-dark:text-black shadow-xs border border-[var(--vade-border-subtle)]'
                           : 'text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] border border-transparent'
@@ -478,7 +478,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 role="radiogroup"
                 aria-label="Reader thumb dock handedness"
                 data-testid="reader-handedness-switcher"
-                className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]"
+                className="grid grid-cols-2 gap-1 p-[3px] rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]"
               >
                 {(
                   [
@@ -495,7 +495,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       aria-checked={active}
                       data-testid={`reader-handedness-${opt.id}`}
                       onClick={() => change(()=>onChangeReaderHandedness(opt.id))}
-                      className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap text-center ${
+                      className={`min-h-[40px] px-3 py-1.5 rounded-[var(--vade-radius-inner)] text-xs font-medium transition-colors whitespace-nowrap text-center ${
                         active
                           ? 'bg-[var(--vade-surface-card)] eink:bg-black eink-dark:bg-white text-[var(--vade-ink)] eink:text-white eink-dark:text-black shadow-xs border border-[var(--vade-border-subtle)]'
                           : 'text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] border border-transparent'
@@ -522,7 +522,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               Offline Data &amp; Search
             </h3>
 
-            <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
+            <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
               <button
                 type="button"
                 data-testid="pref-open-backup-btn"
@@ -608,7 +608,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
           <section
             hidden={!show('voice')}
             aria-labelledby="pref-voice-heading"
-            className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-4"
+            className="space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <h3
@@ -678,7 +678,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               <div
                 role="alert"
                 data-testid="android-tts-setup-banner"
-                className="rounded-xl border border-amber-300 dark:border-amber-700/70 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-amber-50/80 dark:bg-amber-950/30 eink:bg-white eink-dark:bg-black p-3 space-y-2"
+                className="rounded-[var(--vade-radius-card)] border border-amber-300 dark:border-amber-700/70 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-amber-50/80 dark:bg-amber-950/30 eink:bg-white eink-dark:bg-black p-4 space-y-2.5"
               >
                 <p className="text-xs font-medium text-amber-950 dark:text-amber-100 eink:text-black eink-dark:text-white">
                   {speechPreviewError ||
@@ -752,7 +752,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                           voiceProvider: opt.id,
                         }))
                       }
-                      className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      className={`min-h-[38px] px-2.5 py-1.5 rounded-[var(--vade-radius-inner)] text-xs font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -768,7 +768,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
             {activeSpeechPrefs.voiceProvider === 'neural' ? (
               <div
                 data-testid="neural-voice-panel"
-                className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-3"
+                className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 space-y-3"
               >
                 <div className="space-y-1.5">
                   <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -794,7 +794,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                               neuralVoice: voiceOpt.id as NeuralTtsVoice,
                             }))
                           }
-                          className={`min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors ${
+                          className={`min-h-[44px] px-3 py-2 rounded-[var(--vade-radius-control)] border text-left transition-colors ${
                             selected
                               ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-tint)] eink:bg-black eink:text-white eink:border-black eink-dark:bg-white eink-dark:text-black eink-dark:border-white'
                               : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black hover:bg-[var(--vade-surface-hover)]'
@@ -828,7 +828,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                   <p
                     role="status"
                     data-testid="neural-voice-offline-note"
-                    className="rounded-lg border border-amber-300 dark:border-amber-700/70 eink:border-black eink-dark:border-white bg-amber-50/70 dark:bg-amber-950/30 eink:bg-white eink-dark:bg-black px-3 py-2 text-[11px] text-amber-950 dark:text-amber-100 eink:text-black eink-dark:text-white leading-relaxed"
+                    className="rounded-[var(--vade-radius-control)] border border-amber-300 dark:border-amber-700/70 eink:border-black eink-dark:border-white bg-amber-50/70 dark:bg-amber-950/30 eink:bg-white eink-dark:bg-black px-3.5 py-2.5 text-[11px] text-amber-950 dark:text-amber-100 eink:text-black eink-dark:text-white leading-relaxed"
                   >
                     Studio Neural synthesis requires an active server connection. Cached paragraphs replay offline; uncached text automatically uses your On-Device voice.
                   </p>
@@ -873,7 +873,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </div>
             ) : (
               /* Delegate Speech Engine & Voice selection to OS System TTS Settings */
-              <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2.5">
+              <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -943,7 +943,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                         rate: adjustSpeechRate(prev.rate, -SPEECH_RATE_FINE_STEP),
                       }))
                     }
-                    className="relative before:content-[''] before:absolute before:-inset-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15"
+                    className="relative before:content-[''] before:absolute before:-inset-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] eink:border-black eink-dark:border-white font-mono-num text-[12px] font-semibold disabled:opacity-35 hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15"
                   >
                     −
                   </button>
@@ -960,7 +960,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                         rate: adjustSpeechRate(prev.rate, SPEECH_RATE_FINE_STEP),
                       }))
                     }
-                    className="relative before:content-[''] before:absolute before:-inset-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white font-mono-num text-[11px] font-semibold disabled:opacity-35 hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15"
+                    className="relative before:content-[''] before:absolute before:-inset-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] eink:border-black eink-dark:border-white font-mono-num text-[12px] font-semibold disabled:opacity-35 hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 eink-dark:hover:bg-white/15"
                   >
                     +
                   </button>
@@ -981,7 +981,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       role="radio"
                       aria-checked={active}
                       onClick={() => updateSpeechPrefs((prev) => ({ ...prev, rate }))}
-                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] min-w-0 px-0.5 sm:px-1.5 py-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] min-w-0 px-0.5 sm:px-1.5 py-1 rounded-[var(--vade-radius-inner)] font-mono-num text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
@@ -1016,7 +1016,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       aria-checked={active}
                       data-testid={`speech-pitch-${pitch}`}
                       onClick={() => updateSpeechPrefs((prev) => ({ ...prev, pitch }))}
-                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] min-w-0 px-0.5 sm:px-1.5 py-1 rounded-lg font-mono-num text-[11px] font-semibold transition-colors ${
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] min-w-0 px-0.5 sm:px-1.5 py-1 rounded-[var(--vade-radius-inner)] font-mono-num text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
@@ -1061,7 +1061,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                           tableFigureMode: modeOpt.id,
                         }))
                       }
-                      className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                      className={`min-h-[36px] px-2 py-1 rounded-[var(--vade-radius-inner)] text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -1113,7 +1113,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                           wordHighlightStyle: styleOpt.id,
                         }))
                       }
-                      className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                      className={`min-h-[36px] px-2 py-1 rounded-[var(--vade-radius-inner)] text-[11px] font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -1134,7 +1134,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
             </div>
 
             {/* Behavior Toggles */}
-            <div className="space-y-2">
+            <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white overflow-hidden">
               {(
                 [
                   {
@@ -1188,7 +1188,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                         [item.key]: !prev[item.key],
                       }))
                     }
-                    className="w-full min-h-[46px] px-3.5 py-2 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-3 text-left transition-colors"
+                    className="w-full min-h-[50px] px-4 py-3 hover:bg-[var(--vade-surface-subtle)] flex items-center justify-between gap-3 text-left transition-colors"
                   >
                     <span className="min-w-0">
                       <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
@@ -1200,7 +1200,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
+                      className={`shrink-0 px-2.5 py-1 rounded-[var(--vade-radius-inner)] text-[11px] font-semibold ${
                         enabled
                           ? 'bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black'
                           : 'bg-[var(--vade-surface-elevated)] eink:bg-white eink-dark:bg-black border border-slate-200 dark:border-[#2B3542] eink:border-black eink-dark:border-white text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white'
@@ -1224,7 +1224,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-3 space-y-2">
+              <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"
@@ -1236,7 +1236,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     placeholder="Written term (e.g. ROTEM)"
                     aria-label="Written clinical term"
                     data-testid="custom-pron-pattern-input"
-                    className="min-h-[36px] rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                    className="min-h-[40px] rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                   />
                   <input
                     type="text"
@@ -1249,7 +1249,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     placeholder="Spoken as (e.g. row-tem)"
                     aria-label="Spoken pronunciation"
                     data-testid="custom-pron-spoken-input"
-                    className="min-h-[36px] rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
+                    className="min-h-[40px] rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black px-3 text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white focus:outline-hidden"
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1257,7 +1257,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     type="button"
                     onClick={() => setNewRuleMatchCase((v) => !v)}
                     aria-pressed={newRuleMatchCase}
-                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg border border-[var(--vade-border)] eink:border-black eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
+                    className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[36px] px-3 py-1 rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] eink:border-black eink-dark:border-white text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white"
                   >
                     {newRuleMatchCase ? 'Case-sensitive: On' : 'Case-sensitive: Off'}
                   </button>
@@ -1356,7 +1356,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </div>
 
               {activeSpeechPrefs.customPronunciations.length > 0 && (
-                <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden">
+                <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black eink-dark:divide-white rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white overflow-hidden">
                   {activeSpeechPrefs.customPronunciations.map((rule) => (
                     <div
                       key={rule.id}

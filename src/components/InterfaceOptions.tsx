@@ -17,11 +17,11 @@ export function InterfaceOptions({ onDark }: { onDark: () => void }) {
   return <section className="space-y-4 text-sm" aria-label="Interface and shortcuts">
     <div className="space-y-2">
       <h3 data-setting="density" className="text-xs font-semibold text-[var(--vade-ink)]">Interface density</h3>
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]">
+      <div className="grid grid-cols-3 gap-1 p-[3px] rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]">
         {(['compact','comfortable','spacious'] as const).map((density) => {
           const active = options.density === density;
           return <button key={density} type="button" aria-pressed={active}
-            className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] px-2 py-1.5 rounded-[var(--vade-radius-inner)] text-xs font-medium capitalize transition-colors whitespace-nowrap ${
               active
                 ? 'bg-[var(--vade-surface-card)] eink:bg-black eink-dark:bg-white text-[var(--vade-ink)] eink:text-white eink-dark:text-black shadow-xs border border-[var(--vade-border-subtle)]'
                 : 'text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] border border-transparent'
@@ -30,7 +30,7 @@ export function InterfaceOptions({ onDark }: { onDark: () => void }) {
         })}
       </div>
     </div>
-    <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
+    <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
       {([['amoled','AMOLED black in dark mode'],
         ['focus','Distraction-free study mode'],['powerSaving','Battery saver · limit PDF preloading'],
         ['pressure','Pressure-sensitive pen']] as const).map(([id,label]) =>
@@ -66,7 +66,7 @@ export function InterfaceOptions({ onDark }: { onDark: () => void }) {
         <button type="button" className="vade-btn-ghost text-xs" onClick={() => changeOptions({ tools: toolbar })}>Reset toolbar</button>
       </div>
       <p className="text-xs text-[var(--vade-ink-muted)]">Choose and reorder shortcuts. Reader tools always stays available.</p>
-      <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
+      <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
         {[...tools, ...toolbar.filter((id) => !tools.includes(id))].map((id, i) =>
           <div key={id} className="flex items-center gap-1 px-3.5 min-h-[48px]">
             <label className="flex flex-1 items-center gap-3 min-h-[44px] cursor-pointer">

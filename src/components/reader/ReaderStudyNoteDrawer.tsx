@@ -1,4 +1,5 @@
 import { modalFocusRef } from '../../lib/focusManagement';
+import { VadeSelect } from '../VadeSelect';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
@@ -515,28 +516,29 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
 
           {/* Note Selector + Read | Split | Edit Switcher */}
           <div className="px-4 pb-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
-            <select
-              aria-label="Active study note"
-              data-testid="drawer-note-select"
-              value={activeNote?.id ?? ''}
-              onChange={(e) => {
-                if (activeNote) onSaveNoteImmediate(activeNote);
-                onSelectNoteId(e.target.value);
-                setMode('read');
-              }}
-              className="w-full sm:flex-1 sm:min-w-[160px] min-h-[38px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black text-xs font-medium text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-            >
-              {sortedNotes.length === 0 ? (
-                <option value="">No study notes yet</option>
-              ) : (
-                sortedNotes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.pinned ? '★ ' : ''}
-                    {n.title || 'Untitled Note'}
-                  </option>
-                ))
-              )}
-            </select>
+            <div className="w-full sm:flex-1 sm:min-w-[160px]">
+              <VadeSelect
+                aria-label="Active study note"
+                testId="drawer-note-select"
+                value={activeNote?.id ?? ''}
+                placeholder="No study notes yet"
+                disabled={sortedNotes.length === 0}
+                className="!min-h-[38px] !py-1.5 text-xs"
+                options={
+                  sortedNotes.length === 0
+                    ? [{ value: '', label: 'No study notes yet', disabled: true }]
+                    : sortedNotes.map((n) => ({
+                        value: n.id,
+                        label: `${n.pinned ? '★ ' : ''}${n.title || 'Untitled Note'}`,
+                      }))
+                }
+                onChange={(nextId) => {
+                  if (activeNote) onSaveNoteImmediate(activeNote);
+                  onSelectNoteId(nextId);
+                  setMode('read');
+                }}
+              />
+            </div>
 
             {activeNote && (
               <div

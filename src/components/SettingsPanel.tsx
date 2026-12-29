@@ -14,9 +14,9 @@ import { SettingsExtras } from './SettingsExtras';
 import { profilePreferences } from '../lib/profilePreferences';
 import { choiceLabel } from '../lib/settingsLabels';
 import { WorkspaceSheet } from './WorkspaceSheet';
-import { VadeDisclosure, VadeSelect } from './VadeSelect';
+import { VadeSelect } from './VadeSelect';
 
-import {groups,pages,targets,controls,profiles,profileDetails,normalizeQuery} from './settingsCatalog';
+import {groups,pages,controls,profiles,profileDetails,normalizeQuery} from './settingsCatalog';
 type Props=WorkspacePreferencesDrawerProps & {children:(change:(fn:()=>void)=>void)=>ReactNode;category:string;setCategory:(id:string)=>void};
 export const SettingsChange=createContext<(action:()=>void)=>void>(action=>action());
 export function SettingsPanel(p:Props){
@@ -150,18 +150,19 @@ export function SettingsPanel(p:Props){
   function field(k:Field){
     const f=fields[k],value=values[k],label=f.title;
     const inherited=scope&&!Object.hasOwn(state.books[scope]??{},k);
+    const isModified=scope?!inherited:value!==f.initial;
     return <div key={k} className="settings-field" data-setting={k}>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-2">
         <label className="flex-1" htmlFor={`setting-${k}`}>{label}
           {f.hint&&<small>{f.hint}</small>}
           {scope&&<small>{inherited?'Using global value':'This textbook only'}</small>}
         </label>
         {typeof value==='boolean'&&<input className="settings-toggle" type="checkbox" id={`setting-${k}`} checked={value} onChange={e=>update(k,e.target.checked)}/>}
         {pin(k,label)}
-        <button type="button" className="vade-icon-btn" title="Reset to default" aria-label={`Reset ${label}`} disabled={scope?!!inherited:value===f.initial}
-          onClick={()=>{if(!scope)return update(k,f.initial);const next={...state.books[scope]};delete next[k];change(()=>updateSettings({books:{...state.books,[scope]:next}}));}}><RotateCcw size={15}/></button>
+        {isModified&&<button type="button" className="vade-icon-btn" title="Reset to default" aria-label={`Reset ${label}`}
+          onClick={()=>{if(!scope)return update(k,f.initial);const next={...state.books[scope]};delete next[k];change(()=>updateSettings({books:{...state.books,[scope]:next}}));}}><RotateCcw size={15}/></button>}
       </div>
-      {'choices' in f&&<div className="mt-1.5">
+      {'choices' in f&&<div className="mt-2">
         <VadeSelect
           id={`setting-${k}`}
           aria-label={label}
@@ -215,11 +216,10 @@ export function SettingsPanel(p:Props){
     </div>
     <div className="settings-body">
       <nav ref={nav} id="settings-navigation" aria-label="Settings categories" data-vade-scroll-container="true" className={`settings-nav ${page?'settings-nav-away':''}`}>
-        {!query&&<button type="button" className="settings-summary" onClick={()=>navigate('data')}>
-          <Cloud size={22}/><span>{p.autoBackupDue?'Backup needs attention':last?'Last backup':title('data')}
-          <small>{last?formatDate(last,v):'No recorded backup'} · {`${p.books.length} textbook${p.books.length===1?'':'s'}`}</small></span><ChevronRight size={17}/>
+        {!query&&p.autoBackupDue&&<button type="button" className="settings-summary" onClick={()=>navigate('data')}>
+          <Cloud size={20}/><span>Backup needs attention
+          <small>{last?`Last backup ${formatDate(last,v)}`:'No recorded backup'} · {`${p.books.length} textbook${p.books.length===1?'':'s'}`}</small></span><ChevronRight size={16}/>
         </button>}
-        {!query&&<div className="settings-phone-links">{quickLinks}</div>}
         {query?<><div className="settings-count" role="status">{`${resultCount} ${resultCount===1?'result':'results'}`}</div>
           {results.length>0&&<div className="settings-results">{results.map(result)}</div>}</>:favorites.length>0&&<div className="settings-results"><h3>Favorites</h3>{favorites.map(result)}</div>}
         {groups.map((group,i)=>{
@@ -257,7 +257,7 @@ export function SettingsPanel(p:Props){
           <h3 className="text-base font-semibold text-[var(--vade-ink)]">{title(page)}</h3>
           {!scope&&(['display','interface','reading','voice','notes'].includes(page)||pageKeys.length>0)&&<button type="button" className="vade-choice text-xs font-medium !min-h-[36px] px-3" onClick={reset}>Reset section</button>}
         </div>
-        {['display','access','language','reading'].includes(page)&&<article className="vade-card space-y-1.5">
+        {['display'].includes(page)&&<article className="vade-card space-y-1">
           <strong className="block text-sm font-semibold">Chapter 12 · Clinical pharmacology</strong>
           <p className="text-sm text-[var(--vade-ink-muted)]">Monitor heart rate and blood pressure.</p>
           <small className="text-xs text-[var(--vade-ink-muted)]">{formatDate(Date.now(),v)}</small></article>}
@@ -274,7 +274,7 @@ export function SettingsPanel(p:Props){
         </div>}
         {page==='profiles'&&<>
           <p>Choose a preset or save your current settings. Textbook overrides take priority.</p>
-          <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
+          <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
             {Object.entries(profiles).map(([label,patch])=><button type="button" key={label} className="settings-link" onClick={()=>change(()=>{
               updateSettings({values:{...v,...patch}});
               changeOptions({powerSaving:label==='Battery saver',focus:label==='Exam preparation',amoled:label==='Night study'},true);
@@ -282,7 +282,7 @@ export function SettingsPanel(p:Props){
               if(label==='Listening')p.onChangeSpeechPreferences?.(s=>({...s,autoAdvancePages:true}));
             },`Applied ${label}`)}><span className="flex-1 font-medium">{label}<small>{profileDetails[label]}</small></span><ChevronRight size={16}/></button>)}
           </div>
-          {state.profiles.map(profile=><div key={profile.name} className="flex gap-2"><button type="button" className="settings-link flex-1 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)]" onClick={()=>change(()=>{
+          {state.profiles.map(profile=><div key={profile.name} className="flex gap-2"><button type="button" className="settings-link flex-1 rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)]" onClick={()=>change(()=>{
             const {values,preferences,accentColor=state.accentColor,weekdays=state.weekdays}=profile;
             if(!preferences)return updateSettings({values});
             const current=settingsFile(p);
@@ -300,9 +300,13 @@ export function SettingsPanel(p:Props){
           </div>
         </>}
         <SettingsChange.Provider value={change}>{p.children(change)}</SettingsChange.Provider>
-        {pageKeys.filter(k=>!['night','day'].includes(k)||v.themePolicy==='scheduled'||anchor===k).map(field)}
-        {page==='display'&&v.accent&&<label className="flex items-center gap-3 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-3.5 py-2.5"><span className="flex-1 text-sm font-medium">Accent color</span><input type="color" value={state.accentColor} onChange={e=>change(()=>updateSettings({accentColor:e.target.value}))}/><span className="font-mono-num text-xs">{state.accentColor}</span></label>}
-        {page==='reader'&&!scope&&<fieldset className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] p-3.5 space-y-3" data-setting="ruler"><legend className="text-xs font-semibold px-1">Reading ruler</legend>
+        {pageKeys.some(k=>!['night','day'].includes(k)||v.themePolicy==='scheduled'||anchor===k)&&(
+          <div className="settings-field-group">
+            {pageKeys.filter(k=>!['night','day'].includes(k)||v.themePolicy==='scheduled'||anchor===k).map(field)}
+          </div>
+        )}
+        {page==='display'&&v.accent&&<label className="flex items-center gap-3 rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-4 py-3"><span className="flex-1 text-sm font-medium">Accent color</span><input type="color" value={state.accentColor} onChange={e=>change(()=>updateSettings({accentColor:e.target.value}))}/><span className="font-mono-num text-xs">{state.accentColor}</span></label>}
+        {page==='reader'&&!scope&&<fieldset className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] p-4 space-y-3" data-setting="ruler"><legend className="text-xs font-semibold px-1">Reading ruler</legend>
           <label className="flex items-center justify-between gap-3 cursor-pointer"><span className="text-sm font-medium">Enable focus mask</span><input className="settings-toggle" type="checkbox" checked={ruler.enabled} onChange={e=>change(()=>saveReadingRulerConfig({...ruler,enabled:e.target.checked}))}/></label>
           <div className="space-y-1"><span className="block text-xs font-medium text-[var(--vade-ink-muted)]">Lines</span>
             <VadeSelect aria-label="Reading ruler lines" value={String(ruler.lines)} options={[1,2,3].map(n=>({value:String(n),label:`${n} ${n===1?'line':'lines'}`}))} onChange={next=>change(()=>saveReadingRulerConfig({...ruler,lines:Number(next) as 1|2|3}))}/>
@@ -312,7 +316,7 @@ export function SettingsPanel(p:Props){
           </div>
         </fieldset>}
         {page==='search'&&<div className="space-y-3">
-          <div data-setting="ocr-index" className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-3.5 py-3 flex items-center justify-between gap-3">
+          <div data-setting="ocr-index" className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-4 py-3 flex items-center justify-between gap-3">
             <label htmlFor="ocr-index-toggle" className="flex-1 text-sm font-medium cursor-pointer">OCR image-only pages while indexing</label>
             <input id="ocr-index-toggle" className="settings-toggle" type="checkbox" checked={loadOcrIndexingEnabled()} onChange={e=>change(()=>saveOcrIndexingEnabled(e.target.checked))}/>
           </div>
@@ -332,8 +336,8 @@ export function SettingsPanel(p:Props){
             />
           </div>;
         })}</div>}
-        {page==='plans'&&<fieldset data-setting="weekdays" className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] p-3.5"><legend className="text-xs font-semibold px-1">Default study weekdays</legend>
-          <div className="flex flex-wrap gap-1.5 pt-1">
+        {page==='plans'&&<fieldset data-setting="weekdays" className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] p-4"><legend className="text-xs font-semibold px-1">Default study weekdays</legend>
+          <div className="flex flex-wrap gap-2 pt-1">
             {Array.from({length:7},(_,i)=>(i+({saturday:6,sunday:0,monday:1}[v.weekStart]))%7).map(d=>{
               const checked=state.weekdays.includes(d);
               return <button type="button" key={d} aria-pressed={checked} disabled={state.weekdays.length===1&&checked}
@@ -358,11 +362,6 @@ export function SettingsPanel(p:Props){
           <button type="button" className="vade-choice w-full text-sm font-medium" data-setting="reset" onClick={()=>setPending({title:'Reset preferences, profiles, favorites and book overrides?',file:settingsFile(p,true)})}>Reset preferences</button>
         </div>}
         <SettingsExtras {...p} page={page} values={values} navigate={navigate} change={change} revision={revision}/>
-        {targets.some(t=>t.page===page)&&<VadeDisclosure title="Pin more shortcuts">
-          <div className="-mx-3.5 -mb-3.5 -mt-2.5 divide-y divide-[var(--vade-border-subtle)]">
-            {targets.filter(t=>t.page===page).map(result)}
-          </div>
-        </VadeDisclosure>}
         </>}
       </div>
     </div>

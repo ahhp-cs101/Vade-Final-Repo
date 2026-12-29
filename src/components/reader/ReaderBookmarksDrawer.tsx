@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VadeSelect } from '../VadeSelect';
 import {
   AlertTriangle,
   Bookmark,
@@ -363,32 +364,34 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
                 >
                   Nest under
                 </label>
-                <select
-                  id="bookmark-parent-select"
-                  data-testid="bookmark-parent-select"
-                  value={parentIdDraft}
-                  onChange={(e) => {
-                    const nextParent = e.target.value;
-                    setParentIdDraft(nextParent);
-                    if (
-                      formMode === 'pin' &&
-                      existingOnPage &&
-                      nextParent !== (existingOnPage.parentId ?? '')
-                    ) {
-                      setEditingBookmarkId(undefined);
-                    }
-                  }}
-                  className="flex-1 min-w-0 min-h-[36px] px-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                >
-                  <option value="">Top level (no parent)</option>
-                  {parentSelectOptions
-                    .filter((opt) => opt.id !== editingBookmarkId)
-                    .map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {`${'\u00A0\u00A0'.repeat(opt.depth)}${opt.depth > 0 ? '└ ' : ''}${opt.label}`}
-                      </option>
-                    ))}
-                </select>
+                <div className="flex-1 min-w-0">
+                  <VadeSelect
+                    id="bookmark-parent-select"
+                    testId="bookmark-parent-select"
+                    aria-label="Nest under"
+                    value={parentIdDraft}
+                    className="!min-h-[38px] !py-1.5 text-xs"
+                    options={[
+                      { value: '', label: 'Top level (no parent)' },
+                      ...parentSelectOptions
+                        .filter((opt) => opt.id !== editingBookmarkId)
+                        .map((opt) => ({
+                          value: opt.id,
+                          label: `${'\u00A0\u00A0'.repeat(opt.depth)}${opt.depth > 0 ? '└ ' : ''}${opt.label}`,
+                        })),
+                    ]}
+                    onChange={(nextParent) => {
+                      setParentIdDraft(nextParent);
+                      if (
+                        formMode === 'pin' &&
+                        existingOnPage &&
+                        nextParent !== (existingOnPage.parentId ?? '')
+                      ) {
+                        setEditingBookmarkId(undefined);
+                      }
+                    }}
+                  />
+                </div>
               </div>
             )}
 

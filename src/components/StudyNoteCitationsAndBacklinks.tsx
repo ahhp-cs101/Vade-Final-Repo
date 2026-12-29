@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VadeSelect } from './VadeSelect';
 import {
   ArrowUpRight,
   BookOpen,
@@ -169,18 +170,14 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                 >
                   Textbook
                 </label>
-                <select
+                <VadeSelect
                   id="cite-book-select"
+                  aria-label="Textbook"
                   value={selectedBookId}
-                  onChange={(e) => handleBookChange(e.target.value)}
-                  className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                >
-                  {books.map((book) => (
-                    <option key={book.id} value={book.id}>
-                      {book.title}
-                    </option>
-                  ))}
-                </select>
+                  className="!min-h-[40px] !py-1.5 text-xs sm:text-sm"
+                  options={books.map((book) => ({ value: book.id, label: book.title }))}
+                  onChange={handleBookChange}
+                />
               </div>
 
               {activeTopics.length > 0 && (
@@ -191,19 +188,20 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
                   >
                     Chapter / Topic (optional)
                   </label>
-                  <select
+                  <VadeSelect
                     id="cite-topic-select"
+                    aria-label="Chapter / Topic (optional)"
                     value={selectedTopicId}
-                    onChange={(e) => handleTopicChange(e.target.value)}
-                    className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                  >
-                    <option value="">Custom page number</option>
-                    {activeTopics.slice(0, 200).map((topic) => (
-                      <option key={topic.id} value={topic.id}>
-                        {topic.title} (pp. {topic.startPage}–{topic.endPage})
-                      </option>
-                    ))}
-                  </select>
+                    className="!min-h-[40px] !py-1.5 text-xs sm:text-sm"
+                    options={[
+                      { value: '', label: 'Custom page number' },
+                      ...activeTopics.slice(0, 200).map((topic) => ({
+                        value: topic.id,
+                        label: `${topic.title} (pp. ${topic.startPage}–${topic.endPage})`,
+                      })),
+                    ]}
+                    onChange={handleTopicChange}
+                  />
                 </div>
               )}
 

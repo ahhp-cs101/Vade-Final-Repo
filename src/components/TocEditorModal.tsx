@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VadeDisclosure } from './VadeSelect';
 import { createPortal } from 'react-dom';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
@@ -643,11 +644,8 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                   </button>
                 </div>
 
-                <details className="pt-2 border-t border-slate-200/70 dark:border-[#1E252D] eink:border-black eink-dark:border-white">
-                  <summary className="text-[11px] font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white cursor-pointer select-none min-h-[36px] flex items-center">
-                    Optional scan hints &amp; overrides
-                  </summary>
-                  <div className="mt-3 space-y-3">
+                <VadeDisclosure title="Optional scan hints & overrides">
+                  <div className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label
@@ -736,7 +734,7 @@ export const TocEditorModal: React.FC<TocEditorModalProps> = ({
                       </span>
                     </label>
                   </div>
-                </details>
+                </VadeDisclosure>
               </div>
 
               {scanEmptyHint && (

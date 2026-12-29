@@ -26,7 +26,7 @@ function PenTest({values:v}:{values:Values}){
   const options=useWorkspaceOptions();
   return <div className="space-y-2"><strong className="block text-sm font-semibold">Test your pen</strong>
     <canvas aria-label="Disposable handwriting test area" ref={canvas}
-      className="w-full h-40 bg-[var(--vade-surface-subtle)] border border-[var(--vade-border)] rounded-xl touch-none"
+      className="w-full h-40 bg-[var(--vade-surface-subtle)] border border-[var(--vade-border)] rounded-[var(--vade-radius-card)] touch-none"
       width={1200} height={480} onPointerDown={e=>{
         if(v.palm&&e.pointerType==='touch')return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -87,31 +87,21 @@ export function SettingsExtras(p:WorkspacePreferencesDrawerProps&{page:string;va
         {history.length===0&&<p className="text-xs text-[var(--vade-ink-muted)]">No manual exports recorded yet.</p>}
         {history.map(row=><p className="py-1.5 border-t border-[var(--vade-border-subtle)]" key={row.at}>{formatDate(row.at)} · {size(row.bytes)} · {row.verified?'Verified':'Not verified'}{row.protectedExport?' · Password protected':''}{row.missingCount>0?` · ${row.missingCount} missing attachments`:''}</p>)}
       </VadeDisclosure>
-      <button type="button" className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] hover:bg-[var(--vade-surface-subtle)] flex items-center justify-between gap-3 text-left transition-colors" onClick={()=>p.navigate('advanced','portable')}>
-        <span className="text-sm font-medium text-[var(--vade-ink)]">Transfer preferences separately</span>
-        <ChevronRight className="w-4 h-4 text-[var(--vade-ink-muted)] shrink-0" aria-hidden="true"/>
-      </button>
     </div>;
   }
   if(page==='performance')return <div className="space-y-3">
-    <div data-setting="powerSaving" className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-3.5 py-3 flex items-center justify-between gap-3">
+    <div data-setting="powerSaving" className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] px-4 py-3 flex items-center justify-between gap-3">
       <label htmlFor="perf-battery-saver" className="flex-1 text-sm font-medium cursor-pointer">Battery saver</label>
       <input id="perf-battery-saver" className="settings-toggle" type="checkbox" checked={options.powerSaving}
         onChange={e=>p.change(()=>changeOptions({powerSaving:e.target.checked},true))}/>
     </div>
     <p>Skips adjacent-page rendering and warm bitmap reuse in single-page mode. Switching pages may take longer.</p>
-    <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
-      <button type="button" className="settings-link" onClick={()=>p.navigate('profiles')}><span className="flex-1">Performance profiles</span><ChevronRight size={16}/></button>
-      <button type="button" className="settings-link" onClick={()=>p.navigate('search','quality')}><span className="flex-1">OCR quality</span><ChevronRight size={16}/></button>
-      <button type="button" className="settings-link" onClick={()=>p.navigate('access','reduceMotion')}><span className="flex-1">Motion</span><ChevronRight size={16}/></button>
-      <button type="button" className="settings-link" onClick={()=>p.navigate('reader','awake')}><span className="flex-1">Screen wake lock</span><ChevronRight size={16}/></button>
-    </div>
   </div>;
   if(page==='privacy')return <div data-setting="protection" className="space-y-3">
     <p>Workspace content is stored locally. WebDAV and external narration are optional. Never include patient identifiers in exported files.</p>
-    {native?<><div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
-      <label className="flex items-center justify-between gap-3 px-3.5 py-3 cursor-pointer"><span className="text-sm font-medium">Block screenshots and recent-app previews{native.lock?' (required while locked)':''}</span><input className="settings-toggle" type="checkbox" disabled={native.lock} checked={native.secure||native.lock} onChange={e=>devicePrefs({secure:e.target.checked})}/></label>
-      <label className="flex items-center justify-between gap-3 px-3.5 py-3 cursor-pointer"><span className="text-sm font-medium">Require Android device authentication on return</span><input className="settings-toggle" type="checkbox" checked={native.lock} disabled={!native.available&&!native.lock} onChange={e=>devicePrefs({lock:e.target.checked})}/></label>
+    {native?<><div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
+      <label className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer"><span className="text-sm font-medium">Block screenshots and recent-app previews{native.lock?' (required while locked)':''}</span><input className="settings-toggle" type="checkbox" disabled={native.lock} checked={native.secure||native.lock} onChange={e=>devicePrefs({secure:e.target.checked})}/></label>
+      <label className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer"><span className="text-sm font-medium">Require Android device authentication on return</span><input className="settings-toggle" type="checkbox" checked={native.lock} disabled={!native.available&&!native.lock} onChange={e=>devicePrefs({lock:e.target.checked})}/></label>
     </div>
       {!native.available&&<p>Set up a secure Android screen lock first.</p>}
       {native.lock&&<div className="space-y-1"><span className="block text-xs font-semibold text-[var(--vade-ink)]">Lock after leaving Vade</span>
@@ -159,7 +149,7 @@ export function SettingsExtras(p:WorkspacePreferencesDrawerProps&{page:string;va
   if(page==='about')return <div className="space-y-3">
     <strong className="block text-sm font-semibold">Vade Clinical Reader · {native?.version??version}{native&&` (${native.code})`}</strong>
     <p>For education. Always verify clinical recommendations against current guidance and original sources.</p>
-    <div className="rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
+    <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
       {['','/releases','/issues/new','/blob/main/CHANGELOG.md','/blob/main/package.json'].map((path,i)=>
         <a className="settings-link" key={path} target="_blank" rel="noopener noreferrer" href={`https://github.com/ahhp-cs101/Vade-Final-Repo${path}`}>
           <span className="flex-1">{['GitHub repository','Check for updates','Report a problem or suggest a feature','What’s new','Open-source dependencies'][i]}</span><ChevronRight size={16}/></a>)}

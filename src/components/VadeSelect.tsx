@@ -143,7 +143,7 @@ export function VadeSelect({
             aria-selected={isSelected}
             disabled={opt.disabled}
             onClick={() => handleSelect(opt.value)}
-            className={`w-full min-h-[44px] px-3 py-2.5 rounded-lg text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-45 ${
+            className={`w-full min-h-[44px] px-3 py-2.5 rounded-[var(--vade-radius-inner)] text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-45 ${
               isSelected
                 ? 'bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] font-semibold eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                 : 'text-[var(--vade-ink)] hover:bg-[var(--vade-surface-subtle)]'
@@ -178,7 +178,7 @@ export function VadeSelect({
         onClick={() => {
           if (!disabled) setOpen((prev) => !prev);
         }}
-        className={`vade-select-trigger w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] text-sm font-medium text-left flex items-center justify-between gap-2 transition-colors hover:border-[var(--vade-accent-border)] focus-visible:outline-2 focus-visible:outline-[var(--vade-accent-text)] disabled:opacity-50 ${className}`}
+        className={`vade-select-trigger w-full min-h-[44px] px-3.5 py-2.5 rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] text-sm font-medium text-left flex items-center justify-between gap-2 transition-colors hover:border-[var(--vade-accent-border)] focus-visible:outline-2 focus-visible:outline-[var(--vade-accent-text)] disabled:opacity-50 ${className}`}
       >
         <span className={`truncate ${selected ? '' : 'text-[var(--vade-ink-muted)]'}`}>
           {selected?.label ?? placeholder}
@@ -206,7 +206,7 @@ export function VadeSelect({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="vade-sheet-up w-full rounded-t-2xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] shadow-2xl overflow-hidden flex flex-col max-h-[75dvh] pb-safe"
+                className="vade-sheet-up w-full rounded-t-[1.25rem] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] shadow-2xl overflow-hidden flex flex-col max-h-[75dvh] pb-safe"
               >
                 <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--vade-border-subtle)] shrink-0">
                   <span id={titleId} className="text-sm font-semibold truncate">
@@ -239,7 +239,7 @@ export function VadeSelect({
               {position && (
                 <div
                   style={{ top: position.top, left: position.left, width: position.width }}
-                  className="fixed rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] shadow-xl overflow-hidden"
+                  className="fixed rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] shadow-xl overflow-hidden"
                 >
                   {menuBody}
                 </div>
@@ -259,12 +259,14 @@ export function VadeDisclosure({
   title,
   subtitle,
   defaultOpen = false,
+  onToggle,
   children,
   className = '',
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   defaultOpen?: boolean;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
   className?: string;
 }) {
@@ -272,14 +274,20 @@ export function VadeDisclosure({
   const contentId = useId();
   return (
     <div
-      className={`rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] overflow-hidden ${className}`}
+      className={`rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] overflow-hidden ${className}`}
     >
       <button
         type="button"
         aria-expanded={open}
         aria-controls={contentId}
-        onClick={() => setOpen((prev) => !prev)}
-        className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center gap-2.5 text-left transition-colors hover:bg-[var(--vade-surface-subtle)]"
+        onClick={() =>
+          setOpen((prev) => {
+            const next = !prev;
+            onToggle?.(next);
+            return next;
+          })
+        }
+        className="w-full min-h-[48px] px-4 py-3 flex items-center gap-3 text-left transition-colors hover:bg-[var(--vade-surface-subtle)]"
       >
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-[var(--vade-ink)] leading-snug">
@@ -300,7 +308,7 @@ export function VadeDisclosure({
       {open && (
         <div
           id={contentId}
-          className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--vade-border-subtle)] space-y-3"
+          className="px-4 pb-4 pt-3 border-t border-[var(--vade-border-subtle)] space-y-3"
         >
           {children}
         </div>

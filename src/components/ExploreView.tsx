@@ -1,4 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { VadeSelect } from './VadeSelect';
 import {
   BookMarked,
   BookOpen,
@@ -647,7 +648,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     disabled={disabled}
                     data-testid={`explore-scope-${opt.id}`}
                     onClick={() => handleSelectScopeMode(opt.id)}
-                    className={`relative min-h-[34px] min-w-0 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap truncate disabled:opacity-40 before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
+                    className={`relative min-h-[34px] min-w-0 px-1.5 sm:px-3 py-1.5 rounded-[var(--vade-radius-inner)] text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap truncate disabled:opacity-40 before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                       active
                         ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs font-semibold'
                         : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-slate-100'
@@ -668,23 +669,23 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 >
                   Textbook:
                 </label>
-                <select
-                  id="explore-single-book-select"
-                  data-testid="explore-single-book-select"
-                  value={resolvedSingleBookId ?? ''}
-                  onChange={(e) => {
-                    setSingleBookId(e.target.value || null);
-                    setExcludeRandomKeys(new Set());
-                    setVisibleLimit(PAGE_STEP);
-                  }}
-                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                >
-                  {books.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.title} ({bookTopicCounts.get(b.id) ?? 0} topics)
-                    </option>
-                  ))}
-                </select>
+                <div className="flex-1 min-w-0">
+                  <VadeSelect
+                    id="explore-single-book-select"
+                    testId="explore-single-book-select"
+                    aria-label="Textbook"
+                    value={resolvedSingleBookId ?? ''}
+                    options={books.map((b) => ({
+                      value: b.id,
+                      label: `${b.title} (${bookTopicCounts.get(b.id) ?? 0} topics)`,
+                    }))}
+                    onChange={(next) => {
+                      setSingleBookId(next || null);
+                      setExcludeRandomKeys(new Set());
+                      setVisibleLimit(PAGE_STEP);
+                    }}
+                  />
+                </div>
               </div>
             )}
 
@@ -692,7 +693,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             {scopeMode === 'multi' && (
               <div
                 data-testid="explore-multi-book-picker"
-                className="rounded-2xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217]/80 eink:bg-white eink-dark:bg-black p-3 space-y-2"
+                className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217]/80 eink:bg-white eink-dark:bg-black p-3 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2 px-0.5">
                   <span className="text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">

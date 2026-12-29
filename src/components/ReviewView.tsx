@@ -1,4 +1,5 @@
 import { useSettings } from '../lib/settings';
+import { VadeSelect } from './VadeSelect';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -1323,19 +1324,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
               <div className="flex flex-wrap items-center gap-2">
                 {archiveBookOptions.length > 1 && (
-                  <select
-                    aria-label="Filter cards by textbook"
-                    value={archiveBookId}
-                    onChange={(e) => setArchiveBookId(e.target.value)}
-                    className="min-h-[44px] sm:min-h-[38px] max-w-[220px] px-3 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black text-xs text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate"
-                  >
-                    <option value="all">All Textbooks</option>
-                    {archiveBookOptions.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="min-w-[160px] max-w-[240px]">
+                    <VadeSelect
+                      aria-label="Filter cards by textbook"
+                      value={archiveBookId}
+                      className="!min-h-[38px] !py-1.5 text-xs"
+                      options={[
+                        { value: 'all', label: 'All Textbooks' },
+                        ...archiveBookOptions.map((b) => ({ value: b.id, label: b.title })),
+                      ]}
+                      onChange={setArchiveBookId}
+                    />
+                  </div>
                 )}
 
                 {cards.length > 0 && (

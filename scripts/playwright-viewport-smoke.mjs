@@ -474,7 +474,12 @@ async function runSmokeSuite() {
       const navigation=settings.locator('#settings-navigation');
       await maybeShot(page,screenshotDir,`${vp.name}-settings.png`);
       const queryField=settings.getByLabel('Search settings');
-      await settings.locator('.settings-shortcuts:visible').getByRole('button',{name:/Text size/}).click({timeout:4000});
+      if (vp.width >= 800) {
+        await settings.locator('.settings-shortcuts:visible').getByRole('button',{name:/Text size/}).click({timeout:4000});
+      } else {
+        await navigation.getByRole('button',{name:/Accessibility/}).click({timeout:4000});
+        await settings.locator('#setting-scale').focus({timeout:4000});
+      }
       await page.waitForSelector('#setting-scale:focus',{timeout:4000});
       await settings.getByRole('button',{name:'Back to settings'}).click();
       await queryField.fill('zzzzzzzzzz');

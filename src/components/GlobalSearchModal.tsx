@@ -40,7 +40,7 @@ import { useSettings } from '../lib/settings';
 import { getIndexedPageEntry } from '../lib/pageIndexStorage';
 import { findTopicForPage } from '../lib/topicEngine';
 import { SourcePreview } from './SourcePreview';
-import { VadeSelect } from './VadeSelect';
+import { VadeDisclosure, VadeSelect } from './VadeSelect';
 import { WorkspaceSheet } from './WorkspaceSheet';
 import { compareSources } from '../lib/sourceEvidence';
 import type {
@@ -711,11 +711,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             <span role="status">{results.length} results {question.intent && `· ${question.intent} first`}</span>
             {sources.length>0 && <button className="vade-choice" onClick={()=>setInspect(sources.find((r)=>r.id===active?.id) ?? sources[0])}>Check sources{conflicts.length ? ` ⚠ ${conflicts.length}` : ''}</button>}
           </div>
-          {passage && passage.id === active?.id && <details>
-            <summary className="cursor-pointer py-1">Check indexed passage · p. {active.pageNumber} {passage.ocr && '· OCR'}</summary>
-            <p>Check the original PDF for context, units and extraction errors.</p>
-            <p dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap">{passage.text}</p>
-          </details>}
+          {passage && passage.id === active?.id && <VadeDisclosure title={`Check indexed passage · p. ${active.pageNumber}${passage.ocr ? ' · OCR' : ''}`}>
+            <p className="text-xs text-[var(--vade-ink-muted)]">Check the original PDF for context, units and extraction errors.</p>
+            <p dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap text-xs">{passage.text}</p>
+          </VadeDisclosure>}
         </div>}
         {/* Results List */}
         <div

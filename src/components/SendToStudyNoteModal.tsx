@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VadeSelect } from './VadeSelect';
 import {
   BookOpen,
   Calendar,
@@ -412,19 +413,17 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
                   >
                     Notebook (optional)
                   </label>
-                  <select
+                  <VadeSelect
                     id="send-new-note-notebook"
+                    aria-label="Notebook (optional)"
                     value={newNotebookId}
-                    onChange={(e) => setNewNotebookId(e.target.value)}
-                    className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                  >
-                    <option value="">Unfiled Study Notes</option>
-                    {notebooks.map((nb) => (
-                      <option key={nb.id} value={nb.id}>
-                        {nb.name}
-                      </option>
-                    ))}
-                  </select>
+                    className="!min-h-[40px] !py-1.5 text-xs sm:text-sm"
+                    options={[
+                      { value: '', label: 'Unfiled Study Notes' },
+                      ...notebooks.map((nb) => ({ value: nb.id, label: nb.name })),
+                    ]}
+                    onChange={setNewNotebookId}
+                  />
                 </div>
               )}
             </div>

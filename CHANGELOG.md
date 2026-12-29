@@ -1,5 +1,12 @@
 # Vade Changelog
 
+## v7.1.1 — Unified menus, consistent design, and streamlined Settings
+
+- Replaced all remaining native browser dropdowns and disclosure triangles with custom Vade select menus and disclosure panels matching Light, Dark, and E-Ink themes.
+- Unified corner radii, heights, and padding across buttons, inputs, cards, and segmented controls so controls sit symmetrically without mixed pill and square shapes.
+- Decluttered Settings by hiding redundant mobile shortcut tiles, duplicate cross-links, repeated preview cards, and disabled per-row reset icons while grouping related fields into clean bordered cards.
+- Updated Android and web release metadata to `v7.1.1` (`vadeVersionCode=201`).
+
 ## v7.0.0 — OCR review and safer textbook search
 
 - Open **Library → Book actions → OCR quality report** to verify a textbook offline, resume unfinished scans, retry failures and jump to the original PDF.

@@ -1,4 +1,5 @@
 import { useSettings } from '../lib/settings';
+import { VadeDisclosure } from './VadeSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { calendarDay, estimateFinish, schedulePlan, studyTopics, weakTopics, type StudyPlan } from '../lib/studyPlan';
 import type { StudyCard, TextbookMeta, TopicSection } from '../types/vade';
@@ -77,11 +78,10 @@ export function StudyPlans({ books, cards, open, setOpen, onRead }: {
           <p className="text-xs">{remaining} remaining · Target {plan.deadline}</p>
           {plan.bookIds.some((id) => !books.some((b) => b.id === id)) && <p>Some textbooks are missing. Edit this plan.</p>}
           {!sessions.length && <p>{remaining ? 'No study days left. Extend your deadline.' : 'No unfinished topics available.'}</p>}
-          {sessions.slice(0,prefs.horizon).map((s,i) => <details key={s.date} open={i === 0}>
-            <summary className="cursor-pointer py-2">{s.date === calendarDay(today) ? 'Today' : s.date} · {s.topics.length} topics</summary>
+          {sessions.slice(0,prefs.horizon).map((s,i) => <VadeDisclosure key={s.date} defaultOpen={i === 0} title={`${s.date === calendarDay(today) ? 'Today' : s.date} · ${s.topics.length} topics`}>
             {s.topics.map((t) => <button key={`${t.bookId}:${t.id}`} className="block py-2 text-start underline" onClick={() => jump(t)}>
               <bdi>{books.find((b) => b.id === t.bookId)?.title} · {t.title}</bdi></button>)}
-          </details>)}
+          </VadeDisclosure>)}
           {sessions.length > prefs.horizon && <p className="text-xs">Showing the next {prefs.horizon} of {sessions.length} sessions.</p>}
           <button className="vade-btn-secondary" onClick={() => setEdit(plan)}>Edit</button>
           <button className="vade-btn-ghost" onClick={() => setRemove(plan.id)}>Remove</button>
@@ -90,10 +90,8 @@ export function StudyPlans({ books, cards, open, setOpen, onRead }: {
         <p className="text-xs">✓ Complete · ◐ Started · ○ Unread. Select a cell to read. Estimates use your recent pace over up to 28 days.</p>
         {books.map((book) => {
           const topics = studyTopics(book);
-          return <details key={book.id} className="vade-card"><summary className="cursor-pointer">
-            <bdi>{book.title}</bdi> · {topics.filter((t) => t.status === 'completed').length}/{topics.length}
-            <span className="block mt-1 text-xs">Estimated finish: {estimateFinish(topics,today)}</span>
-          </summary><div className="flex gap-1 flex-wrap mt-3">
+          return <VadeDisclosure key={book.id} title={<><bdi>{book.title}</bdi> · {topics.filter((t) => t.status === 'completed').length}/{topics.length}</>} subtitle={`Estimated finish: ${estimateFinish(topics,today)}`}>
+            <div className="flex gap-1.5 flex-wrap">
             {topics.map((t) => {
               const done = t.status === 'completed';
               const started = book.visitedPages?.some((p) => p >= t.startPage && p <= t.endPage);
@@ -106,7 +104,8 @@ export function StudyPlans({ books, cards, open, setOpen, onRead }: {
                   : ''
               }`} aria-label={label} title={label} onClick={() => jump(t)}>{done ? '✓' : started ? '◐' : '○'}</button>;
             })}
-          </div></details>;
+            </div>
+          </VadeDisclosure>;
         })}
         <h3 className="font-semibold">Weak topics</h3>
         <p className="text-xs">Flagged after at least {prefs.reviews} reviews with lapses on {prefs.weak}% or more.</p>

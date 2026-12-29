@@ -1,4 +1,5 @@
 import { modalFocusRef } from '../lib/focusManagement';
+import { VadeSelect } from './VadeSelect';
 import React, { useEffect, useState } from 'react';
 import {
   AudioLines,
@@ -153,45 +154,40 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
               Organization
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label className="block space-y-1">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white px-1">
+              <div className="block space-y-1.5">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white px-0.5">
                   <NotebookPen className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
                   <span>Notebook</span>
                 </span>
-                <select
+                <VadeSelect
                   aria-label="Assign study notebook"
                   value={note.notebookId ?? ''}
-                  onChange={(e) => onChangeNotebook(e.target.value || undefined)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                >
-                  <option value="">Unfiled</option>
-                  {notebooks.map((nb) => (
-                    <option key={nb.id} value={nb.id}>
-                      {nb.name} ({STUDY_NOTEBOOK_COLOR_META[nb.color].label})
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[
+                    { value: '', label: 'Unfiled' },
+                    ...notebooks.map((nb) => ({
+                      value: nb.id,
+                      label: `${nb.name} (${STUDY_NOTEBOOK_COLOR_META[nb.color].label})`,
+                    })),
+                  ]}
+                  onChange={(next) => onChangeNotebook(next || undefined)}
+                />
+              </div>
 
-              <label className="block space-y-1">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white px-1">
+              <div className="block space-y-1.5">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 eink:text-black eink-dark:text-white px-0.5">
                   <Folder className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
                   <span>Folder</span>
                 </span>
-                <select
+                <VadeSelect
                   aria-label="Assign folder"
                   value={note.folderId ?? ''}
-                  onChange={(e) => onChangeFolder(e.target.value || undefined)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs sm:text-sm text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white"
-                >
-                  <option value="">No Folder</option>
-                  {availableFolders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.pathLabel}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[
+                    { value: '', label: 'No Folder' },
+                    ...availableFolders.map((f) => ({ value: f.id, label: f.pathLabel })),
+                  ]}
+                  onChange={(next) => onChangeFolder(next || undefined)}
+                />
+              </div>
             </div>
           </div>
 
