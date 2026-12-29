@@ -25,6 +25,10 @@ export interface IndexedPdfWord {
   lineIndex: number;
   /** True for page body text/headings; false for top/bottom running headers, footers, page numbers, watermarks */
   isBodyContent?: boolean;
+  /** Optional structural block metadata for TTS table/figure handling */
+  blockId?: string;
+  blockKind?: 'table' | 'figure';
+  visualLabel?: string;
 }
 
 export interface PdfWordIndexOptions {

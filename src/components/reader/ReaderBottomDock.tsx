@@ -242,7 +242,7 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
                   <span className="leading-none">Compare</span>
                 </button>
               );
-              case 'markup': return <button key={id} className="vade-choice text-xs shrink-0" onClick={onMarkup}>Ink & presets</button>;
+              case 'markup': return <button key={id} className="vade-choice text-xs shrink-0" onClick={onMarkup}>Annotations &amp; OCR</button>;
               case 'focus': return <button key={id} className="vade-choice text-xs shrink-0" onClick={onFocus}>Study mode</button>;
               }
               })}

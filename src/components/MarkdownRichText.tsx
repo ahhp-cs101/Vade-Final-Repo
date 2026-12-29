@@ -35,6 +35,7 @@ import {
   type BionicReadingConfig,
   type PacerChunkSize,
   type PacerWordTokenLike,
+  type SpeechWordBlockKind,
 } from '../lib/bionicReading';
 import { createGlidingHighlightController } from '../lib/glidingHighlightOverlay';
 import type { WordHighlightStyle } from '../lib/speechPreferences';
@@ -72,6 +73,11 @@ interface MarkdownInlineCallbacks {
     words: PacerWordTokenLike[];
     onSelectWord?: (wordIndex: number) => void;
     lastEndedWithLetterOrHyphen?: boolean;
+    activeMeta?: {
+      blockId?: string;
+      blockKind?: SpeechWordBlockKind;
+      visualLabel?: string;
+    };
   };
   footnoteIndexMap?: Map<string, number>;
   inlineFootnotes?: InlineNode[][];
@@ -209,7 +215,15 @@ function renderWordTokensForRun(
         tracker.words[tracker.words.length - 1].joinedWithNext = true;
       }
       const wordIdx = tracker.words.length;
-      tracker.words.push({ text: tok.text, isBodyContent: tok.isReadable });
+      tracker.words.push({
+        text: tok.text,
+        isBodyContent: tok.isReadable,
+        ...(tracker.activeMeta?.blockId ? { blockId: tracker.activeMeta.blockId } : undefined),
+        ...(tracker.activeMeta?.blockKind ? { blockKind: tracker.activeMeta.blockKind } : undefined),
+        ...(tracker.activeMeta?.visualLabel
+          ? { visualLabel: tracker.activeMeta.visualLabel }
+          : undefined),
+      });
       tracker.lastEndedWithLetterOrHyphen = /[A-Za-z\u00DF-\u00FF-]$/.test(tok.text);
       const canClickWord = allowWordClick && tok.isReadable && Boolean(tracker.onSelectWord);
       return (
@@ -382,7 +396,17 @@ function renderInlineNodes(
       case 'code': {
         if (tracker?.enabled) {
           const wordIdx = tracker.words.length;
-          tracker.words.push({ text: node.text, isBodyContent: true });
+          tracker.words.push({
+            text: node.text,
+            isBodyContent: true,
+            ...(tracker.activeMeta?.blockId ? { blockId: tracker.activeMeta.blockId } : undefined),
+            ...(tracker.activeMeta?.blockKind
+              ? { blockKind: tracker.activeMeta.blockKind }
+              : undefined),
+            ...(tracker.activeMeta?.visualLabel
+              ? { visualLabel: tracker.activeMeta.visualLabel }
+              : undefined),
+          });
           return (
             <code
               key={key}
@@ -409,7 +433,17 @@ function renderInlineNodes(
         if (tracker?.enabled) {
           const spokenTex = latexToSpokenText(node.tex) || 'formula';
           const wordIdx = tracker.words.length;
-          tracker.words.push({ text: spokenTex, isBodyContent: true });
+          tracker.words.push({
+            text: spokenTex,
+            isBodyContent: true,
+            ...(tracker.activeMeta?.blockId ? { blockId: tracker.activeMeta.blockId } : undefined),
+            ...(tracker.activeMeta?.blockKind
+              ? { blockKind: tracker.activeMeta.blockKind }
+              : undefined),
+            ...(tracker.activeMeta?.visualLabel
+              ? { visualLabel: tracker.activeMeta.visualLabel }
+              : undefined),
+          });
           const canClickWord = Boolean(tracker.onSelectWord);
           return (
             <span
@@ -1060,7 +1094,17 @@ const ResizableMarkdownTableBlock: React.FC<{
   isCompact: boolean;
   clozeMode: MarkdownClozeMode;
   callbacks?: MarkdownInlineCallbacks;
-}> = ({ block, blockKey, isCompact, clozeMode, callbacks = {} }) => {
+  renderedHeaders?: React.ReactNode[];
+  renderedRows?: React.ReactNode[][];
+}> = ({
+  block,
+  blockKey,
+  isCompact,
+  clozeMode,
+  callbacks = {},
+  renderedHeaders,
+  renderedRows,
+}) => {
   const onResizeTable = callbacks.onResizeTable;
   const tableIndex = block.tableIndex;
   const canResize = Boolean(onResizeTable && typeof tableIndex === 'number');
@@ -1108,6 +1152,7 @@ const ResizableMarkdownTableBlock: React.FC<{
 
   const handleStartColResize = (colIdx: number, e: React.PointerEvent<HTMLElement>) => {
     if (!canResize) return;
+    if (e.pointerType === 'touch') return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
     e.stopPropagation();
@@ -1159,6 +1204,7 @@ const ResizableMarkdownTableBlock: React.FC<{
 
   const handleStartRowResize = (rowIdx: number, e: React.PointerEvent<HTMLElement>) => {
     if (!canResize) return;
+    if (e.pointerType === 'touch') return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
     e.stopPropagation();
@@ -1324,7 +1370,9 @@ const ResizableMarkdownTableBlock: React.FC<{
                     isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
                   } font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/75 dark:border-[#26303B] eink:border-black/45 eink-dark:border-white/45 align-bottom`}
                 >
-                  {renderInlineNodes(hdr, clozeMode, `${blockKey}-h-${colIdx}`, callbacks)}
+                  {renderedHeaders
+                    ? renderedHeaders[colIdx]
+                    : renderInlineNodes(hdr, clozeMode, `${blockKey}-h-${colIdx}`, callbacks)}
                   {canResize && (
                     <>
                       <span
@@ -1344,7 +1392,7 @@ const ResizableMarkdownTableBlock: React.FC<{
                           );
                         }}
                         onKeyDown={(e) => handleColKeyDown(colIdx, e)}
-                        className="group/colresize absolute -right-1.5 top-0 bottom-0 z-10 w-3 cursor-col-resize touch-none select-none flex items-center justify-center focus-visible:outline-none"
+                        className="group/colresize absolute -right-1.5 top-0 bottom-0 z-10 w-3 cursor-col-resize select-none flex items-center justify-center focus-visible:outline-none pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:pointer-events-auto"
                       >
                         <span className="h-4 w-[2px] rounded-full bg-slate-300/70 dark:bg-slate-600/70 eink:bg-black/40 eink-dark:bg-white/45 group-hover/colresize:bg-[var(--vade-accent)] group-active/colresize:bg-[var(--vade-accent)] group-focus-visible/colresize:bg-[var(--vade-accent)] transition-colors" />
                       </span>
@@ -1365,7 +1413,7 @@ const ResizableMarkdownTableBlock: React.FC<{
                           );
                         }}
                         onKeyDown={colIdx === 0 ? (e) => handleRowKeyDown(0, e) : undefined}
-                        className="group/rowresize absolute left-0 right-0 -bottom-1 z-10 h-2.5 cursor-row-resize touch-none select-none flex items-center justify-center focus-visible:outline-none"
+                        className="group/rowresize absolute left-0 right-0 -bottom-1 z-10 h-2 cursor-row-resize select-none flex items-center justify-center focus-visible:outline-none pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:pointer-events-auto"
                       >
                         <span className="h-[2px] w-full opacity-0 group-hover/rowresize:opacity-100 group-active/rowresize:opacity-100 group-focus-visible/rowresize:opacity-100 bg-[var(--vade-accent)] transition-opacity" />
                       </span>
@@ -1411,12 +1459,14 @@ const ResizableMarkdownTableBlock: React.FC<{
                         isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
                       } text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border-r last:border-r-0 border-slate-200/65 dark:border-[#232B35] eink:border-black/35 eink-dark:border-white/35 align-top break-words`}
                     >
-                      {renderInlineNodes(
-                        cell,
-                        clozeMode,
-                        `${blockKey}-r-${bodyRowIdx}-c-${colIdx}`,
-                        callbacks
-                      )}
+                      {renderedRows
+                        ? renderedRows[bodyRowIdx]?.[colIdx]
+                        : renderInlineNodes(
+                            cell,
+                            clozeMode,
+                            `${blockKey}-r-${bodyRowIdx}-c-${colIdx}`,
+                            callbacks
+                          )}
                       {canResize && (
                         <span
                           role={colIdx === 0 ? 'separator' : undefined}
@@ -1441,7 +1491,7 @@ const ResizableMarkdownTableBlock: React.FC<{
                           onKeyDown={
                             colIdx === 0 ? (e) => handleRowKeyDown(rowSizeIdx, e) : undefined
                           }
-                          className="group/rowresize absolute left-0 right-0 -bottom-1 z-10 h-2.5 cursor-row-resize touch-none select-none flex items-center justify-center focus-visible:outline-none"
+                          className="group/rowresize absolute left-0 right-0 -bottom-1 z-10 h-2 cursor-row-resize select-none flex items-center justify-center focus-visible:outline-none pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:pointer-events-auto"
                         >
                           <span className="h-[2px] w-full opacity-0 group-hover/rowresize:opacity-100 group-active/rowresize:opacity-100 group-focus-visible/rowresize:opacity-100 bg-[var(--vade-accent)] transition-opacity" />
                         </span>
@@ -1771,7 +1821,47 @@ function renderBlock(
         </ul>
       );
 
-    case 'table':
+    case 'table': {
+      const tracker = callbacks?.wordTracker;
+      let renderedHeaders: React.ReactNode[] | undefined;
+      let renderedRows: React.ReactNode[][] | undefined;
+      if (tracker?.enabled) {
+        const extractPlain = (nodes: InlineNode[]): string =>
+          nodes
+            .map((n) => {
+              if ('text' in n && typeof n.text === 'string') return n.text;
+              if ('children' in n && Array.isArray(n.children)) return extractPlain(n.children);
+              if (n.type === 'math') return latexToSpokenText(n.tex);
+              return '';
+            })
+            .join('');
+        const headerPreview = block.headers
+          .map((h) => extractPlain(h).trim())
+          .filter(Boolean)
+          .slice(0, 4)
+          .join(', ');
+        const prevMeta = tracker.activeMeta;
+        tracker.activeMeta = {
+          blockId: `${key}-tbl`,
+          blockKind: 'table',
+          visualLabel: headerPreview || undefined,
+        };
+        try {
+          renderedHeaders = block.headers.map((hdr, colIdx) => {
+            tracker.lastEndedWithLetterOrHyphen = false;
+            return renderInlineNodes(hdr, clozeMode, `${key}-h-${colIdx}`, callbacks);
+          });
+          renderedRows = block.rows.map((row, rIdx) =>
+            row.map((cell, cIdx) => {
+              tracker.lastEndedWithLetterOrHyphen = false;
+              return renderInlineNodes(cell, clozeMode, `${key}-r-${rIdx}-c-${cIdx}`, callbacks);
+            })
+          );
+          tracker.lastEndedWithLetterOrHyphen = false;
+        } finally {
+          tracker.activeMeta = prevMeta;
+        }
+      }
       return (
         <ResizableMarkdownTableBlock
           key={key}
@@ -1780,8 +1870,11 @@ function renderBlock(
           isCompact={isCompact}
           clozeMode={clozeMode}
           callbacks={callbacks}
+          renderedHeaders={renderedHeaders}
+          renderedRows={renderedRows}
         />
       );
+    }
   }
 }
 
@@ -2057,6 +2150,18 @@ export const MarkdownRichText: React.FC<MarkdownRichTextProps> = React.memo(
         }
         h ^= w.isBodyContent === false ? 0 : 1;
         h = Math.imul(h, 16777619);
+        if (w.blockKind) {
+          for (let j = 0; j < w.blockKind.length; j++) {
+            h ^= w.blockKind.charCodeAt(j);
+            h = Math.imul(h, 16777619);
+          }
+        }
+        if (w.blockId) {
+          for (let j = 0; j < w.blockId.length; j++) {
+            h ^= w.blockId.charCodeAt(j);
+            h = Math.imul(h, 16777619);
+          }
+        }
       }
       return `${renderedWords.length}:${h >>> 0}`;
     })();

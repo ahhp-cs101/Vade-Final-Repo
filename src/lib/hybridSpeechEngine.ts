@@ -528,7 +528,7 @@ export function startHybridSpeechSession(params: {
   let neuralFallbackNotice: string | undefined = undefined;
   let arabicFallbackNotice: string | undefined = undefined;
   const failedArabicVoiceKeys = new Set<string>();
-  const getActiveFallbackNotice = () => neuralFallbackNotice ?? arabicFallbackNotice;
+  const getActiveFallbackNotice = () => neuralFallbackNotice;
   let androidBidiVoiceCache: {
     engineKey: string;
     preferredKey: string;

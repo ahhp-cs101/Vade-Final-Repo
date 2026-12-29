@@ -25,13 +25,9 @@ export interface OcrDetectedBox {
 }
 
 export type OcrRuntimeSupport = 'native-bridge' | 'text-detector' | 'local' | 'unavailable';
-export type ScanLanguage = 'auto'|'ara'|'eng'|'ara+eng';
+export type ScanLanguage = 'eng';
 export function scanLanguage():ScanLanguage {
-  try {
-    const value=localStorage.getItem('vade_scan_language');
-    if (value==='ara' || value==='ara+eng' || value==='eng') return value;
-  } catch { /* Default below */ }
-  return 'auto';
+  return 'eng';
 }
 
 export interface ScannedPageOcrResult {
@@ -84,14 +80,6 @@ function canUseLocalOfflineOcr(): boolean {
   return typeof Worker === 'function' && typeof WebAssembly !== 'undefined';
 }
 
-function isArabicDeviceLocale(): boolean {
-  try {
-    return typeof navigator !== 'undefined' && /^ar(?:[-_]|$)/i.test(navigator.language || '');
-  } catch {
-    return false;
-  }
-}
-
 export function detectOcrRuntimeSupport(): OcrRuntimeSupport {
   if (typeof window === 'undefined') return 'unavailable';
   const w = window as WindowWithOcr;
@@ -108,16 +96,11 @@ export function detectOcrRuntimeSupport(): OcrRuntimeSupport {
 }
 
 export function resolveOcrRuntimeSupport(
-  language: ScanLanguage,
+  _language: ScanLanguage,
   hasCustomDetector = false
 ): OcrRuntimeSupport {
   if (hasCustomDetector) return 'text-detector';
-  if (language !== 'auto') return canUseLocalOfflineOcr() ? 'local' : 'unavailable';
-  const detected = detectOcrRuntimeSupport();
-  if (detected === 'native-bridge' && isArabicDeviceLocale() && canUseLocalOfflineOcr()) {
-    return 'local';
-  }
-  return detected;
+  return detectOcrRuntimeSupport();
 }
 
 /**
@@ -377,7 +360,7 @@ export async function recognizeScannedPdfPage(options: {
 
     let activeSupport: OcrRuntimeSupport = support;
     const detect=async (canvas:HTMLCanvasElement, mode: OcrRuntimeSupport = activeSupport) => mode==='local'
-      ? (await import('./offlineOcr')).recognizeLocal(canvas,language==='auto'?'ara+eng':language)
+      ? (await import('./offlineOcr')).recognizeLocal(canvas,'eng')
       : detectBoxesOnCanvas(canvas,mode);
     let scan=detectBoxes ? null : prepareScan(offscreen,rotation,prefs.deskew);
     if (scan) tempCanvases.push(scan.canvas);
@@ -389,10 +372,8 @@ export async function recognizeScannedPdfPage(options: {
       const other=await detect(opposite.canvas);
       if (quality(other)>quality(lines)) {scan=opposite;lines=other;}
     }
-    // Native ML Kit is Latin-only; on auto language, fall back to offline Arabic+English Tesseract when ML Kit finds no text.
     if (
       scan &&
-      language === 'auto' &&
       activeSupport === 'native-bridge' &&
       quality(lines) === 0 &&
       canUseLocalOfflineOcr()
@@ -407,7 +388,7 @@ export async function recognizeScannedPdfPage(options: {
         // Preserve empty native-bridge result if local worker cannot initialize.
       }
     }
-    const ordered=prefs.columns?orderColumns(lines,scan?.canvas.width ?? offscreen.width,language==='ara'?true:undefined):lines;
+    const ordered=prefs.columns?orderColumns(lines,scan?.canvas.width ?? offscreen.width,undefined):lines;
     const boxes=scan ? ordered.map(scan.original) : ordered;
     if (!boxes || boxes.length === 0) {
       return {

@@ -12,7 +12,7 @@ export function WorkspaceSheet({ title, onClose, children, footer, confirm = fal
   useScrollLock(true);
   useDialogFocus(true, { containerRef: ref });
   useBackHandler(() => { onClose(); return true; }, true, { dismissOnEscape: true });
-  const closeText = closeLabel ?? (typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? `إغلاق ${title}` : `Close ${title}`);
+  const closeText = closeLabel ?? `Close ${title}`;
   return <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/50 sm:p-4"
     onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div ref={ref} role={confirm ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={id}

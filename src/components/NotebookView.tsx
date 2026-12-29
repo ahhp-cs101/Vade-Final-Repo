@@ -1,4 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { VadeSelect } from './VadeSelect';
 import {
   ArrowLeft,
   BookOpen,
@@ -1018,10 +1019,15 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           <div className="grid grid-cols-2 gap-2 text-xs">
             <label>From<input className="vade-field" type="date" value={since} onChange={(e) => setSince(e.target.value)}/></label>
             <label>Through<input className="vade-field" type="date" value={until} onChange={(e) => setUntil(e.target.value)}/></label>
-            {activeBookMeta && <select aria-label="Chapter" className="vade-field col-span-2" value={chapter} onChange={(e) => setChapter(e.target.value)}>
-              <option value="">All chapters</option>
-              {activeBookMeta.topics.filter((t) => !t.isContainerNode).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-            </select>}
+            {activeBookMeta && <div className="col-span-2">
+              <VadeSelect
+                aria-label="Chapter"
+                value={chapter}
+                className="!min-h-[38px] text-xs"
+                options={[{value:'',label:'All chapters'},...activeBookMeta.topics.filter((t) => !t.isContainerNode).map((t) => ({value:t.id,label:t.title}))]}
+                onChange={setChapter}
+              />
+            </div>}
           </div>
         </div>
       </div>

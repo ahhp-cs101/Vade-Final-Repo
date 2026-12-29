@@ -9,7 +9,10 @@ import {
   sliceSpeechChunkFromWord,
   stripCitationClutterForSpeech,
 } from './clinicalSpeechNormalizer.ts';
-import { extractReflowPageWordTokens } from './pdfReflowEngine.ts';
+import {
+  annotatePdfWordsWithTableRegions,
+  extractReflowPageWordTokens,
+} from './pdfReflowEngine.ts';
 
 test('normalizeClinicalTextForSpeech expands arbitrary dosing ranges, ratios, schedules, and compound units', () => {
   const text =
@@ -424,6 +427,102 @@ test('extractReflowPageWordTokens marks touching styled sub-word spans with join
   assert.equal(chunks.length, 1);
   assert.equal(chunks[0].displayText, 'Give administration slowly.');
   assert.equal(chunks[0].spokenText, 'Give administration slowly.');
+});
+
+test('extractReflowPageWordTokens keeps visual-only tables and captioned figures and handles read/summary/skip modes', () => {
+  const tokens = extractReflowPageWordTokens([
+    {
+      id: 'tbl-visual',
+      pageNumber: 3,
+      kind: 'table',
+      yFraction: 0.2,
+      text: 'Table 2. Vasopressor dosing summary',
+      figure: {
+        id: 'fig-t2',
+        pageNumber: 3,
+        kind: 'table',
+        yFraction: 0.2,
+        width: 400,
+        height: 200,
+        dataUrl: '',
+        caption: 'Table 2. Vasopressor dosing summary',
+      },
+    },
+    {
+      id: 'fig-1',
+      pageNumber: 3,
+      kind: 'figure',
+      yFraction: 0.6,
+      text: 'Figure 1. Frank-Starling curve',
+      figure: {
+        id: 'fig-f1',
+        pageNumber: 3,
+        kind: 'figure',
+        yFraction: 0.6,
+        width: 300,
+        height: 200,
+        dataUrl: '',
+        caption: 'Frank-Starling curve',
+      },
+    },
+    {
+      id: 'p-after',
+      pageNumber: 3,
+      kind: 'paragraph',
+      yFraction: 0.85,
+      text: 'Continue hemodynamic monitoring.',
+    },
+  ]);
+
+  assert.ok(tokens.some((t) => t.blockKind === 'table' && t.text === 'Vasopressor'));
+  assert.ok(tokens.some((t) => t.blockKind === 'figure' && t.text === 'Frank-Starling'));
+
+  const readChunks = buildPageSpeechChunks(3, tokens, { tableFigureMode: 'read' });
+  assert.ok(readChunks.some((c) => c.blockKind === 'table' && /Vasopressor dosing summary/i.test(c.spokenText)));
+  assert.ok(readChunks.some((c) => c.blockKind === 'figure' && /Frank-Starling curve/i.test(c.spokenText)));
+
+  const summaryChunks = buildPageSpeechChunks(3, tokens, { tableFigureMode: 'summary' });
+  const tblSummary = summaryChunks.find((c) => c.blockKind === 'table');
+  const figSummary = summaryChunks.find((c) => c.blockKind === 'figure');
+  assert.ok(tblSummary && /^Table 2\b/i.test(tblSummary.spokenText));
+  assert.ok(figSummary && /^Figure: Frank-Starling curve/i.test(figSummary.spokenText));
+
+  const skipChunks = buildPageSpeechChunks(3, tokens, { tableFigureMode: 'skip' });
+  assert.equal(skipChunks.length, 1);
+  assert.equal(skipChunks[0].spokenText, 'Continue hemodynamic monitoring.');
+});
+
+test('annotatePdfWordsWithTableRegions tags borderless PDF table rows for Original View TTS', () => {
+  const mkRow = (y: number, cols: string[]) =>
+    cols.map((text, idx) => ({
+      text,
+      x1: 60 + idx * 160,
+      y1: y,
+      x2: 140 + idx * 160,
+      y2: y + 11,
+    }));
+  const words: Array<{
+    text: string;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    blockId?: string;
+    blockKind?: 'table' | 'figure';
+    visualLabel?: string;
+  }> = [
+    ...mkRow(700, ['Drug', 'Dose', 'Route']),
+    ...mkRow(680, ['Aspirin', '325mg', 'PO']),
+    ...mkRow(660, ['Heparin', '5000U', 'IV']),
+    ...mkRow(640, ['Insulin', '10U', 'SC']),
+    { text: 'Monitor', x1: 60, y1: 500, x2: 110, y2: 511 },
+    { text: 'glucose.', x1: 116, y1: 500, x2: 165, y2: 511 },
+  ];
+  const tagged = annotatePdfWordsWithTableRegions(words, 1, 612, 792);
+  const aspirin = tagged.find((w) => w.text === 'Aspirin');
+  const monitor = tagged.find((w) => w.text === 'Monitor');
+  assert.equal(aspirin?.blockKind, 'table');
+  assert.equal(monitor?.blockKind, undefined);
 });
 
 

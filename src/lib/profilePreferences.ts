@@ -18,13 +18,14 @@ export function profilePreferences(file:ProfilePreferences, includeRules=false):
       typeof o.shortcut!=='string'||!Object.hasOwn(shortcuts,o.shortcut)) throw Error('Invalid interface options.');
   const options={...defaults};
   for(const k of Object.keys(defaults) as (keyof WorkspaceOptions)[]){
+    if(k==='rtl') continue;
     if(typeof defaults[k]!==typeof o[k]) throw Error(`Invalid ${k}`);
     Object.assign(options,{[k]:o[k]});
   }
   const speech=sanitizeSpeechPreferences(file.speech);
-  return {options,theme:file.theme,palette:file.palette,
+  return {options:{...options,rtl:false},theme:file.theme,palette:file.palette,
     scale:normalizeUiTextScale(file.scale),hand:normalizeReaderHandedness(file.hand),motion:file.motion,
     ruler:sanitizeReadingRulerConfig(file.ruler),notes:normalizeNoteAppearance(file.notes),
     speech:{...speech,customPronunciations:includeRules?speech.customPronunciations:[],voiceId:null,androidEnginePackage:null},
-    ocr:file.ocr,indexing:file.indexing};
+    ocr:'eng',indexing:file.indexing};
 }

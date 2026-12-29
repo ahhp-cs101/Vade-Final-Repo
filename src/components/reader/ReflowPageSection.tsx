@@ -822,7 +822,26 @@ export const ReflowPageSection: React.FC<ReflowPageSectionProps> = React.memo(
                 }`}
               >
                 <span className="min-w-0 flex-1 break-words leading-snug">
-                  {renderFormattedCaptionLabel(visualLabel)}
+                  {pacerEnabled && (isTable || Boolean(fig.caption?.trim()))
+                    ? renderAnnotatedRuns(
+                        undefined,
+                        isTable ? fig.caption || block.text || visualLabel : fig.caption || '',
+                        [],
+                        paperMode,
+                        undefined,
+                        bionicReading,
+                        pacerEnabled,
+                        wordTracker,
+                        searchTracker,
+                        {
+                          blockYFraction: block.yFraction,
+                          pageHeight,
+                          blockId: block.id,
+                          blockKind: block.kind,
+                          visualLabel: (isTable ? fig.caption || block.text || visualLabel : fig.caption) || undefined,
+                        }
+                      )
+                    : renderFormattedCaptionLabel(visualLabel)}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {onSendCropToStudyNote && (

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VadeSelect } from './VadeSelect';
 import { BookOpen, Highlighter, Plus, Search, X } from 'lucide-react';
 import type {
   HighlightColor,
@@ -172,19 +173,13 @@ export const HighlightPickerModal: React.FC<HighlightPickerModalProps> = ({
               />
             </div>
 
-            <select
+            <VadeSelect
               value={selectedBookId}
-              onChange={(e) => setSelectedBookId(e.target.value)}
+              onChange={setSelectedBookId}
               aria-label="Filter highlights by textbook"
-              className="w-full min-h-[36px] px-3 rounded-lg bg-white dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-xs text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white"
-            >
-              <option value="all">All Textbooks ({textualAnnotations.length})</option>
-              {books.map((book) => (
-                <option key={book.id} value={book.id}>
-                  {book.title}
-                </option>
-              ))}
-            </select>
+              className="!min-h-[38px] text-xs"
+              options={[{value:'all',label:`All Textbooks (${textualAnnotations.length})`},...books.map((book)=>({value:book.id,label:book.title}))]}
+            />
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">

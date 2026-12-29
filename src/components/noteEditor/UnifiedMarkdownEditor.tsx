@@ -635,7 +635,7 @@ export const UnifiedMarkdownEditor: React.FC<UnifiedMarkdownEditorProps> = ({
         id={textareaId}
         ref={textareaRef}
         {...PROSE_IME_PROPS}
-        dir={settings.noteDirection}
+        dir="ltr"
         spellCheck={settings.spell}
         rows={
           rows ??

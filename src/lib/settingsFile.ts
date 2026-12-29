@@ -4,7 +4,6 @@ import { DEFAULT_NOTE_APPEARANCE,loadWorkspaceNoteAppearance,WORKSPACE_NOTE_APPE
 import { DEFAULT_READING_RULER_CONFIG,loadReadingRulerConfig,READING_RULER_STORAGE_KEY } from './readingRuler';
 import { DEFAULT_SPEECH_PREFERENCES } from './speechPreferences';
 import { profilePreferences } from './profilePreferences';
-import { scanLanguage } from './scannedPageOcr';
 import {saveTextFileWithAndroidSafFallback} from './nativeSafBridge';
 import { loadOcrIndexingEnabled,OCR_INDEXING_PREF_KEY } from './ocrPreferences';
 import type { WorkspacePreferencesDrawerProps } from '../components/WorkspacePreferencesDrawer';
@@ -18,7 +17,7 @@ export function settingsFile(p:WorkspacePreferencesDrawerProps,reset=false) {
     scale:reset?'standard' as const:p.uiTextScale,hand:reset?'right' as const:p.readerHandedness,
     notes:reset?DEFAULT_NOTE_APPEARANCE:loadWorkspaceNoteAppearance(),
     ruler:reset?DEFAULT_READING_RULER_CONFIG:loadReadingRulerConfig(),
-    ocr:reset?'auto' as const:scanLanguage(), indexing:reset?false:loadOcrIndexingEnabled(),
+    ocr:'eng' as const, indexing:reset?false:loadOcrIndexingEnabled(),
     speech:{...(reset?DEFAULT_SPEECH_PREFERENCES:p.speechPreferences??DEFAULT_SPEECH_PREFERENCES),
       customPronunciations:reset?[]:p.speechPreferences?.customPronunciations??[],voiceId:null,androidEnginePackage:null}};
 }

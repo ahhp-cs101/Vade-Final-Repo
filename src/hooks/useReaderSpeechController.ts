@@ -107,6 +107,7 @@ export function useReaderSpeechController({
   const selectionSpeechSessionRef = useRef<SpeechSessionHandle | null>(null);
   const speechFallbackNotifiedRef = useRef<boolean>(false);
   const selectionSpeechNonceRef = useRef<number>(0);
+  const pendingRebuildOnResumeRef = useRef<boolean>(false);
 
   const lastAppliedSpeechNotationRef = useRef<{
     expandClinicalNotation: boolean;
@@ -132,6 +133,7 @@ export function useReaderSpeechController({
     }
     speechSessionChunksRef.current = [];
     speechSessionChunkIdxRef.current = 0;
+    pendingRebuildOnResumeRef.current = false;
     setSpeechStatus('idle');
     setSpeechActiveSource(null);
   }, []);
@@ -162,6 +164,7 @@ export function useReaderSpeechController({
       preferLastChunk = false
     ) => {
       const runNonce = ++speechRunNonceRef.current;
+      pendingRebuildOnResumeRef.current = false;
       stopSelectionSpeech();
       setPacerIsPlaying(false);
       if (speechSessionRef.current) {
@@ -345,6 +348,19 @@ export function useReaderSpeechController({
       return;
     }
     if (speechStatus === 'paused' && speechSessionRef.current) {
+      if (pendingRebuildOnResumeRef.current) {
+        pendingRebuildOnResumeRef.current = false;
+        const snap = pacerCursorStore.getSnapshot();
+        const anchorPg = Math.max(
+          1,
+          Math.min(
+            totalPagesRef.current,
+            speechSessionPageRef.current || snap.activePage || pageNumberRef.current
+          )
+        );
+        void startSpeechFromPage(anchorPg, snap.wordIndex ?? 0, false);
+        return;
+      }
       speechSessionRef.current.resume();
       return;
     }
@@ -640,9 +656,17 @@ export function useReaderSpeechController({
       speechSessionRef.current &&
       (speechStatusRef.current === 'playing' || speechStatusRef.current === 'loading')
     ) {
+      pendingRebuildOnResumeRef.current = false;
       const snap = pacerCursorStore.getSnapshot();
       const curPg = speechSessionPageRef.current || snap.activePage || pageNumberRef.current;
       void startSpeechFromPage(curPg, snap.wordIndex ?? 0, false);
+    } else if (
+      chunkShapeChanged &&
+      speechSessionRef.current &&
+      speechStatusRef.current === 'paused'
+    ) {
+      pendingRebuildOnResumeRef.current = true;
+      speechSessionRef.current.updatePreferences(effectiveSpeechPrefs, bookAbbreviations);
     } else {
       speechSessionRef.current?.updatePreferences(effectiveSpeechPrefs, bookAbbreviations);
     }

@@ -77,6 +77,7 @@ import {
 import {
   buildPageWordSpatialIndex,
   hitTestWordAtPdfPoint,
+  type IndexedPdfWord,
   type PageWordSpatialIndex,
 } from '../lib/pdfWordSelection';
 import {
@@ -199,6 +200,7 @@ import {
   renderPdfPageRegionDataUrl,
 } from '../lib/pdfReaderEngine';
 import {
+  annotatePdfWordsWithTableRegions,
   extractReflowPageWordTokens,
   type ReflowPdfRect,
 } from '../lib/pdfReflowEngine';
@@ -1578,11 +1580,15 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     syncPacerCursor,
   ]);
 
+  const tableTaggedWordsRef = useRef<WeakSet<ReadonlyArray<PacerWordTokenLike>>>(new WeakSet());
+
   const extractReadableWordsForPage = useCallback(
     async (targetPg: number): Promise<ReadonlyArray<PacerWordTokenLike>> => {
       const cached = pacerPageWordsRef.current.get(targetPg);
-      if (cached) return cached;
-      if (!pdfDoc) return [];
+      if (cached && (reflowModeRef.current || tableTaggedWordsRef.current.has(cached))) {
+        return cached;
+      }
+      if (!pdfDoc) return cached ?? [];
       const pageTopicTitle = findTopicForPage(bookTopicsRef.current, targetPg, activeTopicId)?.title;
       if (reflowModeRef.current) {
         try {
@@ -1605,6 +1611,17 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
       try {
         pdfPage = await pdfDoc.getPage(targetPg);
         const baseVp = pdfPage.getViewport({ scale: 1 });
+        if (cached && cached.length > 0 && 'x1' in cached[0]) {
+          const tagged = annotatePdfWordsWithTableRegions(
+            cached as ReadonlyArray<IndexedPdfWord>,
+            targetPg,
+            baseVp.width,
+            baseVp.height
+          );
+          tableTaggedWordsRef.current.add(tagged);
+          pacerPageWordsRef.current.set(targetPg, tagged);
+          return tagged;
+        }
         const tc = await pdfPage.getTextContent();
         const positioned = extractCanonicalPositionedTextItems(baseVp, tc.items);
         const spatial = buildPageWordSpatialIndex(positioned, baseVp.width, {
@@ -1612,13 +1629,20 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           bookTitle: bookTitleRef.current,
           topicTitle: pageTopicTitle,
         });
+        const tagged = annotatePdfWordsWithTableRegions(
+          spatial.words,
+          targetPg,
+          baseVp.width,
+          baseVp.height
+        );
+        tableTaggedWordsRef.current.add(tagged);
         const latestCached = pacerPageWordsRef.current.get(targetPg);
-        if (latestCached) return latestCached;
-        pacerPageWordsRef.current.set(targetPg, spatial.words);
+        if (latestCached && tableTaggedWordsRef.current.has(latestCached)) return latestCached;
+        pacerPageWordsRef.current.set(targetPg, tagged);
         setPacerWordsVersion((v) => v + 1);
-        return spatial.words;
+        return tagged;
       } catch {
-        return [];
+        return cached ?? [];
       } finally {
         pdfPage?.cleanup();
       }
@@ -2460,7 +2484,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
   // Two-finger pinch-to-zoom + Single-finger horizontal swipe-to-flip pages + Ctrl/Cmd+Wheel
   useReaderTouchAndWheelGestures({
-    swipeSensitivity:prefs.swipe,pinchSensitivity:prefs.pinch,reverse:prefs.navigation==='rtl',
+    swipeSensitivity:prefs.swipe,pinchSensitivity:prefs.pinch,reverse:false,
     scrollContainerRef,
     pageContainerRef,
     pinchBadgeRef,
@@ -3489,7 +3513,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         ? 'vertical'
         : 'horizontal';
     const tapAction = evaluateReaderTapZone({
-      xFraction:prefs.navigation==='rtl'?1-xFraction:xFraction,
+      xFraction,
       yFraction,
       isEinkTapZonesEnabled: isEinkReader?einkTapZones:prefs.edgeTap,
       mode: currentMode,
@@ -3912,7 +3936,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
             }}
             className={`fixed top-[calc(10px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] ${
               readerHandedness === 'left' ? 'left-3' : 'right-3'
-            } z-30 relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/85 dark:bg-[#14191F]/85 eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border border-[var(--vade-border)]/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-sm backdrop-blur-md opacity-80 hover:opacity-100 text-[11px] font-medium transition-opacity duration-150 vade-popover-in`}
+            } z-30 before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-white/85 dark:bg-[#14191F]/85 eink:bg-white eink-dark:bg-black text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white border border-[var(--vade-border)]/85 eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-sm backdrop-blur-md opacity-80 hover:opacity-100 text-[11px] font-medium transition-opacity duration-150 vade-popover-in`}
           >
             <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Bars</span>

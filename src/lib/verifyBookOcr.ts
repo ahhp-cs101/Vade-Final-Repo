@@ -1,10 +1,9 @@
 import type {PDFDocumentProxy} from 'pdfjs-dist';
 import type {IndexingDetailedProgress} from './pdfReaderEngine';
-import {hasArabicScript} from './bidiText';
 import {withTimeout} from './jobResilience';
 import {readReport,recordComparison} from './ocrReview';
 import {safeDestroyPdfHandle,safeCleanupPdfDoc,type OpenedPdfHandle} from './pdfRangeTransports';
-import {scanLanguage,recognizeScannedPdfPage} from './scannedPageOcr';
+import {recognizeScannedPdfPage} from './scannedPageOcr';
 
 // This path must never queue index writes, including retries and empty placeholders.
 export async function verifyBookOcr(bookId:string,open:()=>Promise<OpenedPdfHandle>,
@@ -37,10 +36,8 @@ export async function verifyBookOcr(bookId:string,open:()=>Promise<OpenedPdfHand
       try{
         base=(await withTimeout(extract(doc,page),20000,'PDF extraction timed out.')).text;
         if(options.signal?.aborted)break;
-        const lang=scanLanguage();
         const scan=options.ocrPageFn?options.ocrPageFn(doc,page):recognizeScannedPdfPage({
-          pdfDoc:doc,bookId,pageNumber:page,saveToIndex:false,
-          language:lang==='auto'&&hasArabicScript(base)?'ara+eng':lang,
+          pdfDoc:doc,bookId,pageNumber:page,saveToIndex:false,language:'eng',
         });
         const result=await withTimeout<string|Awaited<ReturnType<typeof recognizeScannedPdfPage>>>(
           scan,options.pageTimeoutMs??90000,'OCR timed out.');

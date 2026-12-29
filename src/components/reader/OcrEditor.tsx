@@ -1,13 +1,13 @@
 import {useEffect,useState} from 'react';
 import type {PDFDocumentProxy} from 'pdfjs-dist';
 import type {TextbookMeta} from '../../types/vade';
-import {hasArabicScript} from '../../lib/bidiText';
 import {compareTextLayerWithOcr} from '../../lib/ocrComparison';
 import {getIndexedPageEntry} from '../../lib/pageIndexStorage';
 import {approveText,previousText,readComparison,recordComparison} from '../../lib/ocrReview';
-import {recognizeScannedPdfPage,scanLanguage,type ScanLanguage} from '../../lib/scannedPageOcr';
+import {recognizeScannedPdfPage} from '../../lib/scannedPageOcr';
 import {intelligenceEngine} from '../../lib/intelligenceClient';
 import {ocrWarnings} from '../../lib/markupTools';
+import {VadeDisclosure, VadeSelect} from '../VadeSelect';
 
 export function OcrEditor({book,page,pdfDoc,onOcr,onSaved}:{
   book:TextbookMeta;page:number;pdfDoc?:PDFDocumentProxy|null;onOcr?:(text:string)=>void;onSaved?:()=>void;
@@ -21,7 +21,6 @@ export function OcrEditor({book,page,pdfDoc,onOcr,onSaved}:{
   const [ready,setReady]=useState(false);
   const [message,setMessage]=useState('');
   const [approved,setApproved]=useState(false);
-  const [language,setLanguage]=useState(scanLanguage);
   const [rotation,setRotation]=useState<'auto'|number>('auto');
   const comparison=compareTextLayerWithOcr(base,text);
   useEffect(()=>{
@@ -44,8 +43,7 @@ export function OcrEditor({book,page,pdfDoc,onOcr,onSaved}:{
     if(!pdfDoc)return;
     setBusy(true);setApproved(false);
     try{
-      const result=await recognizeScannedPdfPage({pdfDoc,bookId:book.id,pageNumber:page,saveToIndex:false,rotation,
-        language:language==='auto'&&hasArabicScript(base)?'ara+eng':language});
+      const result=await recognizeScannedPdfPage({pdfDoc,bookId:book.id,pageNumber:page,saveToIndex:false,rotation,language:'eng'});
       if(result.ok){
         setCandidate(result.text);setText(result.text);
         await recordComparison(book.id,page,base,result.text);
@@ -68,36 +66,45 @@ export function OcrEditor({book,page,pdfDoc,onOcr,onSaved}:{
     }catch{setMessage('Could not save. Check storage and reopen the page to load any newer edits.');}
     finally{setBusy(false);}
   }
-  return <div className="space-y-3 py-2">
-    {pdfDoc&&<>
-      <label>Recognition for this page and future scans
-        <select className="vade-field" disabled={busy} value={language} onChange={e=>{
-          setLanguage(e.target.value as ScanLanguage);
-          try{localStorage.setItem('vade_scan_language',e.target.value);}catch{setMessage('Language applies to this page only.');}
-        }}><option value="auto">Automatic · device default</option><option value="ara">العربية</option>
-          <option value="ara+eng">Arabic + English</option><option value="eng">English</option></select>
+  return <div className="space-y-3 py-1">
+    {pdfDoc&&<div className="space-y-2.5">
+      <div className="space-y-1">
+        <span className="block text-xs font-semibold text-[var(--vade-ink)]">Page rotation &amp; deskew</span>
+        <VadeSelect
+          aria-label="Rotation and deskew"
+          disabled={busy}
+          value={String(rotation)}
+          options={[{value:'auto',label:'Automatic'},...[0,90,180,270].map(r=>({value:String(r),label:`${r}° clockwise`}))]}
+          onChange={next=>setRotation(next==='auto'?'auto':Number(next))}
+        />
+      </div>
+      <button type="button" className="vade-btn-secondary w-full" disabled={busy||!ready} onClick={recognize}>Run page OCR</button>
+    </div>}
+    {(busy||message)&&<p role="status" className="text-xs text-[var(--vade-ink-muted)]">{busy?'Working…':message}</p>}
+    <div className="grid gap-2.5 sm:grid-cols-2">
+      <label className="space-y-1 block">
+        <span className="block text-xs font-semibold text-[var(--vade-ink)]">Embedded PDF text</span>
+        <textarea className="vade-field text-xs leading-relaxed" rows={7} readOnly value={base} placeholder="No text available"/>
       </label>
-      <label>Rotation and deskew<select className="vade-field mb-2" value={rotation} disabled={busy}
-        onChange={e=>setRotation(e.target.value==='auto'?'auto':Number(e.target.value))}>
-        <option value="auto">Automatic</option>{[0,90,180,270].map(r=><option key={r} value={r}>{r}° clockwise</option>)}
-      </select></label>
-      <button className="vade-choice" disabled={busy||!ready} onClick={recognize}>Run page OCR</button>
-    </>}
-    <p role="status">{busy?'Working…':message}</p>
-    <div className="grid gap-2 sm:grid-cols-2">
-      <label>Embedded PDF text<textarea className="vade-field" dir="auto" rows={8} readOnly value={base} placeholder="No text available"/></label>
-      <label>Correct recognized text<textarea className="vade-field" dir="auto" rows={8} disabled={busy||!ready} value={text}
-        onChange={e=>{setText(e.target.value);setApproved(false);setMessage('');}}/></label>
+      <label className="space-y-1 block">
+        <span className="block text-xs font-semibold text-[var(--vade-ink)]">Correct recognized text</span>
+        <textarea className="vade-field text-xs leading-relaxed" rows={7} disabled={busy||!ready} value={text}
+          onChange={e=>{setText(e.target.value);setApproved(false);setMessage('');}}/>
+      </label>
     </div>
-    {candidate&&candidate!==text&&<button className="vade-choice" disabled={busy} onClick={()=>{setText(candidate);setApproved(false);}}>Load OCR candidate into editor</button>}
-    {text&&<p role="status"><strong>{comparison.status}</strong> · {comparison.reason}</p>}
-    {text&&ocrWarnings(text).map(w=><p key={w}>{w}</p>)}
-    {current&&<details><summary>Current indexed text</summary><p dir="auto" className="whitespace-pre-wrap">{current.text}</p></details>}
-    {previous!==undefined&&<details><summary>Previous revision</summary><p dir="auto">{previous||'Empty text'}</p>
-      <button className="vade-choice" disabled={busy} onClick={()=>{setText(previous);setApproved(false);}}>Load previous revision</button></details>}
-    <label className="flex gap-2"><input type="checkbox" disabled={busy||!ready} checked={approved} onChange={e=>setApproved(e.target.checked)}/>
-      I checked the edited text, doses, units and negations against the original PDF.</label>
-    <button className="vade-btn-secondary" disabled={!approved||busy||(!text.trim()&&previous!=='')} onClick={()=>save(text)}>Replace indexed page text</button>
-    {onOcr&&<button className="vade-btn-primary" disabled={!approved||!text.trim()||busy} onClick={()=>onOcr(text.trim())}>Save corrected text to study notes</button>}
+    {candidate&&candidate!==text&&<button type="button" className="vade-choice text-xs font-medium w-full" disabled={busy} onClick={()=>{setText(candidate);setApproved(false);}}>Load OCR candidate into editor</button>}
+    {text&&<p role="status" className="text-xs"><strong>{comparison.status}</strong> · {comparison.reason}</p>}
+    {text&&ocrWarnings(text).map(w=><p key={w} className="text-xs text-amber-700 dark:text-amber-400">{w}</p>)}
+    {current&&<VadeDisclosure title="Current indexed text"><p className="whitespace-pre-wrap text-xs">{current.text}</p></VadeDisclosure>}
+    {previous!==undefined&&<VadeDisclosure title="Previous revision"><p className="text-xs whitespace-pre-wrap">{previous||'Empty text'}</p>
+      <button type="button" className="vade-choice text-xs font-medium" onClick={()=>{setText(previous);setApproved(false);}}>Load previous revision</button></VadeDisclosure>}
+    <label className="flex gap-2.5 items-start text-xs leading-snug cursor-pointer">
+      <input type="checkbox" className="mt-0.5" disabled={busy||!ready} checked={approved} onChange={e=>setApproved(e.target.checked)}/>
+      <span>I checked the edited text, doses, units and negations against the original PDF.</span>
+    </label>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="vade-btn-secondary flex-1" disabled={!approved||busy||(!text.trim()&&previous!=='')} onClick={()=>save(text)}>Replace indexed page text</button>
+      {onOcr&&<button type="button" className="vade-btn-primary flex-1" disabled={!approved||!text.trim()||busy} onClick={()=>onOcr(text.trim())}>Save to study notes</button>}
+    </div>
   </div>;
 }

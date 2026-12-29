@@ -3,6 +3,7 @@ import type {TextbookMeta} from '../types/vade';
 import {clearReport,readReport,type OcrRow} from '../lib/ocrReview';
 import {WorkspaceSheet} from './WorkspaceSheet';
 import {OcrEditor} from './reader/OcrEditor';
+import {VadeSelect} from './VadeSelect';
 
 const filters=['attention','critical','missing','partial','mismatch','failed','match','reviewed','all'] as const;
 type Filter=typeof filters[number];
@@ -30,37 +31,49 @@ export function OcrQualityReport({book,onClose,openPage,start,busy}:{
   const list=rows.filter(row=>matches(row,filter));
   const remaining=book.totalPages-rows.length+rows.filter(r=>r.status==='failed').length;
   return <WorkspaceSheet title="OCR quality report" onClose={onClose}>
-    <strong>{book.title}</strong>
-    {error&&<p role="alert">{error}</p>}
+    <strong className="block text-sm font-semibold">{book.title}</strong>
+    {error&&<p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
     {page!==undefined?<div className="space-y-3">
-      <button className="vade-choice" onClick={()=>setPage(undefined)}>Back to report</button>
-      <button className="vade-choice" onClick={()=>openPage(page)}>Open PDF · p. {page}</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="vade-choice text-xs font-medium px-3" onClick={()=>setPage(undefined)}>Back to report</button>
+        <button type="button" className="vade-choice text-xs font-medium px-3" onClick={()=>openPage(page)}>Open PDF · p. {page}</button>
+      </div>
       <OcrEditor key={page} book={book} page={page} onSaved={()=>refresh(n=>n+1)}/>
     </div>:loaded&&<>
-      <p>{rows.length} / {book.totalPages} pages attempted · {rows.filter(r=>matches(r,'attention')).length} need review</p>
+      <p className="text-xs text-[var(--vade-ink-muted)]">{rows.length} / {book.totalPages} pages attempted · {rows.filter(r=>matches(r,'attention')).length} need review</p>
       <progress className="w-full" max={book.totalPages} value={rows.length} aria-label="Pages attempted"/>
-      <p>Verification compares the PDF with OCR. Only approved edits change search text. To rescan one page, open it and use Ink &amp; presets → OCR.</p>
+      <p className="text-xs text-[var(--vade-ink-muted)]">Verification compares the PDF with OCR. Only approved edits change search text. To rescan one page, open it and use Annotations &amp; OCR.</p>
       <div className="flex flex-wrap gap-2">
-        {remaining>0&&<button className="vade-btn-primary" disabled={busy} onClick={start}>
+        {remaining>0&&<button type="button" className="vade-btn-primary" disabled={busy} onClick={start}>
           {rows.length?`Resume or retry · ${remaining} pages`:'Verify Text Layer with OCR'}</button>}
-        {rows.length>0&&<button className="vade-choice" disabled={busy} onClick={()=>setReset(true)}>Clear report…</button>}
+        {rows.length>0&&<button type="button" className="vade-choice text-xs font-medium px-3" disabled={busy} onClick={()=>setReset(true)}>Clear report…</button>}
       </div>
-      {reset&&<div className="space-y-2"><p>Clear all comparisons for this book? Indexed text and the previous revision will stay available.</p>
-        <button className="vade-choice" onClick={()=>setReset(false)}>Cancel</button>
-        <button className="vade-choice" disabled={busy} onClick={()=>void clearReport(book.id).then(()=>{
-          setReset(false);setRows([]);setFilter('attention');
-        }).catch(()=>setError('Could not clear this report.'))}>Clear comparisons</button></div>}
-      <label>Show pages<select className="vade-field" value={filter} onChange={e=>{setFilter(e.target.value as Filter);setLimit(30);}}>
-        {filters.map(f=><option key={f} value={f}>{f==='attention'?'Needs review':f} ({rows.filter(r=>matches(r,f)).length})</option>)}
-      </select></label>
-      {list.slice(0,limit).map(r=><article className="vade-card space-y-2" key={r.page}>
-        <strong>Page {r.page} · {r.status}</strong><p>{r.reason}</p>
-        <div className="flex gap-2 flex-wrap">
-          <button className="vade-choice" onClick={()=>openPage(r.page)}>Open PDF</button>
-          {r.status!=='match'&&<button className="vade-choice" disabled={busy} onClick={()=>setPage(r.page)}>Compare &amp; review</button>}
-        </div>
-      </article>)}
-      {list.length>limit&&<button className="vade-choice" onClick={()=>setLimit(limit+30)}>Show more pages</button>}
+      {reset&&<div className="vade-card space-y-2"><p className="text-xs">Clear all comparisons for this book? Indexed text and the previous revision will stay available.</p>
+        <div className="flex gap-2">
+          <button type="button" className="vade-choice text-xs px-3" onClick={()=>setReset(false)}>Cancel</button>
+          <button type="button" className="vade-btn-secondary text-xs" disabled={busy} onClick={()=>void clearReport(book.id).then(()=>{
+            setReset(false);setRows([]);setFilter('attention');
+          }).catch(()=>setError('Could not clear this report.'))}>Clear comparisons</button>
+        </div></div>}
+      <div className="space-y-1">
+        <span className="block text-xs font-semibold text-[var(--vade-ink)]">Show pages</span>
+        <VadeSelect
+          aria-label="Show pages"
+          value={filter}
+          options={filters.map(f=>({value:f,label:`${f==='attention'?'Needs review':f.charAt(0).toUpperCase()+f.slice(1)} (${rows.filter(r=>matches(r,f)).length})`}))}
+          onChange={next=>{setFilter(next as Filter);setLimit(30);}}
+        />
+      </div>
+      <div className="space-y-2">
+        {list.slice(0,limit).map(r=><article className="vade-card space-y-2" key={r.page}>
+          <strong className="block text-sm font-semibold">Page {r.page} · {r.status}</strong><p className="text-xs text-[var(--vade-ink-muted)]">{r.reason}</p>
+          <div className="flex gap-2 flex-wrap">
+            <button type="button" className="vade-choice text-xs font-medium px-3" onClick={()=>openPage(r.page)}>Open PDF</button>
+            {r.status!=='match'&&<button type="button" className="vade-choice text-xs font-medium px-3" disabled={busy} onClick={()=>setPage(r.page)}>Compare &amp; review</button>}
+          </div>
+        </article>)}
+      </div>
+      {list.length>limit&&<button type="button" className="vade-choice text-xs font-medium w-full" onClick={()=>setLimit(limit+30)}>Show more pages</button>}
     </>}
   </WorkspaceSheet>;
 }

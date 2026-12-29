@@ -11,7 +11,7 @@ async function release() {
   await current?.terminate();
 }
 // A single worker bounds WASM memory during multi-page indexing.
-export function recognizeLocal(canvas:HTMLCanvasElement, lang:'ara'|'eng'|'ara+eng') {
+export function recognizeLocal(canvas:HTMLCanvasElement, lang:'eng' = 'eng') {
   const token=++idleToken;
   clearTimeout(timer);
   const task=queue.then(async () => {

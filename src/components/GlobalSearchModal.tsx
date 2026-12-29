@@ -40,6 +40,7 @@ import { useSettings } from '../lib/settings';
 import { getIndexedPageEntry } from '../lib/pageIndexStorage';
 import { findTopicForPage } from '../lib/topicEngine';
 import { SourcePreview } from './SourcePreview';
+import { VadeSelect } from './VadeSelect';
 import { WorkspaceSheet } from './WorkspaceSheet';
 import { compareSources } from '../lib/sourceEvidence';
 import type {
@@ -553,9 +554,15 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       >
         {/* Search Input Header */}
         {inspect && inspectedBook && <WorkspaceSheet title="Check sources" onClose={()=>setInspect(undefined)}>
-          <label>Textbook and page<select className="vade-field" value={inspect.id} onChange={(e)=>setInspect(matches.find((m)=>m.id===e.target.value))}>
-            {matches.filter((m)=>books.some((b)=>b.id===m.bookId)).map((m)=><option key={m.id} value={m.id}>{m.bookTitle} · p. {m.pageNumber} · {m.kind}</option>)}
-          </select></label>
+          <div className="space-y-1">
+            <span className="block text-xs font-semibold text-[var(--vade-ink)]">Textbook and page</span>
+            <VadeSelect
+              aria-label="Textbook and page"
+              value={inspect.id}
+              options={matches.filter((m)=>books.some((b)=>b.id===m.bookId)).map((m)=>({value:m.id,label:`${m.bookTitle} · p. ${m.pageNumber} · ${m.kind}`}))}
+              onChange={(next)=>setInspect(matches.find((m)=>m.id===next))}
+            />
+          </div>
           <blockquote dir="auto">{inspect.snippet}</blockquote>
           <SourcePreview key={inspect.id} book={inspectedBook} page={inspect.pageNumber} terms={question.terms}
             snippet={inspect.snippet} rects={annotations.find((a)=>a.id===inspect.annotationId)?.rects}/>
@@ -692,10 +699,15 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
         {query.trim().length >= 2 && <div className="px-4 py-2 text-xs space-y-1">
           <div className="flex items-center gap-2">
-            <select className="vade-choice max-w-[55%]" aria-label="Clinical category" value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">All categories</option>
-              {categories.map((c) => <option key={c}>{c}</option>)}
-            </select>
+            <div className="w-[46%] min-w-[140px]">
+              <VadeSelect
+                aria-label="Clinical category"
+                value={category}
+                className="!min-h-[36px] !py-1.5 text-xs"
+                options={[{value:'',label:'All categories'},...categories.map((c)=>({value:c,label:c}))]}
+                onChange={setCategory}
+              />
+            </div>
             <span role="status">{results.length} results {question.intent && `· ${question.intent} first`}</span>
             {sources.length>0 && <button className="vade-choice" onClick={()=>setInspect(sources.find((r)=>r.id===active?.id) ?? sources[0])}>Check sources{conflicts.length ? ` ⚠ ${conflicts.length}` : ''}</button>}
           </div>

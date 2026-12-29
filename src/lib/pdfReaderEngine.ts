@@ -1644,15 +1644,12 @@ export async function indexBookFullTextOffline(
       if (options?.ocrPageFn) {
         cleaned = (await options.ocrPageFn(pdfDoc, pageNum)).trim();
       } else {
-        const preferredLang = scanLanguage();
-        const effectiveLang =
-          preferredLang === 'auto' && hasArabicScript(base.text) ? 'ara+eng' : preferredLang;
         const ocrResult = await recognizeScannedPdfPage({
           pdfDoc,
           bookId,
           pageNumber: pageNum,
           saveToIndex: false,
-          language: effectiveLang,
+          language: 'eng',
         });
         if (!ocrResult.ok && ocrResult.reason === 'unsupported') {
           ocrUnavailableMessage = ocrResult.message;

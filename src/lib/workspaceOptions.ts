@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 export const actions = {
   highlight: 'Highlight', pen: 'Pen', ruler: 'Reading ruler', complete: 'Complete chapter',
-  bookmarks: 'Bookmarks', notes: 'Study notes', compare: 'Compare', markup: 'Ink & presets',
+  bookmarks: 'Bookmarks', notes: 'Study notes', compare: 'Compare', markup: 'Annotations & OCR',
   focus: 'Study mode',
 };
 export type ActionId = keyof typeof actions;
@@ -38,7 +38,7 @@ function read(): WorkspaceOptions {
       density: ['compact','spacious'].includes(value.density) ? value.density : 'comfortable',
       shortcut: Object.hasOwn(shortcuts, value.shortcut) ? value.shortcut : 'off',
       side: value.side === 'left' ? 'left' : 'right', tools,
-      amoled: value.amoled === true, rtl: value.rtl === true, powerSaving: value.powerSaving === true,
+      amoled: value.amoled === true, rtl: false, powerSaving: value.powerSaving === true,
       focus: value.focus === true, pressure: value.pressure !== false,
     };
   } catch { return defaults; }

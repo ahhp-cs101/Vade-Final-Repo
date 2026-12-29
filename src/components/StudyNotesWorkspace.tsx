@@ -3779,7 +3779,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                               linkGraph.byNormalizedTitle.has(normalizeNoteTitleKey(target))
                             }
                             onToggleTaskLine={handleToggleChecklistAtLine}
-                            onResizeTable={handleResizeTableInActiveNote}
                             onWikilinkClick={(target) => handleOpenOrCreateWikilinkTarget(target)}
                             onTagClick={(tag) => {
                               setActiveTag(tag);

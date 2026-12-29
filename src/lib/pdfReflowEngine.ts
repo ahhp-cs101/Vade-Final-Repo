@@ -2730,9 +2730,6 @@ export function extractReflowPageWordTokens(
   };
 
   for (const block of blocks) {
-    if (block.kind === 'figure') {
-      continue;
-    }
     const visualLabel =
       block.tableData?.caption || block.figure?.caption || undefined;
     const meta = {
@@ -2741,6 +2738,13 @@ export function extractReflowPageWordTokens(
       calloutGroupId: block.calloutGroupId,
       visualLabel,
     };
+    if (block.kind === 'figure') {
+      const cap = block.figure?.caption?.trim();
+      if (cap) {
+        pushRuns([{ text: cap }], meta);
+      }
+      continue;
+    }
     if (block.kind === 'table') {
       if (block.tableData) {
         if (block.tableData.hasHeaderRow) {
@@ -2765,6 +2769,11 @@ export function extractReflowPageWordTokens(
             );
           }
         }
+      } else {
+        const fallback = (block.figure?.caption || block.text || '').trim();
+        if (fallback) {
+          pushRuns([{ text: fallback }], { ...meta, visualLabel: fallback });
+        }
       }
       continue;
     }
@@ -2773,4 +2782,63 @@ export function extractReflowPageWordTokens(
     pushRuns(runs, meta);
   }
   return words;
+}
+
+/**
+ * Tags positioned PDF word tokens (from Original / Page View) that lie inside
+ * detected tabular regions so TTS Read/Summary/Skip controls work outside Reflow Mode too.
+ */
+export function annotatePdfWordsWithTableRegions<
+  T extends {
+    text: string;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    blockId?: string;
+    blockKind?: 'table' | 'figure';
+    visualLabel?: string;
+  },
+>(
+  words: ReadonlyArray<T>,
+  pageNumber: number,
+  pageWidth: number,
+  pageHeight: number
+): T[] {
+  if (words.length < 4 || pageWidth <= 0 || pageHeight <= 0) {
+    return words as T[];
+  }
+  const spans: PositionedSpan[] = words.map((w) => ({
+    str: w.text,
+    x: w.x1,
+    y: w.y1,
+    width: Math.max(1, w.x2 - w.x1),
+    height: Math.max(1, w.y2 - w.y1),
+    fontSize: Math.max(1, w.y2 - w.y1),
+  }));
+  const regions = detectTabularRegionsFromSpans({
+    pageNumber,
+    pageWidth,
+    pageHeight,
+    spans,
+  });
+  if (regions.length === 0) {
+    return words as T[];
+  }
+  return words.map((w) => {
+    const cx = (w.x1 + w.x2) * 0.5;
+    const cy = (w.y1 + w.y2) * 0.5;
+    for (let rIdx = 0; rIdx < regions.length; rIdx++) {
+      const r = regions[rIdx].rect;
+      if (cx >= r.x1 - 3 && cx <= r.x2 + 3 && cy >= r.y1 - 3 && cy <= r.y2 + 3) {
+        return {
+          ...w,
+          blockId: `p${pageNumber}-pdf-table-${rIdx}`,
+          blockKind: 'table' as const,
+          ...(regions[rIdx].caption ? { visualLabel: regions[rIdx].caption } : undefined),
+        };
+      }
+    }
+    return w;
+  });
 }

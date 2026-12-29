@@ -25,7 +25,6 @@ import { isAnyEinkTheme } from '../lib/displayTheme';
 import { getMd3PresetPreviewSwatch, MD3_COLOR_PRESETS } from '../lib/md3Theme';
 import type { NativeDynamicThemePalette } from '../lib/nativeSafBridge';
 import { SettingsPanel } from './SettingsPanel';
-import { effectiveLanguage, useSettings } from '../lib/settings';
 import type { StorageHealthSummary } from '../lib/storageHygiene';
 import type { TextbookMeta } from '../types/vade';
 import { useDialogFocus } from '../lib/focusManagement';
@@ -124,7 +123,6 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   onOpenSetup,
   } = props;
   const drawerRef = useRef<HTMLDivElement>(null);
-  const language=effectiveLanguage(useSettings().values);
   const [category,setCategory]=useState(props.activeBookId?'reader':'');
   const show=(page:string)=>category===page;
   const previewSessionRef = useRef<SpeechSessionHandle | null>(null);
@@ -229,7 +227,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   useDialogFocus(open, { containerRef: drawerRef });
 
   if (!open) return null;
-  return <div ref={drawerRef} lang={language} dir={language==='ar'?'rtl':undefined} role="dialog" aria-modal="true" aria-labelledby="workspace-preferences-title"
+  return <div ref={drawerRef} lang="en" dir="ltr" role="dialog" aria-modal="true" aria-labelledby="workspace-preferences-title"
     data-testid="preferences-drawer" className="settings-root fixed inset-0 z-[350] flex flex-col pt-safe pb-safe">
       <SettingsPanel {...props} category={category} setCategory={setCategory}>
         {change=>{
@@ -437,7 +435,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 role="radiogroup"
                 aria-label="Interface text size"
                 data-testid="ui-scale-switcher"
-                className="vade-segmented-track grid grid-cols-3 gap-1"
+                className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]"
               >
                 {UI_TEXT_SCALE_OPTIONS.map((opt) => {
                   const active = uiTextScale === opt.id;
@@ -449,10 +447,10 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       aria-checked={active}
                       data-testid={`ui-scale-${opt.id}`}
                       onClick={() => change(()=>onChangeUiTextScale(opt.id))}
-                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                      className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap text-center ${
                         active
-                          ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
+                          ? 'bg-[var(--vade-surface-card)] eink:bg-black eink-dark:bg-white text-[var(--vade-ink)] eink:text-white eink-dark:text-black shadow-xs border border-[var(--vade-border-subtle)]'
+                          : 'text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] border border-transparent'
                       }`}
                     >
                       {opt.label}
@@ -480,7 +478,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 role="radiogroup"
                 aria-label="Reader thumb dock handedness"
                 data-testid="reader-handedness-switcher"
-                className="vade-segmented-track grid grid-cols-2 gap-1"
+                className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--vade-border)] bg-[var(--vade-surface-subtle)]"
               >
                 {(
                   [
@@ -497,10 +495,10 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       aria-checked={active}
                       data-testid={`reader-handedness-${opt.id}`}
                       onClick={() => change(()=>onChangeReaderHandedness(opt.id))}
-                      className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                      className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap text-center ${
                         active
-                          ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white eink:hover:text-black eink-dark:hover:text-white'
+                          ? 'bg-[var(--vade-surface-card)] eink:bg-black eink-dark:bg-white text-[var(--vade-ink)] eink:text-white eink-dark:text-black shadow-xs border border-[var(--vade-border-subtle)]'
+                          : 'text-[var(--vade-ink-muted)] hover:text-[var(--vade-ink)] border border-transparent'
                       }`}
                     >
                       {opt.label}
@@ -515,7 +513,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
           <section
             hidden={!show('data')}
             aria-labelledby="pref-data-heading"
-            className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-2.5"
+            className="space-y-3"
           >
             <h3
               id="pref-data-heading"
@@ -524,83 +522,85 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               Offline Data &amp; Search
             </h3>
 
-            <button
-              type="button"
-              data-testid="pref-open-backup-btn"
-              onClick={() => {
-                onClose();
-                onOpenBackup();
-              }}
-              className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black hover:bg-[var(--vade-surface-hover)] flex items-center justify-between gap-3 text-left transition-colors"
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Database
-                  className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                    Backup &amp; Restore
-                  </span>
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                    Export notes, highlights, flashcards &amp; scheduled backups
-                  </span>
-                </span>
-              </span>
-              {autoBackupDue && (
-                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 eink:text-black eink-dark:text-white shrink-0">
-                  Due
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="pref-open-health-btn"
-              onClick={() => {
-                onClose();
-                onOpenStorageHealth();
-              }}
-              className="w-full min-h-[46px] px-3.5 py-2 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black hover:bg-[var(--vade-surface-hover)] flex items-center gap-2.5 text-left transition-colors"
-            >
-              <ShieldCheck
-                className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
-                aria-hidden="true"
-              />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                  Search Index &amp; Storage
-                </span>
-                <span className="block text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                  Full-text indexing, PDF relinking &amp; local storage cleanup
-                </span>
-              </span>
-            </button>
-
-            {onOpenSetup && (
+            <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-[var(--vade-surface-card)] divide-y divide-[var(--vade-border-subtle)] overflow-hidden">
               <button
                 type="button"
-                data-testid="pref-open-setup-btn"
+                data-testid="pref-open-backup-btn"
                 onClick={() => {
                   onClose();
-                  onOpenSetup();
+                  onOpenBackup();
                 }}
-                className="w-full min-h-[46px] px-3.5 py-2 rounded-lg border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white dark:bg-[#10151B] eink:bg-white eink-dark:bg-black hover:bg-[var(--vade-surface-hover)] flex items-center gap-2.5 text-left transition-colors"
+                className="w-full min-h-[54px] px-3.5 py-3 hover:bg-[var(--vade-surface-subtle)] flex items-center justify-between gap-3 text-left transition-colors"
               >
-                <FolderOpen
-                  className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
+                <span className="flex items-center gap-3 min-w-0">
+                  <Database
+                    className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-[var(--vade-ink)] truncate">
+                      Backup &amp; Restore
+                    </span>
+                    <span className="block text-xs text-[var(--vade-ink-muted)] truncate">
+                      Export notes, highlights, flashcards &amp; scheduled backups
+                    </span>
+                  </span>
+                </span>
+                {autoBackupDue && (
+                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 eink:text-black eink-dark:text-white shrink-0">
+                    Due
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                data-testid="pref-open-health-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenStorageHealth();
+                }}
+                className="w-full min-h-[54px] px-3.5 py-3 hover:bg-[var(--vade-surface-subtle)] flex items-center gap-3 text-left transition-colors"
+              >
+                <ShieldCheck
+                  className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0"
                   aria-hidden="true"
                 />
                 <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
-                    Setup &amp; Folder Permissions
+                  <span className="block text-sm font-semibold text-[var(--vade-ink)] truncate">
+                    Search Index &amp; Storage
                   </span>
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                    Persistent storage, textbook folder, alerts &amp; initial restore
+                  <span className="block text-xs text-[var(--vade-ink-muted)] truncate">
+                    Full-text indexing, PDF relinking &amp; local storage cleanup
                   </span>
                 </span>
               </button>
-            )}
+
+              {onOpenSetup && (
+                <button
+                  type="button"
+                  data-testid="pref-open-setup-btn"
+                  onClick={() => {
+                    onClose();
+                    onOpenSetup();
+                  }}
+                  className="w-full min-h-[54px] px-3.5 py-3 hover:bg-[var(--vade-surface-subtle)] flex items-center gap-3 text-left transition-colors"
+                >
+                  <FolderOpen
+                    className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-[var(--vade-ink)] truncate">
+                      Setup &amp; Folder Permissions
+                    </span>
+                    <span className="block text-xs text-[var(--vade-ink-muted)] truncate">
+                      Persistent storage, textbook folder, alerts &amp; initial restore
+                    </span>
+                  </span>
+                </button>
+              )}
+            </div>
           </section>
 
           {show('interface') && <InterfaceOptions onDark={() => onChangeDisplayTheme('dark')}/>}

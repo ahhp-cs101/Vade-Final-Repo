@@ -1122,8 +1122,10 @@ interface BodyTokenEntry {
 function formatTableSummarySpokenText(
   caption: string | undefined,
   headerWords: ReadonlyArray<string>,
-  options: NormalizeSpeechOptions
+  options: NormalizeSpeechOptions,
+  blockKind: SpeechWordBlockKind = 'table'
 ): string {
+  const isFigure = blockKind === 'figure';
   const rawLabel = (caption ?? '').trim().replace(/[.:]+$/, '');
   let spokenTitle = '';
   if (rawLabel) {
@@ -1134,9 +1136,21 @@ function formatTableSummarySpokenText(
   } else if (headerWords.length > 0) {
     const preview = headerWords.slice(0, 6).join(' ');
     const normalizedPreview = normalizeClinicalTextForSpeech(preview, options);
-    spokenTitle = normalizedPreview ? `Table comparing ${normalizedPreview}` : 'Table';
+    spokenTitle = normalizedPreview
+      ? isFigure
+        ? normalizedPreview
+        : `Table comparing ${normalizedPreview}`
+      : isFigure
+      ? 'Figure'
+      : 'Table';
   } else {
-    spokenTitle = 'Clinical comparison table';
+    spokenTitle = isFigure ? 'Clinical figure' : 'Clinical comparison table';
+  }
+  if (isFigure) {
+    if (/^(?:figure|fig\.?|equation|diagram)\b/i.test(spokenTitle)) {
+      return `${spokenTitle} — tap to inspect, continuing below.`;
+    }
+    return `Figure: ${spokenTitle} — tap to inspect, continuing below.`;
   }
   if (/^table\b/i.test(spokenTitle)) {
     return `${spokenTitle} — tap to inspect, continuing below.`;
@@ -1270,7 +1284,8 @@ export function buildPageSpeechChunks(
         const summaryText = formatTableSummarySpokenText(
           entry.visualLabel,
           groupTokens.map((t) => t.text),
-          options
+          options,
+          entry.blockKind
         );
         const wordTexts = groupTokens.map((t) => t.text);
         const wordWeights: SpeechWordWeight[] = groupTokens.map((t, tIdx) => ({

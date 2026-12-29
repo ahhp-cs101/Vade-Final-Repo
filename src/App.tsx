@@ -203,7 +203,7 @@ export default function App() {
     const root = document.documentElement;
     root.dataset.density = options.density;
     root.dataset.amoled = String(options.amoled);
-    root.dir = options.rtl ? 'rtl' : 'ltr';
+    root.dir = 'ltr';
   }, [options]);
 
   const resolvedClozeSeed = useMemo<SmartCardSeed | null>(() => {

@@ -1,5 +1,5 @@
 import {useEffect} from 'react';
-import { effectiveLanguage,getSettings,scheduledDark,useSettings,readerSettings } from '../lib/settings';
+import { getSettings,scheduledDark,useSettings,readerSettings } from '../lib/settings';
 import type { ActiveTab,DisplayTheme } from '../types/vade';
 export function startupTab():ActiveTab {
   const choice=getSettings().values.startup;
@@ -44,7 +44,8 @@ export function useSettingsRuntime(tab:ActiveTab,bookId:string|undefined,theme:D
     root.style.setProperty('--settings-card-size',`${v.reviewSize}%`);
     root.style.setProperty('--settings-warm',`${v.warmth*.28}%`);
     root.style.setProperty('--settings-font',v.font==='system'?'inherit':v.font==='sans'?'sans-serif':v.font);
-    root.lang=effectiveLanguage(v);
+    root.lang='en';
+    root.dir='ltr';
     const vibrate=(e:MouseEvent)=>{
       if(v.haptics!=='off' && (e.target as Element)?.closest?.('button,[role="switch"]'))
         navigator.vibrate?.({light:8,medium:18,strong:32}[v.haptics]);

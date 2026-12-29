@@ -71,7 +71,7 @@ test('buildBlocksFromIndexedText normalizes Arabic presentation forms, splits on
   assert.match(pfBlocks[1].text, /علاج حالة الطوارئ 2 mg\/kg/);
 });
 
-test('resolveOcrRuntimeSupport prefers offline Tesseract for Arabic locales and explicit languages', () => {
+test('resolveOcrRuntimeSupport resolves native bridge and local offline OCR for English', () => {
   const prevWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const prevNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const prevWorker = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
@@ -82,12 +82,9 @@ test('resolveOcrRuntimeSupport prefers offline Tesseract for Arabic locales and 
       value: { Capacitor: { Plugins: { NativeOcr: { recognizePageImageText: async () => ({}) } } } },
     });
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'en-US' } });
-    assert.equal(resolveOcrRuntimeSupport('auto'), 'native-bridge');
-    assert.equal(resolveOcrRuntimeSupport('ara'), 'local');
-    assert.equal(resolveOcrRuntimeSupport('ara+eng'), 'local');
+    assert.equal(resolveOcrRuntimeSupport('eng'), 'native-bridge');
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
     assert.equal(resolveOcrRuntimeSupport('eng'), 'local');
-    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'ar-EG' } });
-    assert.equal(resolveOcrRuntimeSupport('auto'), 'local');
   } finally {
     if (prevWindow) Object.defineProperty(globalThis, 'window', prevWindow);
     else Reflect.deleteProperty(globalThis, 'window');

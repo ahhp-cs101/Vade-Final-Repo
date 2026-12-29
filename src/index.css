@@ -1173,7 +1173,7 @@ html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-tab-active {
   html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-segmented-track {
     background-color: var(--md-sys-color-surface-container-high);
     border-color: var(--md-sys-color-outline-variant);
-    border-radius: 9999px;
+    border-radius: 0.75rem;
     padding: 3px;
   }
 
@@ -1182,7 +1182,7 @@ html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-md3-tab-active {
   html[data-md3="true"]:not(.eink):not(.eink-dark) .vade-segmented-track [aria-pressed="true"] {
     background-color: var(--md-sys-color-secondary-container);
     color: var(--md-sys-color-on-secondary-container);
-    border-radius: 9999px;
+    border-radius: 0.5rem;
   }
 }
 
@@ -1544,7 +1544,7 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-body {flex:1;min-height:0;align-items:stretch;gap:1rem;padding:0 1.2rem}
 .settings-nav,.settings-panel {min-width:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:2rem;scroll-padding-block:1rem}
 .settings-nav {width:100%}
-.settings-nav section,.settings-summary,.settings-panel,.settings-results,.settings-no-results {background:var(--vade-surface-card);border:1px solid var(--vade-border);border-radius:1.15rem}
+.settings-nav section,.settings-summary,.settings-panel,.settings-results,.settings-no-results {background:var(--vade-surface-card);border:1px solid var(--vade-border);border-radius:.95rem}
 .settings-nav section {margin-block:.8rem;overflow:hidden}
 .settings-nav h3 {font-size:.75rem;color:var(--vade-accent-text);font-weight:650;padding:.95rem 1rem .4rem}
 .settings-summary,.settings-link {width:100%;min-width:0;display:flex;align-items:center;gap:.75rem;text-align:start;padding:.8rem 1rem;min-height:3.25rem;overflow-wrap:anywhere}
@@ -1557,7 +1557,6 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-root small {display:block}
 .settings-value {text-transform:capitalize;max-width:36%}
 .settings-nav .settings-link[aria-current=page] {box-shadow:inset 3px 0 var(--vade-accent-text);font-weight:650}
-.settings-nav:dir(rtl) .settings-link[aria-current=page] {box-shadow:inset -3px 0 var(--vade-accent-text)}
 .settings-count {padding:.4rem .8rem .7rem;font-weight:600;color:var(--vade-ink-muted)}
 .settings-results {overflow:hidden;margin-block:.65rem}
 .settings-result {padding-inline-end:.35rem}
@@ -1583,8 +1582,7 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-phone-links .settings-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:.8rem;gap:.5rem}
 .settings-phone-links button {flex-direction:row;gap:.65rem;padding:.7rem .85rem;font-size:.82rem;text-align:start;background:var(--vade-surface-card)}
 .settings-phone-links small {display:block;font-size:.72rem}
-.settings-panel {padding:1.2rem;flex:1;overflow-wrap:anywhere;margin-bottom:.6rem}
-.settings-panel > :not([hidden]) + :not([hidden]) {margin-top:1rem}
+.settings-panel {display:flex;flex-direction:column;gap:.95rem;padding:1.15rem;flex:1;overflow-wrap:anywhere;margin-bottom:.6rem}
 .settings-panel label,.settings-panel summary {cursor:pointer}
 .settings-panel > label {display:block}
 .settings-panel summary {padding-block:.75rem;color:var(--vade-accent-text);font-weight:600}
@@ -1605,8 +1603,8 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
 .settings-found {outline:3px solid var(--vade-accent-text);outline-offset:2px;border-radius:.6rem}
 .settings-root .vade-icon-btn {min-width:44px;min-height:44px}
 .settings-root .vade-icon-btn[aria-pressed=true] {color:var(--vade-accent-text)}
-.settings-status {border-top:1px solid var(--vade-border);font-size:.8rem;background:var(--vade-surface-card)}
-.settings-status span {min-width:0;overflow-wrap:anywhere;max-height:4.5em;overflow:auto}
+.settings-status {border-top:1px solid var(--vade-border);font-size:.8rem;background:var(--vade-surface-card);padding:.55rem .9rem}
+.settings-status span {min-width:0;overflow-wrap:anywhere;max-height:4.5em;overflow:auto;color:var(--vade-ink-muted)}
 .settings-nav-away,.settings-empty {display:none}
 @media(min-width:520px) and (max-width:799px){
   .settings-phone-links .settings-shortcuts {grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -1622,13 +1620,11 @@ html[dir="rtl"] :is(input,textarea,[contenteditable="true"]) { unicode-bidi: pla
   .settings-search {padding-inline:.75rem}
   .settings-search > svg {inset-inline-start:1.6rem}
   .settings-body {padding:0 .65rem}
-  .settings-panel {padding:.85rem}
-  .settings-panel .grid-cols-3 {grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr))}
+  .settings-panel {padding:.95rem}
 }
 @media(max-width:23rem){
-  .settings-field>div:first-child {flex-wrap:wrap}
-  .settings-field label {flex-basis:100%}
-  .settings-field .vade-icon-btn:first-of-type {margin-inline-start:auto}
+  .settings-field>div:first-child {flex-wrap:nowrap;align-items:center}
+  .settings-field label {flex:1;min-width:0}
 }
 html[data-motion=reduce] *,html[data-motion=reduce] *::before,html[data-motion=reduce] *::after {
   animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important;animation-iteration-count:1!important;
