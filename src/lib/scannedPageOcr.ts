@@ -56,6 +56,8 @@ interface TextDetectorInstance {
 interface WindowWithOcr extends Window {
   TextDetector?: new () => TextDetectorInstance;
   Capacitor?: {
+    isNativePlatform?: () => boolean;
+    getPlatform?: () => string;
     Plugins?: {
       NativeOcr?: {
         recognizePageImageText?: (options: {
@@ -83,9 +85,11 @@ function canUseLocalOfflineOcr(): boolean {
 export function detectOcrRuntimeSupport(): OcrRuntimeSupport {
   if (typeof window === 'undefined') return 'unavailable';
   const w = window as WindowWithOcr;
+  const isNative = w.Capacitor?.isNativePlatform?.() === true;
   if (
-    typeof w.Capacitor?.Plugins?.NativeOcr?.recognizePageImageText === 'function' ||
-    typeof w.Capacitor?.Plugins?.SafPdf?.recognizePageImageText === 'function'
+    isNative &&
+    (typeof w.Capacitor?.Plugins?.NativeOcr?.recognizePageImageText === 'function' ||
+      typeof w.Capacitor?.Plugins?.SafPdf?.recognizePageImageText === 'function')
   ) {
     return 'native-bridge';
   }

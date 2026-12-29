@@ -642,13 +642,13 @@ async function runSmokeSuite() {
       await page.getByRole('button',{name:'Replace indexed page text'}).click();
       await page.getByText(/Correction saved to the search index/).waitFor({timeout:10000});
       await page.keyboard.press('Escape');
-      await page.getByRole('button',{name:'Ink & presets'}).click({timeout:5000});
-      await page.getByText('OCR · review and correct text',{exact:true}).click();
+      await page.getByRole('button',{name:'Annotations & OCR'}).click({timeout:5000});
+      await page.getByRole('button',{name:/Verify & correct page OCR text/}).click();
       await page.getByText('Showing your saved correction.').waitFor({timeout:5000});
-      assert.match(await corrected.inputValue(),/المجرى الهوائي/);
+      assert.match(await corrected.inputValue(),/Corrected OCR sample text/);
       await page.getByText('Previous revision',{exact:true}).click();
       await page.getByRole('button',{name:'Load previous revision'}).click();
-      assert.doesNotMatch(await corrected.inputValue(),/المجرى الهوائي/);
+      assert.doesNotMatch(await corrected.inputValue(),/Corrected OCR sample text/);
       assert.ok(await page.getByRole('button',{name:'Replace indexed page text'}).isDisabled());
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Save 1 highlights into PDF' }).click();

@@ -79,10 +79,25 @@ test('resolveOcrRuntimeSupport resolves native bridge and local offline OCR for 
     Object.defineProperty(globalThis, 'Worker', { configurable: true, value: function MockWorker() {} });
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
-      value: { Capacitor: { Plugins: { NativeOcr: { recognizePageImageText: async () => ({}) } } } },
+      value: {
+        Capacitor: {
+          isNativePlatform: () => true,
+          Plugins: { NativeOcr: { recognizePageImageText: async () => ({}) } },
+        },
+      },
     });
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'en-US' } });
     assert.equal(resolveOcrRuntimeSupport('eng'), 'native-bridge');
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        Capacitor: {
+          isNativePlatform: () => false,
+          Plugins: { SafPdf: { recognizePageImageText: async () => ({}) } },
+        },
+      },
+    });
+    assert.equal(resolveOcrRuntimeSupport('eng'), 'local');
     Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
     assert.equal(resolveOcrRuntimeSupport('eng'), 'local');
   } finally {
