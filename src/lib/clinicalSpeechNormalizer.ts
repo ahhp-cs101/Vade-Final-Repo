@@ -1149,14 +1149,14 @@ function formatTableSummarySpokenText(
   }
   if (isFigure) {
     if (/^(?:figure|fig\.?|equation|diagram)\b/i.test(spokenTitle)) {
-      return `${spokenTitle}. Continuing below.`;
+      return `${spokenTitle}. Continuing below. Tap to inspect.`;
     }
-    return `Figure: ${spokenTitle}. Continuing below.`;
+    return `Figure: ${spokenTitle}. Continuing below. Tap to inspect.`;
   }
   if (/^table\b/i.test(spokenTitle)) {
-    return `${spokenTitle}. Continuing below.`;
+    return `${spokenTitle}. Continuing below. Tap to inspect.`;
   }
-  return `Table: ${spokenTitle}. Continuing below.`;
+  return `Table: ${spokenTitle}. Continuing below. Tap to inspect.`;
 }
 
 function computePauseAfterChunkMs(
