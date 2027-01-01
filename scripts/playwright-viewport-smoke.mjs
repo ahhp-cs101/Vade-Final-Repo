@@ -883,7 +883,7 @@ async function runSmokeSuite() {
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.vade_settings_v1).profiles.length),0);
       await settings.getByLabel('Search settings').fill('Export or import');
       await settings.getByRole('button',{name:/Export or import preferences.*Advanced/}).first().click();
-      await settings.locator('input[type=file]').setInputFiles(await settingsDownload.path());
+      await settings.getByTestId('settings-import-preferences-input').setInputFiles(await settingsDownload.path());
       await settings.getByRole('alertdialog').getByRole('button',{name:'Confirm'}).click({timeout:5000});
       await settings.getByRole('alertdialog').waitFor({state:'hidden',timeout:3000});
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.vade_settings_v1).profiles.length),1);

@@ -345,8 +345,8 @@ export function SettingsPanel(p:Props){
           <p>Preferences include profile names, pronunciation rules and book IDs. They exclude credentials, workspace content and device security settings.</p>
           <button type="button" className="vade-btn-secondary w-full" data-setting="portable" onClick={()=>void downloadJSON('Vade-preferences.json',settingsFile(p)).catch(()=>setMessage('Could not save preferences.'))}>Export preferences</button>
           <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--vade-ink)]">Import preferences</label>
-            <input className="vade-field" type="file" accept=".json" onChange={async e=>{
+            <label htmlFor="settings-import-preferences-input" className="block text-xs font-semibold text-[var(--vade-ink)]">Import preferences</label>
+            <input id="settings-import-preferences-input" data-testid="settings-import-preferences-input" className="vade-field" type="file" accept=".json" onChange={async e=>{
               const file=e.target.files?.[0];e.target.value='';if(!file)return;
               try{if(file.size>2*1024*1024)throw Error();setPending({title:'Replace portable preferences and pronunciation rules?',file:parseSettingsFile(JSON.parse(await file.text()))});}
               catch{setMessage('Invalid preference file or larger than 2 MiB. No changes applied.');}
