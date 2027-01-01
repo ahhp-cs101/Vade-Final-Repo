@@ -3,6 +3,10 @@ apply plugin: 'com.android.application'
 android {
     namespace = "com.vade.clinicalreader"
     compileSdk = rootProject.ext.compileSdkVersion
+    // The Kotlin API uses the JNI binding and ONNX Runtime only.
+    packagingOptions {
+        jniLibs.excludes += ['**/libsherpa-onnx-c-api.so', '**/libsherpa-onnx-cxx-api.so']
+    }
     defaultConfig {
         applicationId "com.vade.clinicalreader"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -94,7 +98,39 @@ repositories {
     }
 }
 
+// Upstream publishes the Android JNI runtime on GitHub, without a Maven POM.
+// Only the runtime ships in the APK. Voice weights are user-installed data.
+def sherpaAar = layout.buildDirectory.file('sherpa/sherpa-onnx-1.12.23.aar')
+def fetchSherpa = tasks.register('fetchSherpa') {
+    outputs.file(sherpaAar)
+    outputs.upToDateWhen { false }
+    doLast {
+        def dest = sherpaAar.get().asFile
+        def hash = '67aa920e08c6fb6d784009ae8c58f8a151c59041bdf77fd90bbbe56eb9522975'
+        def valid = { f -> f.isFile() && java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() == hash }
+        if (valid(dest)) return
+        def cached = new File(gradle.gradleUserHomeDir, "caches/vade/${dest.name}")
+        if (!valid(cached)) {
+            if (gradle.startParameter.offline) throw new GradleException("Missing verified ${cached}")
+            cached.parentFile.mkdirs()
+            def tmp = File.createTempFile('sherpa', '.tmp', cached.parentFile)
+            try {
+                def conn = new URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.23/${dest.name}").toURL().openConnection()
+                conn.connectTimeout = 20000
+                conn.readTimeout = 60000
+                conn.inputStream.withCloseable { stream -> tmp.withOutputStream { it << stream } }
+                if (!valid(tmp)) throw new GradleException('Sherpa-ONNX checksum mismatch')
+                java.nio.file.Files.move(tmp.toPath(), cached.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally { tmp.delete() }
+        }
+        dest.parentFile.mkdirs()
+        java.nio.file.Files.copy(cached.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
 dependencies {
+    implementation files(sherpaAar).builtBy(fetchSherpa)
+    implementation 'org.apache.commons:commons-compress:1.28.0'
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

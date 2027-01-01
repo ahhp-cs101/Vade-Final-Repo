@@ -479,22 +479,40 @@ public class NativeTtsPlugin extends Plugin {
                 }
                 return;
             }
-            WavEnvelopeInfo info = computeWavEnvelope(req.outputFile, 140);
-            ret.put("ok", true);
-            ret.put("filePath", req.outputFile.getAbsolutePath());
-            ret.put("durationMs", info.durationMs);
-            JSArray envArr = new JSArray();
-            for (float v : info.envelope) {
-                // JSONArray.put(double) throws JSONException; box only finite samples.
-                envArr.put(Float.valueOf(Float.isFinite(v) ? v : 0f));
-            }
-            ret.put("envelope", envArr);
             try {
-                req.call.resolve(ret);
+                req.call.resolve(wavResult(req.outputFile, 140));
             } catch (Throwable ignored) {
                 // Ignore stale call
             }
         });
+    }
+
+    static JSObject wavResult(File file, int bins) {
+        WavEnvelopeInfo info = computeWavEnvelope(file, bins);
+        JSObject result = new JSObject();
+        result.put("ok", true);
+        result.put("filePath", file.getAbsolutePath());
+        result.put("durationMs", info.durationMs);
+        JSArray envelope = new JSArray();
+        for (float v : info.envelope) envelope.put(Float.valueOf(Float.isFinite(v) ? v : 0f));
+        result.put("envelope", envelope);
+        return result;
+    }
+
+    @PluginMethod
+    public void kokoroPack(PluginCall call) {
+        KokoroEngine.get(getContext()).manage(call);
+    }
+
+    @PluginMethod
+    public void kokoroPrepare(PluginCall call) {
+        KokoroEngine.get(getContext()).prepare(call.getInt("speaker", 16));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void kokoroSynthesize(PluginCall call) {
+        KokoroEngine.get(getContext()).synthesize(call);
     }
 
     private static final class WavEnvelopeInfo {
@@ -1560,6 +1578,7 @@ public class NativeTtsPlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
+        KokoroEngine.get(getContext()).stop();
         releaseWavPlayer();
         TextToSpeech localTts;
         synchronized (ttsLock) {
@@ -1618,6 +1637,7 @@ public class NativeTtsPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        KokoroEngine.get(getContext()).stop();
         activePluginRef = new WeakReference<>(null);
         mainHandler.removeCallbacksAndMessages(null);
         releaseWavPlayer();

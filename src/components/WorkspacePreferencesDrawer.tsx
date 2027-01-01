@@ -1,6 +1,7 @@
 import { getSettings,updateSettings } from '../lib/settings';
 import React, { useEffect, useRef, useState } from 'react';
 import { InterfaceOptions } from './InterfaceOptions';
+import { KokoroSettings } from './KokoroSettings';
 import {
   Check,
   Contrast,
@@ -137,6 +138,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
     loadSpeechPreferences()
   );
   const [isPreviewingVoice, setIsPreviewingVoice] = useState(false);
+  const [previewMode, setPreviewMode] = useState<string>();
   const [speechCaps, setSpeechCaps] = useState<DeviceSpeechCapabilities | null>(null);
   const [loadingSpeechCaps, setLoadingSpeechCaps] = useState(false);
   const [systemTtsNote, setSystemTtsNote] = useState<string | null>(null);
@@ -150,6 +152,9 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   const [ruleError, setRuleError] = useState('');
 
   const activeSpeechPrefs = speechPreferences ?? localSpeechPrefs;
+  const kokoro = activeSpeechPrefs.voiceProvider === 'kokoro';
+  const [inspectKokoro, setInspectKokoro] = useState(false);
+  const showKokoro = kokoro || inspectKokoro;
 
   const commitSpeechPrefs = (
     updater: SpeechPreferences | ((prev: SpeechPreferences) => SpeechPreferences)
@@ -184,6 +189,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
   };
 
   useEffect(() => {
+    if (!open || category !== 'voice') setInspectKokoro(false);
     if (!open || category!=='voice') return;
     setSpeechPreviewError(null);
     setSystemTtsNote(null);
@@ -630,6 +636,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     <button
                 type="button"
                 data-testid="pref-voice-preview-btn"
+                disabled={inspectKokoro && !kokoro && !isPreviewingVoice}
                 onClick={() => {
                   if (isPreviewingVoice) {
                     previewNonceRef.current += 1;
@@ -645,12 +652,16 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                   setSpeechPreviewError(null);
                   const sampleText =
                     newRulePattern.trim() && newRuleSpoken.trim()
-                      ? `${newRulePattern.trim()}. Administer 0.5–1.5 mcg/kg/min IV q4h PRN.`
-                      : 'Start norepinephrine at 0.5–1.5 mcg/kg/min IV q4h for refractory septic shock.';
+                      ? `${newRulePattern.trim()}.`
+                      : 'What happens during exercise? The heart beats faster to meet the increased demand for oxygen. However the response varies from person to person. For example a trained athlete may have a lower resting heart rate.';
+                  setPreviewMode(undefined);
                   setIsPreviewingVoice(true);
                   previewSessionRef.current = speakClinicalPassage({
                     text: sampleText,
                     prefs: activeSpeechPrefs,
+                    onStatusChange: snap => {
+                      if (previewNonceRef.current === runNonce && snap.androidMode) setPreviewMode(snap.androidMode);
+                    },
                     mediaContext: {
                       title: 'Vade Voice Preview',
                       subtitle: 'On-Device Medical Voice',
@@ -679,8 +690,40 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </button>
             </div>
 
+            {speechCaps?.platform === 'android' && activeSpeechPrefs.voiceProvider !== 'neural' && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold">Narration style</div>
+                <div role="group" aria-label="Narration style" className="vade-segmented-track grid grid-cols-2 gap-1">
+                  {[false, true].map(lecturer => {
+                    const selected = activeSpeechPrefs.naturalPauses === lecturer &&
+                      activeSpeechPrefs.contextPacing === lecturer;
+                    return (
+                      <button key={String(lecturer)} type="button" aria-pressed={selected}
+                        className={`min-h-[40px] rounded-[var(--vade-radius-inner)] text-xs font-semibold ${selected ? 'bg-[var(--vade-surface-card)] text-[var(--vade-accent-text)] shadow-xs' : ''}`}
+                        onClick={() => {
+                          if (isPreviewingVoice) {
+                            previewNonceRef.current++;
+                            previewSessionRef.current?.stop();
+                            previewSessionRef.current = null;
+                            setIsPreviewingVoice(false);
+                          }
+                          updateSpeechPrefs(prev => ({ ...prev, naturalPauses: lecturer, contextPacing: lecturer }));
+                        }}>
+                        {lecturer ? 'Lecturer' : 'Steady'}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-[var(--vade-ink-muted)]">
+                  Choose a style, then tap Test Voice. Lecturer pauses after questions and slows down for contrasts and doses.
+                  Steady turns off natural pauses and context pacing. Both use the same voice.
+                </p>
+                {previewMode && <p role="status" className="text-xs">Voice preview: {previewMode}</p>}
+              </div>
+            )}
+
             {/* Missing Android TTS Setup Prompt */}
-            {(speechCaps?.needsTtsSetup || speechPreviewError) && (
+            {((!kokoro && speechCaps?.needsTtsSetup) || speechPreviewError) && (
               <div
                 role="alert"
                 data-testid="android-tts-setup-banner"
@@ -694,7 +737,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       ? 'No usable speech voice pack is installed on this device yet.'
                       : 'On-device speech synthesis needs system TTS setup.')}
                 </p>
-                {speechCaps?.platform === 'android' && (
+                {!kokoro && speechCaps?.platform === 'android' && (
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -727,7 +770,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                 <span className="font-medium">Voice Engine</span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  {activeSpeechPrefs.voiceProvider === 'neural'
+                  {kokoro ? 'Kokoro · Offline' : activeSpeechPrefs.voiceProvider === 'neural'
                     ? 'Studio Neural + Offline Memory'
                     : 'Offline Device Engine'}
                 </span>
@@ -736,15 +779,16 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                 role="radiogroup"
                 aria-label="Speech voice source"
                 data-testid="speech-voice-provider-selector"
-                className="vade-segmented-track grid grid-cols-2 gap-1"
+                className={`vade-segmented-track grid gap-1 ${speechCaps?.platform === 'android' ? 'grid-cols-3' : 'grid-cols-2'}`}
               >
                 {(
                   [
                     { id: 'device' as SpeechVoiceProvider, label: 'On-Device (Offline)' },
+                    ...(speechCaps?.platform === 'android' ? [{ id: 'kokoro' as SpeechVoiceProvider, label: 'Kokoro' }] : []),
                     { id: 'neural' as SpeechVoiceProvider, label: 'Studio Neural' },
                   ] as const
                 ).map((opt) => {
-                  const active = activeSpeechPrefs.voiceProvider === opt.id;
+                  const active = showKokoro ? opt.id === 'kokoro' : activeSpeechPrefs.voiceProvider === opt.id;
                   return (
                     <button
                       key={opt.id}
@@ -752,12 +796,16 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                       role="radio"
                       aria-checked={active}
                       data-testid={`speech-provider-${opt.id}`}
-                      onClick={() =>
+                      onClick={() => {
+                        setSpeechPreviewError(null);
+                        setPreviewMode(undefined);
+                        setInspectKokoro(opt.id === 'kokoro');
+                        if (opt.id === 'kokoro') return;
                         updateSpeechPrefs((prev) => ({
                           ...prev,
                           voiceProvider: opt.id,
-                        }))
-                      }
+                        }));
+                      }}
                       className={`min-h-[38px] px-2.5 py-1.5 rounded-[var(--vade-radius-inner)] text-xs font-semibold transition-colors ${
                         active
                           ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
@@ -771,7 +819,21 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </div>
             </div>
 
-            {activeSpeechPrefs.voiceProvider === 'neural' ? (
+            {showKokoro ? (
+              speechCaps?.platform === 'android' && show('voice') ?
+                <KokoroSettings active={kokoro} speaker={activeSpeechPrefs.kokoroSpeaker}
+                  fast={activeSpeechPrefs.kokoroFast}
+                  setFast={kokoroFast => updateSpeechPrefs(prev => ({ ...prev, kokoroFast }))}
+                  select={kokoroSpeaker => {
+                    setInspectKokoro(false);
+                    updateSpeechPrefs(prev => ({ ...prev, voiceProvider: 'kokoro', kokoroSpeaker }));
+                  }}
+                  useDevice={() => {
+                    setInspectKokoro(false);
+                    if (kokoro) updateSpeechPrefs(prev => ({ ...prev, voiceProvider: 'device' }));
+                  }}/>
+                : <p className="text-xs">Kokoro requires Android. Choose another voice on other platforms.</p>
+            ) : activeSpeechPrefs.voiceProvider === 'neural' ? (
               <div
                 data-testid="neural-voice-panel"
                 className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 space-y-3"
@@ -1001,7 +1063,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
             </div>
 
             {/* Voice Pitch */}
-            <div className="space-y-1.5">
+            <div hidden={showKokoro} className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                 <span className="font-medium">Voice Pitch</span>
                 <span className="font-mono-num text-[11px]">{activeSpeechPrefs.pitch.toFixed(2)}</span>
@@ -1151,7 +1213,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                   {
                     key: 'naturalPauses' as const,
                     label: 'Natural section & heading cadence',
-                    sub: 'Adds breath pauses after paragraphs, callouts, lists & subtle lift on headings',
+                    sub: 'Adds pauses at headings and paragraphs, and on Android after questions and before contrasts',
                   },
                   {
                     key: 'multiSentenceGrouping' as const,
@@ -1246,7 +1308,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
 
             {/* Offline Audio Engine Mode & Ambient Room Tone */}
             <div className="space-y-3">
-              <div className="space-y-1.5">
+              <div hidden={showKokoro} className="space-y-1.5">
                 <div className="text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
                   Offline Android Audio Mode
                 </div>

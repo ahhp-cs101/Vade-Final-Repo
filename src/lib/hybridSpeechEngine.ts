@@ -12,7 +12,7 @@ import type { BookAbbreviationEntry } from '../types/vade';
 import {
   estimateContextPacingMultiplier,
   formatSpokenTextForOfflineLecturer,
-  groupAdjacentSpeechChunks,
+  planAndroidNarration,
   isSentenceTerminalToken,
   normalizeClinicalTextForSpeech,
   resolveChunkWordIndexAtCharOffset,
@@ -42,6 +42,7 @@ import {
   nativeTtsStop,
   nativeTtsStopWav,
   nativeTtsSynthesizeToFile,
+  synthesizeKokoro,
   subscribeNativeTtsEvents,
 } from './nativeTtsBridge';
 import {
@@ -87,6 +88,7 @@ export interface SpeechMediaContext {
 }
 
 export interface SpeechStatusSnapshot {
+  androidMode?: 'Stream' | 'WAV-Ahead' | 'Kokoro';
   status: SpeechPlaybackStatus;
   source: SpeechEngineSource | null;
   pageNumber: number | null;
@@ -356,6 +358,37 @@ export function buildDeviceFallbackTimingWindows(
   return [];
 }
 
+// Sherpa reports sample counts per generated segment. Anchor sentences only
+// when those splits match the reader; abbreviations can change segmentation.
+export function kokoroTimingWindows(
+  chunk: SpeechSentenceChunk, samples: number[] = [], envelope: number[] = []
+): WordTimingWindow[] {
+  const ends: number[] = [];
+  const words = chunk.wordTexts ?? [];
+  words.forEach((word, i) => {
+    if (i === words.length - 1 || isSentenceTerminalToken(word, words[i-1], words[i+1])) ends.push(i + 1);
+  });
+  const match = ends.length === samples.length && words.length === chunk.wordWeights.length &&
+    samples.every(n => Number.isSafeInteger(n) && n > 0);
+  const counts = match ? samples : [1];
+  const total = counts.reduce((a, b) => a + b, 0);
+  let offset = 0;
+  return counts.flatMap((count, i) => {
+    const start = offset / total;
+    offset += count;
+    const end = offset / total;
+    const weights = match ? chunk.wordWeights.slice(ends[i-1] ?? 0, ends[i]) : chunk.wordWeights;
+    // The reader's normalized weights include spoken units, numbers and custom pronunciations.
+    const windows = refineWordTimingWindowsWithEnvelope(buildWordTimingWindows(weights),
+      envelope.slice(Math.round(start * envelope.length), Math.round(end * envelope.length)));
+    return windows.map(w => ({
+      wordIndex: w.wordIndex,
+      startRatio: start + w.startRatio * (end - start),
+      endRatio: start + w.endRatio * (end - start),
+    }));
+  });
+}
+
 /**
  * Resolves the fallback Word Glow wordIndex for device TTS engines without live
  * word boundary events, preferring syllable/punctuation weights when available.
@@ -594,6 +627,7 @@ export function setActiveSpeechSleepTimer(mode: SleepTimerMode): void {
  */
 export function startHybridSpeechSession(params: {
   chunks: ReadonlyArray<SpeechSentenceChunk>;
+  nextPageLead?: () => Promise<SpeechSentenceChunk | undefined>;
   startChunkIndex?: number;
   prefs: SpeechPreferences;
   bookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>;
@@ -611,11 +645,10 @@ export function startHybridSpeechSession(params: {
     subtitle: 'Read Aloud',
   };
   const rawChunks = params.chunks;
-  const shouldGroupOffline =
-    isAndroidNativeTtsSupported() &&
-    params.prefs.voiceProvider !== 'neural' &&
-    params.prefs.multiSentenceGrouping;
-  const chunks = shouldGroupOffline ? groupAdjacentSpeechChunks(rawChunks, 560) : rawChunks;
+  const planChunks = () => isAndroidNativeTtsSupported() && currentPrefs.voiceProvider !== 'neural'
+    ? planAndroidNarration(rawChunks, currentPrefs)
+    : rawChunks;
+  let chunks = planChunks();
   const callbacks = params.callbacks ?? {};
 
   let destroyed = false;
@@ -626,7 +659,7 @@ export function startHybridSpeechSession(params: {
     0,
     Math.min(
       Math.max(0, chunks.length - 1),
-      shouldGroupOffline && typeof params.startChunkIndex === 'number'
+      chunks !== rawChunks && typeof params.startChunkIndex === 'number'
         ? Math.max(
             0,
             chunks.findIndex(
@@ -651,6 +684,13 @@ export function startHybridSpeechSession(params: {
     effectiveRate: number;
   } | null = null;
   let wavModeUnsupported = false;
+  const usingKokoro = () => currentPrefs.voiceProvider === 'kokoro';
+  // MediaPlayer supports a minimum speed of 0.5. Leave room for the
+  // slowest contextual multiplier (0.88) without changing the user's pace.
+  const synthesisSpeed = (prefs: SpeechPreferences) =>
+    prefs.voiceProvider === 'kokoro' && prefs.kokoroFast
+      ? Math.min(1.5, 2 * clampSpeechRate(prefs.rate * (prefs.contextPacing ? 0.88 : 1)))
+      : 1;
   let lastSavedPosAt = 0;
   let lastMediaPosSyncAt = 0;
   let isDucked = false;
@@ -659,7 +699,9 @@ export function startHybridSpeechSession(params: {
   let nativeUnsub: (() => void) | null = null;
   let lastWordIdx: number | null = null;
   let pausedWordIdx: number | null = null;
-  let pendingSliceWordIdx: number | null = null;
+  const requestedStart = rawChunks[params.startChunkIndex ?? 0]?.startWordIndex;
+  let pendingSliceWordIdx: number | null = requestedStart !== undefined &&
+    requestedStart > chunks[currentIdx]?.startWordIndex ? requestedStart : null;
   let observedDeviceRateScale = 1.0;
   let notationDirty = false;
   let sessionForceDevice = false;
@@ -694,6 +736,7 @@ export function startHybridSpeechSession(params: {
   };
 
   const shouldUseWavAheadMode = (): boolean => {
+    if (usingKokoro()) return true;
     if (!isAndroidNativeTtsSupported() || wavModeUnsupported) return false;
     if (resolveEffectiveSource() !== 'device') return false;
     const mode = currentPrefs.offlineSynthesisMode ?? 'auto';
@@ -725,16 +768,20 @@ export function startHybridSpeechSession(params: {
       currentPrefs.androidEnginePackage ?? resolvedAndroidEnginePkg
     );
 
-  // Discover Android's default engine package once (so MultiTTS is detected even when set as system default)
-  if (isAndroidNativeTtsSupported() && !resolvedAndroidEnginePkg) {
-    void nativeTtsGetCapabilities()
-      .then((caps) => {
-        if (!destroyed && caps?.enginePackage && !currentPrefs.androidEnginePackage) {
-          resolvedAndroidEnginePkg = caps.enginePackage;
-        }
-      })
-      .catch(() => {});
-  }
+  // Decide Auto only after Android has identified the system voice. A hung
+  // engine must not block the streaming fallback indefinitely.
+  let engineReady: Promise<void> | undefined;
+  const discoverEngine = () => engineReady ??= new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 1800);
+    void nativeTtsGetCapabilities().then(caps => {
+      if (!destroyed && !currentPrefs.androidEnginePackage) {
+        resolvedAndroidEnginePkg = caps?.enginePackage ?? caps?.defaultEnginePackage ?? null;
+      }
+    }).finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 
   const resolveEffectiveSource = (): SpeechEngineSource =>
     !sessionForceDevice && currentPrefs.voiceProvider === 'neural' ? 'neural' : 'device';
@@ -798,6 +845,8 @@ export function startHybridSpeechSession(params: {
     callbacks.onStatusChange?.({
       status,
       source,
+      ...(source === 'device' && isAndroidNativeTtsSupported() && status === 'playing'
+        ? { androidMode: usingKokoro() ? 'Kokoro' as const : activeWavState ? 'WAV-Ahead' as const : 'Stream' as const } : {}),
       pageNumber: chunk?.pageNumber ?? null,
       chunkIndex: currentIdx,
       wordIndex,
@@ -914,7 +963,7 @@ export function startHybridSpeechSession(params: {
     if (!pausedForFocus && isAndroidNativeTtsSupported()) {
       const positionMs = activeWavState ? Math.max(0, Math.round(activeWavState.positionMs)) : -1;
       const durationMs = activeWavState ? Math.max(0, Math.round(activeWavState.durationMs)) : -1;
-      const speed = currentPrefs.rate;
+      const speed = activeWavState?.effectiveRate ?? currentPrefs.rate;
       if (!nativeSessionStarted) {
         nativeSessionStarted = true;
         void nativeStartMediaSession({
@@ -1155,6 +1204,7 @@ export function startHybridSpeechSession(params: {
 
         const effectiveChunk = resolveEffectiveChunkForQueue(idx, sliceWord);
         const androidText = getAndroidSpokenText(effectiveChunk);
+        const effectiveRate = getChunkEffectiveRate(effectiveChunk);
         const effectivePitch = getChunkPitch(effectiveChunk, true);
         const segs = splitUtteranceAtNaturalBoundaries(androidText, 480);
 
@@ -1203,10 +1253,10 @@ export function startHybridSpeechSession(params: {
             fallbackWindows,
             estDurationMs: estimateUtteranceDurationMs(
               seg.text,
-              currentPrefs.rate,
+              effectiveRate,
               observedDeviceRateScale
             ),
-            baseDurationAtCurrentRate: estimateUtteranceDurationMs(seg.text, currentPrefs.rate, 1.0),
+            baseDurationAtCurrentRate: estimateUtteranceDurationMs(seg.text, effectiveRate, 1.0),
             pitch: effectivePitch,
             maxEmittedWordIdx: effectiveChunk.startWordIndex,
           };
@@ -1218,7 +1268,7 @@ export function startHybridSpeechSession(params: {
           void nativeTtsSpeak({
             utteranceId: uttId,
             text: seg.text,
-            rate: currentPrefs.rate,
+            rate: effectiveRate,
             pitch: effectivePitch,
             voiceId: currentPrefs.voiceId,
             lang: 'en',
@@ -1554,7 +1604,7 @@ export function startHybridSpeechSession(params: {
           void nativeTtsSpeak({
             utteranceId: activeUttId,
             text: seg.text,
-            rate: currentPrefs.rate,
+            rate: getChunkEffectiveRate(chunk),
             pitch: effectivePitch,
             voiceId: currentPrefs.voiceId,
             lang: 'en',
@@ -2174,13 +2224,18 @@ export function startHybridSpeechSession(params: {
   };
 
   const runAndroidWavAheadLoop = async (myGeneration: number): Promise<boolean> => {
+    const kokoro = usingKokoro();
     type SynthCacheEntry = {
       ok: boolean;
+      segmentSamples?: number[];
+      error?: string;
       filePath?: string;
       durationMs?: number;
       envelope?: number[];
     };
     const synthCache = new Map<number, Promise<SynthCacheEntry>>();
+    const ready = new Set<number>();
+    let preparingPage = false;
 
     const getChunkForIdx = (idx: number, sliceWord: number | null): SpeechSentenceChunk => {
       const baseChunk = chunks[idx];
@@ -2213,7 +2268,7 @@ export function startHybridSpeechSession(params: {
         synthCache.set(idx, empty);
         return empty;
       }
-      const p: Promise<SynthCacheEntry> = nativeTtsSynthesizeToFile({
+      const synthesis = kokoro ? synthesizeKokoro(text, currentPrefs.kokoroSpeaker, synthesisSpeed(currentPrefs)) : nativeTtsSynthesizeToFile({
         utteranceId: `vade_wav_${myGeneration}_${idx}_${Date.now()}`,
         text,
         pitch: getChunkPitch(effectiveChunk, true),
@@ -2225,6 +2280,24 @@ export function startHybridSpeechSession(params: {
         durationMs: res.durationMs,
         envelope: res.envelope,
       }));
+      // Some wrappers accept file synthesis but never signal completion.
+      // Stop the stalled request before switching to queued speech.
+      const p = new Promise<SynthCacheEntry>(resolve => {
+        let expired = false;
+        const timer = setTimeout(() => {
+          expired = true;
+          resolve({ ok: false });
+        }, kokoro ? 90_000 : 30_000);
+        void synthesis.then(result => {
+          clearTimeout(timer);
+          if (expired || destroyed || myGeneration !== loopGeneration) {
+            if (result.filePath) void nativeTtsClearWavCache(result.filePath);
+          } else if (result.ok) {
+            ready.add(idx);
+          }
+          resolve(result);
+        });
+      });
       synthCache.set(idx, p);
       return p;
     };
@@ -2238,29 +2311,63 @@ export function startHybridSpeechSession(params: {
         synthCache.delete(idx);
       }
 
-      emitStatus('loading', 'device', effectiveChunk.startWordIndex, getActiveFallbackNotice());
+      if (!ready.has(idx)) {
+        emitStatus('loading', 'device', effectiveChunk.startWordIndex, getActiveFallbackNotice());
+      }
       const synth = await requestSynth(idx, effectiveChunk);
+      ready.delete(idx);
       if (destroyed || paused || myGeneration !== loopGeneration) {
         return true;
       }
       if (!synth.ok || !synth.filePath) {
+        if (kokoro) {
+          stopKokoroWithError(synth.error);
+          return true;
+        }
+        void nativeTtsStop();
+        pendingSliceWordIdx = sliceWord;
         wavModeUnsupported = true;
         return false;
       }
 
-      // Pre-synthesize next chunk off the playback critical path
-      const nextIdx = idx + 1;
-      if (nextIdx < chunks.length) {
-        void requestSynth(nextIdx, getChunkForIdx(nextIdx, null));
-      }
+      // Keep the serial Kokoro worker busy through short sentences. Bound
+      // speculation by both clip count and text length; never enqueue a
+      // whole page. Android system engines still get one request at a time.
+      const fillAhead = async () => {
+        let chars = 0;
+        for (let next = idx + 1; next <= idx + (kokoro ? 4 : 1); next++) {
+          if (destroyed || paused || myGeneration !== loopGeneration || currentIdx !== idx) break;
+          if (chars >= 340) break;
+          if (next >= chunks.length) {
+            if (kokoro && !preparingPage && params.nextPageLead && currentPrefs.autoAdvancePages) {
+              preparingPage = true;
+              const lead = await params.nextPageLead().catch(() => undefined);
+              if (lead && !destroyed && !paused && myGeneration === loopGeneration &&
+                  currentIdx < chunks.length && currentPrefs.autoAdvancePages) {
+                // Retain only the native, content-keyed PCM cache across page sessions.
+                const clip = await synthesizeKokoro(getAndroidSpokenText(lead),
+                  currentPrefs.kokoroSpeaker, synthesisSpeed(currentPrefs));
+                if (clip.filePath) void nativeTtsClearWavCache(clip.filePath);
+              }
+            }
+            break;
+          }
+          const upcoming = getChunkForIdx(next, null);
+          chars += upcoming.spokenText.length;
+          const result = await requestSynth(next, upcoming);
+          if (!result.ok) break;
+        }
+      };
+      void fillAhead();
 
       maybePlayCueEarcon(effectiveChunk);
       const baseWindows = buildDeviceFallbackTimingWindows(effectiveChunk);
-      const refinedWindows =
-        baseWindows.length > 0 && Array.isArray(synth.envelope) && synth.envelope.length >= 8
+      const refinedWindows = kokoro
+        ? kokoroTimingWindows(effectiveChunk, synth.segmentSamples, synth.envelope)
+        : baseWindows.length > 0 && Array.isArray(synth.envelope) && synth.envelope.length >= 8
           ? refineWordTimingWindowsWithEnvelope(baseWindows, synth.envelope)
           : baseWindows;
-      const effectiveRate = getChunkEffectiveRate(effectiveChunk);
+      const effectiveRate = getChunkEffectiveRate(effectiveChunk) / synthesisSpeed(currentPrefs);
       const uttId = `vade_play_${myGeneration}_${idx}_${Date.now()}`;
 
       activeWavState = {
@@ -2313,7 +2420,8 @@ export function startHybridSpeechSession(params: {
             }
           },
           onWavDone: (ev) => {
-            if (ev.utteranceId !== uttId) return;
+            if (settled || ev.utteranceId !== uttId) return;
+            if (!ev.completed) wavModeUnsupported = true;
             finish(Boolean(ev.completed));
           },
         }).then((unsub) => {
@@ -2327,7 +2435,7 @@ export function startHybridSpeechSession(params: {
             filePath: synth.filePath!,
             rate: effectiveRate,
           }).then((playRes) => {
-            if (!playRes.started) {
+            if (!settled && !playRes.started) {
               wavModeUnsupported = true;
               finish(false);
             }
@@ -2336,11 +2444,18 @@ export function startHybridSpeechSession(params: {
       });
 
       const finishedPath = synth.filePath;
-      activeWavState = null;
+      if (activeWavState?.utteranceId === uttId) activeWavState = null;
       synthCache.delete(idx);
       void nativeTtsClearWavCache(finishedPath);
 
-      if (wavModeUnsupported) return false;
+      if (wavModeUnsupported && !destroyed && !paused && myGeneration === loopGeneration) {
+        if (kokoro) {
+          stopKokoroWithError();
+          return true;
+        }
+        pendingSliceWordIdx = sliceWord;
+        return false;
+      }
       if (destroyed || paused || myGeneration !== loopGeneration || !completed) {
         return true;
       }
@@ -2357,12 +2472,31 @@ export function startHybridSpeechSession(params: {
     return true;
   };
 
+  // Never send a private Kokoro passage to another provider on failure.
+  const stopKokoroWithError = (message?: string) => {
+    destroySession();
+    callbacks.onSpeechUnavailable?.({
+      platform: isAndroidNativeTtsSupported() ? 'android' : 'web',
+      needsTtsSetup: false,
+      reason: 'kokoro_unavailable',
+      message: message || 'Kokoro playback failed. Check the voice pack in Read aloud & speech.',
+    });
+  };
+
   const runChunkLoop = async () => {
+    if (usingKokoro() && !isAndroidNativeTtsSupported()) {
+      stopKokoroWithError('Kokoro requires Android. Choose another voice in Read aloud & speech.');
+      return;
+    }
     const myGeneration = ++loopGeneration;
     if (!paused && currentPrefs.ambientRoomTone !== 'off') {
       roomTone.start(currentPrefs.ambientRoomTone);
     }
     if (isAndroidNativeTtsSupported() && resolveEffectiveSource() === 'device') {
+      if (!usingKokoro() && !resolvedAndroidEnginePkg) {
+        await discoverEngine();
+        if (destroyed || paused || myGeneration !== loopGeneration) return;
+      }
       let handledByWav = false;
       if (shouldUseWavAheadMode()) {
         handledByWav = await runAndroidWavAheadLoop(myGeneration);
@@ -2723,8 +2857,15 @@ export function startHybridSpeechSession(params: {
     const voiceChanged = nextPrefs.voiceId !== prevPrefs.voiceId;
     const engineChanged = nextPrefs.androidEnginePackage !== prevPrefs.androidEnginePackage;
     const naturalPausesChanged = nextPrefs.naturalPauses !== prevPrefs.naturalPauses;
+    const deliveryChanged = isAndroidNativeTtsSupported() && (
+      synthesisSpeed(nextPrefs) !== synthesisSpeed(prevPrefs) ||
+      nextPrefs.contextPacing !== prevPrefs.contextPacing ||
+      nextPrefs.multiSentenceGrouping !== prevPrefs.multiSentenceGrouping ||
+      nextPrefs.offlineSynthesisMode !== prevPrefs.offlineSynthesisMode
+    );
     const providerChanged =
       nextPrefs.voiceProvider !== prevPrefs.voiceProvider ||
+      nextPrefs.kokoroSpeaker !== prevPrefs.kokoroSpeaker ||
       nextPrefs.neuralVoice !== prevPrefs.neuralVoice;
     const notationChanged =
       nextPrefs.expandClinicalNotation !== prevPrefs.expandClinicalNotation ||
@@ -2736,6 +2877,10 @@ export function startHybridSpeechSession(params: {
 
     if (engineChanged) {
       resolvedAndroidEnginePkg = nextPrefs.androidEnginePackage ?? null;
+      engineReady = undefined;
+    }
+    if (engineChanged || providerChanged || nextPrefs.offlineSynthesisMode !== prevPrefs.offlineSynthesisMode) {
+      wavModeUnsupported = false;
     }
 
     if (providerChanged) {
@@ -2749,6 +2894,18 @@ export function startHybridSpeechSession(params: {
     }
 
     currentPrefs = nextPrefs;
+    if (deliveryChanged || naturalPausesChanged || providerChanged) {
+      const word = lastWordIdx ?? chunks[currentIdx]?.startWordIndex;
+      chunks = planChunks();
+      if (word !== undefined) {
+        const idx = chunks.findIndex(chunk => chunk.endWordIndex >= word);
+        if (idx >= 0) currentIdx = idx;
+      }
+      if (paused && activeWavState) {
+        cleanupCurrentPlayback();
+        pausedWordIdx = word ?? null;
+      }
+    }
     if (nextBookAbbreviations !== undefined) {
       currentBookAbbreviations = nextBookAbbreviations;
     }
@@ -2767,10 +2924,11 @@ export function startHybridSpeechSession(params: {
       !voiceChanged &&
       !engineChanged &&
       !naturalPausesChanged &&
+      !deliveryChanged &&
       !providerChanged &&
       !notationChanged
     ) {
-      const nextRate = getChunkEffectiveRate(activeWavState.chunk);
+      const nextRate = getChunkEffectiveRate(activeWavState.chunk) / synthesisSpeed(nextPrefs);
       activeWavState.effectiveRate = nextRate;
       void nativeTtsSetWavRate(nextRate);
       syncMediaTransport(true);
@@ -2787,6 +2945,7 @@ export function startHybridSpeechSession(params: {
       !voiceChanged &&
       !engineChanged &&
       !naturalPausesChanged &&
+      !deliveryChanged &&
       !providerChanged &&
       !notationChanged
     ) {
@@ -2802,6 +2961,7 @@ export function startHybridSpeechSession(params: {
         voiceChanged ||
         engineChanged ||
         naturalPausesChanged ||
+        deliveryChanged ||
         providerChanged ||
         notationChanged);
 

@@ -10,6 +10,7 @@ import {
   type WordPacerConfig,
 } from '../lib/bionicReading';
 import type { PacerCursorStore } from '../lib/pacerCursorStore';
+import { prepareKokoro } from '../lib/nativeTtsBridge';
 import {
   type CustomPronunciationRule,
   type SpeechPreferences,
@@ -109,6 +110,10 @@ export function useReaderSpeechController({
   const selectionSpeechNonceRef = useRef<number>(0);
   const pendingRebuildOnResumeRef = useRef<boolean>(false);
 
+  useEffect(() => {
+    if (effectiveSpeechPrefs.voiceProvider === 'kokoro') prepareKokoro(effectiveSpeechPrefs.kokoroSpeaker);
+  }, [bookId, effectiveSpeechPrefs.voiceProvider, effectiveSpeechPrefs.kokoroSpeaker, wordPacer.enabled]);
+
   const lastAppliedSpeechNotationRef = useRef<{
     expandClinicalNotation: boolean;
     cleanNarration: boolean;
@@ -176,20 +181,22 @@ export function useReaderSpeechController({
       let scanPg = Math.max(1, Math.min(maxPages, requestedPage));
       const prefs = speechPrefsRef.current;
       let chunks: SpeechSentenceChunk[] = [];
+      const pageChunks = async (page: number, settings: SpeechPreferences) =>
+        buildPageSpeechChunks(page, await extractReadableWordsForPage(page), {
+          voiceProvider: settings.voiceProvider,
+          expandClinicalNotation: settings.expandClinicalNotation,
+          cleanNarration: settings.cleanNarration,
+          naturalPauses: settings.naturalPauses,
+          tableFigureMode: settings.tableFigureMode,
+          customRules: settings.customPronunciations,
+          bookAbbreviations: bookAbbreviationsRef.current,
+        });
 
       // Resolve readable body words, auto-skipping scanned image pages when auto-advance is on
       while (scanPg >= 1 && scanPg <= maxPages) {
         if (speechRunNonceRef.current !== runNonce) return;
-        const words = await extractReadableWordsForPage(scanPg);
+        chunks = await pageChunks(scanPg, prefs);
         if (speechRunNonceRef.current !== runNonce) return;
-        chunks = buildPageSpeechChunks(scanPg, words, {
-          expandClinicalNotation: prefs.expandClinicalNotation,
-          cleanNarration: prefs.cleanNarration,
-          naturalPauses: prefs.naturalPauses,
-          tableFigureMode: prefs.tableFigureMode,
-          customRules: prefs.customPronunciations,
-          bookAbbreviations: bookAbbreviationsRef.current,
-        });
         if (chunks.length && (preferLastChunk || chunks[chunks.length-1].endWordIndex >= targetWordIndex)) break;
         if (!prefs.autoAdvancePages || (preferLastChunk ? scanPg <= 1 : scanPg >= maxPages)) {
           setSpeechStatus('idle');
@@ -237,6 +244,10 @@ export function useReaderSpeechController({
       const pageTopic = findTopicForPage(bookTopicsRef.current, scanPg, activeTopicId)?.title;
       const session = startHybridSpeechSession({
         chunks,
+        nextPageLead: scanPg < maxPages ? async () => {
+          const upcoming = await pageChunks(scanPg + 1, speechPrefsRef.current);
+          return speechRunNonceRef.current === runNonce ? upcoming[0] : undefined;
+        } : undefined,
         startChunkIndex: startChunkIdx,
         prefs,
         bookAbbreviations: bookAbbreviationsRef.current,
@@ -264,6 +275,7 @@ export function useReaderSpeechController({
             speechSessionChunkIdxRef.current = chunk.chunkIndex;
             if (
               speechPrefsRef.current.autoAdvancePages &&
+              speechPrefsRef.current.voiceProvider !== 'kokoro' &&
               scanPg < maxPages &&
               chunks.length > 0 &&
               chunk.chunkIndex >= Math.max(0, chunks.length - 2)
@@ -278,7 +290,7 @@ export function useReaderSpeechController({
             setSpeechActiveSource(null);
             flashNotice(
               info.message,
-              info.platform === 'android'
+              info.platform === 'android' && info.reason !== 'kokoro_unavailable'
                 ? {
                     actionLabel: 'TTS Settings',
                     onAction: () => {
@@ -594,7 +606,7 @@ export function useReaderSpeechController({
           setIsSpeakingSelection(false);
           flashNotice(
             info.message,
-            info.platform === 'android'
+            info.platform === 'android' && info.reason !== 'kokoro_unavailable'
               ? {
                   actionLabel: 'TTS Settings',
                   onAction: () => {

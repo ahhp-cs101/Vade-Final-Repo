@@ -29,6 +29,56 @@ Android automatic backup and device transfer are disabled. Keep independent copi
 
 ---
 
+## Optional Kokoro narration (Android)
+
+In **Settings → Read aloud & speech**, open **Kokoro**, download the
+132 MB pack over Wi-Fi, then tap **Use Kokoro** or choose a narrator. Keep
+Vade open during installation. Allow 400 MB of free space. On interruption
+retry from the start. The download contains all five selectable English
+voices; narration needs no connection. Android's selected voice and Vade's
+system-engine mode remain separate. Removing the active pack switches back
+to the Android voice. A restored preference may require a fresh download.
+
+Gradle fetches [Sherpa-ONNX 1.12.23](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.12.23)
+once, verifying the AAR against its pinned SHA-256. To seed an offline
+build, place `sherpa-onnx-1.12.23.aar` in
+`$GRADLE_USER_HOME/caches/vade/` and prime Maven dependencies, including
+Commons Compress. The APK includes the JNI runtime; model data stays in
+Android's private no-backup directory. Before distributing, review the
+runtime and model licenses, including linked eSpeak NG and ONNX Runtime.
+
+For an offline physical-device test use `npm run test:device -- --kokoro`.
+Install the pack in **Vade Test** first, or set `VADE_KOKORO_ARCHIVE` to
+the absolute path of the [official compressed archive](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2)
+outside the repository. The runner transfers the file into the isolated
+app and uses the same SHA-256 check and extraction as an in-app download.
+The test requires a real Kokoro WAV and exercises synthetic note playback,
+focus loss and manual pause. It does not test the phone's HTTPS connection.
+On API 35+ `KokoroPdfTest` also extracts text from a temporary PDF and
+checks that all five speakers generate audio, including a switch between
+US and British English. To run just that test on an already provisioned
+Vade Test installation, without seeding the notebook or changing preferences:
+
+```
+adb shell am instrument -w -e class com.vade.clinicalreader.KokoroPdfTest com.vade.clinicalreader.devicetest.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+**Faster synthesis** is on by default for Kokoro. It renders at up to 1.5×
+and compensates with Android playback speed. Turn it off to compare the
+unmodified voice. Rendering time depends on the phone, passage and thermal
+conditions. Three CPU threads were fastest in the initial PKG110 trial.
+To measure warm startup and three transitions without touching the library,
+use the provisioned test APK and instrumentation with the phone unlocked:
+
+```
+adb shell am instrument -w -e class 'com.vade.clinicalreader.KokoroSpeedTest#consecutiveClips' com.vade.clinicalreader.devicetest.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+This uses muted MediaPlayer playback and native Kokoro synthesis with
+synthetic sentences. It measures callback-to-start intervals, not audible
+silence. Use `#compareThreads` to measure the raw model; add `-e rates true`
+for a rate comparison on three threads.
+
 ## Option A: GitHub Actions
 
 Pull requests and pushes to `main` or `master` run a clean install, TypeScript, large-backup tests, a production web build, Capacitor sync, startup size and offline asset checks, Chromium layout and offline restore tests, Android unit tests and an unsigned release build. The `unsigned-apk` artifact is for validation. Manual runs with a blank `release_tag` and `sign_only` unchecked also stop here. The signing job compares the downloaded APK with the SHA-256 digest recorded after package validation before it loads signing secrets.

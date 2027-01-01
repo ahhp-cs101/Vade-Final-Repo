@@ -39,7 +39,7 @@ export const targets=[
   ['performance','Battery saver','powerSaving','preload battery'],
   ['data','Backup & Restore','pref-open-backup-btn','export import sync webdav automatic'],
   ['storage','Storage health','storage','cleanup missing index'],
-  ['voice','Voice source','speech-voice-provider-selector','tts device neural'],
+  ['voice','Voice source','speech-voice-provider-selector','tts device neural kokoro offline narrator'],
   ['voice','Playback speed','rate','speech rate'],
   ['voice','Voice pitch','speech-pitch-selector','pitch'],
   ['voice','Tables & figures','speech-table-figure-mode-selector','speech tables'],

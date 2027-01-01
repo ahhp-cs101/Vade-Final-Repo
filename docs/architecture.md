@@ -9,7 +9,100 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 
 ## Current checkpoint
 
-- **USB automation on `639d65e` plus the uncommitted changes below.** Run
+- **Kokoro latency follow-up, installed in Vade Test (PKG110).** In
+  `KokoroEngine.java`, `NativeTtsPlugin.java`, `nativeTtsBridge.ts` and
+  both reader hooks, prepare weights when opening a reader with Kokoro
+  selected. A 6 MiB PCM cache keyed by speaker, speed and exact spoken text
+  is evicted on model release (60 s idle). `clinicalSpeechNormalizer.ts`,
+  `hybridSpeechEngine.ts`, `speechPreferences.ts`, `KokoroSettings.tsx`
+  and `WorkspacePreferencesDrawer.tsx`: shorter opening clauses, bounded
+  lookahead up to four clips, first clip of next PDF page with auto-advance,
+  and default-on Faster synthesis. Render at up to 1.5× and compensate via
+  pitch-preserving MediaPlayer speed. Disable to compare normal timbre.
+  `androidNarration.test.ts`, `KokoroSpeedTest.java`, `KokoroPdfTest.java`:
+  TypeScript, 553 app tests, 36 JVM tests, Vite, budgets (673,740 raw /
+  219,020 gzip), Capacitor and isolated builds passed. The phone passed all
+  five voices and a muted native four-clip benchmark: 3,210 ms warm start,
+  59/107/75 ms from completion callback to next start request (1× nominal).
+  This excludes JS, PDF extraction, intentional pauses and audio output
+  latency. Next: listen for stretching, clinical accuracy, long sessions,
+  high rates and page transitions. Avoid the seeding smoke test with user
+  documents installed. Current artifacts `/tmp/opencode/Vade-Test-Kokoro-Fast.apk`
+  and `/tmp/opencode/vade-kokoro-fast.patch` supersede previous versions.
+
+- **PDF narration crash fixed in Vade Test on PKG110.** Both reported
+  native aborts said `Failed to set eSpeak-ng voice`. Reproduced on the
+  previous APK with George and a generated PDF. `KokoroEngine.java` now
+  selects the pack's British eSpeak voice `en` instead of `en-gb`;
+  `KokoroPack.java` checks the English dictionary and voice files.
+  Updated the isolated APK in place. `KokoroPdfTest.java` passed in the
+  foreground on Android 17: extracted synthetic PDF text and generated WAVs
+  with George, Emma, Michael, Heart, Bella, then George again. Background-only
+  instrumentation timed out on this phone. 36 JVM tests and diff check passed.
+  `scripts/android-device.mjs` includes this regression with `--kokoro`;
+  `ANDROID_BUILD.md` documents the standalone test. Avoid running the seeding
+  smoke test on this installation now that it contains user data. No access to
+  the reported PDF was needed. Verify listening in the actual reader next.
+  Updated build `/tmp/opencode/Vade-Test-Kokoro-PDF-fix.apk` and cumulative
+  `/tmp/opencode/vade-kokoro-pdf-fix.patch` supersede the artifacts below.
+
+- **Kokoro for Android, working tree on `c55e271`.** Includes the narration
+  work below. `android/app/build.gradle` fetches the SHA-pinned Sherpa-ONNX
+  1.12.23 AAR; `KokoroPack.java`, `KokoroEngine.java` and `NativeTtsPlugin.java`
+  install and run Kokoro v1.0 INT8 on a serial worker. The optional GitHub
+  model is staged, checked and atomically installed in no-backup storage;
+  the APK contains the runtime only. No silent provider fallback. Five
+  English speaker IDs, stored separately from system TTS, use local WAV
+  playback with one chunk ahead. `src/lib/{speechPreferences,nativeTtsBridge,
+  hybridSpeechEngine}.ts`, `src/components/{KokoroSettings,WorkspacePreferencesDrawer}.tsx`,
+  `settingsCatalog.ts` and both reader hooks cover selection, control and
+  errors. Word Glow uses measured segment lengths when the counts correspond
+  and estimates within segments using clinical weights and waveform energy.
+  No word timestamps or semantic emphasis instructions are supplied by this
+  model. Android TTS remains the default; pack removal and profile restore
+  do not change Android's preferences.
+  `androidNarration.test.ts`, `KokoroPackTest.java`, `VadeDeviceSmokeTest.java`,
+  `scripts/android-device.mjs`, `ANDROID_BUILD.md`: TypeScript, 552 app tests,
+  36 Android JVM tests, Vite, budget (673,697 raw / 219,001 gzip), sync and
+  isolated APK builds passed. Android 17 PKG110: **5/5 system voice and
+  5/5 Kokoro** instrumentation tests passed on the final build. Installed
+  the official 132,371,493-byte pack over USB through the SHA-verified
+  installer; confirmed a synthetic note advances through two real WAVs,
+  pauses/resumes on transient focus and stays paused after manual pause.
+  Use an explicit `invoke(float[]): Integer` implementation for the JNI
+  callback; a Java lambda crashed ART. Start with one sentence as a full
+  paragraph initially exceeded 15 s. Test app stopped, pack installed,
+  production app untouched. `/tmp/opencode/Vade-Test-Kokoro.apk` is the
+  isolated debug build; `/tmp/opencode/vade-kokoro.patch` includes this
+  checkpoint and prior narration work against `c55e271`. Next: verify the
+  in-app HTTPS download, listen with a synthetic PDF and note, and check
+  dose pronunciation, alignment, long-session gaps, CPU and battery.
+  Review native dependency licenses before distribution. No release or push.
+
+- **Offline narration follow-up on `c55e271` (working tree).**
+  `src/lib/hybridSpeechEngine.ts` previously chose Auto before default-engine
+  discovery completed and sent the base rate for queued speech. Both notes
+  and PDFs share this engine. Auto now waits up to 1.8 s for identification;
+  WAV file synthesis has a 30 s timeout and streaming fallback. Both paths
+  use contextual rates. `src/lib/clinicalSpeechNormalizer.ts` plans pauses
+  before grouping sentences and preserves numeric ranges in dash formatting.
+  `src/components/WorkspacePreferencesDrawer.tsx` offers Steady and Lecturer
+  presets for the existing natural pauses and context pacing settings.
+  `src/lib/androidNarration.test.ts` simulates delayed default MultiTTS
+  discovery, file/playback failure, stream rates, silence and grouped resume.
+  TypeScript, 551/551 tests, production build, startup checks (673,425 raw /
+  218,905 gzip bytes), Capacitor sync, isolated debug and instrumentation
+  APK builds and 33/33 Android JVM tests passed. Verified `.devicetest`
+  package and Lecturer assets in `/tmp/opencode/Vade-Test-Narration.apk`.
+  No device attached. **Next:** use the isolated device runner below, then
+  Settings → Read aloud & speech → device voice → Test Voice with each
+  preset at 1×. Record preview mode, voice pack and listener preference.
+  Compare a synthetic PDF and note with the same question, contrast and dose.
+  Expected requests include a 440 ms pause after a question and 260 ms
+  before “However”. Measure actual gaps and check focus recovery on both
+  paths; the bridge tests cannot establish the audible result.
+
+- **USB automation committed in `c55e271` (prior baseline).** Run
   `npm run test:device` with one authorized device (see `ANDROID_BUILD.md`).
   `scripts/android-device.mjs`, `package.json`, `android/app/build.gradle`,
   the device-test labels and `VadeDeviceSmokeTest.java` build and exercise

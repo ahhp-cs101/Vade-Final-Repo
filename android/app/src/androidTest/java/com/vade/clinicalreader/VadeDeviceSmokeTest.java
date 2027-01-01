@@ -26,6 +26,8 @@ public class VadeDeviceSmokeTest {
         app.onActivity(activity -> activity.getBridge().getWebView()
             .evaluateJavascript(expression, reply::offer));
         String value = reply.poll(5, TimeUnit.SECONDS);
+        // A document reload can discard the outstanding evaluateJavascript callback.
+        if (value == null && expression.startsWith("Boolean(!window.seedingDeviceTest")) return "false";
         assertNotNull("WebView did not respond", value);
         return value;
     }
@@ -64,7 +66,7 @@ public class VadeDeviceSmokeTest {
         tts.setAccessible(true);
         Object plugin = ((WeakReference<?>) active.get(null)).get();
         assertNotNull("Missing native speech plugin", plugin);
-        long deadline = SystemClock.elapsedRealtime() + 15000;
+        long deadline = SystemClock.elapsedRealtime() + (expected ? 30000 : 15000);
         do {
             MediaPlayer player = (MediaPlayer) wav.get(plugin);
             TextToSpeech engine = (TextToSpeech) tts.get(plugin);
@@ -80,12 +82,48 @@ public class VadeDeviceSmokeTest {
         fail("Native playback did not become " + (expected ? "active" : "paused"));
     }
 
+    private void awaitNextKokoroClip() throws Exception {
+        Field active = NativeTtsPlugin.class.getDeclaredField("activePluginRef");
+        Field wavId = NativeTtsPlugin.class.getDeclaredField("activeWavUtteranceId");
+        active.setAccessible(true);
+        wavId.setAccessible(true);
+        Object plugin = ((WeakReference<?>) active.get(null)).get();
+        Object first = wavId.get(plugin);
+        assertNotNull(first);
+        long deadline = SystemClock.elapsedRealtime() + 30000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            Object next = wavId.get(plugin);
+            if (next != null && !first.equals(next)) {
+                awaitPlayback(true);
+                return;
+            }
+            SystemClock.sleep(100);
+        }
+        fail("Kokoro did not advance to the next WAV");
+    }
+
     @Test public void summariesAndInterruptedSpeech() throws Exception {
         assumeTrue("com.vade.clinicalreader.devicetest".equals(
             InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName()));
+        boolean kokoro = "true".equals(InstrumentationRegistry.getArguments().getString("kokoro"));
+        if (kokoro) {
+            android.content.Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            KokoroPack pack = new KokoroPack(ctx.getNoBackupFilesDir());
+            java.io.File archive = new java.io.File(ctx.getCacheDir(), "kokoro-test.tar.bz2");
+            if (archive.exists()) {
+                try (java.io.InputStream in = new java.io.FileInputStream(archive)) {
+                    pack.install(in);
+                } finally {
+                    archive.delete();
+                }
+            }
+            assertTrue("Set VADE_KOKORO_ARCHIVE or download the pack in Vade Test first", pack.installed());
+        }
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             app = scenario;
             await("document.querySelector('[data-testid=first-run-setup-view], nav button')");
+            js("localStorage.vade_speech_preferences_v1=JSON.stringify({voiceProvider:'" +
+                (kokoro ? "kokoro" : "device") + "'})");
             js("""
                 (() => {
                   window.seedingDeviceTest = true;
@@ -98,7 +136,9 @@ public class VadeDeviceSmokeTest {
                       fileSizeBytes:0,totalPages:2,addedAt:1,lastViewedPage:1,coreStartPage:1,coreEndPage:2,
                       detectionMethod:'outline',unsavedAnnotationCount:0,topics:[{id:'topic',bookId:'probe',
                       title:'Test chapter',startPage:1,endPage:2,pageCount:2,depth:1,excluded:false,status:'unread',readCount:0}]});
-                    const content = 'This is a synthetic playback test. '.repeat(40);
+                    const content = 'What happens to the heart during exercise? ' +
+                        'The pulse increases to meet the demand for oxygen. However the increase depends on fitness. ' +
+                        'The pulse increases to meet the demand for oxygen. '.repeat(30);
                     for(let i=0;i<200;i++){
                       const note={id:'probe'+i,title:'Test note '+i,tags:[],bookCitations:[],createdAt:1,updatedAt:200-i};
                       tx.objectStore('study_notes').put({...note,content});
@@ -138,6 +178,13 @@ public class VadeDeviceSmokeTest {
             String paused = "document.querySelector('[aria-label=\"Stop note read aloud\"]') && !(" + playing + ")";
             await(playing);
             awaitPlayback(true);
+            if (kokoro) {
+                java.io.File dir = new java.io.File(InstrumentationRegistry.getInstrumentation()
+                    .getTargetContext().getCacheDir(), "vade_tts_wav");
+                java.io.File[] clips = dir.listFiles(f -> f.getName().startsWith("kokoro-") && f.length() > 44);
+                assertTrue("Expected a real Kokoro WAV", clips != null && clips.length > 0);
+                awaitNextKokoroClip();
+            }
             focus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
             await(paused);
             // Allow a delayed JS metadata echo to reach the service before gain.

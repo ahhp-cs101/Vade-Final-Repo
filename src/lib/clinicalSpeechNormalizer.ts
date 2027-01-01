@@ -19,12 +19,15 @@ import {
 } from './bionicReading';
 import type {
   CustomPronunciationRule,
+  SpeechVoiceProvider,
   SpeechTableFigureMode,
 } from './speechPreferences';
 
 export type SpeechDictionaryRule = CustomPronunciationRule | BookAbbreviationEntry;
 
 export interface NormalizeSpeechOptions {
+  /** Local inference must finish a whole clip before playback can start. */
+  voiceProvider?: SpeechVoiceProvider;
   expandClinicalNotation?: boolean;
   cleanNarration?: boolean;
   naturalPauses?: boolean;
@@ -1332,6 +1335,8 @@ export function buildPageSpeechChunks(
     const hitSentenceEnd = isSentenceTerminalToken(entry.text, prevEntry?.text, nextEntry?.text);
     const hitSoftMax =
       bucket.length >= MAX_WORDS_PER_TTS_CHUNK || bucketChars >= MAX_CHARS_PER_TTS_CHUNK;
+    const kokoroClause = options.voiceProvider === 'kokoro' &&
+      bucketChars >= (chunks.length === 0 ? 42 : 88) && /[a-z][,;]/i.test(entry.text.slice(-2));
     const isSoftBreak =
       hitSoftMax && (/[,;:،؛—–]$/.test(entry.text) || bucket.length >= MAX_WORDS_PER_TTS_CHUNK + 10);
     const hitBlockEnd =
@@ -1344,7 +1349,7 @@ export function buildPageSpeechChunks(
     if (
       hitBlockEnd ||
       (!splitsWrappedWord &&
-        (hitSentenceEnd || isSoftBreak || bucketChars >= MAX_CHARS_PER_TTS_CHUNK + 60))
+        (hitSentenceEnd || kokoroClause || isSoftBreak || bucketChars >= MAX_CHARS_PER_TTS_CHUNK + 60))
     ) {
       flushBucket();
     }
@@ -1505,8 +1510,9 @@ export function formatSpokenTextForOfflineLecturer(
 
   let out = cleaned
     // Normalize em-dashes / spaced double-hyphens into a smooth comma pause
-    .replace(/\s*(?:--|—|–)\s*/g, ', ')
-    .replace(/\s+-\s+/g, ', ')
+    // A numeric range or a minus sign must never turn into a list of values.
+    .replace(/\s*(?:--|—|–)\s*(?!\s*\d)/g, ', ')
+    .replace(/\s+-\s+(?!\s*\d)/g, ', ')
     // Remove awkward double punctuation created by replacements
     .replace(/,\s*,+/g, ',')
     .replace(/,\s*([.;:!?])/g, '$1')
@@ -1523,6 +1529,13 @@ export function formatSpokenTextForOfflineLecturer(
     .trim();
 
   if (!out) return '';
+
+  // Mark the turn of an argument without paraphrasing the source. Avoid
+  // inserting commas inside numbers, abbreviated units or short phrases.
+  out = out
+    .replace(/(^|[.!?]\s+)(However|In contrast|For example|In other words|As a result|Therefore|In summary|Most importantly)\s+(?!(?:with|to|of|many|much|long|small|large)\b)(?=[a-z])/g, '$1$2, ')
+    .replace(/([a-z])\s+(but|whereas|although|however)\s+(?=[a-z])/gi,
+      (match, last, conjunction, offset) => offset >= 38 ? `${last}, ${conjunction} ` : match);
 
   // Ensure headings & standalone callout/list labels land with terminal cadence
   if (
@@ -1630,16 +1643,19 @@ export function splitUtteranceAtNaturalBoundaries(
  */
 export function groupAdjacentSpeechChunks(
   chunks: ReadonlyArray<SpeechSentenceChunk>,
-  maxChars = 600
+  maxChars = 600,
+  contextPacing = false
 ): SpeechSentenceChunk[] {
   if (chunks.length <= 1) return chunks.map((c) => ({ ...c }));
-  const safeMax = Math.max(180, maxChars);
+  const safeMax = Math.max(90, maxChars);
   const grouped: SpeechSentenceChunk[] = [];
 
   for (const chunk of chunks) {
     const prev = grouped[grouped.length - 1];
     const canMerge =
       prev !== undefined &&
+      !prev.pauseAfterMs &&
+      (!contextPacing || estimateContextPacingMultiplier(prev) === estimateContextPacingMultiplier(chunk)) &&
       prev.pageNumber === chunk.pageNumber &&
       !prev.isHeading &&
       !chunk.isHeading &&
@@ -1679,7 +1695,7 @@ export function groupAdjacentSpeechChunks(
         wordWeights: [...prev.wordWeights, ...chunk.wordWeights],
         wordTexts: [...prevTexts, ...curTexts],
         ...(mergedJoinFlags ? { wordJoinFlags: mergedJoinFlags } : undefined),
-        pauseAfterMs: chunk.pauseAfterMs ?? prev.pauseAfterMs,
+        pauseAfterMs: chunk.pauseAfterMs,
       };
     } else {
       grouped.push({ ...chunk });
@@ -1690,7 +1706,7 @@ export function groupAdjacentSpeechChunks(
 }
 
 /**
- * Returns a gentle speed multiplier (`0.90..1.0`) to give listeners slightly more
+ * Returns a speed multiplier to give listeners slightly more
  * cognitive breathing room during dense dosing/numeric sentences and clinical callouts.
  */
 export function estimateContextPacingMultiplier(
@@ -1698,24 +1714,62 @@ export function estimateContextPacingMultiplier(
   enabled = true
 ): number {
   if (!enabled) return 1.0;
-  if (chunk.blockKind === 'callout') return 0.93;
-  if (chunk.blockKind === 'table') return 0.91;
-  if (chunk.isHeading) return 0.95;
+  if (chunk.blockKind === 'callout' || chunk.blockKind === 'table') return 0.88;
+  if (chunk.isHeading) return 0.9;
 
   const text = chunk.spokenText || '';
   if (!text) return 1.0;
+  if (/^(?:warning|caution|clinical pearl|key point|remember|important)\s*[:.!—]/i.test(text)) return 0.88;
+  if (/[?؟]$/.test(text)) return 0.93;
   const digitMatches = text.match(/\d+(?:\.\d+)?/g)?.length ?? 0;
   const unitMatches =
     text.match(
       /\b(?:milligrams?|micrograms?|grams?|kilograms?|units?|milliliters?|liters?|percent|mmHg|per minute|per hour|intravenous|subcutaneous)\b/gi
     )?.length ?? 0;
   if (digitMatches >= 3 || (digitMatches >= 2 && unitMatches >= 1)) {
-    return 0.92;
+    return 0.88;
   }
-  if (digitMatches >= 1 && unitMatches >= 2) {
-    return 0.95;
+  if (digitMatches >= 1 && unitMatches >= 1) {
+    return 0.93;
   }
+  if (/^(?:however|in contrast|in other words|therefore|in summary|most importantly)\b/i.test(text)) return 0.94;
   return 1.0;
+}
+
+/** Plan sentence boundaries before grouping so a warning or dose keeps its own tempo. */
+export function planAndroidNarration(
+  input: readonly SpeechSentenceChunk[],
+  options: { naturalPauses: boolean; contextPacing: boolean; multiSentenceGrouping: boolean; voiceProvider?: string }
+): SpeechSentenceChunk[] {
+  const planned = input.map((chunk, i) => {
+    const next = input[i + 1];
+    if (!options.naturalPauses || !next) return chunk;
+    let pause = chunk.pauseAfterMs ?? 0;
+    if (/[?؟]$/.test(chunk.spokenText)) pause = Math.max(pause, 440);
+    else if (/^(?:however|in contrast|in other words|therefore|in summary|most importantly|warning|caution|clinical pearl|key point)\b/i.test(next.spokenText)) {
+      pause = Math.max(pause, 260);
+    } else if (options.contextPacing && /[.!]$/.test(chunk.spokenText) &&
+      estimateContextPacingMultiplier(chunk) !== estimateContextPacingMultiplier(next)) {
+      pause = Math.max(pause, 160);
+    }
+    return pause ? { ...chunk, pauseAfterMs: pause } : chunk;
+  });
+  // Kokoro renders an entire request before playback. Start with one sentence
+  // so the listener can hear it while the next paragraph is being generated.
+  const local = options.voiceProvider === 'kokoro';
+  const groups = !options.multiSentenceGrouping ? planned :
+    local && planned.length > 1
+      ? [planned[0], ...groupAdjacentSpeechChunks(planned.slice(1), 105, options.contextPacing)]
+          .map((c, chunkIndex) => ({ ...c, chunkIndex }))
+      : groupAdjacentSpeechChunks(planned, 420, options.contextPacing);
+  return groups.map((chunk, i) => {
+    if (!options.naturalPauses) return { ...chunk, pauseAfterMs: undefined };
+    // Give a long run of prose a breath at a complete sentence, never at a
+    // length-based cut inside a sentence.
+    if (groups[i + 1] && !chunk.pauseAfterMs && chunk.spokenText.length >= 180 &&
+      /[.!]$/.test(chunk.spokenText)) return { ...chunk, pauseAfterMs: 170 };
+    return chunk;
+  });
 }
 
 /**

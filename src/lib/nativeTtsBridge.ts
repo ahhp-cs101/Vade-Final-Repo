@@ -67,6 +67,7 @@ export interface NativeTtsMediaMetaOptions {
 
 export interface NativeTtsSynthesizeResult {
   ok: boolean;
+  segmentSamples?: number[];
   filePath?: string;
   durationMs?: number;
   envelope?: number[];
@@ -75,7 +76,18 @@ export interface NativeTtsSynthesizeResult {
 
 export type NativeTtsEarconKind = 'table' | 'figure' | 'callout';
 
+export interface KokoroStatus {
+  installed: boolean;
+  busy: boolean;
+  progress: number;
+  unpackProgress: number;
+  error?: string;
+}
+
 interface NativeTtsPluginInterface {
+  kokoroPrepare(options: { speaker: number }): Promise<void>;
+  kokoroPack(options: { action: 'status' | 'install' | 'cancel' | 'remove' }): Promise<KokoroStatus>;
+  kokoroSynthesize(options: { text: string; speaker: number; speed: number }): Promise<NativeTtsSynthesizeResult>;
   isAvailable(): Promise<{
     available: boolean;
     needsTtsSetup?: boolean;
@@ -150,6 +162,21 @@ interface NativeTtsPluginInterface {
 }
 
 const NativeTtsPlugin = registerPlugin<NativeTtsPluginInterface>('NativeTts');
+
+export const kokoroPack = (action: 'status' | 'install' | 'cancel' | 'remove') =>
+  NativeTtsPlugin.kokoroPack({ action });
+
+export function prepareKokoro(speaker: number) {
+  if (isAndroidNativeTtsSupported()) void NativeTtsPlugin.kokoroPrepare({ speaker }).catch(() => {});
+}
+
+export async function synthesizeKokoro(text: string, speaker: number, speed: number): Promise<NativeTtsSynthesizeResult> {
+  try {
+    return await NativeTtsPlugin.kokoroSynthesize({ text, speaker, speed });
+  } catch {
+    return { ok: false, error: 'Kokoro is unavailable in this build.' };
+  }
+}
 
 export function isAndroidNativeTtsSupported(): boolean {
   try {

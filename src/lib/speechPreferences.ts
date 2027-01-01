@@ -5,7 +5,16 @@
 
 export type WordGlowDockMode = 'pacer' | 'speech';
 export type WordHighlightStyle = 'pill' | 'underline' | 'contrast';
-export type SpeechVoiceProvider = 'device' | 'neural';
+export type SpeechVoiceProvider = 'device' | 'neural' | 'kokoro';
+
+// Speaker indices in sherpa-onnx kokoro-int8-multi-lang-v1_0/voices.bin.
+export const KOKORO_SPEAKERS = [
+  { id: 16, label: 'Michael · US' },
+  { id: 3, label: 'Heart · US' },
+  { id: 2, label: 'Bella · US' },
+  { id: 21, label: 'Emma · UK' },
+  { id: 26, label: 'George · UK' },
+] as const;
 export type NeuralTtsVoice = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
 export type SpeechTableFigureMode = 'read' | 'summary' | 'skip';
 export type OfflineSynthesisMode = 'auto' | 'stream' | 'wav_ahead';
@@ -24,8 +33,10 @@ export interface SpeechPreferences {
   voiceId: string | null;
   /** Selected Android TTS engine package name (e.g. com.google.android.tts), or null for system default engine. */
   androidEnginePackage: string | null;
-  /** Speech voice source: offline on-device engine or optional studio-quality Gemini neural voice. */
+  /** Kokoro uses Vade's private voice pack, independent of Android TTS. */
   voiceProvider: SpeechVoiceProvider;
+  kokoroSpeaker: number;
+  kokoroFast: boolean;
   /** Studio neural voice persona when voiceProvider is 'neural'. */
   neuralVoice: NeuralTtsVoice;
   rate: number;
@@ -102,6 +113,8 @@ export const DEFAULT_SPEECH_PREFERENCES: SpeechPreferences = {
   voiceId: null,
   androidEnginePackage: null,
   voiceProvider: 'device',
+  kokoroSpeaker: 16,
+  kokoroFast: true,
   neuralVoice: 'Kore',
   rate: 1.0,
   pitch: 1.0,
@@ -220,7 +233,7 @@ export function sanitizeSpeechPreferences(raw: unknown): SpeechPreferences {
       ? obj.androidEnginePackage.trim().slice(0, 200)
       : null;
   const voiceProvider: SpeechVoiceProvider =
-    obj.voiceProvider === 'neural' ? 'neural' : 'device';
+    obj.voiceProvider === 'neural' || obj.voiceProvider === 'kokoro' ? obj.voiceProvider : 'device';
   const rawNeuralVoice = typeof obj.neuralVoice === 'string' ? (obj.neuralVoice as NeuralTtsVoice) : 'Kore';
   const neuralVoice: NeuralTtsVoice = NEURAL_VOICE_SET.has(rawNeuralVoice)
     ? rawNeuralVoice
@@ -257,6 +270,8 @@ export function sanitizeSpeechPreferences(raw: unknown): SpeechPreferences {
     voiceId,
     androidEnginePackage,
     voiceProvider,
+    kokoroSpeaker: KOKORO_SPEAKERS.find(s => s.id === obj.kokoroSpeaker)?.id ?? DEFAULT_SPEECH_PREFERENCES.kokoroSpeaker,
+    kokoroFast: obj.kokoroFast !== false,
     neuralVoice,
     rate:
       typeof obj.rate === 'number'

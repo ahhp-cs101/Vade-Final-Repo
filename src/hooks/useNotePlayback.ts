@@ -15,6 +15,7 @@ import {
 } from '../lib/bionicReading';
 import { createPacerCursorStore } from '../lib/pacerCursorStore';
 import { buildPageSpeechChunks, type SpeechSentenceChunk } from '../lib/clinicalSpeechNormalizer';
+import { prepareKokoro } from '../lib/nativeTtsBridge';
 import {
   openAndroidTtsSettings,
   startHybridSpeechSession,
@@ -88,6 +89,12 @@ export function useNotePlayback({
   const noteSpeechChunkIdxRef = useRef<number>(0);
   const noteSpeechRunNonceRef = useRef<number>(0);
   const pendingAutoSpeechRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (activeNote && effectiveNoteMode === 'read' && localSpeechPrefs.voiceProvider === 'kokoro') {
+      prepareKokoro(localSpeechPrefs.kokoroSpeaker);
+    }
+  }, [activeNote?.id, effectiveNoteMode, localSpeechPrefs.voiceProvider, localSpeechPrefs.kokoroSpeaker]);
 
   useEffect(() => {
     setLocalSpeechPrefs(speechPreferences);
@@ -178,6 +185,7 @@ export function useNotePlayback({
       const words = noteWordsRef.current;
       const prefs = speechPrefsRef.current;
       const chunks = buildPageSpeechChunks(1, words, {
+        voiceProvider: prefs.voiceProvider,
         expandClinicalNotation: prefs.expandClinicalNotation,
         cleanNarration: prefs.cleanNarration,
         naturalPauses: prefs.naturalPauses,
@@ -244,7 +252,7 @@ export function useNotePlayback({
             onNotify?.({
               tone: 'warning',
               message: info.message,
-              ...(info.platform === 'android'
+              ...(info.platform === 'android' && info.reason !== 'kokoro_unavailable'
                 ? {
                     actionLabel: 'TTS Settings',
                     onAction: () => {
