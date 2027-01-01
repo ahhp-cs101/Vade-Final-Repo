@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildPageSpeechChunks,
+  estimateContextPacingMultiplier,
+  formatSpokenTextForOfflineLecturer,
+  formatTableRowsForSpeech,
+  groupAdjacentSpeechChunks,
   normalizeClinicalTextForSpeech,
   repairLineBrokenHyphenationForSpeech,
   resolveChunkWordIndexAtCharOffset,
   resolveChunkWordIndexAtProgress,
   sliceSpeechChunkFromWord,
+  splitUtteranceAtNaturalBoundaries,
   stripCitationClutterForSpeech,
 } from './clinicalSpeechNormalizer.ts';
 import {
@@ -502,6 +507,8 @@ test('table mode keeps surrounding prose, isolates cells and preserves the summa
   const summary=chunks('summary');
   assert.equal(summary.length,3);
   assert.match(summary[1].spokenText,/Drug, Dose/i);
+  assert.match(summary[1].spokenText,/\. Continuing below\./);
+  assert.doesNotMatch(summary[1].spokenText,/tap to inspect/i);
   assert.doesNotMatch(summary[1].spokenText,/Propofol/i);
   assert.equal(sliceSpeechChunkFromWord(summary[1],3)?.spokenText,summary[1].spokenText);
 });
@@ -539,6 +546,99 @@ test('annotatePdfWordsWithTableRegions tags borderless PDF table rows for Origin
   assert.equal(monitor?.blockKind, undefined);
 });
 
+test('formatSpokenTextForOfflineLecturer adds heading cadence, softens dashes/parentheses, and preserves clinical ratios', () => {
+  assert.equal(
+    formatSpokenTextForOfflineLecturer('Shock Management', {
+      isHeading: true,
+      naturalPauses: true,
+    }),
+    'Shock Management.'
+  );
+  assert.equal(
+    formatSpokenTextForOfflineLecturer('Shock Management?', {
+      isHeading: true,
+      naturalPauses: true,
+    }),
+    'Shock Management?'
+  );
+  assert.equal(
+    formatSpokenTextForOfflineLecturer('Give epinephrine 1:10,000 — titrate (slowly) -- monitor BP;recheck SpO2.', {
+      naturalPauses: true,
+    }),
+    'Give epinephrine 1:10,000, titrate, slowly, monitor BP; recheck SpO2.'
+  );
+  assert.equal(
+    formatSpokenTextForOfflineLecturer('Shock Management — Overview', {
+      isHeading: true,
+      naturalPauses: false,
+    }),
+    'Shock Management — Overview'
+  );
+});
 
+test('splitUtteranceAtNaturalBoundaries prefers sentence and clause boundaries with exact offsets', () => {
+  const text =
+    'Administer crystalloids early and reassess perfusion. Monitor lactate closely, repeat blood gas at thirty minutes; escalate vasopressor support if hypotension persists despite adequate volume resuscitation.';
+  const segments = splitUtteranceAtNaturalBoundaries(text, 95);
+  assert.ok(segments.length >= 2);
+  assert.equal(segments[0].text, 'Administer crystalloids early and reassess perfusion.');
+  for (const seg of segments) {
+    assert.equal(text.slice(seg.start, seg.end), seg.text);
+    assert.ok(seg.text.length <= 95);
+  }
+  assert.equal(splitUtteranceAtNaturalBoundaries('Short sentence.', 480).length, 1);
+  assert.equal(splitUtteranceAtNaturalBoundaries('   ', 480).length, 0);
+});
 
+test('groupAdjacentSpeechChunks merges short same-paragraph body sentences without crossing headings or tables', () => {
+  const tokens = [
+    { text: 'Induction', isBodyContent: true, blockId: 'h1', blockKind: 'heading' as const },
+    { text: 'Give', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+    { text: 'propofol.', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+    { text: 'Monitor', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+    { text: 'airway.', isBodyContent: true, blockId: 'p1', blockKind: 'paragraph' as const },
+    { text: 'Next', isBodyContent: true, blockId: 'p2', blockKind: 'paragraph' as const },
+    { text: 'paragraph.', isBodyContent: true, blockId: 'p2', blockKind: 'paragraph' as const },
+  ];
+  const base = buildPageSpeechChunks(1, tokens, { naturalPauses: true });
+  const grouped = groupAdjacentSpeechChunks(base, 560);
+  assert.equal(grouped[0].isHeading, true);
+  assert.match(grouped[1].spokenText, /Give propofol\. Monitor airway\./);
+  assert.equal(grouped[1].wordTexts?.length, grouped[1].wordWeights.length);
+  assert.equal(grouped[2].spokenText, 'Next paragraph.');
+});
+
+test('estimateContextPacingMultiplier slows dense dosing sentences and callouts gently', () => {
+  assert.equal(
+    estimateContextPacingMultiplier({ spokenText: 'The patient arrived comfortably.', blockKind: 'paragraph' }),
+    1.0
+  );
+  assert.ok(
+    estimateContextPacingMultiplier({
+      spokenText: 'Give 1.5 to 2.5 milligrams per kilogram intravenous over 30 seconds.',
+      blockKind: 'paragraph',
+    }) < 0.95
+  );
+  assert.ok(
+    estimateContextPacingMultiplier({ spokenText: 'Warning text.', blockKind: 'callout' }) < 0.95
+  );
+  assert.equal(
+    estimateContextPacingMultiplier({ spokenText: 'Warning text.', blockKind: 'callout' }, false),
+    1.0
+  );
+});
+
+test('formatTableRowsForSpeech narrates rows as Column: value pairs', () => {
+  const spoken = formatTableRowsForSpeech(
+    ['Drug', 'Dose', 'Route'],
+    [
+      ['Propofol', '1.5–2.5 mg/kg', 'IV'],
+      ['Ketamine', '1–2 mg/kg', 'IV'],
+    ]
+  );
+  assert.equal(
+    spoken,
+    'Propofol, Dose: 1.5–2.5 mg/kg, Route: IV. Ketamine, Dose: 1–2 mg/kg, Route: IV.'
+  );
+});
 

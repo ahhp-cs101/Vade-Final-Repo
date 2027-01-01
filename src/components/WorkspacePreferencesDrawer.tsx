@@ -46,13 +46,19 @@ import {
   SPEECH_RATE_OPTIONS,
   loadSpeechPreferences,
   saveSpeechPreferences,
+  type AmbientRoomToneMode,
   type CustomPronunciationRule,
   type NeuralTtsVoice,
+  type OfflineSynthesisMode,
   type SpeechPreferences,
   type SpeechTableFigureMode,
   type SpeechVoiceProvider,
   type WordHighlightStyle,
 } from '../lib/speechPreferences';
+import {
+  exportPronunciationPackJson,
+  importPronunciationPackJson,
+} from '../lib/speechListeningExtras';
 import {
   checkNeuralTtsServerConfigured,
   clearNeuralAudioCache,
@@ -1148,6 +1154,31 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                     sub: 'Adds breath pauses after paragraphs, callouts, lists & subtle lift on headings',
                   },
                   {
+                    key: 'multiSentenceGrouping' as const,
+                    label: 'Multi-sentence paragraph flow',
+                    sub: 'Groups short adjacent sentences so offline neural voices (MultiTTS) keep natural intonation',
+                  },
+                  {
+                    key: 'contextPacing' as const,
+                    label: 'Context-aware dosing & callout pacing',
+                    sub: 'Gently slows dense numeric doses, tables, and clinical warnings',
+                  },
+                  {
+                    key: 'cueTones' as const,
+                    label: 'Subtle cue chimes for tables & callouts',
+                    sub: 'Plays a soft offline chime before tables, figures, and warning boxes',
+                  },
+                  {
+                    key: 'tableRowNarration' as const,
+                    label: 'Row-aware table narration',
+                    sub: 'Reads structured tables as "Column: value" pairs instead of flat cells',
+                  },
+                  {
+                    key: 'smartRewindOnResume' as const,
+                    label: 'Smart rewind after pause or call',
+                    sub: 'Steps back ~1.8s when resuming after pauses longer than 8 seconds',
+                  },
+                  {
                     key: 'sentenceTrack' as const,
                     label: 'Dual-layer sentence track',
                     sub: 'Shows a soft ribbon across the active sentence in PDF and Reflow views',
@@ -1213,15 +1244,173 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               })}
             </div>
 
+            {/* Offline Audio Engine Mode & Ambient Room Tone */}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
+                  Offline Android Audio Mode
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Offline Android audio mode"
+                  data-testid="speech-offline-synth-mode-selector"
+                  className="vade-segmented-track grid grid-cols-3 gap-1"
+                >
+                  {(
+                    [
+                      { id: 'auto' as OfflineSynthesisMode, label: 'Auto' },
+                      { id: 'wav_ahead' as OfflineSynthesisMode, label: 'WAV-Ahead' },
+                      { id: 'stream' as OfflineSynthesisMode, label: 'Stream' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = activeSpeechPrefs.offlineSynthesisMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        data-testid={`speech-synth-mode-${opt.id}`}
+                        onClick={() =>
+                          updateSpeechPrefs((prev) => ({
+                            ...prev,
+                            offlineSynthesisMode: opt.id,
+                          }))
+                        }
+                        className={`min-h-[36px] px-2 py-1 rounded-[var(--vade-radius-inner)] text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                  WAV-Ahead pre-renders clips for exact waveform Word Glow sync, mid-sentence scrubbing, and instant speed changes. Auto enables it for MultiTTS and neural offline packs.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white">
+                  Ambient Room Tone
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Ambient room tone"
+                  data-testid="speech-room-tone-selector"
+                  className="vade-segmented-track grid grid-cols-3 gap-1"
+                >
+                  {(
+                    [
+                      { id: 'off' as AmbientRoomToneMode, label: 'Off' },
+                      { id: 'subtle' as AmbientRoomToneMode, label: 'Subtle' },
+                      { id: 'warm' as AmbientRoomToneMode, label: 'Warm' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = activeSpeechPrefs.ambientRoomTone === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        data-testid={`speech-room-tone-${opt.id}`}
+                        onClick={() =>
+                          updateSpeechPrefs((prev) => ({
+                            ...prev,
+                            ambientRoomTone: opt.id,
+                          }))
+                        }
+                        className={`min-h-[36px] px-2 py-1 rounded-[var(--vade-radius-inner)] text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                  Soft filtered noise floor that smooths tiny silence gaps between synthesized offline clips.
+                </p>
+              </div>
+            </div>
+
             {/* Custom Pronunciation Dictionary */}
             <div className="pt-2 space-y-2.5">
-              <div>
-                <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  Custom Pronunciation Dictionary
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  Teach Vade institution-specific acronyms, trials, or drug names. Synced inside workspace backups.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
+                    Custom Pronunciation Dictionary
+                  </h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                    Teach Vade institution-specific acronyms, trials, or drug names. Synced inside workspace backups.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="pron-pack-export-btn"
+                    disabled={activeSpeechPrefs.customPronunciations.length === 0}
+                    onClick={() => {
+                      try {
+                        const json = exportPronunciationPackJson(activeSpeechPrefs.customPronunciations);
+                        const blob = new Blob([json], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'vade-pronunciations.json';
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      } catch {
+                        setRuleError('Could not export pronunciation pack.');
+                      }
+                    }}
+                    className="min-h-[30px] px-2.5 py-1 rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] eink:border-black eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white disabled:opacity-40"
+                  >
+                    Export
+                  </button>
+                  <label className="min-h-[30px] px-2.5 py-1 rounded-[var(--vade-radius-control)] border border-[var(--vade-border)] eink:border-black eink-dark:border-white text-[11px] font-medium text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white cursor-pointer inline-flex items-center">
+                    <span>Import</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="sr-only"
+                      data-testid="pron-pack-import-input"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        try {
+                          const text = await file.text();
+                          const imported = importPronunciationPackJson(text);
+                          if (imported.length === 0) {
+                            setRuleError('No valid pronunciation rules found in that file.');
+                            return;
+                          }
+                          updateSpeechPrefs((prev) => {
+                            const byKey = new Map<string, CustomPronunciationRule>();
+                            for (const r of prev.customPronunciations) {
+                              byKey.set(`${r.matchCase ? r.pattern : r.pattern.toLowerCase()}::${r.wholeWord ? '1' : '0'}`, r);
+                            }
+                            for (const r of imported) {
+                              byKey.set(`${r.matchCase ? r.pattern : r.pattern.toLowerCase()}::${r.wholeWord ? '1' : '0'}`, r);
+                            }
+                            return { ...prev, customPronunciations: Array.from(byKey.values()) };
+                          });
+                          setRuleError('');
+                        } catch {
+                          setRuleError('Could not read pronunciation pack JSON.');
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 space-y-2.5">

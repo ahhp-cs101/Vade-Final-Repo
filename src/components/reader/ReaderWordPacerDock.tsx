@@ -10,6 +10,7 @@ import {
   Eye,
   Loader2,
   Minus,
+  Moon,
   Pause,
   Play,
   Plus,
@@ -35,10 +36,26 @@ import {
   type SpeechPreferences,
   type WordGlowDockMode,
 } from '../../lib/speechPreferences';
-import type { SpeechEngineSource, SpeechPlaybackStatus } from '../../lib/hybridSpeechEngine';
+import {
+  setActiveSpeechSleepTimer,
+  subscribeSpeechSleepTimer,
+  type SleepTimerMode,
+  type SpeechEngineSource,
+  type SpeechPlaybackStatus,
+} from '../../lib/hybridSpeechEngine';
+import { formatSleepTimerLabel } from '../../lib/speechListeningExtras';
 import { useBackHandler } from '../../lib/backNavigation';
 
-type DockMenuKind = 'none' | 'mode' | 'speed';
+type DockMenuKind = 'none' | 'mode' | 'speed' | 'sleep';
+
+const SLEEP_TIMER_OPTIONS: ReadonlyArray<{ mode: SleepTimerMode; label: string }> = [
+  { mode: null, label: 'Off' },
+  { mode: 15, label: '15 min' },
+  { mode: 30, label: '30 min' },
+  { mode: 45, label: '45 min' },
+  { mode: 60, label: '60 min' },
+  { mode: 'chapter', label: 'End of section' },
+];
 
 const DESCENDING_SPEED_PRESETS = [...FINE_SPEECH_RATE_PRESETS].sort((a, b) => b - a);
 
@@ -120,8 +137,16 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
 }) => {
   const [openMenu, setOpenMenu] = useState<DockMenuKind>('none');
   const [speedMenuRightPx, setSpeedMenuRightPx] = useState<number>(0);
+  const [sleepTimer, setSleepTimer] = useState<{ mode: SleepTimerMode; remainingSec: number | null }>({
+    mode: null,
+    remainingSec: null,
+  });
   const dockWrapperRef = useRef<HTMLDivElement>(null);
   const speedBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    return subscribeSpeechSleepTimer(setSleepTimer);
+  }, []);
 
   const isEinkLight = paperMode === 'eink';
   const isEinkDark = paperMode === 'eink-dark';
@@ -150,7 +175,7 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
   }, [config.enabled]);
 
   useEffect(() => {
-    if (!isSpeechMode && openMenu === 'speed') {
+    if (!isSpeechMode && (openMenu === 'speed' || openMenu === 'sleep')) {
       setOpenMenu('none');
     }
   }, [isSpeechMode, openMenu]);
@@ -463,6 +488,43 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
           </div>
         )}
 
+        {/* Vertical Sleep Timer Pop-Up Menu */}
+        {openMenu === 'sleep' && isSpeechMode && (
+          <div
+            role="menu"
+            aria-label="Sleep timer"
+            data-testid="speech-sleep-menu"
+            className={`absolute ${menuPosition} right-0 z-50 w-[168px] max-w-[calc(100vw-16px)] rounded-xl p-1.5 overflow-hidden ${popoverSurfaceClass} ${
+              isEinkLight || isEinkDark ? '' : 'vade-popover-in'
+            }`}
+          >
+            <div className={`flex flex-col divide-y ${menuDivideClass}`}>
+              {SLEEP_TIMER_OPTIONS.map((opt) => {
+                const isSelected = sleepTimer.mode === opt.mode;
+                return (
+                  <button
+                    key={String(opt.mode)}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected}
+                    data-testid={`speech-sleep-opt-${String(opt.mode ?? 'off')}`}
+                    onClick={() => {
+                      setActiveSpeechSleepTimer(opt.mode);
+                      closeMenus();
+                    }}
+                    className={`min-h-[36px] w-full px-3 py-1.5 rounded-lg flex items-center justify-between gap-2 text-left text-xs transition-colors whitespace-nowrap ${
+                      isSelected ? activeRowClass : ghostBtnClass
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Main Horizontal Floating Dock Bar */}
         <div
           className={`w-fit max-w-full overflow-x-auto vade-no-scrollbar flex items-center gap-0.5 sm:gap-1.5 px-1.5 py-1.5 sm:px-2 sm:py-1.5 rounded-xl ${surfaceClass} ${
@@ -663,6 +725,34 @@ export const ReaderWordPacerDock: React.FC<ReaderWordPacerDockProps> = ({
                   }`}
                   aria-hidden="true"
                 />
+              </button>
+
+              <button
+                type="button"
+                data-testid="speech-sleep-btn"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'sleep'}
+                aria-label={
+                  sleepTimer.mode !== null
+                    ? `Sleep timer active: ${formatSleepTimerLabel(sleepTimer.remainingSec, sleepTimer.mode)}`
+                    : 'Set sleep timer'
+                }
+                title="Sleep timer"
+                onClick={() => setOpenMenu((prev) => (prev === 'sleep' ? 'none' : 'sleep'))}
+                className={`h-9 min-h-[36px] min-w-[32px] sm:min-w-[36px] px-1.5 flex items-center justify-center gap-1 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  openMenu === 'sleep' || sleepTimer.mode !== null
+                    ? `border ${triggerOpenClass}`
+                    : subtleBtnClass
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                {sleepTimer.mode !== null && (
+                  <span className="font-mono-num tabular-nums text-[10px] font-semibold">
+                    {sleepTimer.mode === 'chapter'
+                      ? 'Sec'
+                      : formatSleepTimerLabel(sleepTimer.remainingSec, sleepTimer.mode)}
+                  </span>
+                )}
               </button>
 
               {onOpenRuleComposer && (

@@ -10,11 +10,15 @@
 
 import type { BookAbbreviationEntry } from '../types/vade';
 import {
+  estimateContextPacingMultiplier,
+  formatSpokenTextForOfflineLecturer,
+  groupAdjacentSpeechChunks,
   isSentenceTerminalToken,
   normalizeClinicalTextForSpeech,
   resolveChunkWordIndexAtCharOffset,
   resolveChunkWordIndexAtProgress,
   sliceSpeechChunkFromWord,
+  splitUtteranceAtNaturalBoundaries,
   type SpeechSentenceChunk,
 } from './clinicalSpeechNormalizer';
 import {
@@ -22,11 +26,22 @@ import {
   nativeStartMediaSession,
   nativeStartOrUpdateMediaSession,
   nativeStopMediaSession,
+  nativeTtsClearWavCache,
   nativeTtsGetCapabilities,
   nativeTtsOpenSettings,
+  nativeTtsPauseWav,
+  nativeTtsPlayEarcon,
+  nativeTtsPlaySilence,
+  nativeTtsPlayWav,
+  nativeTtsResumeWav,
+  nativeTtsSeekWav,
   nativeTtsSetEngine,
+  nativeTtsSetVolume,
+  nativeTtsSetWavRate,
   nativeTtsSpeak,
   nativeTtsStop,
+  nativeTtsStopWav,
+  nativeTtsSynthesizeToFile,
   subscribeNativeTtsEvents,
 } from './nativeTtsBridge';
 import {
@@ -34,6 +49,10 @@ import {
   clampSpeechRate,
   type SpeechPreferences,
 } from './speechPreferences';
+import {
+  createRoomToneController,
+  saveLastListeningPosition,
+} from './speechListeningExtras';
 import { fetchOrLoadNeuralTtsWav, prefetchNeuralTtsClip } from './neuralTtsClient';
 import {
   buildWordTimingWindows,
@@ -305,6 +324,58 @@ export function estimateUtteranceDurationMs(
   return Math.max(420, Math.round((baseMs / safeRate) * safeScale));
 }
 
+const NEURAL_OFFLINE_ENGINE_RE =
+  /multitts|sherpa|piper|vits|onnx|kokoro|cosyvoice|f5tts|chattts|edge\.?tts/i;
+
+/**
+ * Identifies third-party offline neural Android TTS engines (such as MultiTTS,
+ * Sherpa-ONNX, Piper, or VITS wrappers) where artificial pitch shifts can cause
+ * metallic/phasey artifacts and punctuation + silence cues sound far more natural.
+ */
+export function isLikelyNeuralOfflineAndroidEngine(enginePackage?: string | null): boolean {
+  if (!enginePackage) return false;
+  return NEURAL_OFFLINE_ENGINE_RE.test(enginePackage);
+}
+
+/**
+ * Builds normalized syllable/punctuation-weighted timing windows for a chunk so
+ * device TTS engines that omit `onRangeStart` (common on third-party offline packs)
+ * still keep the Word Glow pill aligned to spoken numbers, acronyms, and pauses.
+ */
+export function buildDeviceFallbackTimingWindows(
+  chunk: SpeechSentenceChunk
+): WordTimingWindow[] {
+  if (chunk.wordTexts && chunk.wordTexts.length === chunk.wordWeights.length && chunk.wordTexts.length > 0) {
+    return buildWordTimingWindows(
+      chunk.wordWeights.map((w, idx) => ({
+        wordIndex: w.wordIndex,
+        weight: Math.max(0.15, estimateWordSpokenWeight(chunk.wordTexts![idx] ?? '')),
+      }))
+    );
+  }
+  return [];
+}
+
+/**
+ * Resolves the fallback Word Glow wordIndex for device TTS engines without live
+ * word boundary events, preferring syllable/punctuation weights when available.
+ */
+export function resolveDeviceFallbackWordIndex(
+  chunk: SpeechSentenceChunk,
+  progressRatio: number,
+  precomputedWindows?: ReadonlyArray<WordTimingWindow>
+): number {
+  const windows =
+    precomputedWindows && precomputedWindows.length > 0
+      ? precomputedWindows
+      : buildDeviceFallbackTimingWindows(chunk);
+  if (windows.length > 0) {
+    const resolved = resolveWordIndexFromTimingWindows(windows, progressRatio);
+    if (resolved !== null) return resolved;
+  }
+  return resolveChunkWordIndexAtProgress(chunk, progressRatio);
+}
+
 export interface SpeechLookaheadCache {
   getOrNormalize: (chunk: SpeechSentenceChunk) => string;
   prefetch: (chunk: SpeechSentenceChunk | undefined) => void;
@@ -441,6 +512,80 @@ export interface SpeechSessionHandle {
     nextBookAbbreviations?: ReadonlyArray<BookAbbreviationEntry>
   ) => void;
   updateMediaContext: (meta: SpeechMediaContext) => void;
+  setSleepTimer?: (mode: number | 'chapter' | null) => void;
+}
+
+export type SleepTimerMode = number | 'chapter' | null;
+
+let activeSleepTimerMode: SleepTimerMode = null;
+let activeSleepTimerEndMs: number | null = null;
+let activeSleepTimerTickId: ReturnType<typeof setInterval> | null = null;
+let activeSleepTimerOnExpire: (() => void) | null = null;
+const sleepTimerListeners = new Set<(state: { mode: SleepTimerMode; remainingSec: number | null }) => void>();
+
+function emitSleepTimerState() {
+  const remainingSec =
+    typeof activeSleepTimerMode === 'number' && activeSleepTimerEndMs !== null
+      ? Math.max(0, Math.ceil((activeSleepTimerEndMs - Date.now()) / 1000))
+      : null;
+  const payload = { mode: activeSleepTimerMode, remainingSec };
+  for (const fn of sleepTimerListeners) {
+    try {
+      fn(payload);
+    } catch {
+      // Ignore listener errors
+    }
+  }
+}
+
+export function getActiveSpeechSleepTimerState(): { mode: SleepTimerMode; remainingSec: number | null } {
+  const remainingSec =
+    typeof activeSleepTimerMode === 'number' && activeSleepTimerEndMs !== null
+      ? Math.max(0, Math.ceil((activeSleepTimerEndMs - Date.now()) / 1000))
+      : null;
+  return { mode: activeSleepTimerMode, remainingSec };
+}
+
+export function subscribeSpeechSleepTimer(
+  listener: (state: { mode: SleepTimerMode; remainingSec: number | null }) => void
+): () => void {
+  sleepTimerListeners.add(listener);
+  listener(getActiveSpeechSleepTimerState());
+  return () => {
+    sleepTimerListeners.delete(listener);
+  };
+}
+
+export function setActiveSpeechSleepTimer(mode: SleepTimerMode): void {
+  if (activeSleepTimerTickId !== null) {
+    clearInterval(activeSleepTimerTickId);
+    activeSleepTimerTickId = null;
+  }
+  activeSleepTimerMode = mode;
+  if (typeof mode === 'number' && mode > 0) {
+    activeSleepTimerEndMs = Date.now() + Math.round(mode * 60 * 1000);
+    activeSleepTimerTickId = setInterval(() => {
+      if (activeSleepTimerEndMs === null) return;
+      const remMs = activeSleepTimerEndMs - Date.now();
+      // Gentle 4-second fade-out before pausing on Android
+      if (remMs <= 4000 && remMs > 0) {
+        const vol = Math.max(0.12, remMs / 4000);
+        void nativeTtsSetVolume(vol);
+      }
+      if (remMs <= 0) {
+        const expireCb = activeSleepTimerOnExpire;
+        setActiveSpeechSleepTimer(null);
+        void nativeTtsSetVolume(1.0);
+        expireCb?.();
+        return;
+      }
+      emitSleepTimerState();
+    }, 1000);
+  } else {
+    activeSleepTimerEndMs = null;
+    void nativeTtsSetVolume(1.0);
+  }
+  emitSleepTimerState();
 }
 
 /**
@@ -465,17 +610,49 @@ export function startHybridSpeechSession(params: {
     title: 'Vade Clinical Reader',
     subtitle: 'Read Aloud',
   };
-  const chunks = params.chunks;
+  const rawChunks = params.chunks;
+  const shouldGroupOffline =
+    isAndroidNativeTtsSupported() &&
+    params.prefs.voiceProvider !== 'neural' &&
+    params.prefs.multiSentenceGrouping;
+  const chunks = shouldGroupOffline ? groupAdjacentSpeechChunks(rawChunks, 560) : rawChunks;
   const callbacks = params.callbacks ?? {};
 
   let destroyed = false;
   let paused = false;
-  let currentIdx = Math.max(0, Math.min(Math.max(0, chunks.length - 1), params.startChunkIndex ?? 0));
+  let pausedAtMs = 0;
+  let currentIdx = Math.max(
+    0,
+    Math.min(
+      Math.max(0, chunks.length - 1),
+      shouldGroupOffline && typeof params.startChunkIndex === 'number'
+        ? Math.max(
+            0,
+            chunks.findIndex(
+              (c) => c.endWordIndex >= (rawChunks[params.startChunkIndex!]?.startWordIndex ?? 0)
+            )
+          )
+        : params.startChunkIndex ?? 0
+    )
+  );
   let loopGeneration = 0;
   let progressIntervalId: number | null = null;
   let activeChunkAbort: (() => void) | null = null;
   let activePauseAbort: (() => void) | null = null;
   let activeAudioEl: HTMLAudioElement | null = null;
+  let activeWavState: {
+    utteranceId: string;
+    filePath: string;
+    positionMs: number;
+    durationMs: number;
+    chunk: SpeechSentenceChunk;
+    windows: WordTimingWindow[];
+    effectiveRate: number;
+  } | null = null;
+  let wavModeUnsupported = false;
+  let lastSavedPosAt = 0;
+  let lastMediaPosSyncAt = 0;
+  let isDucked = false;
   let activeChunkStartedAtMs = 0;
   let nativeSessionStarted = false;
   let nativeUnsub: (() => void) | null = null;
@@ -485,8 +662,78 @@ export function startHybridSpeechSession(params: {
   let observedDeviceRateScale = 1.0;
   let notationDirty = false;
   let sessionForceDevice = false;
+  let resolvedAndroidEnginePkg: string | null = params.prefs.androidEnginePackage ?? null;
   let neuralFallbackNotice: string | undefined = undefined;
+  const roomTone = createRoomToneController();
   const getActiveFallbackNotice = () => neuralFallbackNotice;
+
+  const persistResumeSnapshot = (force = false) => {
+    const chunk = chunks[currentIdx];
+    if (!chunk || !currentMedia.title) return;
+    const now = Date.now();
+    if (!force && now - lastSavedPosAt < 2500) return;
+    lastSavedPosAt = now;
+    saveLastListeningPosition({
+      sourceKind: /note/i.test(currentMedia.subtitle) ? 'note' : 'book',
+      sourceId: currentMedia.title,
+      title: currentMedia.title,
+      pageNumber: chunk.pageNumber,
+      chunkIndex: currentIdx,
+      wordIndex: lastWordIdx ?? chunk.startWordIndex,
+    });
+  };
+
+  const applyEffectiveVolume = () => {
+    const target = isDucked ? 0.25 : 1.0;
+    void nativeTtsSetVolume(target);
+    roomTone.setDuckFactor(target);
+    if (activeAudioEl) {
+      activeAudioEl.volume = target;
+    }
+  };
+
+  const shouldUseWavAheadMode = (): boolean => {
+    if (!isAndroidNativeTtsSupported() || wavModeUnsupported) return false;
+    if (resolveEffectiveSource() !== 'device') return false;
+    const mode = currentPrefs.offlineSynthesisMode ?? 'auto';
+    if (mode === 'stream') return false;
+    if (mode === 'wav_ahead') return true;
+    return isNativeNeuralEngine();
+  };
+
+  const getChunkEffectiveRate = (chunk: SpeechSentenceChunk): number => {
+    const mult = estimateContextPacingMultiplier(chunk, currentPrefs.contextPacing);
+    return clampSpeechRate(currentPrefs.rate * mult);
+  };
+
+  const maybePlayCueEarcon = (chunk: SpeechSentenceChunk) => {
+    if (!currentPrefs.cueTones) return;
+    if (chunk.blockKind === 'table' || chunk.blockKind === 'figure' || chunk.blockKind === 'callout') {
+      void nativeTtsPlayEarcon(chunk.blockKind);
+    }
+  };
+
+  activeSleepTimerOnExpire = () => {
+    if (!destroyed && !paused) {
+      pause();
+    }
+  };
+
+  const isNativeNeuralEngine = () =>
+    isLikelyNeuralOfflineAndroidEngine(
+      currentPrefs.androidEnginePackage ?? resolvedAndroidEnginePkg
+    );
+
+  // Discover Android's default engine package once (so MultiTTS is detected even when set as system default)
+  if (isAndroidNativeTtsSupported() && !resolvedAndroidEnginePkg) {
+    void nativeTtsGetCapabilities()
+      .then((caps) => {
+        if (!destroyed && caps?.enginePackage && !currentPrefs.androidEnginePackage) {
+          resolvedAndroidEnginePkg = caps.enginePackage;
+        }
+      })
+      .catch(() => {});
+  }
 
   const resolveEffectiveSource = (): SpeechEngineSource =>
     !sessionForceDevice && currentPrefs.voiceProvider === 'neural' ? 'neural' : 'device';
@@ -588,14 +835,24 @@ export function startHybridSpeechSession(params: {
         // Ignore
       }
     }
+    if (activeWavState) {
+      activeWavState = null;
+      void nativeTtsStopWav();
+    }
     void nativeTtsStop();
   };
 
   const destroySession = () => {
     if (destroyed) return;
+    persistResumeSnapshot(true);
     destroyed = true;
+    roomTone.stop();
+    if (activeSleepTimerOnExpire) {
+      activeSleepTimerOnExpire = null;
+    }
     normalizationCache.invalidate();
     cleanupCurrentPlayback();
+    void nativeTtsClearWavCache();
     if (nativeUnsub) {
       nativeUnsub();
       nativeUnsub = null;
@@ -653,18 +910,27 @@ export function startHybridSpeechSession(params: {
       }
     );
     if (isAndroidNativeTtsSupported()) {
+      const positionMs = activeWavState ? Math.max(0, Math.round(activeWavState.positionMs)) : -1;
+      const durationMs = activeWavState ? Math.max(0, Math.round(activeWavState.durationMs)) : -1;
+      const speed = currentPrefs.rate;
       if (!nativeSessionStarted) {
         nativeSessionStarted = true;
         void nativeStartMediaSession({
           title: currentMedia.title,
           subtitle: currentMedia.subtitle,
           isPlaying,
+          positionMs,
+          durationMs,
+          speed,
         });
       } else {
         void nativeStartOrUpdateMediaSession({
           title: currentMedia.title,
           subtitle: currentMedia.subtitle,
           isPlaying,
+          positionMs,
+          durationMs,
+          speed,
         });
       }
     }
@@ -680,21 +946,456 @@ export function startHybridSpeechSession(params: {
     return 'Android speech engine is not ready. Check Android TTS settings.';
   };
 
+  const getChunkPitch = (chunk: SpeechSentenceChunk, isAndroidNative: boolean): number => {
+    if (!currentPrefs.naturalPauses || !chunk.isHeading) return currentPrefs.pitch;
+    // Skip synthetic pitch lift on offline neural engines (e.g. MultiTTS) to avoid metallic artifacts
+    if (isAndroidNative && isNativeNeuralEngine()) return currentPrefs.pitch;
+    return clampSpeechPitch(currentPrefs.pitch + 0.05);
+  };
+
+  const getAndroidSpokenText = (chunk: SpeechSentenceChunk): string => {
+    const base = getChunkSpokenText(chunk);
+    return formatSpokenTextForOfflineLecturer(base, {
+      isHeading: chunk.isHeading,
+      naturalPauses: currentPrefs.naturalPauses,
+      blockKind: chunk.blockKind,
+    });
+  };
+
+  const scaleNaturalPauseMs = (pauseMs: number | undefined): number => {
+    if (!currentPrefs.naturalPauses || !pauseMs || pauseMs <= 0) return 0;
+    return Math.min(
+      520,
+      Math.max(90, Math.round(pauseMs / Math.max(0.75, Math.min(1.5, currentPrefs.rate))))
+    );
+  };
+
+  const runAndroidQueuedLoop = async (myGeneration: number): Promise<void> => {
+    const startChunkIdx = currentIdx;
+    const startSliceWord = pendingSliceWordIdx;
+    pendingSliceWordIdx = null;
+
+    if (startChunkIdx >= chunks.length) return;
+
+    const MAX_QUEUED_SPEECH_ITEMS = 2; // Active utterance + up to 2 queued ahead for gapless synthesis
+    type NativeQueueEntry =
+      | {
+          kind: 'speech';
+          utteranceId: string;
+          chunkIdx: number;
+          chunk: SpeechSentenceChunk;
+          spokenText: string;
+          seg: { text: string; start: number; end: number };
+          segIdx: number;
+          multipleSegments: boolean;
+          isFirstSegOfChunk: boolean;
+          isLastSegOfChunk: boolean;
+          fallbackWindows: WordTimingWindow[];
+          estDurationMs: number;
+          baseDurationAtCurrentRate: number;
+          pitch: number;
+          maxEmittedWordIdx: number;
+        }
+      | {
+          kind: 'silence';
+          utteranceId: string;
+          chunkIdx: number;
+          durationMs: number;
+        };
+
+    const queue: NativeQueueEntry[] = [];
+    const byId = new Map<string, NativeQueueEntry>();
+    let nextChunkToEnqueue = startChunkIdx;
+    let firstChunkEnqueued = false;
+    let hasSentFlush = false;
+    let utteranceSeq = 0;
+    let settled = false;
+    let activeStartedAt = 0;
+    let lastProgressAt = 0;
+    let progressCount = 0;
+    let hasReliableProgress = false;
+    let activeWatchdogTimer: number | null = null;
+    let startFallbackTimer: number | null = null;
+    let unsubLocal: (() => void) | null = null;
+    let resolveLoop: (() => void) | null = null;
+
+    const clearTimers = () => {
+      if (activeWatchdogTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(activeWatchdogTimer);
+        activeWatchdogTimer = null;
+      }
+      if (startFallbackTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(startFallbackTimer);
+        startFallbackTimer = null;
+      }
+      if (progressIntervalId !== null && typeof window !== 'undefined') {
+        window.clearInterval(progressIntervalId);
+        progressIntervalId = null;
+      }
+    };
+
+    const finishLoop = () => {
+      if (settled) return;
+      settled = true;
+      clearTimers();
+      queue.length = 0;
+      byId.clear();
+      unsubLocal?.();
+      unsubLocal = null;
+      resolveLoop?.();
+    };
+
+    activeChunkAbort = finishLoop;
+
+    const resolveEffectiveChunkForQueue = (idx: number, sliceWord: number | null): SpeechSentenceChunk => {
+      const baseChunk = chunks[idx];
+      const slicedOrBase =
+        sliceWord !== null
+          ? sliceSpeechChunkFromWord(baseChunk, sliceWord, {
+              expandClinicalNotation: currentPrefs.expandClinicalNotation,
+              cleanNarration: currentPrefs.cleanNarration,
+              customRules: currentPrefs.customPronunciations,
+              bookAbbreviations: currentBookAbbreviations,
+            }) ?? baseChunk
+          : baseChunk;
+      return notationDirty &&
+        slicedOrBase.displayText &&
+        slicedOrBase.blockKind !== 'table' &&
+        slicedOrBase.blockKind !== 'figure'
+        ? {
+            ...slicedOrBase,
+            spokenText: normalizationCache.getOrNormalize(slicedOrBase),
+          }
+        : slicedOrBase;
+    };
+
+    const emitWordForEntry = (entry: Extract<NativeQueueEntry, { kind: 'speech' }>, wordIdx: number) => {
+      const clampedIdx = entry.multipleSegments ? Math.max(entry.maxEmittedWordIdx, wordIdx) : wordIdx;
+      if (clampedIdx > entry.maxEmittedWordIdx) {
+        entry.maxEmittedWordIdx = clampedIdx;
+      }
+      if (clampedIdx !== lastWordIdx) {
+        lastWordIdx = clampedIdx;
+        callbacks.onWordChange?.(entry.chunk.pageNumber, clampedIdx);
+        emitStatus('playing', 'device', clampedIdx);
+      }
+    };
+
+    const armHeadEntry = () => {
+      if (activeWatchdogTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(activeWatchdogTimer);
+        activeWatchdogTimer = null;
+      }
+      if (startFallbackTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(startFallbackTimer);
+        startFallbackTimer = null;
+      }
+      const head = queue[0];
+      if (!head || settled || destroyed || paused || myGeneration !== loopGeneration) return;
+
+      activeStartedAt = 0;
+      lastProgressAt = 0;
+      progressCount = 0;
+      hasReliableProgress = false;
+
+      if (head.kind === 'speech') {
+        currentIdx = head.chunkIdx;
+        activeChunkStartedAtMs = Date.now();
+        if (head.isFirstSegOfChunk) {
+          syncMediaTransport(true);
+          lastWordIdx = head.chunk.startWordIndex;
+          callbacks.onChunkStart?.(head.chunk, 'device');
+          callbacks.onWordChange?.(head.chunk.pageNumber, head.chunk.startWordIndex);
+          emitStatus('playing', 'device', head.chunk.startWordIndex, getActiveFallbackNotice());
+          emitGlobalPlaybackSnapshot('playing');
+        } else {
+          const segStartWord = resolveChunkWordIndexAtCharOffset(
+            head.chunk,
+            head.seg.start,
+            head.spokenText.length
+          );
+          emitWordForEntry(head, segStartWord);
+        }
+        if (typeof window !== 'undefined') {
+          const headId = head.utteranceId;
+          startFallbackTimer = window.setTimeout(() => {
+            if (!settled && queue[0]?.utteranceId === headId && activeStartedAt === 0) {
+              activeStartedAt = Date.now();
+            }
+          }, 140);
+          activeWatchdogTimer = window.setTimeout(() => {
+            if (!settled && queue[0]?.utteranceId === headId) {
+              handleEntryDone(headId, true);
+            }
+          }, Math.max(8_000, Math.round(head.estDurationMs * 2.5)));
+        }
+      } else {
+        if (typeof window !== 'undefined') {
+          const silId = head.utteranceId;
+          activeWatchdogTimer = window.setTimeout(() => {
+            if (!settled && queue[0]?.utteranceId === silId) {
+              handleEntryDone(silId, true);
+            }
+          }, Math.max(1_000, head.durationMs + 900));
+        }
+      }
+    };
+
+    const countQueuedSpeech = () => queue.reduce((n, item) => n + (item.kind === 'speech' ? 1 : 0), 0);
+
+    const pumpQueue = () => {
+      if (settled || destroyed || paused || myGeneration !== loopGeneration) return;
+
+      while (nextChunkToEnqueue < chunks.length && countQueuedSpeech() <= MAX_QUEUED_SPEECH_ITEMS) {
+        const idx = nextChunkToEnqueue;
+        const sliceWord = !firstChunkEnqueued ? startSliceWord : null;
+        firstChunkEnqueued = true;
+
+        const effectiveChunk = resolveEffectiveChunkForQueue(idx, sliceWord);
+        const androidText = getAndroidSpokenText(effectiveChunk);
+        const effectivePitch = getChunkPitch(effectiveChunk, true);
+        const segs = splitUtteranceAtNaturalBoundaries(androidText, 480);
+
+        if (segs.length === 0) {
+          nextChunkToEnqueue += 1;
+          continue;
+        }
+
+        const fallbackWindows = buildDeviceFallbackTimingWindows(effectiveChunk);
+        const multipleSegments = segs.length > 1;
+        // Stop queuing further if pitch changes mid-queue (e.g. heading -> body on non-neural engine)
+        // so Android never changes pitch while the previous utterance is still synthesizing.
+        if (queue.length > 0) {
+          const prevSpeech = [...queue].reverse().find((it) => it.kind === 'speech') as
+            | Extract<NativeQueueEntry, { kind: 'speech' }>
+            | undefined;
+          if (prevSpeech && Math.abs(prevSpeech.pitch - effectivePitch) > 0.005) {
+            break;
+          }
+        }
+
+        // Pre-normalize the next upcoming chunk off the critical path
+        const lookaheadChunk = chunks[idx + 1];
+        if (lookaheadChunk) {
+          queueMicrotask(() => {
+            if (!destroyed && myGeneration === loopGeneration) {
+              normalizationCache.prefetch(lookaheadChunk);
+            }
+          });
+        }
+
+        for (let s = 0; s < segs.length; s++) {
+          const seg = segs[s];
+          const uttId = `vade_utt_${Date.now()}_${idx}_${s}_${utteranceSeq++}`;
+          const entry: Extract<NativeQueueEntry, { kind: 'speech' }> = {
+            kind: 'speech',
+            utteranceId: uttId,
+            chunkIdx: idx,
+            chunk: effectiveChunk,
+            spokenText: androidText,
+            seg,
+            segIdx: s,
+            multipleSegments,
+            isFirstSegOfChunk: s === 0,
+            isLastSegOfChunk: s === segs.length - 1,
+            fallbackWindows,
+            estDurationMs: estimateUtteranceDurationMs(
+              seg.text,
+              currentPrefs.rate,
+              observedDeviceRateScale
+            ),
+            baseDurationAtCurrentRate: estimateUtteranceDurationMs(seg.text, currentPrefs.rate, 1.0),
+            pitch: effectivePitch,
+            maxEmittedWordIdx: effectiveChunk.startWordIndex,
+          };
+          const mode: 'flush' | 'add' = hasSentFlush ? 'add' : 'flush';
+          hasSentFlush = true;
+          queue.push(entry);
+          byId.set(uttId, entry);
+
+          void nativeTtsSpeak({
+            utteranceId: uttId,
+            text: seg.text,
+            rate: currentPrefs.rate,
+            pitch: effectivePitch,
+            voiceId: currentPrefs.voiceId,
+            lang: 'en',
+            enginePackage: currentPrefs.androidEnginePackage,
+            queueMode: mode,
+            title: currentMedia.title,
+            subtitle: currentMedia.subtitle,
+          }).then((speakResult) => {
+            if (settled || destroyed || paused || myGeneration !== loopGeneration) return;
+            if (!speakResult.started) {
+              if (!speakResult.needsTtsSetup) {
+                handleEntryDone(uttId, false);
+                return;
+              }
+              callbacks.onSpeechUnavailable?.({
+                platform: 'android',
+                needsTtsSetup: Boolean(speakResult.needsTtsSetup),
+                reason: speakResult.errorReason,
+                message: buildAndroidUnavailableMessage(speakResult.errorReason),
+              });
+              finishLoop();
+              destroySession();
+              return;
+            }
+          });
+        }
+
+        // Queue native silence on Android's audio thread so screen-off breath pauses stay accurate
+        const hasNextChunk = idx + 1 < chunks.length;
+        const pauseMs = hasNextChunk ? scaleNaturalPauseMs(effectiveChunk.pauseAfterMs) : 0;
+        if (pauseMs > 0) {
+          const silId = `vade_sil_${Date.now()}_${idx}_${utteranceSeq++}`;
+          const silEntry: NativeQueueEntry = {
+            kind: 'silence',
+            utteranceId: silId,
+            chunkIdx: idx,
+            durationMs: pauseMs,
+          };
+          queue.push(silEntry);
+          byId.set(silId, silEntry);
+          void nativeTtsPlaySilence({
+            utteranceId: silId,
+            durationMs: pauseMs,
+            queueMode: 'add',
+          }).then((ok) => {
+            if (!ok && !settled) {
+              // Older APKs without playSilence skip silence seamlessly without stalling queue
+              handleEntryDone(silId, false);
+            }
+          });
+        }
+
+        nextChunkToEnqueue += 1;
+      }
+    };
+
+    const handleEntryDone = (utteranceId: string, completed: boolean, error?: string) => {
+      if (settled || destroyed || paused || myGeneration !== loopGeneration) return;
+      const entry = byId.get(utteranceId);
+      if (!entry) return;
+      byId.delete(utteranceId);
+
+      if (
+        !completed &&
+        (error === 'tts_init_failed' ||
+          error === 'missing_engine' ||
+          error === 'missing_voice_data' ||
+          error === 'init_failed')
+      ) {
+        callbacks.onSpeechUnavailable?.({
+          platform: 'android',
+          needsTtsSetup: true,
+          reason: error,
+          message: buildAndroidUnavailableMessage(error),
+        });
+        finishLoop();
+        destroySession();
+        return;
+      }
+
+      const pos = queue.findIndex((item) => item.utteranceId === utteranceId);
+      if (pos < 0) return;
+      const wasHead = pos === 0;
+      queue.splice(pos, 1);
+
+      if (wasHead && entry.kind === 'speech' && completed && activeStartedAt > 0) {
+        const actualMs = Date.now() - activeStartedAt;
+        if (actualMs >= 650 && entry.baseDurationAtCurrentRate >= 650) {
+          const measured = Math.max(0.65, Math.min(1.6, actualMs / entry.baseDurationAtCurrentRate));
+          observedDeviceRateScale = observedDeviceRateScale * 0.65 + measured * 0.35;
+        }
+      }
+
+      if (queue.length === 0 && nextChunkToEnqueue >= chunks.length) {
+        currentIdx = chunks.length;
+        finishLoop();
+        return;
+      }
+
+      if (wasHead) {
+        armHeadEntry();
+      }
+      pumpQueue();
+    };
+
+    await new Promise<void>((resolve) => {
+      resolveLoop = resolve;
+
+      void subscribeNativeTtsEvents({
+        onProgress: (ev) => {
+          if (settled || destroyed || paused || myGeneration !== loopGeneration) return;
+          const head = queue[0];
+          if (!head || head.kind !== 'speech' || head.utteranceId !== ev.utteranceId) return;
+          const now = Date.now();
+          if (activeStartedAt === 0) activeStartedAt = now;
+          progressCount += 1;
+          lastProgressAt = now;
+          if (ev.startChar > 0 || progressCount >= 2) {
+            hasReliableProgress = true;
+          }
+          const segSpan = Math.max(1, head.seg.end - head.seg.start);
+          const localClamped = Math.max(0, Math.min(segSpan, ev.startChar));
+          const globalChar = head.seg.start + localClamped;
+          emitWordForEntry(
+            head,
+            resolveChunkWordIndexAtCharOffset(head.chunk, globalChar, head.spokenText.length)
+          );
+        },
+        onDone: (ev) => {
+          handleEntryDone(ev.utteranceId, ev.completed, ev.error);
+        },
+      }).then((unsub) => {
+        unsubLocal = unsub;
+        if (settled || destroyed || paused || myGeneration !== loopGeneration) {
+          unsub();
+          finishLoop();
+          return;
+        }
+        pumpQueue();
+        armHeadEntry();
+
+        if (typeof window !== 'undefined') {
+          progressIntervalId = window.setInterval(() => {
+            if (settled || destroyed || paused || myGeneration !== loopGeneration) return;
+            const head = queue[0];
+            if (!head || head.kind !== 'speech' || activeStartedAt === 0) return;
+            const watchdogMs = Math.max(650, Math.round(900 / Math.max(0.5, currentPrefs.rate)));
+            if (hasReliableProgress && Date.now() - lastProgressAt < watchdogMs) return;
+
+            const elapsed = Math.max(0, Date.now() - activeStartedAt);
+            const ratio = Math.min(0.96, elapsed / Math.max(250, head.estDurationMs));
+            if (head.multipleSegments) {
+              const approxChar = head.seg.start + (head.seg.end - head.seg.start) * ratio;
+              emitWordForEntry(
+                head,
+                resolveChunkWordIndexAtCharOffset(head.chunk, approxChar, head.spokenText.length)
+              );
+              return;
+            }
+            emitWordForEntry(
+              head,
+              resolveDeviceFallbackWordIndex(head.chunk, ratio, head.fallbackWindows)
+            );
+          }, 70);
+        }
+      });
+    });
+  };
+
   const playDeviceVoiceChunk = (
     chunk: SpeechSentenceChunk,
     sessionRunToken: { cancelled: boolean }
   ): Promise<'completed' | 'cancelled' | 'unavailable'> => {
     const textToSpeak = getChunkSpokenText(chunk);
-    // Long captions or expanded medical abbreviations may exceed device utterance limits.
-    // Split only at whitespace, retaining source offsets for highlighting.
-    const effectiveSegments = Array.from(textToSpeak.matchAll(/\S[\s\S]{0,478}(?=\s|$)|\S+/gu), match=>({
-      text:match[0],start:match.index,end:match.index+match[0].length,
-    }));
+    // Split oversized chunks at sentence/clause boundaries first, preserving exact offsets.
+    const effectiveSegments = splitUtteranceAtNaturalBoundaries(textToSpeak, 480);
     const multipleSegments = effectiveSegments.length > 1;
-    const effectivePitch =
-      currentPrefs.naturalPauses && chunk.isHeading
-        ? clampSpeechPitch(currentPrefs.pitch + 0.05)
-        : currentPrefs.pitch;
+    const effectivePitch = getChunkPitch(chunk, false);
+    const fallbackWindows = buildDeviceFallbackTimingWindows(chunk);
     const baseDurationAtCurrentRate = estimateUtteranceDurationMs(
       textToSpeak,
       currentPrefs.rate,
@@ -1230,7 +1931,7 @@ export function startHybridSpeechSession(params: {
         }
         const elapsed = Date.now() - speechStartedAt;
         const ratio = Math.min(0.96, elapsed / estDurationMs);
-        emitWordProgress(resolveChunkWordIndexAtProgress(chunk, ratio));
+        emitWordProgress(resolveDeviceFallbackWordIndex(chunk, ratio, fallbackWindows));
       }, 70);
 
       const triggerSpeak = () => {
@@ -1470,8 +2171,218 @@ export function startHybridSpeechSession(params: {
     });
   };
 
+  const runAndroidWavAheadLoop = async (myGeneration: number): Promise<boolean> => {
+    type SynthCacheEntry = {
+      ok: boolean;
+      filePath?: string;
+      durationMs?: number;
+      envelope?: number[];
+    };
+    const synthCache = new Map<number, Promise<SynthCacheEntry>>();
+
+    const getChunkForIdx = (idx: number, sliceWord: number | null): SpeechSentenceChunk => {
+      const baseChunk = chunks[idx];
+      const sliced =
+        sliceWord !== null
+          ? sliceSpeechChunkFromWord(baseChunk, sliceWord, {
+              expandClinicalNotation: currentPrefs.expandClinicalNotation,
+              cleanNarration: currentPrefs.cleanNarration,
+              customRules: currentPrefs.customPronunciations,
+              bookAbbreviations: currentBookAbbreviations,
+            }) ?? baseChunk
+          : baseChunk;
+      return notationDirty &&
+        sliced.displayText &&
+        sliced.blockKind !== 'table' &&
+        sliced.blockKind !== 'figure'
+        ? { ...sliced, spokenText: normalizationCache.getOrNormalize(sliced) }
+        : sliced;
+    };
+
+    const requestSynth = (
+      idx: number,
+      effectiveChunk: SpeechSentenceChunk
+    ): Promise<SynthCacheEntry> => {
+      const existing = synthCache.get(idx);
+      if (existing) return existing;
+      const text = getAndroidSpokenText(effectiveChunk);
+      if (!text.trim()) {
+        const empty: Promise<SynthCacheEntry> = Promise.resolve({ ok: false });
+        synthCache.set(idx, empty);
+        return empty;
+      }
+      const p: Promise<SynthCacheEntry> = nativeTtsSynthesizeToFile({
+        utteranceId: `vade_wav_${myGeneration}_${idx}_${Date.now()}`,
+        text,
+        pitch: getChunkPitch(effectiveChunk, true),
+        voiceId: currentPrefs.voiceId,
+        lang: 'en',
+      }).then((res) => ({
+        ok: res.ok && Boolean(res.filePath),
+        filePath: res.filePath,
+        durationMs: res.durationMs,
+        envelope: res.envelope,
+      }));
+      synthCache.set(idx, p);
+      return p;
+    };
+
+    while (!destroyed && !paused && myGeneration === loopGeneration && currentIdx < chunks.length) {
+      const idx = currentIdx;
+      const sliceWord = pendingSliceWordIdx;
+      pendingSliceWordIdx = null;
+      const effectiveChunk = getChunkForIdx(idx, sliceWord);
+      if (sliceWord !== null) {
+        synthCache.delete(idx);
+      }
+
+      emitStatus('loading', 'device', effectiveChunk.startWordIndex, getActiveFallbackNotice());
+      const synth = await requestSynth(idx, effectiveChunk);
+      if (destroyed || paused || myGeneration !== loopGeneration) {
+        return true;
+      }
+      if (!synth.ok || !synth.filePath) {
+        wavModeUnsupported = true;
+        return false;
+      }
+
+      // Pre-synthesize next chunk off the playback critical path
+      const nextIdx = idx + 1;
+      if (nextIdx < chunks.length) {
+        void requestSynth(nextIdx, getChunkForIdx(nextIdx, null));
+      }
+
+      maybePlayCueEarcon(effectiveChunk);
+      const baseWindows = buildDeviceFallbackTimingWindows(effectiveChunk);
+      const refinedWindows =
+        baseWindows.length > 0 && Array.isArray(synth.envelope) && synth.envelope.length >= 8
+          ? refineWordTimingWindowsWithEnvelope(baseWindows, synth.envelope)
+          : baseWindows;
+      const effectiveRate = getChunkEffectiveRate(effectiveChunk);
+      const uttId = `vade_play_${myGeneration}_${idx}_${Date.now()}`;
+
+      activeWavState = {
+        utteranceId: uttId,
+        filePath: synth.filePath,
+        positionMs: 0,
+        durationMs: synth.durationMs ?? 0,
+        chunk: effectiveChunk,
+        windows: refinedWindows,
+        effectiveRate,
+      };
+      activeChunkStartedAtMs = Date.now();
+      lastWordIdx = effectiveChunk.startWordIndex;
+      callbacks.onChunkStart?.(effectiveChunk, 'device');
+      callbacks.onWordChange?.(effectiveChunk.pageNumber, effectiveChunk.startWordIndex);
+      emitStatus('playing', 'device', effectiveChunk.startWordIndex, getActiveFallbackNotice());
+      emitGlobalPlaybackSnapshot('playing');
+      syncMediaTransport(true);
+      persistResumeSnapshot(false);
+
+      const completed = await new Promise<boolean>((resolve) => {
+        let settled = false;
+        let unsubLocal: (() => void) | null = null;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          unsubLocal?.();
+          unsubLocal = null;
+          resolve(ok);
+        };
+        activeChunkAbort = () => finish(false);
+
+        void subscribeNativeTtsEvents({
+          onWavProgress: (ev) => {
+            if (settled || destroyed || paused || myGeneration !== loopGeneration) return;
+            if (ev.utteranceId !== uttId || !activeWavState) return;
+            activeWavState.positionMs = ev.positionMs;
+            if (ev.durationMs > 0) activeWavState.durationMs = ev.durationMs;
+            const ratio = Math.max(0, Math.min(0.999, ev.positionMs / Math.max(1, ev.durationMs || synth.durationMs || 1)));
+            const wordIdx = resolveDeviceFallbackWordIndex(effectiveChunk, ratio, refinedWindows);
+            if (wordIdx !== lastWordIdx) {
+              lastWordIdx = wordIdx;
+              callbacks.onWordChange?.(effectiveChunk.pageNumber, wordIdx);
+              emitStatus('playing', 'device', wordIdx);
+              persistResumeSnapshot(false);
+            }
+            if (Date.now() - lastMediaPosSyncAt > 1800) {
+              lastMediaPosSyncAt = Date.now();
+              syncMediaTransport(true);
+            }
+          },
+          onWavDone: (ev) => {
+            if (ev.utteranceId !== uttId) return;
+            finish(Boolean(ev.completed));
+          },
+        }).then((unsub) => {
+          if (settled) {
+            unsub();
+            return;
+          }
+          unsubLocal = unsub;
+          void nativeTtsPlayWav({
+            utteranceId: uttId,
+            filePath: synth.filePath!,
+            rate: effectiveRate,
+          }).then((playRes) => {
+            if (!playRes.started) {
+              wavModeUnsupported = true;
+              finish(false);
+            }
+          });
+        });
+      });
+
+      const finishedPath = synth.filePath;
+      activeWavState = null;
+      synthCache.delete(idx);
+      void nativeTtsClearWavCache(finishedPath);
+
+      if (wavModeUnsupported) return false;
+      if (destroyed || paused || myGeneration !== loopGeneration || !completed) {
+        return true;
+      }
+
+      if (currentIdx + 1 < chunks.length) {
+        await waitNaturalBreathPause(effectiveChunk.pauseAfterMs, myGeneration);
+        if (destroyed || paused || myGeneration !== loopGeneration) {
+          return true;
+        }
+      }
+      currentIdx += 1;
+    }
+
+    return true;
+  };
+
   const runChunkLoop = async () => {
     const myGeneration = ++loopGeneration;
+    if (!paused && currentPrefs.ambientRoomTone !== 'off') {
+      roomTone.start(currentPrefs.ambientRoomTone);
+    }
+    if (isAndroidNativeTtsSupported() && resolveEffectiveSource() === 'device') {
+      let handledByWav = false;
+      if (shouldUseWavAheadMode()) {
+        handledByWav = await runAndroidWavAheadLoop(myGeneration);
+      }
+      if (!handledByWav && !destroyed && !paused && myGeneration === loopGeneration) {
+        await runAndroidQueuedLoop(myGeneration);
+      }
+      if (!destroyed && !paused && myGeneration === loopGeneration && currentIdx >= chunks.length) {
+        roomTone.stop();
+        if (activeGlobalOwnerId === sessionOwnerId) {
+          activeGlobalOwnerId = 0;
+          publishGlobalSpeechState(IDLE_GLOBAL_SPEECH_SNAPSHOT);
+        }
+        if (activeSleepTimerMode === 'chapter') {
+          setActiveSpeechSleepTimer(null);
+          pause();
+          return;
+        }
+        callbacks.onSequenceComplete?.();
+      }
+      return;
+    }
     while (!destroyed && !paused && myGeneration === loopGeneration && currentIdx < chunks.length) {
       const baseChunk = chunks[currentIdx];
       const sliceFromWord = pendingSliceWordIdx;
@@ -1590,7 +2501,13 @@ export function startHybridSpeechSession(params: {
         if (action === 'pause') pause();
         else if (action === 'play') resume();
         else if (action === 'stop') destroySession();
-        else if (action === 'prev') {
+        else if (action === 'duck') {
+          isDucked = true;
+          applyEffectiveVolume();
+        } else if (action === 'unduck') {
+          isDucked = false;
+          applyEffectiveVolume();
+        } else if (action === 'prev') {
           if (currentIdx > 0) jumpToChunk(currentIdx - 1);
           else callbacks.onRequestPrevTrack?.();
         } else if (action === 'next') {
@@ -1607,8 +2524,15 @@ export function startHybridSpeechSession(params: {
   const pause = () => {
     if (destroyed || paused) return;
     paused = true;
+    pausedAtMs = Date.now();
     pausedWordIdx = lastWordIdx;
-    cleanupCurrentPlayback();
+    persistResumeSnapshot(true);
+    roomTone.stop();
+    if (activeWavState) {
+      void nativeTtsPauseWav();
+    } else {
+      cleanupCurrentPlayback();
+    }
     syncMediaTransport(false);
     emitStatus('paused', resolveEffectiveSource(), lastWordIdx, neuralFallbackNotice);
     emitGlobalPlaybackSnapshot('paused');
@@ -1616,7 +2540,29 @@ export function startHybridSpeechSession(params: {
 
   const resume = () => {
     if (destroyed || !paused) return;
+    const pausedDurationMs = pausedAtMs > 0 ? Date.now() - pausedAtMs : 0;
     paused = false;
+    pausedAtMs = 0;
+    const shouldSmartRewind = currentPrefs.smartRewindOnResume && pausedDurationMs >= 8000;
+    if (currentPrefs.ambientRoomTone !== 'off') {
+      roomTone.start(currentPrefs.ambientRoomTone);
+    }
+    if (activeWavState) {
+      if (shouldSmartRewind) {
+        const backMs = Math.max(0, activeWavState.positionMs - Math.round(1800 * activeWavState.effectiveRate));
+        activeWavState.positionMs = backMs;
+        void nativeTtsSeekWav(backMs);
+      }
+      void nativeTtsResumeWav();
+      syncMediaTransport(true);
+      emitStatus('playing', 'device', lastWordIdx, getActiveFallbackNotice());
+      emitGlobalPlaybackSnapshot('playing');
+      return;
+    }
+    if (shouldSmartRewind && activeChunkStartedAtMs > 0) {
+      rewindSeconds(2);
+      return;
+    }
     pendingSliceWordIdx = pausedWordIdx;
     pausedWordIdx = null;
     syncMediaTransport(true);
@@ -1669,6 +2615,22 @@ export function startHybridSpeechSession(params: {
   const rewindSeconds = (seconds = 10) => {
     if (destroyed || chunks.length === 0) return;
     const safeSec = Math.max(2, Math.min(60, Number.isFinite(seconds) ? seconds : 10));
+
+    // Fast sample-accurate seek when native WAV-ahead playback is active
+    if (activeWavState && !paused) {
+      const mediaDeltaMs = Math.round(safeSec * 1000 * activeWavState.effectiveRate);
+      if (activeWavState.positionMs > mediaDeltaMs + 350) {
+        const targetMs = Math.max(0, activeWavState.positionMs - mediaDeltaMs);
+        activeWavState.positionMs = targetMs;
+        void nativeTtsSeekWav(targetMs);
+        const ratio = Math.max(0, Math.min(0.99, targetMs / Math.max(1, activeWavState.durationMs || 1)));
+        const wordIdx = resolveDeviceFallbackWordIndex(activeWavState.chunk, ratio, activeWavState.windows);
+        lastWordIdx = wordIdx;
+        callbacks.onWordChange?.(activeWavState.chunk.pageNumber, wordIdx);
+        emitStatus('playing', 'device', wordIdx, getActiveFallbackNotice());
+        return;
+      }
+    }
 
     // If neural audio is actively loaded and we can scrub directly inside the active clip:
     if (activeAudioEl && !paused) {
@@ -1744,6 +2706,7 @@ export function startHybridSpeechSession(params: {
     const pitchChanged = Math.abs(nextPrefs.pitch - prevPrefs.pitch) > 0.001;
     const voiceChanged = nextPrefs.voiceId !== prevPrefs.voiceId;
     const engineChanged = nextPrefs.androidEnginePackage !== prevPrefs.androidEnginePackage;
+    const naturalPausesChanged = nextPrefs.naturalPauses !== prevPrefs.naturalPauses;
     const providerChanged =
       nextPrefs.voiceProvider !== prevPrefs.voiceProvider ||
       nextPrefs.neuralVoice !== prevPrefs.neuralVoice;
@@ -1754,6 +2717,10 @@ export function startHybridSpeechSession(params: {
         JSON.stringify(prevPrefs.customPronunciations) ||
       (nextBookAbbreviations !== undefined &&
         JSON.stringify(resolvedBookAbbrs) !== JSON.stringify(currentBookAbbreviations));
+
+    if (engineChanged) {
+      resolvedAndroidEnginePkg = nextPrefs.androidEnginePackage ?? null;
+    }
 
     if (providerChanged) {
       sessionForceDevice = false;
@@ -1770,6 +2737,30 @@ export function startHybridSpeechSession(params: {
       currentBookAbbreviations = nextBookAbbreviations;
     }
 
+    if (nextPrefs.ambientRoomTone !== prevPrefs.ambientRoomTone) {
+      if (!paused && !destroyed) roomTone.setMode(nextPrefs.ambientRoomTone);
+    }
+
+    // Fast path: live speed change while native WAV-ahead MediaPlayer is playing requires zero re-synthesis
+    if (
+      activeWavState &&
+      !destroyed &&
+      !paused &&
+      rateChanged &&
+      !pitchChanged &&
+      !voiceChanged &&
+      !engineChanged &&
+      !naturalPausesChanged &&
+      !providerChanged &&
+      !notationChanged
+    ) {
+      const nextRate = getChunkEffectiveRate(activeWavState.chunk);
+      activeWavState.effectiveRate = nextRate;
+      void nativeTtsSetWavRate(nextRate);
+      syncMediaTransport(true);
+      return;
+    }
+
     // Fast path: live speed change while HTMLAudioElement is playing neural WAV requires zero restart
     if (
       activeAudioEl &&
@@ -1779,6 +2770,7 @@ export function startHybridSpeechSession(params: {
       !pitchChanged &&
       !voiceChanged &&
       !engineChanged &&
+      !naturalPausesChanged &&
       !providerChanged &&
       !notationChanged
     ) {
@@ -1793,6 +2785,7 @@ export function startHybridSpeechSession(params: {
         pitchChanged ||
         voiceChanged ||
         engineChanged ||
+        naturalPausesChanged ||
         providerChanged ||
         notationChanged);
 
@@ -1830,6 +2823,7 @@ export function startHybridSpeechSession(params: {
     rewindSeconds,
     updatePreferences,
     updateMediaContext,
+    setSleepTimer: setActiveSpeechSleepTimer,
   };
 }
 

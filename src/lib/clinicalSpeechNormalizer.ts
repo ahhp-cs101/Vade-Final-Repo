@@ -1149,14 +1149,14 @@ function formatTableSummarySpokenText(
   }
   if (isFigure) {
     if (/^(?:figure|fig\.?|equation|diagram)\b/i.test(spokenTitle)) {
-      return `${spokenTitle} — tap to inspect, continuing below.`;
+      return `${spokenTitle}. Continuing below.`;
     }
-    return `Figure: ${spokenTitle} — tap to inspect, continuing below.`;
+    return `Figure: ${spokenTitle}. Continuing below.`;
   }
   if (/^table\b/i.test(spokenTitle)) {
-    return `${spokenTitle} — tap to inspect, continuing below.`;
+    return `${spokenTitle}. Continuing below.`;
   }
-  return `Table: ${spokenTitle} — tap to inspect, continuing below.`;
+  return `Table: ${spokenTitle}. Continuing below.`;
 }
 
 function computePauseAfterChunkMs(
@@ -1482,3 +1482,270 @@ export function sliceSpeechChunkFromWord(
     ...(typeof chunk.pauseAfterMs === 'number' ? { pauseAfterMs: chunk.pauseAfterMs } : undefined),
   };
 }
+
+/**
+ * Adds gentle punctuation-driven prosody cues for offline neural TTS engines
+ * (such as MultiTTS) without changing on-screen display text or Web boundary contracts.
+ *
+ * - Ensures headings without terminal punctuation end with a period for a natural downward cadence.
+ * - Softens stiff spaced hyphens / em-dashes / double-dashes into clean comma breaths.
+ * - Preserves numbers, dosing ratios (1:10,000), and decimal punctuation intact.
+ */
+export function formatSpokenTextForOfflineLecturer(
+  spokenText: string,
+  options?: {
+    isHeading?: boolean;
+    naturalPauses?: boolean;
+    blockKind?: SpeechWordBlockKind;
+  }
+): string {
+  const cleaned = spokenText.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  if (options?.naturalPauses === false) return cleaned;
+
+  let out = cleaned
+    // Normalize em-dashes / spaced double-hyphens into a smooth comma pause
+    .replace(/\s*(?:--|—|–)\s*/g, ', ')
+    .replace(/\s+-\s+/g, ', ')
+    // Remove awkward double punctuation created by replacements
+    .replace(/,\s*,+/g, ',')
+    .replace(/,\s*([.;:!?])/g, '$1')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    // Ensure a slight breath space after sentence/clause punctuation when missing
+    .replace(/([;:])(?=[A-Za-z])/g, '$1 ')
+    // Soften robotic stacked parentheses into a calm aside pause
+    .replace(/\s*\(\s*/g, ', ')
+    .replace(/\s*\)\s*/g, ', ')
+    .replace(/,\s*([.;:!?])/g, '$1')
+    .replace(/,\s*,+/g, ',')
+    .replace(/\s*,\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!out) return '';
+
+  // Ensure headings & standalone callout/list labels land with terminal cadence
+  if (
+    (options?.isHeading || options?.blockKind === 'heading') &&
+    !/[.!?؟:;]$/.test(out)
+  ) {
+    out = `${out}.`;
+  }
+
+  return out;
+}
+
+export interface UtteranceTextSegment {
+  text: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * Splits long utterances for Android TTS engines preferring sentence endings first,
+ * then clause punctuation, and falling back to whitespace only when a single clause
+ * exceeds `maxChars`—while preserving exact `[start, end)` offsets into `text`.
+ */
+export function splitUtteranceAtNaturalBoundaries(
+  text: string,
+  maxChars = 480
+): UtteranceTextSegment[] {
+  const safeMax = Math.max(40, maxChars);
+  if (!text || !text.trim()) return [];
+  if (text.length <= safeMax) {
+    const leading = text.search(/\S/);
+    const trimmed = text.trim();
+    return [{ text: trimmed, start: leading >= 0 ? leading : 0, end: (leading >= 0 ? leading : 0) + trimmed.length }];
+  }
+
+  const segments: UtteranceTextSegment[] = [];
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    while (cursor < text.length && /\s/.test(text[cursor])) {
+      cursor += 1;
+    }
+    if (cursor >= text.length) break;
+
+    if (text.length - cursor <= safeMax) {
+      const slice = text.slice(cursor).trimEnd();
+      if (slice.length > 0) {
+        segments.push({ text: slice, start: cursor, end: cursor + slice.length });
+      }
+      break;
+    }
+
+    const windowEnd = cursor + safeMax;
+    const minPreferred = cursor + Math.floor(safeMax * 0.35);
+
+    let splitAt = -1;
+
+    // 1. Prefer sentence-ending punctuation followed by whitespace
+    for (let i = windowEnd; i > minPreferred; i--) {
+      if (/\s/.test(text[i]) && /[.!?؟]["')\]]?$/.test(text.slice(Math.max(cursor, i - 2), i))) {
+        splitAt = i;
+        break;
+      }
+    }
+
+    // 2. Next prefer clause punctuation followed by whitespace
+    if (splitAt === -1) {
+      for (let i = windowEnd; i > minPreferred; i--) {
+        if (/\s/.test(text[i]) && /[,;:،؛]["')\]]?$/.test(text.slice(Math.max(cursor, i - 2), i))) {
+          splitAt = i;
+          break;
+        }
+      }
+    }
+
+    // 3. Fallback: last whitespace boundary within budget
+    if (splitAt === -1) {
+      for (let i = windowEnd; i > cursor; i--) {
+        if (/\s/.test(text[i])) {
+          splitAt = i;
+          break;
+        }
+      }
+    }
+
+    // 4. Hard fallback for a single unbroken token longer than safeMax
+    if (splitAt <= cursor) {
+      splitAt = windowEnd;
+    }
+
+    const piece = text.slice(cursor, splitAt).trimEnd();
+    if (piece.length > 0) {
+      segments.push({ text: piece, start: cursor, end: cursor + piece.length });
+    }
+    cursor = splitAt;
+  }
+
+  return segments;
+}
+
+/**
+ * Groups consecutive short body sentences within the same block/paragraph so neural
+ * offline TTS engines (like MultiTTS) apply natural cross-sentence intonation instead
+ * of resetting pitch at every period. Preserves word index & weight mappings exactly.
+ */
+export function groupAdjacentSpeechChunks(
+  chunks: ReadonlyArray<SpeechSentenceChunk>,
+  maxChars = 600
+): SpeechSentenceChunk[] {
+  if (chunks.length <= 1) return chunks.map((c) => ({ ...c }));
+  const safeMax = Math.max(180, maxChars);
+  const grouped: SpeechSentenceChunk[] = [];
+
+  for (const chunk of chunks) {
+    const prev = grouped[grouped.length - 1];
+    const canMerge =
+      prev !== undefined &&
+      prev.pageNumber === chunk.pageNumber &&
+      !prev.isHeading &&
+      !chunk.isHeading &&
+      prev.blockKind !== 'table' &&
+      chunk.blockKind !== 'table' &&
+      prev.blockKind !== 'figure' &&
+      chunk.blockKind !== 'figure' &&
+      prev.blockKind !== 'callout' &&
+      chunk.blockKind !== 'callout' &&
+      prev.blockKind === chunk.blockKind &&
+      ((prev.blockId && chunk.blockId && prev.blockId === chunk.blockId) ||
+        (!prev.blockId && !chunk.blockId)) &&
+      prev.spokenText.length + 1 + chunk.spokenText.length <= safeMax &&
+      Array.isArray(prev.wordTexts) &&
+      Array.isArray(chunk.wordTexts) &&
+      prev.wordTexts.length === prev.wordWeights.length &&
+      chunk.wordTexts.length === chunk.wordWeights.length &&
+      prev.endWordIndex < chunk.startWordIndex;
+
+    if (canMerge && prev) {
+      const mergedDisplay = `${prev.displayText} ${chunk.displayText}`.trim();
+      const mergedSpoken = `${prev.spokenText} ${chunk.spokenText}`.trim();
+      const prevTexts = prev.wordTexts!;
+      const curTexts = chunk.wordTexts!;
+      const mergedJoinFlags =
+        prev.wordJoinFlags || chunk.wordJoinFlags
+          ? [
+              ...(prev.wordJoinFlags ?? prevTexts.map(() => false)),
+              ...(chunk.wordJoinFlags ?? curTexts.map(() => false)),
+            ]
+          : undefined;
+      grouped[grouped.length - 1] = {
+        ...prev,
+        displayText: mergedDisplay,
+        spokenText: mergedSpoken,
+        endWordIndex: chunk.endWordIndex,
+        wordWeights: [...prev.wordWeights, ...chunk.wordWeights],
+        wordTexts: [...prevTexts, ...curTexts],
+        ...(mergedJoinFlags ? { wordJoinFlags: mergedJoinFlags } : undefined),
+        pauseAfterMs: chunk.pauseAfterMs ?? prev.pauseAfterMs,
+      };
+    } else {
+      grouped.push({ ...chunk });
+    }
+  }
+
+  return grouped.map((c, idx) => ({ ...c, chunkIndex: idx }));
+}
+
+/**
+ * Returns a gentle speed multiplier (`0.90..1.0`) to give listeners slightly more
+ * cognitive breathing room during dense dosing/numeric sentences and clinical callouts.
+ */
+export function estimateContextPacingMultiplier(
+  chunk: Pick<SpeechSentenceChunk, 'spokenText' | 'blockKind' | 'isHeading'>,
+  enabled = true
+): number {
+  if (!enabled) return 1.0;
+  if (chunk.blockKind === 'callout') return 0.93;
+  if (chunk.blockKind === 'table') return 0.91;
+  if (chunk.isHeading) return 0.95;
+
+  const text = chunk.spokenText || '';
+  if (!text) return 1.0;
+  const digitMatches = text.match(/\d+(?:\.\d+)?/g)?.length ?? 0;
+  const unitMatches =
+    text.match(
+      /\b(?:milligrams?|micrograms?|grams?|kilograms?|units?|milliliters?|liters?|percent|mmHg|per minute|per hour|intravenous|subcutaneous)\b/gi
+    )?.length ?? 0;
+  if (digitMatches >= 3 || (digitMatches >= 2 && unitMatches >= 1)) {
+    return 0.92;
+  }
+  if (digitMatches >= 1 && unitMatches >= 2) {
+    return 0.95;
+  }
+  return 1.0;
+}
+
+/**
+ * Converts structured Markdown/clinical comparison table headers and rows into
+ * listener-friendly "Column: value" sentences instead of flat cell strings.
+ */
+export function formatTableRowsForSpeech(
+  headers: ReadonlyArray<string>,
+  rows: ReadonlyArray<ReadonlyArray<string>>
+): string {
+  const cleanHeaders = headers.map((h) => h.replace(/\s+/g, ' ').trim());
+  const spokenRows: string[] = [];
+
+  for (const row of rows) {
+    const parts: string[] = [];
+    for (let c = 0; c < row.length; c++) {
+      const value = (row[c] ?? '').replace(/\s+/g, ' ').trim();
+      if (!value) continue;
+      const header = cleanHeaders[c];
+      if (header && c > 0) {
+        parts.push(`${header}: ${value}`);
+      } else {
+        parts.push(value);
+      }
+    }
+    if (parts.length > 0) {
+      spokenRows.push(`${parts.join(', ')}.`);
+    }
+  }
+
+  return spokenRows.join(' ');
+}
+

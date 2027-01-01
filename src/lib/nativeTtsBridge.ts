@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-export type NativeSpeechMediaAction = 'play' | 'pause' | 'next' | 'prev' | 'stop';
+export type NativeSpeechMediaAction = 'play' | 'pause' | 'next' | 'prev' | 'stop' | 'duck' | 'unduck';
 
 export interface NativeTtsEngineInfo {
   name: string;
@@ -29,6 +29,8 @@ export interface NativeTtsCapabilities {
   voices: NativeTtsVoiceInfo[];
 }
 
+export type NativeTtsQueueMode = 'flush' | 'add';
+
 export interface NativeTtsSpeakOptions {
   utteranceId: string;
   text: string;
@@ -37,8 +39,15 @@ export interface NativeTtsSpeakOptions {
   voiceId?: string | null;
   lang?: string | null;
   enginePackage?: string | null;
+  queueMode?: NativeTtsQueueMode;
   title?: string;
   subtitle?: string;
+}
+
+export interface NativeTtsSilenceOptions {
+  utteranceId: string;
+  durationMs: number;
+  queueMode?: NativeTtsQueueMode;
 }
 
 export interface NativeTtsSpeakResult {
@@ -51,7 +60,20 @@ export interface NativeTtsMediaMetaOptions {
   title: string;
   subtitle: string;
   isPlaying: boolean;
+  positionMs?: number;
+  durationMs?: number;
+  speed?: number;
 }
+
+export interface NativeTtsSynthesizeResult {
+  ok: boolean;
+  filePath?: string;
+  durationMs?: number;
+  envelope?: number[];
+  error?: string;
+}
+
+export type NativeTtsEarconKind = 'table' | 'figure' | 'callout';
 
 interface NativeTtsPluginInterface {
   isAvailable(): Promise<{
@@ -71,10 +93,37 @@ interface NativeTtsPluginInterface {
     voiceId?: string;
     lang?: string;
     enginePackage?: string;
+    queueMode?: NativeTtsQueueMode;
     title?: string;
     subtitle?: string;
   }): Promise<{ started: boolean; needsTtsSetup?: boolean; errorReason?: string }>;
+  playSilence(options: {
+    utteranceId: string;
+    durationMs: number;
+    queueMode?: NativeTtsQueueMode;
+  }): Promise<{ started: boolean }>;
   stop(): Promise<void>;
+  synthesizeToFile(options: {
+    utteranceId: string;
+    text: string;
+    pitch?: number;
+    voiceId?: string;
+    lang?: string;
+  }): Promise<NativeTtsSynthesizeResult>;
+  playWav(options: {
+    utteranceId: string;
+    filePath: string;
+    rate: number;
+    startPositionMs?: number;
+  }): Promise<{ started: boolean; durationMs?: number }>;
+  setWavRate(options: { rate: number }): Promise<{ applied: boolean }>;
+  seekWav(options: { positionMs: number }): Promise<void>;
+  pauseWav(): Promise<void>;
+  resumeWav(): Promise<void>;
+  stopWav(): Promise<void>;
+  setVolume(options: { volume: number }): Promise<void>;
+  clearWavCache(options?: { filePath?: string }): Promise<void>;
+  playEarcon(options: { kind: NativeTtsEarconKind }): Promise<void>;
   startMediaSession(options: NativeTtsMediaMetaOptions): Promise<void>;
   updateMediaSession(options: NativeTtsMediaMetaOptions): Promise<void>;
   stopMediaSession(): Promise<void>;
@@ -84,6 +133,14 @@ interface NativeTtsPluginInterface {
   ): Promise<PluginListenerHandle>;
   addListener(
     eventName: 'ttsDone',
+    listenerFunc: (event: { utteranceId: string; completed: boolean; error?: string }) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'wavProgress',
+    listenerFunc: (event: { utteranceId: string; positionMs: number; durationMs: number }) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'wavDone',
     listenerFunc: (event: { utteranceId: string; completed: boolean; error?: string }) => void
   ): Promise<PluginListenerHandle>;
   addListener(
@@ -181,6 +238,7 @@ export async function nativeTtsSpeak(
       voiceId?: string;
       lang?: string;
       enginePackage?: string;
+      queueMode?: NativeTtsQueueMode;
       title?: string;
       subtitle?: string;
     } = {
@@ -188,6 +246,7 @@ export async function nativeTtsSpeak(
       text: options.text,
       rate: options.rate,
       pitch: options.pitch,
+      queueMode: options.queueMode ?? 'flush',
       title: options.title,
       subtitle: options.subtitle,
     };
@@ -208,6 +267,22 @@ export async function nativeTtsSpeak(
     };
   } catch {
     return { started: false, needsTtsSetup: true, errorReason: 'bridge_error' };
+  }
+}
+
+export async function nativeTtsPlaySilence(
+  options: NativeTtsSilenceOptions
+): Promise<boolean> {
+  if (!isAndroidNativeTtsSupported()) return false;
+  try {
+    const res = await NativeTtsPlugin.playSilence({
+      utteranceId: options.utteranceId,
+      durationMs: Math.max(20, Math.min(2000, Math.round(options.durationMs))),
+      queueMode: options.queueMode ?? 'add',
+    });
+    return Boolean(res?.started);
+  } catch {
+    return false;
   }
 }
 
@@ -251,9 +326,137 @@ export async function nativeStopMediaSession(): Promise<void> {
   }
 }
 
+export async function nativeTtsSynthesizeToFile(options: {
+  utteranceId: string;
+  text: string;
+  pitch?: number;
+  voiceId?: string | null;
+  lang?: string | null;
+}): Promise<NativeTtsSynthesizeResult> {
+  if (!isAndroidNativeTtsSupported()) return { ok: false, error: 'not_android' };
+  try {
+    const payload: {
+      utteranceId: string;
+      text: string;
+      pitch?: number;
+      voiceId?: string;
+      lang?: string;
+    } = {
+      utteranceId: options.utteranceId,
+      text: options.text,
+      pitch: options.pitch,
+    };
+    if (options.voiceId) payload.voiceId = options.voiceId;
+    if (options.lang) payload.lang = options.lang;
+    const res = await NativeTtsPlugin.synthesizeToFile(payload);
+    return {
+      ok: Boolean(res?.ok),
+      filePath: res?.filePath,
+      durationMs: typeof res?.durationMs === 'number' ? res.durationMs : undefined,
+      envelope: Array.isArray(res?.envelope) ? res.envelope : undefined,
+      error: res?.error,
+    };
+  } catch {
+    return { ok: false, error: 'bridge_error' };
+  }
+}
+
+export async function nativeTtsPlayWav(options: {
+  utteranceId: string;
+  filePath: string;
+  rate: number;
+  startPositionMs?: number;
+}): Promise<{ started: boolean; durationMs?: number }> {
+  if (!isAndroidNativeTtsSupported()) return { started: false };
+  try {
+    const res = await NativeTtsPlugin.playWav(options);
+    return {
+      started: Boolean(res?.started),
+      durationMs: typeof res?.durationMs === 'number' ? res.durationMs : undefined,
+    };
+  } catch {
+    return { started: false };
+  }
+}
+
+export async function nativeTtsSetWavRate(rate: number): Promise<boolean> {
+  if (!isAndroidNativeTtsSupported()) return false;
+  try {
+    const res = await NativeTtsPlugin.setWavRate({ rate });
+    return Boolean(res?.applied);
+  } catch {
+    return false;
+  }
+}
+
+export async function nativeTtsSeekWav(positionMs: number): Promise<void> {
+  if (!isAndroidNativeTtsSupported()) return;
+  try {
+    await NativeTtsPlugin.seekWav({ positionMs: Math.max(0, Math.round(positionMs)) });
+  } catch {
+    // Ignore
+  }
+}
+
+export async function nativeTtsPauseWav(): Promise<void> {
+  if (!isAndroidNativeTtsSupported()) return;
+  try {
+    await NativeTtsPlugin.pauseWav();
+  } catch {
+    // Ignore
+  }
+}
+
+export async function nativeTtsResumeWav(): Promise<void> {
+  if (!isAndroidNativeTtsSupported()) return;
+  try {
+    await NativeTtsPlugin.resumeWav();
+  } catch {
+    // Ignore
+  }
+}
+
+export async function nativeTtsStopWav(): Promise<void> {
+  if (!isAndroidNativeTtsSupported()) return;
+  try {
+    await NativeTtsPlugin.stopWav();
+  } catch {
+    // Ignore
+  }
+}
+
+export async function nativeTtsSetVolume(volume: number): Promise<void> {
+  if (!isAndroidNativeTtsSupported()) return;
+  try {
+    await NativeTtsPlugin.setVolume({ volume: Math.max(0.05, Math.min(1, volume)) });
+  } catch {
+    // Ignore
+  }
+}
+
+export async function nativeTtsClearWavCache(filePath?: string): Promise<void> {
+  if (!isAndroidNativeTtsSupported()) return;
+  try {
+    await NativeTtsPlugin.clearWavCache(filePath ? { filePath } : undefined);
+  } catch {
+    // Ignore
+  }
+}
+
+export async function nativeTtsPlayEarcon(kind: NativeTtsEarconKind): Promise<void> {
+  if (!isAndroidNativeTtsSupported()) return;
+  try {
+    await NativeTtsPlugin.playEarcon({ kind });
+  } catch {
+    // Ignore
+  }
+}
+
 export async function subscribeNativeTtsEvents(handlers: {
   onProgress?: (event: { utteranceId: string; startChar: number; endChar: number }) => void;
   onDone?: (event: { utteranceId: string; completed: boolean; error?: string }) => void;
+  onWavProgress?: (event: { utteranceId: string; positionMs: number; durationMs: number }) => void;
+  onWavDone?: (event: { utteranceId: string; completed: boolean; error?: string }) => void;
   onMediaAction?: (event: { action: NativeSpeechMediaAction }) => void;
 }): Promise<() => void> {
   if (!isAndroidNativeTtsSupported()) return () => {};
@@ -264,6 +467,12 @@ export async function subscribeNativeTtsEvents(handlers: {
     }
     if (handlers.onDone) {
       listeners.push(await NativeTtsPlugin.addListener('ttsDone', handlers.onDone));
+    }
+    if (handlers.onWavProgress) {
+      listeners.push(await NativeTtsPlugin.addListener('wavProgress', handlers.onWavProgress));
+    }
+    if (handlers.onWavDone) {
+      listeners.push(await NativeTtsPlugin.addListener('wavDone', handlers.onWavDone));
     }
     if (handlers.onMediaAction) {
       listeners.push(await NativeTtsPlugin.addListener('mediaAction', handlers.onMediaAction));

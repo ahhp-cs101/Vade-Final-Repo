@@ -8,6 +8,8 @@ export type WordHighlightStyle = 'pill' | 'underline' | 'contrast';
 export type SpeechVoiceProvider = 'device' | 'neural';
 export type NeuralTtsVoice = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
 export type SpeechTableFigureMode = 'read' | 'summary' | 'skip';
+export type OfflineSynthesisMode = 'auto' | 'stream' | 'wav_ahead';
+export type AmbientRoomToneMode = 'off' | 'subtle' | 'warm';
 
 export interface CustomPronunciationRule {
   id: string;
@@ -44,6 +46,20 @@ export interface SpeechPreferences {
   /** Dual-layer focus: show a subtle background track across the current spoken sentence. */
   sentenceTrack: boolean;
   dockMode: WordGlowDockMode;
+  /** Offline Android synthesis strategy: auto (WAV-ahead on neural packs), stream (QUEUE_ADD), or wav_ahead (MediaPlayer + envelope sync). */
+  offlineSynthesisMode: OfflineSynthesisMode;
+  /** Group consecutive short sentences from the same paragraph so neural engines deliver natural cross-sentence intonation. */
+  multiSentenceGrouping: boolean;
+  /** Gently slow dense dosing/numeric sentences and warning callouts while keeping prose brisk. */
+  contextPacing: boolean;
+  /** Play subtle soft cue chimes before Table, Figure, and Callout transitions. */
+  cueTones: boolean;
+  /** Read structured comparison tables as row-by-row "Column: value" pairs when tableFigureMode is 'read'. */
+  tableRowNarration: boolean;
+  /** Step back ~1.8s when resuming after a pause longer than 8s or after a phone call. */
+  smartRewindOnResume: boolean;
+  /** Optional low-volume filtered noise bed to mask silence drops between offline neural clips. */
+  ambientRoomTone: AmbientRoomToneMode;
   customPronunciations: CustomPronunciationRule[];
 }
 
@@ -99,6 +115,13 @@ export const DEFAULT_SPEECH_PREFERENCES: SpeechPreferences = {
   wordHighlightStyle: 'pill',
   sentenceTrack: true,
   dockMode: 'pacer',
+  offlineSynthesisMode: 'auto',
+  multiSentenceGrouping: true,
+  contextPacing: true,
+  cueTones: false,
+  tableRowNarration: true,
+  smartRewindOnResume: true,
+  ambientRoomTone: 'off',
   customPronunciations: [],
 };
 
@@ -217,6 +240,19 @@ export function sanitizeSpeechPreferences(raw: unknown): SpeechPreferences {
       ? obj.wordHighlightStyle
       : DEFAULT_SPEECH_PREFERENCES.wordHighlightStyle;
 
+  const offlineSynthesisMode: OfflineSynthesisMode =
+    obj.offlineSynthesisMode === 'stream' ||
+    obj.offlineSynthesisMode === 'wav_ahead' ||
+    obj.offlineSynthesisMode === 'auto'
+      ? obj.offlineSynthesisMode
+      : DEFAULT_SPEECH_PREFERENCES.offlineSynthesisMode;
+  const ambientRoomTone: AmbientRoomToneMode =
+    obj.ambientRoomTone === 'subtle' ||
+    obj.ambientRoomTone === 'warm' ||
+    obj.ambientRoomTone === 'off'
+      ? obj.ambientRoomTone
+      : DEFAULT_SPEECH_PREFERENCES.ambientRoomTone;
+
   return {
     voiceId,
     androidEnginePackage,
@@ -261,6 +297,28 @@ export function sanitizeSpeechPreferences(raw: unknown): SpeechPreferences {
         ? obj.sentenceTrack
         : DEFAULT_SPEECH_PREFERENCES.sentenceTrack,
     dockMode,
+    offlineSynthesisMode,
+    multiSentenceGrouping:
+      typeof obj.multiSentenceGrouping === 'boolean'
+        ? obj.multiSentenceGrouping
+        : DEFAULT_SPEECH_PREFERENCES.multiSentenceGrouping,
+    contextPacing:
+      typeof obj.contextPacing === 'boolean'
+        ? obj.contextPacing
+        : DEFAULT_SPEECH_PREFERENCES.contextPacing,
+    cueTones:
+      typeof obj.cueTones === 'boolean'
+        ? obj.cueTones
+        : DEFAULT_SPEECH_PREFERENCES.cueTones,
+    tableRowNarration:
+      typeof obj.tableRowNarration === 'boolean'
+        ? obj.tableRowNarration
+        : DEFAULT_SPEECH_PREFERENCES.tableRowNarration,
+    smartRewindOnResume:
+      typeof obj.smartRewindOnResume === 'boolean'
+        ? obj.smartRewindOnResume
+        : DEFAULT_SPEECH_PREFERENCES.smartRewindOnResume,
+    ambientRoomTone,
     customPronunciations: sanitizeCustomPronunciationRules(obj.customPronunciations),
   };
 }

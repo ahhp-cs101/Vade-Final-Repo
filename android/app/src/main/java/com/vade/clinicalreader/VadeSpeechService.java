@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -56,20 +58,49 @@ public class VadeSpeechService extends Service {
     private String currentTitle = "Vade Clinical Reader";
     private String currentSubtitle = "Smart Medical Read Aloud";
     private boolean currentIsPlaying = false;
+    private long currentPositionMs = PlaybackState.PLAYBACK_POSITION_UNKNOWN;
+    private long currentDurationMs = -1L;
+    private float currentPlaybackSpeed = 1.0f;
     private boolean foregroundStarted = false;
     private volatile boolean pausedByTransientFocus = false;
+    private volatile boolean duckedByTransientFocus = false;
+    private boolean noisyReceiverRegistered = false;
+
+    private final BroadcastReceiver becomingNoisyReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent != null && AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+                if (currentIsPlaying) {
+                    pausedByTransientFocus = false;
+                    duckedByTransientFocus = false;
+                    currentIsPlaying = false;
+                    abandonPlaybackAudioFocus();
+                    releaseWakeLock();
+                    refreshMediaStateAndNotification();
+                    NativeTtsPlugin.emitMediaActionFromService("unduck");
+                    NativeTtsPlugin.emitMediaActionFromService("pause");
+                }
+            }
+        }
+    };
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
             pausedByTransientFocus = false;
+            duckedByTransientFocus = false;
             if (currentIsPlaying) {
                 currentIsPlaying = false;
                 releaseWakeLock();
                 refreshMediaStateAndNotification();
+                NativeTtsPlugin.emitMediaActionFromService("unduck");
                 NativeTtsPlugin.emitMediaActionFromService("pause");
             }
-        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-            || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+            if (currentIsPlaying) {
+                duckedByTransientFocus = true;
+                NativeTtsPlugin.emitMediaActionFromService("duck");
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
             if (currentIsPlaying) {
                 pausedByTransientFocus = true;
                 currentIsPlaying = false;
@@ -78,6 +109,10 @@ public class VadeSpeechService extends Service {
                 NativeTtsPlugin.emitMediaActionFromService("pause");
             }
         } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+            if (duckedByTransientFocus) {
+                duckedByTransientFocus = false;
+                NativeTtsPlugin.emitMediaActionFromService("unduck");
+            }
             if (pausedByTransientFocus && !currentIsPlaying) {
                 pausedByTransientFocus = false;
                 currentIsPlaying = true;
@@ -117,9 +152,20 @@ public class VadeSpeechService extends Service {
         String subtitle,
         boolean isPlaying
     ) {
+        updateIfRunning(title, subtitle, isPlaying, PlaybackState.PLAYBACK_POSITION_UNKNOWN, -1L, 1.0f);
+    }
+
+    public static void updateIfRunning(
+        String title,
+        String subtitle,
+        boolean isPlaying,
+        long positionMs,
+        long durationMs,
+        float speed
+    ) {
         VadeSpeechService inst = activeInstance;
         if (inst != null) {
-            inst.applyMetadataUpdate(title, subtitle, isPlaying);
+            inst.applyMetadataUpdate(title, subtitle, isPlaying, positionMs, durationMs, speed);
         }
     }
 
@@ -145,6 +191,28 @@ public class VadeSpeechService extends Service {
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         ensureNotificationChannel();
         initMediaSession();
+        registerNoisyReceiver();
+    }
+
+    private void registerNoisyReceiver() {
+        if (noisyReceiverRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            ContextCompat.registerReceiver(this, becomingNoisyReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+            noisyReceiverRegistered = true;
+        } catch (Throwable ignored) {
+            // Non-fatal
+        }
+    }
+
+    private void unregisterNoisyReceiver() {
+        if (!noisyReceiverRegistered) return;
+        noisyReceiverRegistered = false;
+        try {
+            unregisterReceiver(becomingNoisyReceiver);
+        } catch (Throwable ignored) {
+            // Ignore
+        }
     }
 
     private void initMediaSession() {
@@ -285,11 +353,27 @@ public class VadeSpeechService extends Service {
     }
 
     private void applyMetadataUpdate(String title, String subtitle, boolean isPlaying) {
+        applyMetadataUpdate(title, subtitle, isPlaying, currentPositionMs, currentDurationMs, currentPlaybackSpeed);
+    }
+
+    private void applyMetadataUpdate(
+        String title,
+        String subtitle,
+        boolean isPlaying,
+        long positionMs,
+        long durationMs,
+        float speed
+    ) {
         if (title != null && !title.trim().isEmpty()) {
             currentTitle = title.trim();
         }
         if (subtitle != null && !subtitle.trim().isEmpty()) {
             currentSubtitle = subtitle.trim();
+        }
+        currentPositionMs = positionMs >= 0L ? positionMs : PlaybackState.PLAYBACK_POSITION_UNKNOWN;
+        currentDurationMs = durationMs > 0L ? durationMs : -1L;
+        if (speed > 0f && Float.isFinite(speed)) {
+            currentPlaybackSpeed = Math.max(0.5f, Math.min(2.5f, speed));
         }
         pausedByTransientFocus = false;
         currentIsPlaying = isPlaying;
@@ -318,12 +402,14 @@ public class VadeSpeechService extends Service {
     private void updateMediaSessionMetadataAndPlaybackState() {
         if (mediaSession == null) return;
         try {
-            MediaMetadata metadata = new MediaMetadata.Builder()
+            MediaMetadata.Builder metaBuilder = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, currentSubtitle)
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Vade Read Aloud")
-                .build();
-            mediaSession.setMetadata(metadata);
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Vade Read Aloud");
+            if (currentDurationMs > 0L) {
+                metaBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, currentDurationMs);
+            }
+            mediaSession.setMetadata(metaBuilder.build());
 
             long actions = PlaybackState.ACTION_PLAY
                 | PlaybackState.ACTION_PAUSE
@@ -334,10 +420,10 @@ public class VadeSpeechService extends Service {
             int state = currentIsPlaying
                 ? PlaybackState.STATE_PLAYING
                 : PlaybackState.STATE_PAUSED;
-            float speed = currentIsPlaying ? 1.0f : 0.0f;
+            float speed = currentIsPlaying ? currentPlaybackSpeed : 0.0f;
             PlaybackState playbackState = new PlaybackState.Builder()
                 .setActions(actions)
-                .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, speed)
+                .setState(state, currentPositionMs, speed)
                 .build();
             mediaSession.setPlaybackState(playbackState);
         } catch (Throwable ignored) {
@@ -523,7 +609,9 @@ public class VadeSpeechService extends Service {
             activeInstance = null;
         }
         pausedByTransientFocus = false;
+        duckedByTransientFocus = false;
         currentIsPlaying = false;
+        unregisterNoisyReceiver();
         abandonPlaybackAudioFocus();
         releaseWakeLock();
         try {
@@ -548,6 +636,7 @@ public class VadeSpeechService extends Service {
         if (activeInstance == this) {
             activeInstance = null;
         }
+        unregisterNoisyReceiver();
         abandonPlaybackAudioFocus();
         releaseWakeLock();
         try {

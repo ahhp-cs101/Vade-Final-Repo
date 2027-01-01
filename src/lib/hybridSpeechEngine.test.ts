@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildDeviceFallbackTimingWindows,
   createSpeechNormalizationCache,
   estimateUtteranceDurationMs,
   getGlobalSpeechStateSnapshot,
+  isLikelyNeuralOfflineAndroidEngine,
+  resolveDeviceFallbackWordIndex,
   resolveWebSpeechVoiceAndLang,
   splitTextIntoSpeechSegments,
   startHybridSpeechSession,
@@ -698,3 +701,32 @@ test('startHybridSpeechSession uses Neural TTS with Audio Memory caching and fal
     }
   }
 });
+
+test('isLikelyNeuralOfflineAndroidEngine identifies MultiTTS and local neural TTS engines', () => {
+  assert.equal(isLikelyNeuralOfflineAndroidEngine('org.nobody.multitts'), true);
+  assert.equal(isLikelyNeuralOfflineAndroidEngine('com.k2fsa.sherpa.onnx.tts'), true);
+  assert.equal(isLikelyNeuralOfflineAndroidEngine('com.rhasspy.piper.tts'), true);
+  assert.equal(isLikelyNeuralOfflineAndroidEngine('com.google.android.tts'), false);
+  assert.equal(isLikelyNeuralOfflineAndroidEngine(null), false);
+  assert.equal(isLikelyNeuralOfflineAndroidEngine(undefined), false);
+});
+
+test('buildDeviceFallbackTimingWindows and resolveDeviceFallbackWordIndex weight syllables, acronyms, and punctuation', () => {
+  const chunks = buildPageSpeechChunks(1, [
+    { text: 'If', isBodyContent: true },
+    { text: 'hemodynamically', isBodyContent: true },
+    { text: 'unstable,', isBodyContent: true },
+    { text: 'give', isBodyContent: true },
+    { text: 'EPINEPHRINE.', isBodyContent: true },
+  ]);
+  assert.equal(chunks.length, 1);
+  const chunk = chunks[0];
+  const windows = buildDeviceFallbackTimingWindows(chunk);
+  assert.equal(windows.length, 5);
+  const shortSpan = windows[0].endRatio - windows[0].startRatio;
+  const longPunctSpan = windows[2].endRatio - windows[2].startRatio;
+  assert.ok(longPunctSpan > shortSpan * 2);
+  assert.equal(resolveDeviceFallbackWordIndex(chunk, 0, windows), 0);
+  assert.equal(resolveDeviceFallbackWordIndex(chunk, 0.99, windows), 4);
+});
+

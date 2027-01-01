@@ -2,6 +2,13 @@ package com.vade.clinicalreader;
 
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.media.MediaPlayer;
+import android.media.PlaybackParams;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,13 +24,22 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.lang.ref.WeakReference;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Capacitor Plugin for Offline Android TextToSpeech + Lock-Screen MediaSession.
@@ -58,12 +74,107 @@ public class NativeTtsPlugin extends Plugin {
     private String activeVoiceId = null;
     private String activeLocaleTag = null;
 
-    private String pendingUtteranceId = null;
-    private String pendingText = null;
-    private float pendingRate = 1.0f;
-    private float pendingPitch = 1.0f;
-    private String pendingVoiceId = null;
-    private String pendingLang = null;
+    private static final long MIN_SILENCE_MS = 20L;
+    private static final long MAX_SILENCE_MS = 2000L;
+
+    private static final class PendingTtsRequest {
+        final String utteranceId;
+        final String text;
+        final long silenceDurationMs;
+        final boolean isSilence;
+        final float rate;
+        final float pitch;
+        final String voiceId;
+        final String langHint;
+        final int queueMode;
+
+        static PendingTtsRequest speech(
+            String utteranceId,
+            String text,
+            float rate,
+            float pitch,
+            String voiceId,
+            String langHint,
+            int queueMode
+        ) {
+            return new PendingTtsRequest(utteranceId, text, 0L, false, rate, pitch, voiceId, langHint, queueMode);
+        }
+
+        static PendingTtsRequest silence(String utteranceId, long durationMs, int queueMode) {
+            return new PendingTtsRequest(utteranceId, null, durationMs, true, 1.0f, 1.0f, null, null, queueMode);
+        }
+
+        private PendingTtsRequest(
+            String utteranceId,
+            String text,
+            long silenceDurationMs,
+            boolean isSilence,
+            float rate,
+            float pitch,
+            String voiceId,
+            String langHint,
+            int queueMode
+        ) {
+            this.utteranceId = utteranceId;
+            this.text = text;
+            this.silenceDurationMs = silenceDurationMs;
+            this.isSilence = isSilence;
+            this.rate = rate;
+            this.pitch = pitch;
+            this.voiceId = voiceId;
+            this.langHint = langHint;
+            this.queueMode = queueMode;
+        }
+    }
+
+    private final List<PendingTtsRequest> pendingRequests = new ArrayList<>();
+    private final Map<String, PendingSynthRequest> pendingSynths = new HashMap<>();
+    private final ExecutorService audioExecutor = Executors.newSingleThreadExecutor();
+    private float lastAppliedRate = -1f;
+    private float lastAppliedPitch = -1f;
+    private volatile float currentVolume = 1.0f;
+
+    private MediaPlayer wavPlayer;
+    private String activeWavUtteranceId = null;
+    private volatile boolean wavProgressRunning = false;
+
+    private static final class PendingSynthRequest {
+        final PluginCall call;
+        final File outputFile;
+        PendingSynthRequest(PluginCall call, File outputFile) {
+            this.call = call;
+            this.outputFile = outputFile;
+        }
+    }
+
+    private final Runnable wavProgressTick = new Runnable() {
+        @Override
+        public void run() {
+            MediaPlayer mp;
+            String uttId;
+            synchronized (ttsLock) {
+                if (!wavProgressRunning || wavPlayer == null || activeWavUtteranceId == null) {
+                    return;
+                }
+                mp = wavPlayer;
+                uttId = activeWavUtteranceId;
+            }
+            try {
+                if (mp.isPlaying()) {
+                    JSObject ev = new JSObject();
+                    ev.put("utteranceId", uttId);
+                    ev.put("positionMs", Math.max(0, mp.getCurrentPosition()));
+                    ev.put("durationMs", Math.max(0, mp.getDuration()));
+                    notifyListeners("wavProgress", ev);
+                }
+            } catch (Throwable ignored) {
+                // Ignore transient state errors
+            }
+            if (wavProgressRunning) {
+                mainHandler.postDelayed(this, 60L);
+            }
+        }
+    };
 
 
     public static void emitMediaActionFromService(String action) {
@@ -100,6 +211,17 @@ public class NativeTtsPlugin extends Plugin {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    private static int parseQueueMode(String rawMode) {
+        if (rawMode != null && "add".equalsIgnoreCase(rawMode.trim())) {
+            return TextToSpeech.QUEUE_ADD;
+        }
+        return TextToSpeech.QUEUE_FLUSH;
+    }
+
+    private static long clampSilenceDuration(long durationMs) {
+        return Math.max(MIN_SILENCE_MS, Math.min(MAX_SILENCE_MS, durationMs));
+    }
+
     private void initTextToSpeech(String engineOverride, boolean forceReinit) {
         TextToSpeech oldTtsToShutdown = null;
         int myGeneration;
@@ -130,6 +252,8 @@ public class NativeTtsPlugin extends Plugin {
             lastErrorReason = null;
             activeVoiceId = null;
             activeLocaleTag = null;
+            lastAppliedRate = -1f;
+            lastAppliedPitch = -1f;
         }
 
         if (oldTtsToShutdown != null) {
@@ -172,15 +296,8 @@ public class NativeTtsPlugin extends Plugin {
     }
 
     private void onTtsEngineInitialized(int generation, int status) {
-        String queuedId = null;
-        String queuedText = null;
-        float queuedRate = 1.0f;
-        float queuedPitch = 1.0f;
-        String queuedVoiceId = null;
-        String queuedLang = null;
-        String failedPendingId = null;
+        List<PendingTtsRequest> toDispatch = new ArrayList<>();
         String failedReason = null;
-        boolean canSpeakNow = false;
 
         synchronized (ttsLock) {
             if (generation != initGeneration) {
@@ -188,64 +305,80 @@ public class NativeTtsPlugin extends Plugin {
             }
             ttsInitialized = true;
             if (status == TextToSpeech.SUCCESS && tts != null) {
+                try {
+                    tts.setAudioAttributes(
+                        new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    );
+                } catch (Throwable ignored) {
+                    // Older/custom engines may ignore custom attributes
+                }
                 configureProgressListener(tts);
-                boolean configured = configureLanguageAndVoiceLocked(tts, pendingVoiceId, pendingLang);
+                String firstVoice = null;
+                String firstLang = null;
+                for (PendingTtsRequest req : pendingRequests) {
+                    if (!req.isSilence) {
+                        firstVoice = req.voiceId;
+                        firstLang = req.langHint;
+                        break;
+                    }
+                }
+                boolean configured = configureLanguageAndVoiceLocked(tts, firstVoice, firstLang);
                 ttsAvailable = configured;
                 needsTtsSetup = !configured;
                 if (!configured) {
                     List<TextToSpeech.EngineInfo> engines = safeGetEngines(tts);
                     lastErrorReason = engines.isEmpty() ? "missing_engine" : "missing_voice_data";
+                    failedReason = lastErrorReason;
                 } else {
                     lastErrorReason = null;
                 }
-
-                if (ttsAvailable && pendingText != null && pendingUtteranceId != null) {
-                    queuedId = pendingUtteranceId;
-                    queuedText = pendingText;
-                    queuedRate = pendingRate;
-                    queuedPitch = pendingPitch;
-                    queuedVoiceId = pendingVoiceId;
-                    queuedLang = pendingLang;
-                    canSpeakNow = true;
-                } else if (!ttsAvailable && pendingUtteranceId != null) {
-                    failedPendingId = pendingUtteranceId;
-                    failedReason = lastErrorReason != null ? lastErrorReason : "tts_unavailable";
+                if (!pendingRequests.isEmpty()) {
+                    toDispatch.addAll(pendingRequests);
+                    pendingRequests.clear();
                 }
-                pendingUtteranceId = null;
-                pendingText = null;
-                pendingVoiceId = null;
-                pendingLang = null;
             } else {
                 ttsAvailable = false;
                 needsTtsSetup = true;
                 List<TextToSpeech.EngineInfo> engines = tts != null ? safeGetEngines(tts) : Collections.emptyList();
                 lastErrorReason = engines.isEmpty() ? "missing_engine" : "init_failed";
-                failedPendingId = pendingUtteranceId;
                 failedReason = lastErrorReason;
-                pendingUtteranceId = null;
-                pendingText = null;
-                pendingVoiceId = null;
-                pendingLang = null;
+                if (!pendingRequests.isEmpty()) {
+                    toDispatch.addAll(pendingRequests);
+                    pendingRequests.clear();
+                }
             }
         }
 
         flushPendingCapabilityCalls();
 
-        if (canSpeakNow && queuedId != null && queuedText != null) {
-            boolean started = speakInternal(queuedId, queuedText, queuedRate, queuedPitch, queuedVoiceId, queuedLang);
-            if (!started) {
-                JSObject ev = new JSObject();
-                ev.put("utteranceId", queuedId);
-                ev.put("completed", false);
-                ev.put("error", "tts_speak_failed");
-                notifyListeners("ttsDone", ev);
+        if (!toDispatch.isEmpty()) {
+            if (failedReason != null) {
+                for (PendingTtsRequest req : toDispatch) {
+                    JSObject ev = new JSObject();
+                    ev.put("utteranceId", req.utteranceId);
+                    ev.put("completed", false);
+                    ev.put("error", failedReason);
+                    notifyListeners("ttsDone", ev);
+                }
+            } else {
+                for (int i = 0; i < toDispatch.size(); i++) {
+                    PendingTtsRequest req = toDispatch.get(i);
+                    int mode = i == 0 ? req.queueMode : TextToSpeech.QUEUE_ADD;
+                    boolean started = req.isSilence
+                        ? playSilenceInternal(req.utteranceId, req.silenceDurationMs, mode)
+                        : speakInternal(req.utteranceId, req.text, req.rate, req.pitch, req.voiceId, req.langHint, mode);
+                    if (!started) {
+                        JSObject ev = new JSObject();
+                        ev.put("utteranceId", req.utteranceId);
+                        ev.put("completed", false);
+                        ev.put("error", "tts_speak_failed");
+                        notifyListeners("ttsDone", ev);
+                    }
+                }
             }
-        } else if (failedPendingId != null) {
-            JSObject ev = new JSObject();
-            ev.put("utteranceId", failedPendingId);
-            ev.put("completed", false);
-            ev.put("error", failedReason != null ? failedReason : "tts_init_failed");
-            notifyListeners("ttsDone", ev);
         }
     }
 
@@ -271,6 +404,11 @@ public class NativeTtsPlugin extends Plugin {
 
             @Override
             public void onDone(String utteranceId) {
+                PendingSynthRequest synth = takePendingSynth(utteranceId);
+                if (synth != null) {
+                    resolveSynthRequestAsync(synth, true, null);
+                    return;
+                }
                 JSObject ev = new JSObject();
                 ev.put("utteranceId", utteranceId);
                 ev.put("completed", true);
@@ -280,6 +418,11 @@ public class NativeTtsPlugin extends Plugin {
             @Override
             @Deprecated
             public void onError(String utteranceId) {
+                PendingSynthRequest synth = takePendingSynth(utteranceId);
+                if (synth != null) {
+                    resolveSynthRequestAsync(synth, false, "tts_error");
+                    return;
+                }
                 JSObject ev = new JSObject();
                 ev.put("utteranceId", utteranceId);
                 ev.put("completed", false);
@@ -289,6 +432,11 @@ public class NativeTtsPlugin extends Plugin {
 
             @Override
             public void onError(String utteranceId, int errorCode) {
+                PendingSynthRequest synth = takePendingSynth(utteranceId);
+                if (synth != null) {
+                    resolveSynthRequestAsync(synth, false, "tts_error_" + errorCode);
+                    return;
+                }
                 JSObject ev = new JSObject();
                 ev.put("utteranceId", utteranceId);
                 ev.put("completed", false);
@@ -298,12 +446,139 @@ public class NativeTtsPlugin extends Plugin {
 
             @Override
             public void onStop(String utteranceId, boolean interrupted) {
+                PendingSynthRequest synth = takePendingSynth(utteranceId);
+                if (synth != null) {
+                    resolveSynthRequestAsync(synth, false, "interrupted");
+                    return;
+                }
                 JSObject ev = new JSObject();
                 ev.put("utteranceId", utteranceId);
                 ev.put("completed", false);
                 notifyListeners("ttsDone", ev);
             }
         });
+    }
+
+    private PendingSynthRequest takePendingSynth(String utteranceId) {
+        if (utteranceId == null) return null;
+        synchronized (ttsLock) {
+            return pendingSynths.remove(utteranceId);
+        }
+    }
+
+    private void resolveSynthRequestAsync(PendingSynthRequest req, boolean ok, String error) {
+        audioExecutor.execute(() -> {
+            JSObject ret = new JSObject();
+            if (!ok || req.outputFile == null || !req.outputFile.exists() || req.outputFile.length() < 44) {
+                ret.put("ok", false);
+                ret.put("error", error != null ? error : "empty_wav");
+                try {
+                    req.call.resolve(ret);
+                } catch (Throwable ignored) {
+                    // Ignore stale call
+                }
+                return;
+            }
+            WavEnvelopeInfo info = computeWavEnvelope(req.outputFile, 140);
+            ret.put("ok", true);
+            ret.put("filePath", req.outputFile.getAbsolutePath());
+            ret.put("durationMs", info.durationMs);
+            JSArray envArr = new JSArray();
+            for (float v : info.envelope) {
+                envArr.put(v);
+            }
+            ret.put("envelope", envArr);
+            try {
+                req.call.resolve(ret);
+            } catch (Throwable ignored) {
+                // Ignore stale call
+            }
+        });
+    }
+
+    private static final class WavEnvelopeInfo {
+        final long durationMs;
+        final float[] envelope;
+        WavEnvelopeInfo(long durationMs, float[] envelope) {
+            this.durationMs = durationMs;
+            this.envelope = envelope;
+        }
+    }
+
+    private static WavEnvelopeInfo computeWavEnvelope(File wavFile, int targetBins) {
+        try {
+            long fileLen = wavFile.length();
+            if (fileLen < 44 || fileLen > 40L * 1024L * 1024L) {
+                return new WavEnvelopeInfo(0L, new float[0]);
+            }
+            byte[] bytes = new byte[(int) fileLen];
+            try (FileInputStream fis = new FileInputStream(wavFile)) {
+                int read = 0;
+                while (read < bytes.length) {
+                    int n = fis.read(bytes, read, bytes.length - read);
+                    if (n < 0) break;
+                    read += n;
+                }
+            }
+            if (bytes.length < 44) return new WavEnvelopeInfo(0L, new float[0]);
+            ByteBuffer buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+            int channels = Math.max(1, buf.getShort(22) & 0xFFFF);
+            int sampleRate = buf.getInt(24);
+            int bitsPerSample = buf.getShort(34) & 0xFFFF;
+            if (sampleRate < 4000 || sampleRate > 96000) sampleRate = 22050;
+            int dataOffset = 44;
+            int dataSize = bytes.length - 44;
+            // Walk RIFF chunks cleanly in case extra metadata chunks precede 'data'
+            int pos = 12;
+            while (pos + 8 <= bytes.length) {
+                int chunkId = buf.getInt(pos);
+                int chunkSize = buf.getInt(pos + 4);
+                if (chunkSize < 0) break;
+                if (chunkId == 0x61746164) { // "data" little-endian
+                    dataOffset = pos + 8;
+                    dataSize = Math.min(chunkSize, bytes.length - dataOffset);
+                    break;
+                }
+                pos += 8 + chunkSize + (chunkSize & 1);
+            }
+            int bytesPerSample = Math.max(1, bitsPerSample / 8);
+            int frameSize = Math.max(1, channels * bytesPerSample);
+            int totalFrames = dataSize / frameSize;
+            if (totalFrames < 16 || bitsPerSample != 16) {
+                long estMs = Math.max(0L, (totalFrames * 1000L) / Math.max(1, sampleRate));
+                return new WavEnvelopeInfo(estMs, new float[0]);
+            }
+            long durationMs = (totalFrames * 1000L) / sampleRate;
+            int bins = Math.max(8, Math.min(targetBins, totalFrames / 16));
+            float[] env = new float[bins];
+            float maxRms = 0f;
+            for (int b = 0; b < bins; b++) {
+                int startF = (int) (((long) b * totalFrames) / bins);
+                int endF = (int) (((long) (b + 1) * totalFrames) / bins);
+                double sumSq = 0.0;
+                int count = 0;
+                int step = Math.max(1, (endF - startF) / 180);
+                for (int f = startF; f < endF; f += step) {
+                    int byteIdx = dataOffset + f * frameSize;
+                    if (byteIdx + 2 > bytes.length) break;
+                    short s = buf.getShort(byteIdx);
+                    double norm = s / 32768.0;
+                    sumSq += norm * norm;
+                    count++;
+                }
+                float rms = count > 0 ? (float) Math.sqrt(sumSq / count) : 0f;
+                env[b] = rms;
+                if (rms > maxRms) maxRms = rms;
+            }
+            if (maxRms > 1e-5f) {
+                for (int b = 0; b < bins; b++) {
+                    env[b] = Math.round((env[b] / maxRms) * 1000f) / 1000f;
+                }
+            }
+            return new WavEnvelopeInfo(durationMs, env);
+        } catch (Throwable ignored) {
+            return new WavEnvelopeInfo(0L, new float[0]);
+        }
     }
 
     private static boolean isLanguageCodeUsable(int code) {
@@ -664,23 +939,60 @@ public class NativeTtsPlugin extends Plugin {
         float rate,
         float pitch,
         String voiceId,
-        String langHint
+        String langHint,
+        int queueMode
     ) {
         String effectiveLang = normalizeOptionalString(langHint);
         TextToSpeech localTts;
+        boolean shouldSetRate;
+        boolean shouldSetPitch;
+        float safeRate = Math.max(0.5f, Math.min(2.5f, rate));
+        float safePitch = Math.max(0.5f, Math.min(2.0f, pitch));
         synchronized (ttsLock) {
             if (tts == null || !ttsAvailable) return false;
             localTts = tts;
             configureLanguageAndVoiceLocked(localTts, voiceId, effectiveLang);
+            shouldSetRate = lastAppliedRate < 0f || Math.abs(safeRate - lastAppliedRate) > 0.005f;
+            shouldSetPitch = lastAppliedPitch < 0f || Math.abs(safePitch - lastAppliedPitch) > 0.005f;
         }
         try {
-            float safeRate = Math.max(0.5f, Math.min(2.5f, rate));
-            float safePitch = Math.max(0.5f, Math.min(2.0f, pitch));
-            localTts.setSpeechRate(safeRate);
-            localTts.setPitch(safePitch);
+            // Avoid redundant setSpeechRate/setPitch calls that can stall or reset neural TTS wrappers (e.g. MultiTTS).
+            if (shouldSetRate) {
+                if (localTts.setSpeechRate(safeRate) == TextToSpeech.SUCCESS) {
+                    synchronized (ttsLock) {
+                        if (localTts == tts) lastAppliedRate = safeRate;
+                    }
+                }
+            }
+            if (shouldSetPitch) {
+                if (localTts.setPitch(safePitch) == TextToSpeech.SUCCESS) {
+                    synchronized (ttsLock) {
+                        if (localTts == tts) lastAppliedPitch = safePitch;
+                    }
+                }
+            }
             Bundle params = new Bundle();
             params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
-            int res = localTts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0.05f, Math.min(1.0f, currentVolume)));
+            int res = localTts.speak(text, queueMode, params, utteranceId);
+            return res == TextToSpeech.SUCCESS;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean playSilenceInternal(String utteranceId, long durationMs, int queueMode) {
+        TextToSpeech localTts;
+        synchronized (ttsLock) {
+            if (tts == null || !ttsAvailable) return false;
+            localTts = tts;
+        }
+        try {
+            int res = localTts.playSilentUtterance(
+                clampSilenceDuration(durationMs),
+                queueMode,
+                utteranceId
+            );
             return res == TextToSpeech.SUCCESS;
         } catch (Throwable ignored) {
             return false;
@@ -788,6 +1100,7 @@ public class NativeTtsPlugin extends Plugin {
         String enginePkg = call.hasOption("enginePackage")
             ? call.getString("enginePackage", "")
             : null;
+        int queueMode = parseQueueMode(call.getString("queueMode", "flush"));
         float rate = rawRate != null ? rawRate.floatValue() : 1.0f;
         float pitch = rawPitch != null ? rawPitch.floatValue() : 1.0f;
 
@@ -814,12 +1127,12 @@ public class NativeTtsPlugin extends Plugin {
         boolean shouldQueuePending;
         synchronized (ttsLock) {
             if (!ttsInitialized) {
-                pendingUtteranceId = utteranceId;
-                pendingText = text;
-                pendingRate = rate;
-                pendingPitch = pitch;
-                pendingVoiceId = voiceId;
-                pendingLang = langHint;
+                if (queueMode == TextToSpeech.QUEUE_FLUSH) {
+                    pendingRequests.clear();
+                }
+                pendingRequests.add(
+                    PendingTtsRequest.speech(utteranceId, text, rate, pitch, voiceId, langHint, queueMode)
+                );
                 shouldQueuePending = true;
             } else {
                 shouldQueuePending = false;
@@ -834,7 +1147,7 @@ public class NativeTtsPlugin extends Plugin {
             return;
         }
 
-        boolean started = speakInternal(utteranceId, text, rate, pitch, voiceId, langHint);
+        boolean started = speakInternal(utteranceId, text, rate, pitch, voiceId, langHint, queueMode);
         JSObject ret = new JSObject();
         ret.put("started", started);
         ret.put("needsTtsSetup", !started && needsTtsSetup);
@@ -845,13 +1158,412 @@ public class NativeTtsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void playSilence(PluginCall call) {
+        String utteranceId = call.getString("utteranceId", "vade_sil_" + System.currentTimeMillis());
+        Integer rawDuration = call.getInt("durationMs", 250);
+        int queueMode = parseQueueMode(call.getString("queueMode", "add"));
+        long durationMs = clampSilenceDuration(rawDuration != null ? rawDuration.longValue() : 250L);
+
+        boolean shouldQueuePending;
+        synchronized (ttsLock) {
+            if (tts == null || !ttsInitialized) {
+                if (queueMode == TextToSpeech.QUEUE_FLUSH) {
+                    pendingRequests.clear();
+                }
+                pendingRequests.add(PendingTtsRequest.silence(utteranceId, durationMs, queueMode));
+                shouldQueuePending = true;
+            } else {
+                shouldQueuePending = false;
+            }
+        }
+        if (shouldQueuePending) {
+            JSObject ret = new JSObject();
+            ret.put("started", true);
+            call.resolve(ret);
+            return;
+        }
+
+        boolean started = playSilenceInternal(utteranceId, durationMs, queueMode);
+        JSObject ret = new JSObject();
+        ret.put("started", started);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void synthesizeToFile(PluginCall call) {
+        String utteranceId = call.getString("utteranceId", "vade_syn_" + System.currentTimeMillis());
+        String text = call.getString("text", "");
+        Double rawPitch = call.getDouble("pitch", 1.0);
+        String voiceId = normalizeOptionalString(call.getString("voiceId", null));
+        String langHint = normalizeOptionalString(call.getString("lang", null));
+        float pitch = rawPitch != null ? Math.max(0.5f, Math.min(2.0f, rawPitch.floatValue())) : 1.0f;
+
+        if (text == null || text.trim().isEmpty()) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", "empty_text");
+            call.resolve(ret);
+            return;
+        }
+
+        TextToSpeech localTts;
+        boolean shouldSetRate;
+        boolean shouldSetPitch;
+        File outDir = new File(getContext().getCacheDir(), "vade_tts_wav");
+        if (!outDir.exists()) {
+            outDir.mkdirs();
+        }
+        String safeName = utteranceId.replaceAll("[^a-zA-Z0-9_-]", "_");
+        File outFile = new File(outDir, safeName + ".wav");
+
+        synchronized (ttsLock) {
+            if (tts == null || !ttsInitialized || !ttsAvailable) {
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("error", "tts_not_ready");
+                call.resolve(ret);
+                return;
+            }
+            localTts = tts;
+            configureLanguageAndVoiceLocked(localTts, voiceId, langHint);
+            shouldSetRate = lastAppliedRate < 0f || Math.abs(1.0f - lastAppliedRate) > 0.005f;
+            shouldSetPitch = lastAppliedPitch < 0f || Math.abs(pitch - lastAppliedPitch) > 0.005f;
+            pendingSynths.put(utteranceId, new PendingSynthRequest(call, outFile));
+        }
+
+        try {
+            if (shouldSetRate && localTts.setSpeechRate(1.0f) == TextToSpeech.SUCCESS) {
+                synchronized (ttsLock) {
+                    if (localTts == tts) lastAppliedRate = 1.0f;
+                }
+            }
+            if (shouldSetPitch && localTts.setPitch(pitch) == TextToSpeech.SUCCESS) {
+                synchronized (ttsLock) {
+                    if (localTts == tts) lastAppliedPitch = pitch;
+                }
+            }
+            Bundle params = new Bundle();
+            params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
+            int res = localTts.synthesizeToFile(text, params, outFile, utteranceId);
+            if (res != TextToSpeech.SUCCESS) {
+                takePendingSynth(utteranceId);
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("error", "synth_rejected");
+                call.resolve(ret);
+            }
+        } catch (Throwable err) {
+            takePendingSynth(utteranceId);
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", "synth_exception");
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void playWav(PluginCall call) {
+        String utteranceId = call.getString("utteranceId", "vade_wav_" + System.currentTimeMillis());
+        String filePath = call.getString("filePath", "");
+        Double rawRate = call.getDouble("rate", 1.0);
+        Integer rawStartMs = call.getInt("startPositionMs", 0);
+        float rate = rawRate != null ? Math.max(0.5f, Math.min(2.5f, rawRate.floatValue())) : 1.0f;
+        int startMs = rawStartMs != null ? Math.max(0, rawStartMs) : 0;
+
+        File wavFile = filePath != null && !filePath.isEmpty() ? new File(filePath) : null;
+        if (wavFile == null || !wavFile.exists() || wavFile.length() < 44) {
+            JSObject ret = new JSObject();
+            ret.put("started", false);
+            call.resolve(ret);
+            return;
+        }
+        // Only allow playback of files inside our own cache directory
+        try {
+            String cacheCanon = new File(getContext().getCacheDir(), "vade_tts_wav").getCanonicalPath();
+            if (!wavFile.getCanonicalPath().startsWith(cacheCanon)) {
+                JSObject ret = new JSObject();
+                ret.put("started", false);
+                call.resolve(ret);
+                return;
+            }
+        } catch (Throwable ignored) {
+            JSObject ret = new JSObject();
+            ret.put("started", false);
+            call.resolve(ret);
+            return;
+        }
+
+        releaseWavPlayer();
+        try {
+            MediaPlayer mp = new MediaPlayer();
+            mp.setAudioAttributes(
+                new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            );
+            mp.setDataSource(wavFile.getAbsolutePath());
+            mp.prepare();
+            float vol = Math.max(0.05f, Math.min(1.0f, currentVolume));
+            mp.setVolume(vol, vol);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PlaybackParams params = mp.getPlaybackParams();
+                params.setSpeed(rate);
+                mp.setPlaybackParams(params);
+            }
+            if (startMs > 0 && startMs < mp.getDuration() - 80) {
+                mp.seekTo(startMs);
+            }
+            mp.setOnCompletionListener(completedMp -> {
+                stopWavProgressLoop();
+                JSObject ev = new JSObject();
+                ev.put("utteranceId", utteranceId);
+                ev.put("completed", true);
+                notifyListeners("wavDone", ev);
+            });
+            mp.setOnErrorListener((errMp, what, extra) -> {
+                stopWavProgressLoop();
+                JSObject ev = new JSObject();
+                ev.put("utteranceId", utteranceId);
+                ev.put("completed", false);
+                ev.put("error", "wav_error_" + what);
+                notifyListeners("wavDone", ev);
+                return true;
+            });
+            synchronized (ttsLock) {
+                wavPlayer = mp;
+                activeWavUtteranceId = utteranceId;
+                wavProgressRunning = true;
+            }
+            mp.start();
+            mainHandler.post(wavProgressTick);
+            JSObject ret = new JSObject();
+            ret.put("started", true);
+            ret.put("durationMs", Math.max(0, mp.getDuration()));
+            call.resolve(ret);
+        } catch (Throwable err) {
+            releaseWavPlayer();
+            JSObject ret = new JSObject();
+            ret.put("started", false);
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void setWavRate(PluginCall call) {
+        Double rawRate = call.getDouble("rate", 1.0);
+        float rate = rawRate != null ? Math.max(0.5f, Math.min(2.5f, rawRate.floatValue())) : 1.0f;
+        MediaPlayer mp;
+        synchronized (ttsLock) {
+            mp = wavPlayer;
+        }
+        boolean applied = false;
+        if (mp != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                boolean wasPlaying = mp.isPlaying();
+                PlaybackParams params = mp.getPlaybackParams();
+                params.setSpeed(rate);
+                mp.setPlaybackParams(params);
+                if (!wasPlaying && mp.isPlaying()) {
+                    mp.pause();
+                }
+                applied = true;
+            } catch (Throwable ignored) {
+                applied = false;
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("applied", applied);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void seekWav(PluginCall call) {
+        Integer rawPos = call.getInt("positionMs", 0);
+        int pos = rawPos != null ? Math.max(0, rawPos) : 0;
+        MediaPlayer mp;
+        synchronized (ttsLock) {
+            mp = wavPlayer;
+        }
+        if (mp != null) {
+            try {
+                int clamped = Math.max(0, Math.min(Math.max(0, mp.getDuration() - 50), pos));
+                mp.seekTo(clamped);
+            } catch (Throwable ignored) {
+                // Ignore
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void pauseWav(PluginCall call) {
+        MediaPlayer mp;
+        synchronized (ttsLock) {
+            mp = wavPlayer;
+            wavProgressRunning = false;
+        }
+        mainHandler.removeCallbacks(wavProgressTick);
+        if (mp != null) {
+            try {
+                if (mp.isPlaying()) mp.pause();
+            } catch (Throwable ignored) {
+                // Ignore
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void resumeWav(PluginCall call) {
+        MediaPlayer mp;
+        synchronized (ttsLock) {
+            mp = wavPlayer;
+            if (mp != null) wavProgressRunning = true;
+        }
+        if (mp != null) {
+            try {
+                mp.start();
+                mainHandler.post(wavProgressTick);
+            } catch (Throwable ignored) {
+                // Ignore
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopWav(PluginCall call) {
+        releaseWavPlayer();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setVolume(PluginCall call) {
+        Double rawVol = call.getDouble("volume", 1.0);
+        float vol = rawVol != null ? Math.max(0.05f, Math.min(1.0f, rawVol.floatValue())) : 1.0f;
+        currentVolume = vol;
+        MediaPlayer mp;
+        synchronized (ttsLock) {
+            mp = wavPlayer;
+        }
+        if (mp != null) {
+            try {
+                mp.setVolume(vol, vol);
+            } catch (Throwable ignored) {
+                // Ignore
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void clearWavCache(PluginCall call) {
+        String singlePath = normalizeOptionalString(call.getString("filePath", null));
+        audioExecutor.execute(() -> {
+            try {
+                File dir = new File(getContext().getCacheDir(), "vade_tts_wav");
+                if (singlePath != null) {
+                    File f = new File(singlePath);
+                    if (f.exists() && f.getCanonicalPath().startsWith(dir.getCanonicalPath())) {
+                        f.delete();
+                    }
+                } else if (dir.exists()) {
+                    File[] files = dir.listFiles();
+                    if (files != null) {
+                        for (File f : files) {
+                            f.delete();
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Ignore cleanup failure
+            }
+        });
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void playEarcon(PluginCall call) {
+        String kind = normalizeOptionalString(call.getString("kind", "callout"));
+        audioExecutor.execute(() -> {
+            try {
+                int sampleRate = 22050;
+                int durationMs = "table".equals(kind) ? 95 : "figure".equals(kind) ? 80 : 110;
+                int numSamples = (sampleRate * durationMs) / 1000;
+                short[] pcm = new short[numSamples];
+                double freqA = "table".equals(kind) ? 523.25 : "figure".equals(kind) ? 587.33 : 440.0;
+                double freqB = "table".equals(kind) ? 659.25 : "figure".equals(kind) ? 783.99 : 554.37;
+                float vol = Math.min(0.18f, 0.16f * currentVolume);
+                for (int i = 0; i < numSamples; i++) {
+                    double t = (double) i / sampleRate;
+                    double env = Math.sin(Math.PI * i / numSamples);
+                    double f = i < numSamples / 2 ? freqA : freqB;
+                    pcm[i] = (short) (Math.sin(2.0 * Math.PI * f * t) * env * vol * Short.MAX_VALUE);
+                }
+                int bufBytes = pcm.length * 2;
+                AudioTrack track = new AudioTrack(
+                    new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                    new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                    bufBytes,
+                    AudioTrack.MODE_STATIC,
+                    AudioManager.AUDIO_SESSION_ID_GENERATE
+                );
+                track.write(pcm, 0, pcm.length);
+                track.play();
+                Thread.sleep(durationMs + 40);
+                track.release();
+            } catch (Throwable ignored) {
+                // Earcon is strictly best-effort
+            }
+        });
+        call.resolve();
+    }
+
+    private void stopWavProgressLoop() {
+        synchronized (ttsLock) {
+            wavProgressRunning = false;
+        }
+        mainHandler.removeCallbacks(wavProgressTick);
+    }
+
+    private void releaseWavPlayer() {
+        MediaPlayer mp;
+        synchronized (ttsLock) {
+            wavProgressRunning = false;
+            activeWavUtteranceId = null;
+            mp = wavPlayer;
+            wavPlayer = null;
+        }
+        mainHandler.removeCallbacks(wavProgressTick);
+        if (mp != null) {
+            try {
+                if (mp.isPlaying()) mp.stop();
+            } catch (Throwable ignored) {
+                // Ignore
+            }
+            try {
+                mp.release();
+            } catch (Throwable ignored) {
+                // Ignore
+            }
+        }
+    }
+
+    @PluginMethod
     public void stop(PluginCall call) {
+        releaseWavPlayer();
         TextToSpeech localTts;
         synchronized (ttsLock) {
-            pendingUtteranceId = null;
-            pendingText = null;
-            pendingVoiceId = null;
-            pendingLang = null;
+            pendingRequests.clear();
+            pendingSynths.clear();
             localTts = tts;
         }
         if (localTts != null) {
@@ -883,10 +1595,16 @@ public class NativeTtsPlugin extends Plugin {
         String title = call.getString("title", "Vade Clinical Reader");
         String subtitle = call.getString("subtitle", "Read Aloud");
         Boolean isPlaying = call.getBoolean("isPlaying", false);
+        Integer rawPos = call.getInt("positionMs", -1);
+        Integer rawDur = call.getInt("durationMs", -1);
+        Double rawSpeed = call.getDouble("speed", 1.0);
         VadeSpeechService.updateIfRunning(
             title,
             subtitle,
-            isPlaying != null ? isPlaying : false
+            isPlaying != null ? isPlaying : false,
+            rawPos != null && rawPos >= 0 ? rawPos.longValue() : -1L,
+            rawDur != null && rawDur > 0 ? rawDur.longValue() : -1L,
+            rawSpeed != null ? rawSpeed.floatValue() : 1.0f
         );
         call.resolve();
     }
@@ -901,15 +1619,16 @@ public class NativeTtsPlugin extends Plugin {
     protected void handleOnDestroy() {
         activePluginRef = new WeakReference<>(null);
         mainHandler.removeCallbacksAndMessages(null);
+        releaseWavPlayer();
         TextToSpeech localTts;
         synchronized (ttsLock) {
             initGeneration += 1;
-            pendingUtteranceId = null;
-            pendingText = null;
-            pendingVoiceId = null;
-            pendingLang = null;
+            pendingRequests.clear();
+            pendingSynths.clear();
             ttsInitialized = false;
             ttsAvailable = false;
+            lastAppliedRate = -1f;
+            lastAppliedPitch = -1f;
             localTts = tts;
             tts = null;
         }
@@ -922,6 +1641,7 @@ public class NativeTtsPlugin extends Plugin {
                 // Ignore
             }
         }
+        audioExecutor.shutdownNow();
         VadeSpeechService.stopServiceDirect(getContext());
         super.handleOnDestroy();
     }
