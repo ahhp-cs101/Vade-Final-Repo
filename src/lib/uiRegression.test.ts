@@ -173,11 +173,17 @@ test('failed restore retains the preview for retry and cancellation clears repla
   }));
   let restore: ReturnType<typeof useBackupRestore>;
   const modes: string[] = [];
+  let reads = 0;
   const noop = () => {};
   function Harness() {
     const [error, setErrorMsg] = React.useState<string | null>(null);
     const [busy, setBusy] = React.useState(false);
     restore = useBackupRestore({
+      notesLoaded: false,
+      async ensureNotesLoaded() {
+        if (++reads === 1) throw new Error('Notes unavailable');
+        return [];
+      },
       books: [], annotations: [], cards: [], logs: [], studyNotes: [],
       studyNoteFolders: [], studyNotebooks: [], noteMediaMeta: [],
       setErrorMsg, setBusy, setSuccessMsg: noop, setExportProgressLabel: noop,
@@ -194,6 +200,10 @@ test('failed restore retains the preview for retry and cancellation clears repla
   const root = createRoot(host);
   try {
     await act(async () => root.render(React.createElement(Harness)));
+    await act(async () => restore.handleLoadBackupInput(archive, 'study.json'));
+    assert.equal(host.textContent, 'Notes unavailable');
+    assert.equal(restore!.pendingPayload, null);
+    assert.deepEqual(modes, []);
     await act(async () => restore.handleLoadBackupInput(archive, 'study.json'));
     await act(async () => restore.handleConfirmRestore());
     assert.equal(host.textContent, 'Write failed');

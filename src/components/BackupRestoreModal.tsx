@@ -340,7 +340,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     handlePickRestoreFile, pendingFileName, attachments, restoreMode, restorePreferences,
     preview, replaceConfirm, handleConfirmRestore,
   } = useBackupRestore({
-    ...workspace, setErrorMsg, setSuccessMsg, setBusy, setExportProgressLabel, onRestoreBackup,
+    ...workspace, notesLoaded, ensureNotesLoaded, setErrorMsg, setSuccessMsg, setBusy, setExportProgressLabel, onRestoreBackup,
     setLastSyncSummary, setLastSyncMergedPayload,
   });
 

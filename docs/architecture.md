@@ -9,6 +9,35 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 
 ## Current checkpoint
 
+- **Restore and installation fixes on top of `a951e10` (7.1.1).** Preserve
+  the working tree until these changes are committed. No schema, native,
+  version or dependency manifest changes. `package-lock.json` again matches
+  the manifest, including `@streamparser/json` 0.0.22. Clean `npm ci` and
+  parser import passed in an isolated directory with npm 10.9.7.
+- `src/components/BackupRestoreModal.tsx`, `src/hooks/useBackupRestore.ts`
+  and `src/hooks/useRelinkAndRestore.ts` require local notes before preview
+  and merge. A failed read blocks the operation. `src/lib/vadeStorage.ts`
+  retains absent notes on merge; sync and replace still apply removals.
+  Workspace writes, replacement index clears, OCR corrections and rollback
+  text now share a transaction with `src/lib/ocrCorrections.ts`. A failed
+  write aborts the restore. Cache updates follow commit. Preferences and
+  optional search index imports remain separate.
+- Tests: `src/lib/workspaceRestore.test.ts`, `src/lib/uiRegression.test.ts`
+  and `src/lib/v23Features.test.ts` cover rollback and retry, deferred notes
+  and dependency alignment. TypeScript and all 525 tests passed with
+  `VADE_LARGE_BACKUP=1` on Node 22.22.2. Vite production build passed
+  (existing chunk-size warning, 138 precached entries). Chromium viewport
+  smoke passed at 360×780 and 1024×768 with zero overlaps or errors.
+- **Roadmap:** A, B1–B3, C1–C2, D1–D2 and E implemented. Physical Android
+  validation remains open (B4, D3, stylus, native navigation and file access,
+  storage pressure and process death during restore). No device attached.
+  Next feature scope: F, pending approval. Migrations also require approval.
+
+## Earlier implementation and verification records
+
+These entries describe earlier environments and results. Use the checkpoint
+above for current status and the repository commands below for verification.
+
 - **A10 cleanups complete (extracted 6 focused modules from PDF engine, reflow engine, markdown renderer, notebook workspace, and PDF reader).**
   No version, dependency, schema (`VADE_DB_VERSION = 8`), or native Android changes.
   - Changed & created files:
@@ -58,9 +87,8 @@ For agents that do not discover `AGENTS.md`, use this prompt:
     two lines beside `"Backup & Restore"`.
   - Remaining / deferred items: **B4** & **D3** physical Android hardware
     validation, and **Phase F** (clinical concepts cross-book linking).
-- **Phase A (A1–A10) complete.** Baseline `d7154c6` (7.1.1). The local
-  working tree or cumulative `vade-b2.patch` is required; the baseline
-  alone lacks these changes. No version, dependency, schema or native changes.
+- **Phase A (A1–A10) complete.** Baseline `d7154c6` (7.1.1). The work
+  through B2 was committed in `f7bb333`.
 - Phase A checks: Node 22.22.2, TypeScript, **501/501 tests** including the large
   backup case, Vite production build, `git diff --check` and Chromium at
   360×780 and 1024×768 (zero overlaps and errors). Vite warned about chunk
@@ -182,10 +210,6 @@ For agents that do not discover `AGENTS.md`, use this prompt:
   - Remaining Phase B item: **B4 — real Android hardware validation** (cold
     starts, memory under pressure, offline operation, denied access,
     kill/relaunch, and retry; no device attached here).
-  - Next desktop roadmap phases: **Phase C** (hardware checks / optional
-    dedicated `ocr_corrections` store), **Phase D** (PDF rendering/pen perf on
-    device), **Phase E** (design system consolidation), **Phase F** (clinical
-    concepts cross-book linking).
 - **B2 complete** (full checks passed on Node 22.24.0: `tsc --noEmit`,
   **504/504 tests** including `workspaceStartup.test.ts`, Vite build, Chromium
   smoke at 360×780 and 1024×768 with zero overlaps/errors, and B2 startup
@@ -299,7 +323,7 @@ viewport smoke (`360×780` & `1024×768`, 0 overlaps, 0 errors) all passed.
 Large peak heap (30.61 MiB) matches B1 (29.28–30.00 MiB), confirming the B2
 interface adds negligible overhead and preserves parallel launch.
 
-### B3 — Consumers & note-body experiment (active)
+### B3 — Consumers & note-body experiment (complete)
 
 Consumers that require a complete `studyNotes` snapshot (or explicit loaded
 guard) before any deferred/partial loading can be enabled:
@@ -352,34 +376,24 @@ Findings:
 - An optional future schema migration splitting note metadata from note bodies
   remains separate and unapproved; **B4** requires real Android hardware.
 
-## Later phases (proposed, require separate scope)
+## C–F — Durability, PDF performance, design and clinical concepts
 
-- C — Durability: separate user corrections and revision history from disposable
-  indexes. Verify recovery with the optional index omitted.
-- D — PDF performance: benchmark rendering, pen latency and memory on real
-  devices before changing rendering paths.
-- E — Design system: consolidate shared controls, scrolling, spacing and themes.
-- F — Clinical concepts: link evidence, notes and cards across books with source
+- C — Durability (implemented): preserve approved corrections and rollback
+  text when clearing indexes and restoring without a search index.
+- D — PDF performance (desktop complete): verify rendering, pen latency and
+  memory on physical Android hardware (D3).
+- E — Design system (implemented): shared controls, spacing and theme tokens.
+- F — Clinical concepts (proposed): link evidence, notes and cards across books with source
   references. Verify links survive backup, restore and relinking.
 
 ## Moving between machines
 
 With a shared working tree the checkpoint is enough. On a different machine,
 use the same Git revision plus all work in progress. A patch made with only
-`git diff` omits new and staged files. To use the cumulative B2 patch, start on a
-clean checkout of `d7154c6` on a fresh branch:
-
-```sh
-git apply --check ../vade-b2.patch
-git apply ../vade-b2.patch
-git status --short --untracked-files=all
-```
-
-The cumulative patch includes all of Phase A. Do not stack it on an earlier patch.
-To regenerate it from this uncommitted tree, review `git status --short
---untracked-files=all` first. Run the following only when **every** change
-under the listed paths belongs to the handoff. Use a new output filename
-if a patch already exists. The temporary index leaves staging untouched.
+`git diff` omits new and staged files. For uncommitted work, record the exact
+base with `git rev-parse HEAD`. Review `git status --short --untracked-files=all`
+and include only intended paths. This example covers the restore fixes.
+Choose an unused output filename. The temporary index leaves staging untouched.
 
 ```sh
 (
@@ -387,16 +401,22 @@ if a patch already exists. The temporary index leaves staging untouched.
   tmp=$(mktemp -d)
   trap 'rm -f "$tmp/index" "$tmp/index.lock"; rmdir "$tmp"' EXIT
   export GIT_INDEX_FILE="$tmp/index"
-  git read-tree d7154c6
-  git add -- AGENTS.md README.md docs/architecture.md package.json scripts/benchmark-startup.mjs scripts/playwright-viewport-smoke.mjs src
-  git diff --cached --check d7154c6
-  git diff --cached --binary d7154c6 > ../vade-b2.patch
+  git read-tree HEAD
+  git add -- docs/architecture.md package-lock.json src/components/BackupRestoreModal.tsx \
+    src/hooks/useBackupRestore.ts src/hooks/useRelinkAndRestore.ts \
+    src/lib/ocrCorrections.ts src/lib/vadeStorage.ts src/lib/workspaceRestore.test.ts \
+    src/lib/uiRegression.test.ts src/lib/v23Features.test.ts
+  git diff --cached --check HEAD
+  git diff --cached --binary HEAD > ../vade-restore.patch
   expected=$(git write-tree)
-  git read-tree d7154c6
-  git apply --cached ../vade-b2.patch
+  git read-tree HEAD
+  git apply --cached ../vade-restore.patch
   test "$(git write-tree)" = "$expected"
 )
 ```
+
+On a clean checkout of that exact base, run `git apply --check ../vade-restore.patch`
+then `git apply ../vade-restore.patch`. Inspect status including untracked files.
 
 For committed work, a local Git bundle can transfer the changes without publishing:
 

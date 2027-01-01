@@ -38,6 +38,8 @@ interface BackupRestoreOptions {
   cards: StudyCard[];
   logs: ReadingSessionLog[];
   studyNotes: StudyNote[];
+  notesLoaded: boolean;
+  ensureNotesLoaded?: () => Promise<StudyNote[]>;
   studyNoteFolders: StudyNoteFolder[];
   studyNotebooks: StudyNotebook[];
   noteMediaMeta: StudyNoteMediaMeta[];
@@ -56,6 +58,8 @@ export function useBackupRestore({
   cards,
   logs,
   studyNotes,
+  notesLoaded,
+  ensureNotesLoaded,
   studyNoteFolders,
   studyNotebooks,
   noteMediaMeta,
@@ -131,12 +135,12 @@ export function useBackupRestore({
       const payload = await parseAndValidateVadeBackupInput(
         bytes && isProtected(bytes) ? await unlockBackup(bytes, unlock) : input,
       );
-      let existingCorrections: DurableOcrCorrection[] = [];
-      try {
-        existingCorrections = await getAllDurableOcrCorrections();
-      } catch {
-        existingCorrections = [];
+      // Never show a removal count based on an unloaded local collection.
+      if (!notesLoaded) {
+        if (!ensureNotesLoaded) throw new Error('Load study notes before previewing a restore.');
+        await ensureNotesLoaded();
       }
+      const existingCorrections = await getAllDurableOcrCorrections();
       setUnlock('');
       setCurrentOcrCorrections(existingCorrections);
       setPendingPayload(payload);

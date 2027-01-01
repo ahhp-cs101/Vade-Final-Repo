@@ -110,11 +110,15 @@ describe('v23 Android SAF cooperative cancellation & version bump', () => {
   it('keeps the npm lockfile and Android release version aligned with package.json', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as {
       version: string;
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
     };
     const gradle = fs.readFileSync(path.resolve('android/app/build.gradle'), 'utf8');
     const lock = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf8'));
     assert.equal(lock.version, pkg.version);
     assert.equal(lock.packages[''].version, pkg.version);
+    assert.deepEqual(lock.packages[''].dependencies, pkg.dependencies);
+    assert.deepEqual(lock.packages[''].devDependencies, pkg.devDependencies);
     assert.equal(gradle.match(/^\s*versionName\s+"([^"]+)"/m)?.[1], pkg.version);
     const properties = fs.readFileSync(path.resolve('android/gradle.properties'), 'utf8');
     const base = Number(properties.match(/^vadeVersionCode=(\d+)$/m)?.[1]);

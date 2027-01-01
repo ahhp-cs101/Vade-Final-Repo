@@ -26,7 +26,6 @@ import {
   mergeRefreshedOutlineTopics,
 } from '../lib/topicEngine';
 import {
-  clearAllPageTextIndexes,
   deleteBookWithOptions,
   deletePageTextIndexForBook,
   getAllCardImageBlobs,
@@ -62,7 +61,6 @@ import {
 } from '../lib/backupRestore';
 import {
   getAllDurableOcrCorrections,
-  restoreDurableOcrCorrections,
 } from '../lib/ocrCorrections';
 import { loadSpeechPreferences, saveSpeechPreferences } from '../lib/speechPreferences';
 import {
@@ -125,11 +123,11 @@ export interface UseRelinkAndRestoreOptions {
   setStudyNotebooks?: React.Dispatch<React.SetStateAction<StudyNotebook[]>>;
   studyNoteFoldersRef?: React.MutableRefObject<StudyNoteFolder[]>;
   setStudyNoteFolders?: React.Dispatch<React.SetStateAction<StudyNoteFolder[]>>;
-  studyNotesRef?: React.MutableRefObject<StudyNote[]>;
+  studyNotesRef: React.MutableRefObject<StudyNote[]>;
   setStudyNotes?: React.Dispatch<React.SetStateAction<StudyNote[]>>;
-  notesLoaded?: boolean;
-  ensureNotesLoaded?: () => Promise<StudyNote[]>;
-  onNotesReplaceAll?: (notes: StudyNote[]) => void;
+  notesLoaded: boolean;
+  ensureNotesLoaded: () => Promise<StudyNote[]>;
+  onNotesReplaceAll: (notes: StudyNote[]) => void;
   noteMediaMetaRef?: React.MutableRefObject<StudyNoteMediaMeta[]>;
   setNoteMediaMeta?: React.Dispatch<React.SetStateAction<StudyNoteMediaMeta[]>>;
   readerState: ReaderSessionState | null;
@@ -173,7 +171,7 @@ export function useRelinkAndRestore({
   setStudyNoteFolders,
   studyNotesRef,
   setStudyNotes,
-  notesLoaded = true,
+  notesLoaded,
   ensureNotesLoaded,
   onNotesReplaceAll,
   noteMediaMetaRef,
@@ -943,13 +941,7 @@ export function useRelinkAndRestore({
       const fileName = buildAutoBackupFileName(now);
 
       const speechPrefs = loadSpeechPreferences();
-      let notesForBackup = studyNotesRef?.current ?? [];
-      if (!notesLoaded) {
-        if (!ensureNotesLoaded) {
-          throw new Error('Study notes are still loading. Wait before running a backup.');
-        }
-        notesForBackup = await ensureNotesLoaded();
-      }
+      const notesForBackup = notesLoaded ? studyNotesRef.current : await ensureNotesLoaded();
       const ocrCorrections = await getAllDurableOcrCorrections();
       const snapshotCore = {
         books: booksRef.current,
@@ -1243,7 +1235,10 @@ export function useRelinkAndRestore({
   const handleRestoreBackup = useCallback(
     async (payload: VadeBackupPayload, mode: RestoreMode): Promise<RestoreBackupResult> => {
       const curSpeechPrefs = loadSpeechPreferences();
-      const currentOcrCorrections = await getAllDurableOcrCorrections();
+      // React may not have published the loaded array to the ref yet.
+      const currentNotes = mode === 'merge' && !notesLoaded
+        ? await ensureNotesLoaded()
+        : studyNotesRef.current;
       const merged = mergeVadeBackup(
         {
           books: booksRef.current,
@@ -1252,10 +1247,9 @@ export function useRelinkAndRestore({
           logs: logsRef.current,
           studyNotebooks: studyNotebooksRef?.current ?? [],
           studyNoteFolders: studyNoteFoldersRef?.current ?? [],
-          studyNotes: studyNotesRef?.current ?? [],
+          studyNotes: currentNotes,
           noteMediaMeta: noteMediaMetaRef?.current ?? [],
           speechCustomRules: curSpeechPrefs.customPronunciations,
-          ocrCorrections: currentOcrCorrections,
         },
         payload,
         mode
@@ -1287,13 +1281,20 @@ export function useRelinkAndRestore({
         }
       }
       const nextNoteMediaMeta = merged.noteMediaMeta ?? [];
-      await restoreWorkspaceSnapshot({
+      const restoredCorrectionsCount = await restoreWorkspaceSnapshot({
         ...merged,
+        // Compare with the latest local correction inside the write transaction.
+        ocrCorrections: payload.ocrCorrections,
         books: resolvedBooks,
         cardImageBlobs: Object.keys(cardImageBlobs).length > 0 ? cardImageBlobs : undefined,
         mode,
         noteMediaMeta: nextNoteMediaMeta,
         noteMediaBlobs: Object.keys(noteMediaBlobs).length > 0 ? noteMediaBlobs : undefined,
+      }).catch((cause) => {
+        throw new Error(
+          'Could not save the workspace and OCR corrections. Restore rolled back. Check available storage and retry.',
+          { cause }
+        );
       });
       const studyRestoreFailed = mode !== 'sync' && !!payload.studyPreferences &&
         !restoreStudy(payload.studyPreferences,mode === 'replace');
@@ -1321,7 +1322,7 @@ export function useRelinkAndRestore({
       logsRef.current = merged.logs;
       if (studyNotebooksRef) studyNotebooksRef.current = nextStudyNotebooks;
       if (studyNoteFoldersRef) studyNoteFoldersRef.current = nextStudyNoteFolders;
-      if (studyNotesRef) studyNotesRef.current = nextStudyNotes;
+      studyNotesRef.current = nextStudyNotes;
       if (noteMediaMetaRef) noteMediaMetaRef.current = nextNoteMediaMeta;
       setBooks(resolvedBooks);
       setAllAnnotations(merged.annotations);
@@ -1330,7 +1331,7 @@ export function useRelinkAndRestore({
       setStudyNotebooks?.(nextStudyNotebooks);
       setStudyNoteFolders?.(nextStudyNoteFolders);
       setStudyNotes?.(nextStudyNotes);
-      onNotesReplaceAll?.(nextStudyNotes);
+      onNotesReplaceAll(nextStudyNotes);
       setNoteMediaMeta?.(nextNoteMediaMeta);
 
       if (readerState) {
@@ -1397,27 +1398,10 @@ export function useRelinkAndRestore({
       }
 
       if (mode === 'replace') {
-        await clearAllPageTextIndexes({ includeUserCorrections: true }).catch(() => {});
         await intelligenceEngine.clearAll().catch(() => {});
-        sharedPageTextLruCache.clear();
-        resetIndexedPagesSnapshot(true);
       }
-
-      let restoredCorrectionsCount = 0;
-      const correctionsToApply =
-        mode === 'replace' ? (merged.ocrCorrections ?? []) : (payload.ocrCorrections ?? []);
-      if (correctionsToApply.length > 0) {
-        try {
-          restoredCorrectionsCount = await restoreDurableOcrCorrections(
-            correctionsToApply,
-            mode === 'replace' ? 'replace' : 'merge'
-          );
-          if (restoredCorrectionsCount > 0) {
-            resetIndexedPagesSnapshot(true);
-          }
-        } catch {
-          // Non-fatal: workspace metadata already restored cleanly
-        }
+      if (mode === 'replace' || restoredCorrectionsCount > 0) {
+        resetIndexedPagesSnapshot(true);
       }
 
       let restoredIndexPagesCount = 0;
@@ -1481,6 +1465,9 @@ export function useRelinkAndRestore({
       studyNoteFoldersRef,
       studyNotebooksRef,
       studyNotesRef,
+      notesLoaded,
+      ensureNotesLoaded,
+      onNotesReplaceAll,
       noteMediaMetaRef,
     ]
   );

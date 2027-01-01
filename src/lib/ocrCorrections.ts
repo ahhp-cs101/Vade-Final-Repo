@@ -239,85 +239,100 @@ export async function restoreDurableOcrCorrections(
 ): Promise<number> {
   if (corrections.length === 0) return 0;
   const db = await openDb();
-  const committed: IndexedPageTextEntry[] = [];
-
+  let committed: IndexedPageTextEntry[] = [];
   await writeTransaction(db, [STORE_PAGE_TEXT, STORE_OCR_REVIEW], (tx) => {
-    const pageStore = tx.objectStore(STORE_PAGE_TEXT);
-    const reviewStore = tx.objectStore(STORE_OCR_REVIEW);
+    committed = enqueueOcrCorrections(tx, corrections, mode);
+  });
+  return committed.length;
+}
 
-    for (const item of corrections) {
-      const entry: IndexedPageTextEntry = {
-        id: buildPageTextEntryId(item.bookId, item.pageNumber),
-        bookId: item.bookId,
-        pageNumber: item.pageNumber,
-        text: item.text,
-        ocr: true,
-        correctedAt: item.correctedAt,
-        updatedAt: item.correctedAt,
-        indexVersion: CURRENT_INDEX_VERSION,
-        isReferencePage: item.isReferencePage ?? detectReferenceOrIndexPage(item.text),
-      };
+/** Join the caller's transaction. Only inspect the returned rows after commit. */
+export function enqueueOcrCorrections(
+  tx: IDBTransaction,
+  corrections: DurableOcrCorrection[],
+  mode: 'merge' | 'replace'
+): IndexedPageTextEntry[] {
+  const committed: IndexedPageTextEntry[] = [];
+  tx.addEventListener(
+    'complete',
+    () => {
+      for (const row of committed) {
+        sharedPageTextLruCache.set(row.bookId, row.pageNumber, row.text);
+      }
+    },
+    { once: true }
+  );
+  const pageStore = tx.objectStore(STORE_PAGE_TEXT);
+  const reviewStore = tx.objectStore(STORE_OCR_REVIEW);
 
-      const applyReview = () => {
-        if (item.previousText !== undefined) {
+  for (const item of corrections) {
+    const entry: IndexedPageTextEntry = {
+      id: buildPageTextEntryId(item.bookId, item.pageNumber),
+      bookId: item.bookId,
+      pageNumber: item.pageNumber,
+      text: item.text,
+      ocr: true,
+      correctedAt: item.correctedAt,
+      updatedAt: item.correctedAt,
+      indexVersion: CURRENT_INDEX_VERSION,
+      isReferencePage: item.isReferencePage ?? detectReferenceOrIndexPage(item.text),
+    };
+
+    const applyReview = () => {
+      if (item.previousText !== undefined) {
+        reviewStore.put({
+          id: [item.bookId, 'previous', item.pageNumber],
+          bookId: item.bookId,
+          text: item.previousText,
+        });
+      }
+      const rowReq = reviewStore.get([item.bookId, 'row', item.pageNumber]);
+      rowReq.onsuccess = () => {
+        const existingRow = rowReq.result as { at?: number; similarity?: number } | undefined;
+        const reviewedAt = item.reviewedAt ?? item.correctedAt;
+        if (!existingRow || (existingRow.at ?? 0) <= reviewedAt) {
           reviewStore.put({
-            id: [item.bookId, 'previous', item.pageNumber],
+            id: [item.bookId, 'row', item.pageNumber],
             bookId: item.bookId,
-            text: item.previousText,
+            page: item.pageNumber,
+            status: 'reviewed',
+            reason: item.reviewReason ?? 'Reviewed and saved locally.',
+            similarity: existingRow?.similarity ?? 1,
+            at: reviewedAt,
           });
         }
-        const rowReq = reviewStore.get([item.bookId, 'row', item.pageNumber]);
-        rowReq.onsuccess = () => {
-          const existingRow = rowReq.result as { at?: number; similarity?: number } | undefined;
-          const reviewedAt = item.reviewedAt ?? item.correctedAt;
-          if (!existingRow || (existingRow.at ?? 0) <= reviewedAt) {
-            reviewStore.put({
-              id: [item.bookId, 'row', item.pageNumber],
-              bookId: item.bookId,
-              page: item.pageNumber,
-              status: 'reviewed',
-              reason: item.reviewReason ?? 'Reviewed and saved locally.',
-              similarity: existingRow?.similarity ?? 1,
-              at: reviewedAt,
-            });
-          }
-        };
       };
+    };
 
-      if (mode === 'replace') {
+    if (mode === 'replace') {
+      pageStore.put(entry);
+      committed.push(entry);
+      applyReview();
+    } else {
+      const existingReq = pageStore.get(entry.id);
+      existingReq.onsuccess = () => {
+        const existing = existingReq.result as IndexedPageTextEntry | undefined;
+        if (existing?.correctedAt && existing.correctedAt > item.correctedAt) {
+          // Preserve newer local manual correction; still backfill missing rollback text.
+          if (item.previousText !== undefined) {
+            const prevReq = reviewStore.get([item.bookId, 'previous', item.pageNumber]);
+            prevReq.onsuccess = () => {
+              if (!prevReq.result) {
+                reviewStore.put({
+                  id: [item.bookId, 'previous', item.pageNumber],
+                  bookId: item.bookId,
+                  text: item.previousText,
+                });
+              }
+            };
+          }
+          return;
+        }
         pageStore.put(entry);
         committed.push(entry);
         applyReview();
-      } else {
-        const existingReq = pageStore.get(entry.id);
-        existingReq.onsuccess = () => {
-          const existing = existingReq.result as IndexedPageTextEntry | undefined;
-          if (existing?.correctedAt && existing.correctedAt > item.correctedAt) {
-            // Preserve newer local manual correction; still backfill missing rollback text.
-            if (item.previousText !== undefined) {
-              const prevReq = reviewStore.get([item.bookId, 'previous', item.pageNumber]);
-              prevReq.onsuccess = () => {
-                if (!prevReq.result) {
-                  reviewStore.put({
-                    id: [item.bookId, 'previous', item.pageNumber],
-                    bookId: item.bookId,
-                    text: item.previousText,
-                  });
-                }
-              };
-            }
-            return;
-          }
-          pageStore.put(entry);
-          committed.push(entry);
-          applyReview();
-        };
-      }
+      };
     }
-  });
-
-  for (const row of committed) {
-    sharedPageTextLruCache.set(row.bookId, row.pageNumber, row.text);
   }
-  return committed.length;
+  return committed;
 }

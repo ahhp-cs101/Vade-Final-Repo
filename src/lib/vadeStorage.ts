@@ -1,4 +1,7 @@
 import type { RestoreMode } from './backupRestore';
+import { enqueueOcrCorrections, type DurableOcrCorrection } from './ocrCorrections';
+import { sharedPageTextLruCache, type IndexedPageTextEntry } from './searchIndexEngine';
+import { STUDY_VAULT_SLOTS_META_ID } from './vaultSearchIndex';
 import type { ObsidianImportPlan } from './obsidianImporter';
 import { createAutosaveQueue, settleWrites } from './autosaveQueue';
 import { journal } from './recoveryJournal';
@@ -22,7 +25,7 @@ import {
   openDb, txPromise, writeTransaction, STORE_BLOBS, STORE_BOOKS, STORE_ANNOTATIONS,
   STORE_CARDS, STORE_LOGS, STORE_CARD_IMAGES, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS, STORE_OCR_REVIEW,
   STORE_STUDY_NOTEBOOKS, STORE_STUDY_NOTE_FOLDERS, STORE_STUDY_NOTES,
-  STORE_NOTE_MEDIA, STORE_NOTE_MEDIA_META,
+  STORE_NOTE_MEDIA, STORE_NOTE_MEDIA_META, STORE_INDEX_META,
 } from './workspaceDb';
 import { getBookIndexStatsByBook, getAllIndexedPageCountsByBook } from './pageIndexStorage';
 
@@ -471,8 +474,8 @@ export async function getAllAnnotations(): Promise<PdfAnnotation[]> {
 
 /**
  * Atomically writes a merged or replaced workspace snapshot (books, annotations, cards, logs,
- * standalone study notebooks/folders/notes, and optional card image WebP blobs) into IndexedDB
- * without touching local PDF binary blobs.
+ * notebooks/folders/notes, attachments and OCR corrections) into IndexedDB without touching
+ * local PDF binary blobs. Returns the number of incoming corrections applied.
  */
 export async function restoreWorkspaceSnapshot(snapshot: {
   books: TextbookMeta[];
@@ -486,7 +489,8 @@ export async function restoreWorkspaceSnapshot(snapshot: {
   mode: RestoreMode;
   noteMediaMeta?: StudyNoteMediaMeta[];
   noteMediaBlobs?: Record<string, Blob>;
-}): Promise<void> {
+  ocrCorrections?: DurableOcrCorrection[];
+}): Promise<number> {
   await flushAutosaves();
 
   const db = await openDb();
@@ -502,6 +506,11 @@ export async function restoreWorkspaceSnapshot(snapshot: {
     STORE_NOTE_MEDIA_META,
     STORE_NOTE_MEDIA,
   ];
+  const replacing = snapshot.mode === 'replace';
+  const corrections = snapshot.ocrCorrections ?? [];
+  if (replacing || corrections.length) storeNames.push(STORE_PAGE_TEXT, STORE_OCR_REVIEW);
+  if (replacing) storeNames.push(STORE_INDEX_META);
+  let restored: IndexedPageTextEntry[] = [];
   await writeTransaction(db, storeNames, (tx) => {
     const bookStore = tx.objectStore(STORE_BOOKS);
     bookStore.clear();
@@ -540,7 +549,8 @@ export async function restoreWorkspaceSnapshot(snapshot: {
     }
 
     const noteStore = tx.objectStore(STORE_STUDY_NOTES);
-    noteStore.clear();
+    // Merge is additive. Only replacement and sync can intentionally remove local notes.
+    if (snapshot.mode !== 'merge') noteStore.clear();
     for (const note of snapshot.studyNotes ?? []) {
       noteStore.put(note);
     }
@@ -571,7 +581,19 @@ export async function restoreWorkspaceSnapshot(snapshot: {
         mediaBlobStore.put(blob, id);
       }
     }
+
+    // A failed OCR write must also roll back the workspace and any index clears.
+    if (replacing) {
+      tx.objectStore(STORE_PAGE_TEXT).clear();
+      tx.objectStore(STORE_OCR_REVIEW).clear();
+      tx.objectStore(STORE_INDEX_META).delete(STUDY_VAULT_SLOTS_META_ID);
+      tx.addEventListener('complete', () => sharedPageTextLruCache.clear(), { once: true });
+    }
+    if (corrections.length) {
+      restored = enqueueOcrCorrections(tx, corrections, replacing ? 'replace' : 'merge');
+    }
   });
+  return restored.length;
 }
 
 // ============================================================================
