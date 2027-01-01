@@ -407,6 +407,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   // Freehand Pen / Stylus active ink stroke state
   const [liveInkStroke, setLiveInkStroke] = useState<PdfInkPoint[] | null>(null);
   const liveInkStrokeRef = useRef<PdfInkPoint[] | null>(null);
+  const liveInkPathRef = useRef<SVGPathElement | null>(null);
   const autoInkPointerIdRef = useRef<number | null>(null);
   const lastStylusSeenAtRef = useRef<number>(0);
 
@@ -2200,6 +2201,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     dragBox,
     setDragBox,
     liveInkStrokeRef,
+    liveInkPathRef,
     setLiveInkStroke,
     erasedIdsInDragRef,
     setIsActiveAnnotationStroke,
@@ -3310,6 +3312,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 activeSearchMatchId={activeDocSearchMatch?.id ?? null}
                 pageLinks={pageLinks}
                 liveInkStroke={liveInkStroke}
+                liveInkPathRef={liveInkPathRef}
                 highlightColor={highlightColor}
                 penStrokeWidth={penStrokeWidth}
                 tool={tool}

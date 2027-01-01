@@ -17,11 +17,131 @@ For agents that do not discover `AGENTS.md`, use this prompt:
   360×780 and 1024×768 (zero overlaps and errors). Vite warned about chunk
   size. The handoff patch was verified against the baseline with a temporary
   index. Hardware and failure scenarios still to verify are in the log.
-- **Active: B2 — isolate startup reads.** B1 Chromium comparison complete.
-  `src/lib/workspaceStartup.ts` now supplies `useWorkspaceBootstrap`. TypeScript
-  and three focused tests passed. Full tests, rebuild, benchmark and viewport
-  suite pending. No Android device attached. Do not migrate data or change
-  storage formats without a separate decision.
+- **Phase D1 + D2 complete (desktop PDF benchmark baseline + direct-DOM live pen strokes; D3 Android hardware validation deferred).**
+  No version, dependency, schema (`VADE_DB_VERSION = 8`), or native changes.
+  - Changed files: `scripts/benchmark-pdf.mjs`, `package.json` (`bench:pdf`),
+    `src/components/reader/ReaderAnnotationLayer.tsx`,
+    `src/hooks/useReaderAnnotationPointerTools.ts`,
+    `src/components/PdfReaderView.tsx`.
+  - Baseline & verification (`npm run bench:pdf -- 3`, Linux x64, Node 22.24.0,
+    Chromium `155.0.8059.12`, 40 synthetic clinical pages, `2×` DPR):
+    - `phone_360x780@2x`: `openMs = 398.1`, `turnMs = 69.3`,
+      `penMedMs = 32.2` (includes 2-rAF Playwright input round-trip),
+      `penLiveInk = true`, `penCommitted = 1/1/1`, `peakCanvases = 10`
+      (`10` non-zero), `peakCanvasMiB = 11.16`, `peakHeapMiB = 23.80`,
+      `reflowMs = 2109.3`.
+    - `tablet_1024x768@2x`: `openMs = 394.6`, `turnMs = 100.4`,
+      `penMedMs = 32.4` (`penP95Ms = 93.1`, `penMaxMs = 154.4`),
+      `penLiveInk = true`, `penCommitted = 1/1/1`, `peakCanvases = 10`
+      (`10` non-zero), `peakCanvasMiB = 88.34` (up to `101.87` in single-run
+      probe), `peakHeapMiB = 21.35`, `reflowMs = 1275.4`.
+  - Concrete findings uncovered by measurement (kept untouched per roadmap
+    until real Android hardware measurements confirm priorities):
+    1. On `tablet_1024x768@2x`, vertical scroll holds 5 live tile canvases
+       (`~20.2 MiB` each at `2023×2619` = `~88–102 MiB` DOM pixels) **plus**
+       duplicate `offscreen` bitmaps inside `sharedPdfDocumentPool.bitmapCache`
+       (no byte-budget cap; only `5` mobile / `8` desktop count cap), so peak
+       GPU/backing memory for one book can reach `~189–263 MiB`.
+    2. `pdf-selection-loupe` mounts 5 permanent `312×136` canvases inside
+       vertical scroll tiles even when no text selection is active (explaining
+       `peakNonZeroCanvases = 10` with `overscan = 2`).
+    3. **D2 implemented:** `useReaderAnnotationPointerTools` now mutates
+       `liveInkPathRef.current`'s SVG `d` attribute in a coalesced
+       `requestAnimationFrame` instead of calling `setLiveInkStroke` on every
+       `pointermove`, eliminating per-move full `PdfReaderView` (4,145-line)
+       re-renders while keeping identical styling and committed ink geometry.
+  - Checks passed: `compile_applet`, `tsc --noEmit` (`lint_applet`),
+    **517/517 tests** (`npm test`), `npm run build`, `npm run bench:pdf -- 3`,
+    and Playwright viewport smoke across `360×780` & `1024×768` (0 overlaps,
+    0 errors; temporary `.smoke-probe.mjs` / `.pdf-probe.mjs` deleted).
+  - Remaining Phase D items (**D3**): measure rendering, real stylus latency,
+    and process memory on Android hardware; then evaluate byte-budgeted
+    `PdfDocumentPool`, lazy `pdf-selection-loupe` canvas mounting, and
+    lower-DPR overscan ±2 rendering.
+- **Phase C complete (C1 + C2: durable OCR corrections, review decisions, and rollback snapshots separated from disposable search indexes and comparisons).**
+  No version, dependency, schema (`VADE_DB_VERSION = 8`), or native changes.
+  - Changed files (C1): `src/lib/ocrCorrections.ts`, `src/lib/pageIndexStorage.ts`,
+    `src/lib/backupRestore.ts`, `src/lib/restorePreview.ts`,
+    `src/hooks/useBackupExport.ts`, `src/hooks/useBackupRestore.ts`,
+    `src/hooks/useRelinkAndRestore.ts`, `src/components/BackupRestoreModal.tsx`,
+    `src/lib/ocrCorrections.test.ts`, `src/lib/ocrReview.test.ts`,
+    `src/lib/uiRegression.test.ts`.
+  - Changed files (C2): `src/lib/ocrReview.ts`,
+    `src/components/OcrQualityReport.tsx`,
+    `src/components/reader/OcrEditor.tsx`,
+    `src/components/BackupRestoreModal.tsx`,
+    `scripts/playwright-viewport-smoke.mjs`,
+    `src/lib/ocrReview.test.ts`, `src/lib/ocrCorrections.test.ts`.
+  - Decisions: `deletePageTextIndexForBook` and `clearAllPageTextIndexes` default
+    to `includeUserCorrections: false`, preserving `correctedAt` page entries,
+    `'previous'` rollback snapshots, and `'reviewed'` rows (only full `replace`
+    restore and explicit book deletion pass `includeUserCorrections: true`).
+    `clearReport(bookId)` now deletes only non-reviewed comparison rows and
+    disposable `'text'` caches while preserving `'reviewed'` decisions and
+    `'previous'` rollback snapshots; `OcrQualityReport` reloads surviving rows
+    and only shows `Clear report…` when unreviewed rows exist. `OcrEditor` and
+    `BackupRestoreModal` copy explicitly clarify that approved OCR corrections
+    save durably and travel independently of the optional `searchIndex` in
+    manual backups (plain/gzip/verified/encrypted), auto-backups, restore
+    previews (`OCR Fixes`), and WebDAV/lightweight sync. `merge` restores
+    preserve newer local corrections while backfilling missing rollback
+    snapshots.
+  - Checks passed (Node 22.24.0): `compile_applet`, `tsc --noEmit` (`lint_applet`),
+    **517/517 tests** with `VADE_LARGE_BACKUP=1 npm test` (covering index clear/
+    rebuild preservation, `clearReport` preserving reviewed decisions and
+    rollbacks, per-book deletion isolation, corrupt backup rejection, and full
+    recovery with `searchIndex` omitted), `npm run build`, and Playwright
+    viewport smoke across `360×780` & `1024×768` (0 overlaps, 0 errors;
+    temporary `.smoke-probe.mjs` deleted).
+  - Separately approvable / deferred items: physical Android hardware checks
+    (backup/sync, offline operation, kill/relaunch; deferred), and optional
+    future `VADE_DB_VERSION = 9` physical `ocr_corrections` IndexedDB object
+    store migration.
+- **Phase B3 complete (B3a + B3b: deferred `studyNotes` behind `notesLoaded`; no schema migration).**
+  **B4 remains open pending physical Android hardware.** No version, dependency,
+  schema (`VADE_DB_VERSION = 8`), or native changes.
+  - Changed files (B3b): `src/lib/vadeStorage.ts` (`hasAnyStudyNotes`),
+    `src/lib/workspaceStartup.ts` (`readWorkspaceStartupCore`),
+    `src/hooks/useWorkspaceBootstrap.ts`, `src/hooks/useStudyWorkspace.ts`,
+    `src/hooks/useNotebookPersistence.ts`, `src/hooks/useRelinkAndRestore.ts`,
+    `src/hooks/useBackupExport.ts`, `src/components/BackupRestoreModal.tsx`,
+    `src/components/GlobalSearchModal.tsx`, `src/App.tsx`,
+    `src/lib/workspaceStartup.test.ts`, `scripts/benchmark-startup.mjs`.
+  - Decisions: Startup now reads only the 7 lightweight collections via
+    `readWorkspaceStartupCore()`, uses an O(1) `openCursor()` check
+    (`hasAnyStudyNotes()`) when core stores are empty so note-only workspaces
+    bypass first-run setup without loading all note bodies, and releases
+    Library immediately. Full `studyNotes` hydration runs via
+    `createNotesCoordinator` after two animation frames + 150 ms (or immediately
+    on demand when opening Notebook, Global Search, Backup/Export, or WebDAV
+    sync). Concurrent edits/deletes/imports route through `recordNoteUpsert` /
+    `recordNoteDelete`, and backup restores call `replaceAllNotes` so older
+    in-flight loads can never overwrite fresh changes. Notebook displays a
+    loading/retryable-error panel while `!notesLoaded`.
+  - Startup benchmark (Linux x64, Node 22.24.0, Chromium `155.0.8059.12`, 3 runs
+    per fixture — same host/browser as B2):
+    - `empty`: `libraryMs = 444.9 ms`, `readSpanMs = 8.0 ms`, `heapMiB = 7.36 MiB`, `deferredNotes = 1`
+    - `large`: `libraryMs = 1190.2 ms` (vs B2 `1330.4 ms`, **-140.2 ms / -10.5%**),
+      `readSpanMs = 451.9 ms` (vs B2 `811.2 ms`, **-359.3 ms / -44.3%**),
+      `heapMiB = 17.76 MiB` (vs B2 `30.61 MiB`, **-12.85 MiB / -42.0%**),
+      `deferredNotes = 1`.
+  - Checks passed: `compile_applet`, `tsc --noEmit` (`lint_applet`),
+    **515/515 tests** with `VADE_LARGE_BACKUP=1 npm test`, `npm run build`,
+    Playwright viewport smoke across `360×780` & `1024×768` (0 overlaps,
+    0 errors), and `scripts/benchmark-startup.mjs` (temporary `.smoke-probe.mjs`
+    and `.bench-probe.mjs` deleted).
+  - Remaining Phase B item: **B4 — real Android hardware validation** (cold
+    starts, memory under pressure, offline operation, denied access,
+    kill/relaunch, and retry; no device attached here).
+  - Next desktop roadmap phases: **Phase C** (hardware checks / optional
+    dedicated `ocr_corrections` store), **Phase D** (PDF rendering/pen perf on
+    device), **Phase E** (design system consolidation), **Phase F** (clinical
+    concepts cross-book linking).
+- **B2 complete** (full checks passed on Node 22.24.0: `tsc --noEmit`,
+  **504/504 tests** including `workspaceStartup.test.ts`, Vite build, Chromium
+  smoke at 360×780 and 1024×768 with zero overlaps/errors, and B2 startup
+  benchmark). Do not migrate data or change storage formats without a separate
+  decision.
 
 ## A — Split oversized components
 
@@ -107,7 +227,7 @@ ready-time difference. The annotation difference is also substantial (233.7 ms).
 These are whole-app comparisons, including work downstream of each read.
 They are neither additive nor guaranteed savings from deferring a collection.
 
-### B2 — Startup read interface
+### B2 — Startup read interface (complete)
 
 `src/lib/workspaceStartup.ts` maps `WorkspaceStartupReader` to the existing
 IndexedDB functions. All eight reads start together and reject as a group
@@ -117,7 +237,23 @@ still requests persistent storage concurrently, checks cancellation and owns
 first-run and error behavior. `src/lib/workspaceStartup.test.ts` checks parallel
 launch, failed-read retry, ordering and legacy defaults using synthetic data.
 
-### B3 — Consumers to protect before deferring note bodies
+Verification (Linux x64, Node 22.24.0, Chromium `155.0.8059.12`, 3 runs per
+fixture; different host/browser than B1 so compare proportions, not raw ms):
+
+| Fixture | Library ready | Transaction window | Sampled peak JS heap |
+|---|---:|---:|---:|
+| Empty | 362.4 ms | 7.6 ms | 6.33 MiB |
+| Large | 1330.4 ms | 811.2 ms | 30.61 MiB |
+
+`tsc --noEmit`, **504/504 tests**, Vite production build, and Playwright
+viewport smoke (`360×780` & `1024×768`, 0 overlaps, 0 errors) all passed.
+Large peak heap (30.61 MiB) matches B1 (29.28–30.00 MiB), confirming the B2
+interface adds negligible overhead and preserves parallel launch.
+
+### B3 — Consumers & note-body experiment (active)
+
+Consumers that require a complete `studyNotes` snapshot (or explicit loaded
+guard) before any deferred/partial loading can be enabled:
 
 - `App.tsx` mounts `RecoveryReview` as soon as loading finishes. `ExploreView`
   uses notes for topic matches; the reader, notebook and send-to-note flows
@@ -126,13 +262,46 @@ launch, failed-read retry, ordering and legacy defaults using synthetic data.
   synchronization 650 ms after loading. An unloaded vault must not trigger
   removal of existing indexed notes.
 - `useRelinkAndRestore` uses `studyNotesRef` for Android automatic backup and
-  restore merge. `BackupRestoreModal` supplies notes to manual backup and
-  WebDAV. Require a complete snapshot before any of these operations.
-- First experiment: vary note body size at fixed note count. IndexedDB stores
-  whole records, so discarding bodies after `getAll()` still pays the full
-  read cost. Compare key-only and bounded reads on a disposable fixture.
-  Test edits during loading, failed reads, retries, and startup with only
-  notes present before changing the app's loading gate.
+  restore merge. `BackupRestoreModal` supplies notes to manual backup, WebDAV,
+  and vault index progress (`/{studyNotes.length} notes indexed`, disabling
+  re-indexing when `studyNotes.length === 0`).
+- `GlobalSearchModal` builds `notesById` and displays the total note count.
+- `useReaderCapture` calls `selectCaptureNote(studyNotes, ...)` during PDF
+  capture.
+- `useNotebookPersistence` mutates `studyNotesRef.current` directly on create,
+  update, delete, and reorder.
+- `src/lib/vadeStorage.ts:793` also calls `getAllStudyNotes()` directly
+  outside `workspaceStartup.ts`.
+
+First experiment — fixed `1,793` notes, disposable Chromium `155.0.8059.12`
+profile (3 runs, medians, `bounded = 50` via `by_updatedAt` cursor):
+
+| Note body size | `count()` | `getAllKeys()` | Bounded (50) | `getAll()` (all) | Bounded heap delta | `getAll()` heap delta |
+|---:|---:|---:|---:|---:|---:|---:|
+| `1 KiB` | 2.7 ms | 7.7 ms | 5.6 ms | 57.0 ms | 0.08 MiB | 2.27 MiB |
+| `8 KiB` | 27.5 ms | 17.9 ms | 14.3 ms | 245.5 ms | 0.43 MiB | 14.48 MiB |
+| `32 KiB` | 46.4 ms | 45.5 ms | 53.1 ms | 863.4 ms | 1.67 MiB | 56.10 MiB |
+
+Findings:
+- `getAll()` scales linearly with body size (`57 → 246 → 863 ms`, heap
+  `2.27 → 14.48 → 56.10 MiB`).
+- Bounded cursor reads cut read latency by ~16–17× and heap delta by ~33× at
+  8–32 KiB, but even `count()` and `getAllKeys()` grow with inline record size.
+- **Completed (B3a + B3b — no schema migration):** `createNotesCoordinator`
+  state machine (`src/lib/notesReadiness.ts`), `readWorkspaceStartupCore()`
+  (`src/lib/workspaceStartup.ts`), O(1) `hasAnyStudyNotes()` cursor check
+  (`src/lib/vadeStorage.ts`), deferred hydration scheduled after two animation
+  frames + 150 ms (and triggered immediately on demand for Notebook, Search,
+  Backup, and WebDAV sync), concurrent edit/delete/restore protection, consumer
+  guards across vault indexing / `RecoveryReview` / `BackupRestoreModal` /
+  `GlobalSearchModal` / `NotebookView`, and full test coverage
+  (`notesReadiness.test.ts`, `workspaceStartup.test.ts`). On the large fixture
+  (`1,793` notes × `8 KiB`), peak startup JS heap dropped from `30.61 MiB` to
+  `17.76 MiB` (**-42.0%**), IDB read span dropped from `811.2 ms` to `451.9 ms`
+  (**-44.3%**), and Library ready dropped from `1,330.4 ms` to `1,190.2 ms`
+  (**-10.5%**).
+- An optional future schema migration splitting note metadata from note bodies
+  remains separate and unapproved; **B4** requires real Android hardware.
 
 ## Later phases (proposed, require separate scope)
 

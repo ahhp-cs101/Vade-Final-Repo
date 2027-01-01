@@ -61,8 +61,8 @@ export function OcrEditor({book,page,pdfDoc,onOcr,onSaved}:{
       setCurrent(saved);setText(saved.text);setApproved(false);onSaved?.();
       try{
         await intelligenceEngine.indexPagesBatch(book.id,book.title,[saved]);
-        setMessage('Correction saved to the search index. Original PDF unchanged.');
-      }catch{setMessage('Text saved. Search refresh failed. Retry saving to refresh.');}
+        setMessage('Correction saved locally and synced to search index. Original PDF unchanged.');
+      }catch{setMessage('Correction saved locally. Search index refresh failed — retry saving to update search.');}
     }catch{setMessage('Could not save. Check storage and reopen the page to load any newer edits.');}
     finally{setBusy(false);}
   }

@@ -52,6 +52,7 @@ import {
 } from '../lib/syncProvider';
 import { SyncConflictPickerModal } from './SyncConflictPickerModal';
 import { buildVadeBackupPayload } from '../lib/backupRestore';
+import { getAllDurableOcrCorrections } from '../lib/ocrCorrections';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
@@ -69,6 +70,8 @@ interface BackupRestoreModalProps {
   studyNotebooks?: StudyNotebook[];
   studyNoteFolders?: StudyNoteFolder[];
   studyNotes?: StudyNote[];
+  notesLoaded?: boolean;
+  ensureNotesLoaded?: () => Promise<StudyNote[]>;
   noteMediaMeta?: StudyNoteMediaMeta[];
   onClose: () => void;
   onRestoreBackup: (payload: VadeBackupPayload, mode: RestoreMode) => Promise<RestoreBackupResult>;
@@ -140,6 +143,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   studyNotebooks = EMPTY_LIST,
   studyNoteFolders = EMPTY_LIST,
   studyNotes = EMPTY_LIST,
+  notesLoaded = true,
+  ensureNotesLoaded,
   noteMediaMeta = EMPTY_LIST,
   onClose,
   onRestoreBackup,
@@ -247,10 +252,20 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     try {
       const savedCfg = saveSyncProviderConfig({ ...syncConfig, mode: 'webdav' });
       setSyncConfig(savedCfg);
+      let syncNotes = workspace.studyNotes;
+      if (!notesLoaded) {
+        if (!ensureNotesLoaded) {
+          throw new Error('Study notes are still loading. Wait before syncing.');
+        }
+        syncNotes = await ensureNotesLoaded();
+      }
       await flushAutosaves();
+      const ocrCorrections = await getAllDurableOcrCorrections();
       const localPayload = buildVadeBackupPayload({
         ...workspace,
+        studyNotes: syncNotes,
         speechCustomRules: loadSpeechPreferences().customPronunciations,
+        ocrCorrections,
       });
       const result = await runWebDavIncrementalSync(savedCfg, localPayload);
       if (!result.ok) {
@@ -316,7 +331,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     setPassword, setRepeat, protectedExport, verifyExport, setVerifyExport, setProtectedExport,
     password, repeat, includeSearchIndex, setIncludeSearchIndex, handleExportBackup,
   } = useBackupExport({
-    ...workspace, setBusy, setErrorMsg, setSuccessMsg, setExportProgressLabel, setLastBackupAt,
+    ...workspace, notesLoaded, ensureNotesLoaded, setBusy, setErrorMsg, setSuccessMsg,
+    setExportProgressLabel, setLastBackupAt,
   });
   const {
     cancelRestore, setRestoreMode, setUnlock, setReplaceConfirm,
@@ -479,8 +495,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 Backup &amp; Search Index
               </h2>
               <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                {books.length} books · {annotations.length} highlights · {studyNotes.length} notes ·{' '}
-                {cards.length} cards
+                {books.length} books · {annotations.length} highlights ·{' '}
+                {notesLoaded ? `${studyNotes.length} notes` : 'notes loading…'} · {cards.length}{' '}
+                cards
               </p>
             </div>
           </div>
@@ -649,17 +666,17 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     />
                     <span>Include offline search index</span>
                   </label>
-                  {includeSearchIndex && (
-                    <p className="pl-6 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                      {totalIndexedPages > 0
+                  <p className="pl-6 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+                    {includeSearchIndex
+                      ? totalIndexedPages > 0
                         ? `Compresses ${totalIndexedPages.toLocaleString()} pages from ${
                             books.filter(
                               (b) => (storageHealth?.indexStatsByBook[b.id]?.total ?? 0) > 0
                             ).length
-                          } textbooks, including OCR corrections.`
-                        : 'No indexed textbook pages found yet — run Index All Books in Search Index & Storage first to include search text.'}
-                    </p>
-                  )}
+                          } textbooks. Approved OCR fixes and rollback snapshots are always included.`
+                        : 'No indexed textbook pages found yet — run Index All Books in Search Index & Storage first to include search text. Approved OCR fixes are still included.'
+                      : 'Approved OCR fixes and rollback snapshots are always included even without the search index.'}
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1125,11 +1142,17 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                             Study Notes &amp; Obsidian Vault
                           </p>
                           <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                            {Math.min(
-                              studyNotes.length,
-                              storageHealth?.vaultIndexedNotesCount ?? 0
+                            {notesLoaded ? (
+                              <>
+                                {Math.min(
+                                  studyNotes.length,
+                                  storageHealth?.vaultIndexedNotesCount ?? 0
+                                )}
+                                /{studyNotes.length} notes indexed
+                              </>
+                            ) : (
+                              'Loading notes…'
                             )}
-                            /{studyNotes.length} notes indexed
                             {(storageHealth?.vaultIndexBytes ?? 0) > 0
                               ? ` · ${formatFileSize(storageHealth!.vaultIndexBytes!)}`
                               : ''}
@@ -1138,7 +1161,13 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         {onIndexStudyVault && (
                           <button
                             type="button"
-                            disabled={busy || indexingBusy || vaultIndexing || studyNotes.length === 0}
+                            disabled={
+                              !notesLoaded ||
+                              busy ||
+                              indexingBusy ||
+                              vaultIndexing ||
+                              studyNotes.length === 0
+                            }
                             data-testid="index-study-vault-btn"
                             onClick={() =>
                               void onIndexStudyVault().then(() =>
@@ -1149,10 +1178,12 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                           >
                             {vaultIndexing
                               ? 'Indexing…'
-                              : (storageHealth?.vaultIndexedNotesCount ?? 0) >= studyNotes.length &&
-                                  studyNotes.length > 0
-                                ? 'Rebuild'
-                                : 'Index Notes'}
+                              : !notesLoaded
+                                ? 'Loading…'
+                                : (storageHealth?.vaultIndexedNotesCount ?? 0) >=
+                                      studyNotes.length && studyNotes.length > 0
+                                  ? 'Rebuild'
+                                  : 'Index Notes'}
                           </button>
                         )}
                       </div>

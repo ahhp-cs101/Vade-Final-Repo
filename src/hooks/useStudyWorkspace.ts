@@ -372,8 +372,9 @@ export function useStudyWorkspace() {
   );
 
   const {
-    loading, loadError, retryLoad, needsFirstRunSetup, completeFirstRunSetup,
-    reopenFirstRunSetup, grantPersistentStorage,
+    loading, loadError, notesLoaded, notesLoadError, retryLoad, retryLoadNotes,
+    ensureNotesLoaded, recordNoteUpsert, recordNoteDelete, replaceAllNotes,
+    needsFirstRunSetup, completeFirstRunSetup, reopenFirstRunSetup, grantPersistentStorage,
   } = useWorkspaceBootstrap({
     setStorageInfo, setBooks, setAllAnnotations, setCards, setLogs, setStudyNotebooks,
     setStudyNoteFolders, setStudyNotes, setNoteMediaMeta, setReaderState,
@@ -1299,7 +1300,8 @@ export function useStudyWorkspace() {
     handleImportStudyVaultBatch,
   } = useNotebookPersistence({
     setStudyNotebooks, studyNotebooksRef, setStudyNoteFolders, studyNoteFoldersRef,
-    setStudyNotes, studyNotesRef, setNoteMediaMeta, noteMediaMetaRef,
+    setStudyNotes, studyNotesRef, onNoteUpsert: recordNoteUpsert, onNoteDelete: recordNoteDelete,
+    setNoteMediaMeta, noteMediaMetaRef,
   });
   const handleSendSnippetToStudyNote = useCallback(
     (
@@ -1337,6 +1339,7 @@ export function useStudyWorkspace() {
           createdAt: now,
           updatedAt: now,
         };
+        recordNoteUpsert(created);
         setStudyNotes((prev) => {
           const next = [created, ...prev];
           studyNotesRef.current = next;
@@ -1378,6 +1381,7 @@ export function useStudyWorkspace() {
         updatedAt: now,
       };
 
+      recordNoteUpsert(updated);
       setStudyNotes((prev) => {
         const exists = prev.some((n) => n.id === updated.id);
         const next = exists
@@ -1389,7 +1393,7 @@ export function useStudyWorkspace() {
       void saveStudyNote(updated);
       return updated;
     },
-    [handleOpenOrCreateDailyStudyNote]
+    [handleOpenOrCreateDailyStudyNote, recordNoteUpsert]
   );
 
   const handleDistillChapterToStudyNote = useCallback(
@@ -1410,6 +1414,7 @@ export function useStudyWorkspace() {
         topic: resolvedTopic,
         annotations: allAnnotationsRef.current,
       });
+      recordNoteUpsert(result.note);
       setStudyNotes((prev) => {
         const next = [result.note, ...prev];
         studyNotesRef.current = next;
@@ -1418,7 +1423,7 @@ export function useStudyWorkspace() {
       void saveStudyNote(result.note);
       return result;
     },
-    []
+    [recordNoteUpsert]
   );
 
   return {
@@ -1449,7 +1454,12 @@ export function useStudyWorkspace() {
     noteMediaMetaRef,
     loading,
     loadError,
+    notesLoaded,
+    notesLoadError,
     retryLoad,
+    retryLoadNotes,
+    ensureNotesLoaded,
+    replaceAllNotes,
     needsFirstRunSetup,
     completeFirstRunSetup,
     reopenFirstRunSetup,

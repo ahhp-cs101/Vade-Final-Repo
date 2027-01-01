@@ -60,6 +60,10 @@ import {
   type RestoreMode,
   type VadeBackupPayload,
 } from '../lib/backupRestore';
+import {
+  getAllDurableOcrCorrections,
+  restoreDurableOcrCorrections,
+} from '../lib/ocrCorrections';
 import { loadSpeechPreferences, saveSpeechPreferences } from '../lib/speechPreferences';
 import {
   buildAutoBackupFileName,
@@ -123,6 +127,9 @@ export interface UseRelinkAndRestoreOptions {
   setStudyNoteFolders?: React.Dispatch<React.SetStateAction<StudyNoteFolder[]>>;
   studyNotesRef?: React.MutableRefObject<StudyNote[]>;
   setStudyNotes?: React.Dispatch<React.SetStateAction<StudyNote[]>>;
+  notesLoaded?: boolean;
+  ensureNotesLoaded?: () => Promise<StudyNote[]>;
+  onNotesReplaceAll?: (notes: StudyNote[]) => void;
   noteMediaMetaRef?: React.MutableRefObject<StudyNoteMediaMeta[]>;
   setNoteMediaMeta?: React.Dispatch<React.SetStateAction<StudyNoteMediaMeta[]>>;
   readerState: ReaderSessionState | null;
@@ -166,6 +173,9 @@ export function useRelinkAndRestore({
   setStudyNoteFolders,
   studyNotesRef,
   setStudyNotes,
+  notesLoaded = true,
+  ensureNotesLoaded,
+  onNotesReplaceAll,
   noteMediaMetaRef,
   setNoteMediaMeta,
   readerState,
@@ -933,6 +943,14 @@ export function useRelinkAndRestore({
       const fileName = buildAutoBackupFileName(now);
 
       const speechPrefs = loadSpeechPreferences();
+      let notesForBackup = studyNotesRef?.current ?? [];
+      if (!notesLoaded) {
+        if (!ensureNotesLoaded) {
+          throw new Error('Study notes are still loading. Wait before running a backup.');
+        }
+        notesForBackup = await ensureNotesLoaded();
+      }
+      const ocrCorrections = await getAllDurableOcrCorrections();
       const snapshotCore = {
         books: booksRef.current,
         annotations: allAnnotationsRef.current,
@@ -940,10 +958,11 @@ export function useRelinkAndRestore({
         logs: logsRef.current,
         studyNotebooks: studyNotebooksRef?.current ?? [],
         studyNoteFolders: studyNoteFoldersRef?.current ?? [],
-        studyNotes: studyNotesRef?.current ?? [],
+        studyNotes: notesForBackup,
         noteMediaMeta: noteMediaMetaRef?.current ?? [],
         speechCustomRules: speechPrefs.customPronunciations,
         studyPreferences: readPortableStudy(),
+        ocrCorrections,
       };
       const streamOptions = {
         nowMs: now,
@@ -1115,6 +1134,8 @@ export function useRelinkAndRestore({
     studyNoteFoldersRef,
     studyNotebooksRef,
     studyNotesRef,
+    notesLoaded,
+    ensureNotesLoaded,
     noteMediaMetaRef,
   ]);
 
@@ -1222,6 +1243,7 @@ export function useRelinkAndRestore({
   const handleRestoreBackup = useCallback(
     async (payload: VadeBackupPayload, mode: RestoreMode): Promise<RestoreBackupResult> => {
       const curSpeechPrefs = loadSpeechPreferences();
+      const currentOcrCorrections = await getAllDurableOcrCorrections();
       const merged = mergeVadeBackup(
         {
           books: booksRef.current,
@@ -1233,6 +1255,7 @@ export function useRelinkAndRestore({
           studyNotes: studyNotesRef?.current ?? [],
           noteMediaMeta: noteMediaMetaRef?.current ?? [],
           speechCustomRules: curSpeechPrefs.customPronunciations,
+          ocrCorrections: currentOcrCorrections,
         },
         payload,
         mode
@@ -1307,6 +1330,7 @@ export function useRelinkAndRestore({
       setStudyNotebooks?.(nextStudyNotebooks);
       setStudyNoteFolders?.(nextStudyNoteFolders);
       setStudyNotes?.(nextStudyNotes);
+      onNotesReplaceAll?.(nextStudyNotes);
       setNoteMediaMeta?.(nextNoteMediaMeta);
 
       if (readerState) {
@@ -1373,10 +1397,27 @@ export function useRelinkAndRestore({
       }
 
       if (mode === 'replace') {
-        await clearAllPageTextIndexes().catch(() => {});
+        await clearAllPageTextIndexes({ includeUserCorrections: true }).catch(() => {});
         await intelligenceEngine.clearAll().catch(() => {});
         sharedPageTextLruCache.clear();
         resetIndexedPagesSnapshot(true);
+      }
+
+      let restoredCorrectionsCount = 0;
+      const correctionsToApply =
+        mode === 'replace' ? (merged.ocrCorrections ?? []) : (payload.ocrCorrections ?? []);
+      if (correctionsToApply.length > 0) {
+        try {
+          restoredCorrectionsCount = await restoreDurableOcrCorrections(
+            correctionsToApply,
+            mode === 'replace' ? 'replace' : 'merge'
+          );
+          if (restoredCorrectionsCount > 0) {
+            resetIndexedPagesSnapshot(true);
+          }
+        } catch {
+          // Non-fatal: workspace metadata already restored cleanly
+        }
       }
 
       let restoredIndexPagesCount = 0;
@@ -1405,7 +1446,7 @@ export function useRelinkAndRestore({
       }
 
       await refreshStorageDiagnostics();
-      if (restoredIndexPagesCount > 0 || mode === 'replace') {
+      if (restoredIndexPagesCount > 0 || restoredCorrectionsCount > 0 || mode === 'replace') {
         void intelligenceEngine
           .syncBackfill(booksRef.current.map((b) => ({ id: b.id, title: b.title })))
           .catch(() => {});
@@ -1415,6 +1456,7 @@ export function useRelinkAndRestore({
         studyRestoreFailed,
         autoRelinkedCount,
         restoredIndexPagesCount,
+        restoredCorrectionsCount,
       };
     },
     [

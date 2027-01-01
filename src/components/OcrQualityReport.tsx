@@ -46,13 +46,13 @@ export function OcrQualityReport({book,onClose,openPage,start,busy}:{
       <div className="flex flex-wrap gap-2">
         {remaining>0&&<button type="button" className="vade-btn-primary" disabled={busy} onClick={start}>
           {rows.length?`Resume or retry · ${remaining} pages`:'Verify Text Layer with OCR'}</button>}
-        {rows.length>0&&<button type="button" className="vade-choice text-xs font-medium px-3" disabled={busy} onClick={()=>setReset(true)}>Clear report…</button>}
+        {rows.some(r=>r.status!=='reviewed')&&<button type="button" className="vade-choice text-xs font-medium px-3" disabled={busy} onClick={()=>setReset(true)}>Clear report…</button>}
       </div>
-      {reset&&<div className="vade-card space-y-2"><p className="text-xs">Clear all comparisons for this book? Indexed text and the previous revision will stay available.</p>
+      {reset&&<div className="vade-card space-y-2"><p className="text-xs">Clear unreviewed comparisons for this book? Saved text, previous revisions, and reviewed decisions stay available.</p>
         <div className="flex gap-2">
           <button type="button" className="vade-choice text-xs px-3" onClick={()=>setReset(false)}>Cancel</button>
-          <button type="button" className="vade-btn-secondary text-xs" disabled={busy} onClick={()=>void clearReport(book.id).then(()=>{
-            setReset(false);setRows([]);setFilter('attention');
+          <button type="button" className="vade-btn-secondary text-xs" disabled={busy} onClick={()=>void clearReport(book.id).then(async()=>{
+            setReset(false);setFilter('attention');setRows(await readReport(book.id));
           }).catch(()=>setError('Could not clear this report.'))}>Clear comparisons</button>
         </div></div>}
       <div className="space-y-1">

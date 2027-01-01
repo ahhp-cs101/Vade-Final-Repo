@@ -243,6 +243,7 @@ export default function App() {
 
   const indexing = useIndexingController({
     loading: workspace.loading,
+    notesLoaded: workspace.notesLoaded,
     books: workspace.books,
     booksRef: workspace.booksRef,
     studyNotes: workspace.studyNotes,
@@ -278,6 +279,9 @@ export default function App() {
     setStudyNoteFolders: workspace.setStudyNoteFolders,
     studyNotesRef: workspace.studyNotesRef,
     setStudyNotes: workspace.setStudyNotes,
+    notesLoaded: workspace.notesLoaded,
+    ensureNotesLoaded: workspace.ensureNotesLoaded,
+    onNotesReplaceAll: workspace.replaceAllNotes,
     noteMediaMetaRef: workspace.noteMediaMetaRef,
     setNoteMediaMeta: workspace.setNoteMediaMeta,
     readerState: workspace.readerState,
@@ -296,6 +300,25 @@ export default function App() {
     setLibraryStatusMessage: handleSetLibraryStatus,
     setJobAlert,
   });
+
+  useEffect(() => {
+    if (
+      !workspace.loading &&
+      !workspace.notesLoaded &&
+      !workspace.notesLoadError &&
+      (activeTab === 'notebook' || globalSearchOpen || backupModalOpen)
+    ) {
+      void workspace.ensureNotesLoaded().catch(() => {});
+    }
+  }, [
+    activeTab,
+    backupModalOpen,
+    globalSearchOpen,
+    workspace.ensureNotesLoaded,
+    workspace.loading,
+    workspace.notesLoadError,
+    workspace.notesLoaded,
+  ]);
 
   useBackHandler(
     () => {
@@ -647,7 +670,7 @@ export default function App() {
 
       <WorkspaceFilePickers relink={relink} onImportStart={() => setActiveTab('library')} />
 
-      {!workspace.loading && !workspace.loadError && <RecoveryReview books={workspace.books} notes={workspace.studyNotes}
+      {!workspace.loading && !workspace.loadError && workspace.notesLoaded && <RecoveryReview books={workspace.books} notes={workspace.studyNotes}
         onBook={(book) => workspace.setBooks((prev) => prev.map((b) => b.id === book.id ? book : b))}
         onNote={(note) => workspace.setStudyNotes((prev) => [note,...prev])}/>}
       {workspace.loadError ? (
@@ -871,6 +894,29 @@ export default function App() {
                   exitLabel="Back to Explore"
                   onExit={handleOpenExploreTab}
                 >
+                  {!workspace.notesLoaded ? (
+                    <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+                      {workspace.notesLoadError ? (
+                        <div role="alert" className="max-w-sm space-y-3">
+                          <p className="text-sm font-medium text-[var(--vade-ink)]">
+                            Couldn’t load your study notes
+                          </p>
+                          <p className="text-xs text-[var(--vade-ink-muted)]">
+                            {workspace.notesLoadError}
+                          </p>
+                          <button
+                            type="button"
+                            className="vade-btn-secondary !min-h-[36px] !px-4 text-xs"
+                            onClick={workspace.retryLoadNotes}
+                          >
+                            Retry loading notes
+                          </button>
+                        </div>
+                      ) : (
+                        <TabPanelSkeleton label="Loading clinical notebook…" />
+                      )}
+                    </div>
+                  ) : (
                   <Suspense fallback={<TabPanelSkeleton label="Loading clinical notebook…" />}>
                     <NotebookView
                       books={workspace.books}
@@ -910,6 +956,7 @@ export default function App() {
                       onNotify={handleNotify}
                     />
                   </Suspense>
+                  )}
                 </ScopedErrorBoundary>
               ) : (
                 <ScopedErrorBoundary
@@ -1129,6 +1176,7 @@ export default function App() {
               annotations={workspace.allAnnotations}
               cards={workspace.cards}
               studyNotes={workspace.studyNotes}
+              notesLoaded={workspace.notesLoaded}
               studyNotebooks={workspace.studyNotebooks}
               indexedCountsByBook={workspace.indexedCountsByBook}
               indexingActive={Boolean(indexing.indexingBookId)}
@@ -1162,6 +1210,8 @@ export default function App() {
               studyNotebooks={workspace.studyNotebooks}
               studyNoteFolders={workspace.studyNoteFolders}
               studyNotes={workspace.studyNotes}
+              notesLoaded={workspace.notesLoaded}
+              ensureNotesLoaded={workspace.ensureNotesLoaded}
               noteMediaMeta={workspace.noteMediaMeta}
               onClose={handleCloseBackupModal}
               onRestoreBackup={handleRestoreBackupWithPrefs}

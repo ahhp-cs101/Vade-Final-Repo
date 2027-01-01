@@ -27,6 +27,7 @@ import {
 } from '../lib/vadeStorage';
 import { blobToDataUrl } from '../lib/cardImageCodec';
 import { loadSpeechPreferences } from '../lib/speechPreferences';
+import { getAllDurableOcrCorrections } from '../lib/ocrCorrections';
 import { buildVadeBackupPayload } from '../lib/backupRestore';
 import {
   isNativeAndroid,
@@ -48,6 +49,8 @@ interface BackupExportOptions {
   studyNotebooks: StudyNotebook[];
   studyNoteFolders: StudyNoteFolder[];
   studyNotes: StudyNote[];
+  notesLoaded?: boolean;
+  ensureNotesLoaded?: () => Promise<StudyNote[]>;
   noteMediaMeta: StudyNoteMediaMeta[];
   setLastBackupAt: React.Dispatch<React.SetStateAction<number | null>>;
 }
@@ -64,6 +67,8 @@ export function useBackupExport({
   studyNotebooks,
   studyNoteFolders,
   studyNotes,
+  notesLoaded = true,
+  ensureNotesLoaded,
   noteMediaMeta,
   setLastBackupAt,
 }: BackupExportOptions) {
@@ -120,7 +125,16 @@ export function useBackupExport({
           : {}),
       };
 
+      let exportNotes = studyNotes;
+      if (!notesLoaded) {
+        if (!ensureNotesLoaded) {
+          throw new Error('Study notes are still loading. Wait before exporting a backup.');
+        }
+        setExportProgressLabel('Loading study notes…');
+        exportNotes = await ensureNotesLoaded();
+      }
       const speechCustomRules = loadSpeechPreferences().customPronunciations;
+      const ocrCorrections = await getAllDurableOcrCorrections();
       const snapshotCore = {
         studyPreferences: readPortableStudy(),
         books,
@@ -129,9 +143,10 @@ export function useBackupExport({
         logs,
         studyNotebooks,
         studyNoteFolders,
-        studyNotes,
+        studyNotes: exportNotes,
         noteMediaMeta,
         speechCustomRules,
+        ocrCorrections,
       };
       validateVadeBackup(buildVadeBackupPayload(snapshotCore, now));
       const missingImages = cards.filter(
@@ -243,18 +258,22 @@ export function useBackupExport({
         ? `Warning: ${missingCount} referenced attachments missing.`
         : 'Records and attachment references checked.';
       const actionVerb = `${protectedExport || verifyExport ? 'Generated archive verified. ' : ''}${verification} ${isNativeAndroid() ? 'Saved backup to' : 'Download requested for'}`;
+      const ocrNote =
+        ocrCorrections.length > 0
+          ? ` Includes ${ocrCorrections.length} OCR fix${ocrCorrections.length === 1 ? '' : 'es'}.`
+          : '';
       if (includeSearchIndex) {
         if (stats.exportedIndexPages > 0) {
           setSuccessMsg(
-            `${actionVerb} ${savedLabel} (${formatFileSize(stats.bytesWritten)} · ${stats.exportedIndexPages.toLocaleString()} indexed pp. across ${stats.exportedIndexBooks} textbook${stats.exportedIndexBooks === 1 ? '' : 's'}).`,
+            `${actionVerb} ${savedLabel} (${formatFileSize(stats.bytesWritten)} · ${stats.exportedIndexPages.toLocaleString()} indexed pp. across ${stats.exportedIndexBooks} textbook${stats.exportedIndexBooks === 1 ? '' : 's'}).${ocrNote}`,
           );
         } else {
           setSuccessMsg(
-            `${actionVerb} ${savedLabel} (${formatFileSize(stats.bytesWritten)}). No offline search index pages existed yet, so only workspace data was bundled.`,
+            `${actionVerb} ${savedLabel} (${formatFileSize(stats.bytesWritten)}). No offline search index pages existed yet, so only workspace data was bundled.${ocrNote}`,
           );
         }
       } else {
-        setSuccessMsg(`${actionVerb} ${savedLabel}.`);
+        setSuccessMsg(`${actionVerb} ${savedLabel}.${ocrNote}`);
       }
 
       setLastBackupAt(now);

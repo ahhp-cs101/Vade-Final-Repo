@@ -650,6 +650,18 @@ export async function getAllStudyNotes(): Promise<StudyNote[]> {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** Fast existence check stopping at the first cursor key without reading the full vault. */
+export async function hasAnyStudyNotes(): Promise<boolean> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTES, 'readonly');
+    const req = tx.objectStore(STORE_STUDY_NOTES).openCursor();
+    req.onsuccess = () => resolve(Boolean(req.result));
+    req.onerror = () => reject(req.error ?? new Error('Failed to check study notes.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Study notes check aborted.'));
+  });
+}
+
 export async function saveStudyNotesBatch(notes: StudyNote[]): Promise<void> {
   if (notes.length === 0) return;
   await noteSaves.flush();

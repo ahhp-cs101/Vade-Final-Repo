@@ -3,6 +3,7 @@ import { mergeVadeBackup, type RestoreMode, type VadeWorkspaceSnapshot } from '.
 const fields = {
   books: 'Books', annotations: 'Annotations', cards: 'Cards', logs: 'Sessions',
   studyNotes: 'Notes', studyNotebooks: 'Notebooks', studyNoteFolders: 'Folders', noteMediaMeta: 'Media',
+  ocrCorrections: 'OCR Fixes',
 };
 export function previewRestore(current: VadeWorkspaceSnapshot, incoming: VadeWorkspaceSnapshot, mode: RestoreMode) {
   const next = mergeVadeBackup(current, incoming, mode);

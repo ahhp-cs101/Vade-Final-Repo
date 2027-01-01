@@ -33,6 +33,8 @@ interface NotebookPersistenceOptions {
   studyNoteFoldersRef: React.RefObject<StudyNoteFolder[]>;
   setStudyNotes: React.Dispatch<React.SetStateAction<StudyNote[]>>;
   studyNotesRef: React.RefObject<StudyNote[]>;
+  onNoteUpsert?: (note: StudyNote) => void;
+  onNoteDelete?: (noteId: string) => void;
   setNoteMediaMeta: React.Dispatch<React.SetStateAction<StudyNoteMediaMeta[]>>;
   noteMediaMetaRef: React.RefObject<StudyNoteMediaMeta[]>;
 }
@@ -44,6 +46,8 @@ export function useNotebookPersistence({
   studyNoteFoldersRef,
   setStudyNotes,
   studyNotesRef,
+  onNoteUpsert,
+  onNoteDelete,
   setNoteMediaMeta,
   noteMediaMetaRef,
 }: NotebookPersistenceOptions) {
@@ -94,9 +98,10 @@ export function useNotebookPersistence({
       return next;
     });
     if (updatedNotes.length > 0) {
+      updatedNotes.forEach((n) => onNoteUpsert?.(n));
       void saveStudyNotesBatch(updatedNotes);
     }
-  }, []);
+  }, [onNoteUpsert]);
 
   const handleSaveStudyNoteFolder = useCallback((folder: StudyNoteFolder) => {
     setStudyNoteFolders((prev) => {
@@ -133,11 +138,13 @@ export function useNotebookPersistence({
       return next;
     });
     if (updatedNotes.length > 0) {
+      updatedNotes.forEach((n) => onNoteUpsert?.(n));
       void saveStudyNotesBatch(updatedNotes);
     }
-  }, []);
+  }, [onNoteUpsert]);
 
   const handleSaveStudyNoteImmediate = useCallback((note: StudyNote) => {
+    onNoteUpsert?.(note);
     setStudyNotes((prev) => {
       const exists = prev.some((n) => n.id === note.id);
       const next = exists ? prev.map((n) => (n.id === note.id ? note : n)) : [note, ...prev];
@@ -145,9 +152,10 @@ export function useNotebookPersistence({
       return next;
     });
     void saveStudyNote(note);
-  }, []);
+  }, [onNoteUpsert]);
 
   const handleScheduleStudyNoteAutosave = useCallback((note: StudyNote) => {
+    onNoteUpsert?.(note);
     setStudyNotes((prev) => {
       const exists = prev.some((n) => n.id === note.id);
       const next = exists ? prev.map((n) => (n.id === note.id ? note : n)) : [note, ...prev];
@@ -155,7 +163,7 @@ export function useNotebookPersistence({
       return next;
     });
     scheduleCoalescedStudyNoteSave(note, getSettings().values.autosave);
-  }, []);
+  }, [onNoteUpsert]);
 
   const handleSaveNoteMediaAsset = useCallback(
     async (
@@ -197,6 +205,7 @@ export function useNotebookPersistence({
   );
 
   const handleDeleteStudyNote = useCallback((noteId: string) => {
+    onNoteDelete?.(noteId);
     setStudyNotes((prev) => {
       const next = prev.filter((n) => n.id !== noteId);
       studyNotesRef.current = next;
@@ -220,7 +229,7 @@ export function useNotebookPersistence({
         });
       }
     });
-  }, []);
+  }, [onNoteDelete]);
 
   const handleOpenOrCreateDailyStudyNote = useCallback((): StudyNote => {
     const res = ensureDailyStudyLogNote({
@@ -238,6 +247,7 @@ export function useNotebookPersistence({
     }
     if (res.createdNote) {
       const note = res.note;
+      onNoteUpsert?.(note);
       setStudyNotes((prev) => {
         const next = [note, ...prev];
         studyNotesRef.current = next;
@@ -246,7 +256,7 @@ export function useNotebookPersistence({
       void saveStudyNote(note);
     }
     return res.note;
-  }, []);
+  }, [onNoteUpsert]);
 
   const handleImportStudyVaultBatch = useCallback(async (plan: ObsidianImportPlan) => {
     await commitStudyVaultImport(plan);
@@ -281,6 +291,8 @@ export function useNotebookPersistence({
 
     const updatedById = new Map(plan.notesToUpdate.map((n) => [n.id, n]));
     if (plan.notesToCreate.length || plan.notesToUpdate.length) {
+      plan.notesToCreate.forEach((n) => onNoteUpsert?.(n));
+      plan.notesToUpdate.forEach((n) => onNoteUpsert?.(n));
       setStudyNotes((prev) => {
         const replaced = prev.map((n) => updatedById.get(n.id) ?? n);
         const next = [...plan.notesToCreate, ...replaced].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -288,7 +300,7 @@ export function useNotebookPersistence({
         return next;
       });
     }
-  }, []);
+  }, [onNoteUpsert]);
 
   return {
     handleOpenOrCreateDailyStudyNote,

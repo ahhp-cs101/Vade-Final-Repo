@@ -161,12 +161,17 @@ async function sample(url, counts) {
       assert.ok(heapMiB > 0);
       const times = {};
       for (const [name, expected] of Object.entries(counts)) {
+        if (name === 'study_notes' && (!reads[name] || reads[name].end === undefined)) {
+          times[name] = 0;
+          continue;
+        }
         assert.equal(reads[name]?.count, expected, `Unexpected ${name} count`);
         times[name] = reads[name].end - reads[name].start;
       }
-      const entries = Object.values(reads);
+      const entries = Object.values(reads).filter(r => r.end !== undefined);
       const readSpanMs = Math.max(...entries.map(r => r.end)) - Math.min(...entries.map(r => r.start));
-      return { libraryMs, readSpanMs, heapMiB, ...times };
+      const deferredNotes = (!reads.study_notes || reads.study_notes.end === undefined) ? 1 : 0;
+      return { libraryMs, readSpanMs, heapMiB, deferredNotes, ...times };
     } finally {
       await context.close();
     }

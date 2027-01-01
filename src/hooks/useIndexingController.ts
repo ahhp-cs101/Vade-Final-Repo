@@ -40,6 +40,7 @@ import { loadOcrIndexingEnabled } from '../lib/ocrPreferences';
 
 export interface UseIndexingControllerOptions {
   loading: boolean;
+  notesLoaded?: boolean;
   books: TextbookMeta[];
   booksRef: React.MutableRefObject<TextbookMeta[]>;
   studyNotes?: StudyNote[];
@@ -63,6 +64,7 @@ const EMPTY_FOLDERS: StudyNoteFolder[] = [];
 
 export function useIndexingController({
   loading,
+  notesLoaded = true,
   books,
   booksRef,
   studyNotes = EMPTY_NOTES,
@@ -159,6 +161,9 @@ export function useIndexingController({
 
   const syncStudyVaultIndex = useCallback(
     async (options?: { forceRebuild?: boolean; silent?: boolean }): Promise<number> => {
+      if (!notesLoaded) {
+        return 0;
+      }
       if (vaultSyncInFlightRef.current) {
         vaultSyncQueuedRef.current = true;
         return 0;
@@ -241,6 +246,7 @@ export function useIndexingController({
       }
     },
     [
+      notesLoaded,
       studyNotes,
       studyNotebooks,
       studyNoteFolders,
@@ -269,12 +275,12 @@ export function useIndexingController({
   }, [studyNotes, studyNotebooks, studyNoteFolders]);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !notesLoaded) return;
     const timer = window.setTimeout(() => {
       void syncStudyVaultIndex({ silent: true });
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [loading, studyVaultSyncSig, syncStudyVaultIndex]);
+  }, [loading, notesLoaded, studyVaultSyncSig, syncStudyVaultIndex]);
 
   const resetIndexedPagesSnapshot = useCallback((clearLoaded = false) => {
     indexedPagesCountSnapRef.current = {};

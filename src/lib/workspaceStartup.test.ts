@@ -1,7 +1,12 @@
 import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readWorkspaceStartup, type WorkspaceStartupReader } from './workspaceStartup';
+import {
+  readWorkspaceStartup,
+  readWorkspaceStartupCore,
+  type WorkspaceStartupReader,
+} from './workspaceStartup';
+import { hasAnyStudyNotes } from './vadeStorage';
 import { openDb, STORE_STUDY_NOTES } from './workspaceDb';
 
 function emptyReader(read: () => Promise<never[]>): WorkspaceStartupReader {
@@ -26,6 +31,20 @@ test('all eight startup reads start before the first resolves', async () => {
   });
 });
 
+test('readWorkspaceStartupCore reads the 7 lightweight collections without invoking notes()', async () => {
+  const reader = emptyReader(async () => []);
+  let notesCalled = false;
+  reader.notes = async () => {
+    notesCalled = true;
+    throw new Error('notes() must not be called during core startup');
+  };
+  const core = await readWorkspaceStartupCore(reader);
+  assert.equal(notesCalled, false);
+  assert.deepEqual(core, {
+    books: [], annotations: [], cards: [], logs: [], notebooks: [], folders: [], mediaMeta: [],
+  });
+});
+
 test('a failed collection rejects startup and retry reads fresh data', async () => {
   const reader = emptyReader(async () => []);
   let attempts = 0;
@@ -38,7 +57,8 @@ test('a failed collection rejects startup and retry reads fresh data', async () 
   assert.equal((await readWorkspaceStartup(reader)).notes[0].id, 'retry');
 });
 
-test('IndexedDB startup retains note ordering and legacy defaults', async () => {
+test('IndexedDB startup retains note ordering, legacy defaults, and hasAnyStudyNotes detection', async () => {
+  assert.equal(await hasAnyStudyNotes(), false);
   const db = await openDb();
   const tx = db.transaction(STORE_STUDY_NOTES, 'readwrite');
   const store = tx.objectStore(STORE_STUDY_NOTES);
@@ -49,6 +69,7 @@ test('IndexedDB startup retains note ordering and legacy defaults', async () => 
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
   });
+  assert.equal(await hasAnyStudyNotes(), true);
   const { notes } = await readWorkspaceStartup();
   assert.deepEqual(notes.map(note => note.id), ['b', 'a']);
   assert.deepEqual(notes[0].tags, ['example']);

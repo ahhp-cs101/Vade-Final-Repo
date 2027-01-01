@@ -56,6 +56,7 @@ interface GlobalSearchModalProps {
   annotations: PdfAnnotation[];
   cards: StudyCard[];
   studyNotes?: StudyNote[];
+  notesLoaded?: boolean;
   studyNotebooks?: StudyNotebook[];
   indexedCountsByBook?: Record<string, number>;
   indexingActive?: boolean;
@@ -84,6 +85,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   annotations,
   cards,
   studyNotes = [],
+  notesLoaded = true,
   studyNotebooks = [],
   indexedCountsByBook,
   indexingActive = false,
@@ -767,7 +769,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 max-w-md mx-auto leading-relaxed">
                 Search across {books.length} textbook{books.length === 1 ? '' : 's'},{' '}
-                {studyNotes.length} study note{studyNotes.length === 1 ? '' : 's'},{' '}
+                {notesLoaded
+                  ? `${studyNotes.length} study note${studyNotes.length === 1 ? '' : 's'}`
+                  : 'study notes (loading…)'},{' '}
                 {annotations.length} highlight{annotations.length === 1 ? '' : 's'}, and{' '}
                 {cards.length} flashcard{cards.length === 1 ? '' : 's'} with UK/US spelling and typo tolerance.
               </p>

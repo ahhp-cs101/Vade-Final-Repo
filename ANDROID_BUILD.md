@@ -24,7 +24,7 @@ Android automatic backup and device transfer are disabled. Keep independent copi
 - With a pressure-capable pen, compare light and heavy strokes with pressure enabled and disabled. Lasso two strokes, move them, reopen the book, and undo. Save twice after editing a highlight and check the result in another reader.
 - In airplane mode, use **Annotations & OCR** on a sideways two-column page containing decimals and units. Check reading order and numbers, save a distinctive correction to the index, restart, and search for the corrected text. Compare the cited note with the original PDF.
 - Check notes containing tables with TalkBack in both orientations, with the keyboard open. Confirm that closing **Check sources** restores focus to its trigger and that navigation behind the PDF reader is inaccessible while reading.
-- Restore a full backup on a second device. Verify plan dates and weekdays, preset colors and widths, pen pressure and toolbar order. Relink PDFs separately. Include the search index when testing OCR correction portability.
+- Restore a full backup on a second device (with the optional search index omitted). Verify plan dates and weekdays, preset colors and widths, pen pressure, toolbar order, and that approved OCR corrections and rollback snapshots still recover. Relink PDFs separately.
 - Alternate between two large books at fixed zoom. Record switching latency, peak memory, and battery use for identical reading sessions with battery saver enabled and disabled. Use the same display brightness and refresh rate.
 
 ---

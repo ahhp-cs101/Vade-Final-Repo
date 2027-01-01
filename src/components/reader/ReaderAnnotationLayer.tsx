@@ -28,6 +28,7 @@ interface ReaderAnnotationLayerProps {
   activeSearchMatchId?: string | null;
   pageLinks: PdfInternalLink[];
   liveInkStroke: PdfInkPoint[] | null;
+  liveInkPathRef?: React.RefObject<SVGPathElement | null>;
   highlightColor: HighlightColor;
   penStrokeWidth: number;
   tool: ReaderTool;
@@ -51,6 +52,7 @@ export const ReaderAnnotationLayer: React.FC<ReaderAnnotationLayerProps> = React
     activeSearchMatchId,
     pageLinks,
     liveInkStroke,
+    liveInkPathRef,
     highlightColor,
     penStrokeWidth,
     tool,
@@ -335,10 +337,15 @@ export const ReaderAnnotationLayer: React.FC<ReaderAnnotationLayerProps> = React
             })}
 
           {/* Active live stylus/pen stroke preview */}
-          {liveInkStroke && liveInkStroke.length >= 2 && (
+          {liveInkStroke && (
             <path
+              ref={liveInkPathRef}
               data-testid="pdf-live-ink-path"
-              d={inkStrokeToSvgPath(liveInkStroke, pageViewport.pdfHeight, pageViewport.scale)}
+              d={
+                liveInkStroke.length >= 2
+                  ? inkStrokeToSvgPath(liveInkStroke, pageViewport.pdfHeight, pageViewport.scale)
+                  : ''
+              }
               fill="none"
               stroke={
                 isEinkReader

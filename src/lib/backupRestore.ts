@@ -27,6 +27,11 @@ import {
 } from './speechPreferences';
 import { normalizeNoteAppearance } from './noteAppearance';
 import { validateStudy, type PortableStudy } from './portableStudy';
+import {
+  mergeOcrCorrections,
+  validateOcrCorrections,
+  type DurableOcrCorrection,
+} from './ocrCorrections';
 
 export interface VadeWorkspaceSnapshot {
   studyPreferences?: PortableStudy;
@@ -50,6 +55,8 @@ export interface VadeWorkspaceSnapshot {
   searchIndex?: VadeIndexBackupBook[];
   /** Optional custom medical pronunciation overrides from Voice & Read Aloud preferences. */
   speechCustomRules?: CustomPronunciationRule[];
+  /** Durable user-approved OCR corrections & rollback snapshots (independent of optional `searchIndex`). */
+  ocrCorrections?: DurableOcrCorrection[];
 }
 
 export interface VadeBackupPayload extends VadeWorkspaceSnapshot {
@@ -112,6 +119,9 @@ export function buildVadeBackupPayload(
       : {}),
     ...(snapshot.speechCustomRules && snapshot.speechCustomRules.length > 0
       ? { speechCustomRules: sanitizeCustomPronunciationRules(snapshot.speechCustomRules) }
+      : {}),
+    ...(snapshot.ocrCorrections && snapshot.ocrCorrections.length > 0
+      ? { ocrCorrections: snapshot.ocrCorrections }
       : {}),
   };
 }
@@ -204,6 +214,10 @@ export async function streamSerializeVadeBackupToSink(
   if (snapshot.speechCustomRules && snapshot.speechCustomRules.length > 0) {
     await emit(',"speechCustomRules":');
     await emit(JSON.stringify(sanitizeCustomPronunciationRules(snapshot.speechCustomRules)));
+  }
+  if (snapshot.ocrCorrections && snapshot.ocrCorrections.length > 0) {
+    await emit(',"ocrCorrections":');
+    await emit(JSON.stringify(snapshot.ocrCorrections));
   }
 
   // Stream diagram cardImages one entry at a time so base64 payloads never accumulate in a single string
@@ -638,6 +652,10 @@ export function validateVadeBackup(parsed: unknown): VadeBackupPayload {
   }
 
   const speechCustomRules = sanitizeCustomPronunciationRules(obj.speechCustomRules);
+  let ocrCorrections: DurableOcrCorrection[] | undefined;
+  if (obj.ocrCorrections !== undefined) {
+    ocrCorrections = validateOcrCorrections(obj.ocrCorrections);
+  }
 
   const studyNotebooks: StudyNotebook[] | undefined = Array.isArray(obj.studyNotebooks)
     ? obj.studyNotebooks.filter(
@@ -754,6 +772,7 @@ export function validateVadeBackup(parsed: unknown): VadeBackupPayload {
     ...(cardImages ? { cardImages } : {}),
     ...(searchIndex ? { searchIndex } : {}),
     ...(speechCustomRules.length > 0 ? { speechCustomRules } : {}),
+    ...(ocrCorrections && ocrCorrections.length > 0 ? { ocrCorrections } : {}),
   };
 }
 
@@ -1053,6 +1072,7 @@ export function mergeVadeBackup(
     const replacedFolders = [...(incoming.studyNoteFolders ?? [])];
     const replacedNotes = [...(incoming.studyNotes ?? [])];
     const replacedNoteMediaMeta = [...(incoming.noteMediaMeta ?? [])];
+    const replacedOcrCorrections = incoming.ocrCorrections ? [...incoming.ocrCorrections] : [];
     return {
       books: reconcileBookUnsavedCounts(preservedBooks, replacedAnnots),
       annotations: replacedAnnots,
@@ -1065,6 +1085,7 @@ export function mergeVadeBackup(
       noteMedia: mode === 'replace' && incoming.noteMedia ? { ...incoming.noteMedia } : undefined,
       cardImages: mode === 'replace' && incoming.cardImages ? { ...incoming.cardImages } : undefined,
       ...(replacedSpeechRules.length > 0 ? { speechCustomRules: replacedSpeechRules } : {}),
+      ...(replacedOcrCorrections.length > 0 ? { ocrCorrections: replacedOcrCorrections } : {}),
     };
   }
 
@@ -1157,6 +1178,11 @@ export function mergeVadeBackup(
     incoming.speechCustomRules ?? []
   );
 
+  const mergedOcrCorrections = mergeOcrCorrections(
+    current.ocrCorrections ?? [],
+    incoming.ocrCorrections ?? []
+  );
+
   return {
     books: mergedBooks,
     annotations: mergedAnnotations,
@@ -1169,6 +1195,7 @@ export function mergeVadeBackup(
     ...(Object.keys(mergedNoteMedia).length > 0 ? { noteMedia: mergedNoteMedia } : {}),
     ...(Object.keys(mergedImages).length > 0 ? { cardImages: mergedImages } : {}),
     ...(mergedSpeechRules.length > 0 ? { speechCustomRules: mergedSpeechRules } : {}),
+    ...(mergedOcrCorrections.length > 0 ? { ocrCorrections: mergedOcrCorrections } : {}),
   };
 }
 
@@ -1208,6 +1235,7 @@ export function buildLightweightSyncPackage(
       noteMedia: snapshot.noteMedia,
       cardImages: snapshot.cardImages,
       speechCustomRules: snapshot.speechCustomRules,
+      ocrCorrections: snapshot.ocrCorrections,
     },
     nowMs
   );

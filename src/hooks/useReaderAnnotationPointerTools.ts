@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type {
   HighlightColor,
   PdfAnnotation,
@@ -6,6 +7,7 @@ import type {
   ReaderScrollMode,
 } from '../types/vade';
 import {
+  inkStrokeToSvgPath,
   normalizeHighlightRects,
   shouldAcceptAnnotationPointer,
 } from '../lib/annotationGeometry';
@@ -72,6 +74,7 @@ interface UseReaderAnnotationPointerToolsOptions {
   dragBox: DragBoxLike | null;
   setDragBox: React.Dispatch<React.SetStateAction<DragBoxLike | null>>;
   liveInkStrokeRef: React.MutableRefObject<PdfInkPoint[] | null>;
+  liveInkPathRef?: React.RefObject<SVGPathElement | null>;
   setLiveInkStroke: React.Dispatch<React.SetStateAction<PdfInkPoint[] | null>>;
   erasedIdsInDragRef: React.MutableRefObject<Set<string>>;
   setIsActiveAnnotationStroke: React.Dispatch<React.SetStateAction<boolean>>;
@@ -120,6 +123,7 @@ export function useReaderAnnotationPointerTools(opts: UseReaderAnnotationPointer
     dragBox,
     setDragBox,
     liveInkStrokeRef,
+    liveInkPathRef,
     setLiveInkStroke,
     erasedIdsInDragRef,
     setIsActiveAnnotationStroke,
@@ -134,6 +138,35 @@ export function useReaderAnnotationPointerTools(opts: UseReaderAnnotationPointer
     flashNotice,
     handleSnipCommitted,
   } = opts;
+
+  const liveInkRafRef = useRef<number | null>(null);
+  const cancelLiveInkRaf = () => {
+    if (liveInkRafRef.current !== null) {
+      window.cancelAnimationFrame(liveInkRafRef.current);
+      liveInkRafRef.current = null;
+    }
+  };
+  useEffect(() => cancelLiveInkRaf, []);
+
+  const scheduleLiveInkFlush = () => {
+    if (!liveInkPathRef) {
+      if (liveInkStrokeRef.current) setLiveInkStroke([...liveInkStrokeRef.current]);
+      return;
+    }
+    if (liveInkRafRef.current !== null) return;
+    liveInkRafRef.current = window.requestAnimationFrame(() => {
+      liveInkRafRef.current = null;
+      const stroke = liveInkStrokeRef.current;
+      const el = liveInkPathRef.current;
+      if (!el || !stroke || !pageViewport) return;
+      el.setAttribute(
+        'd',
+        stroke.length >= 2
+          ? inkStrokeToSvgPath(stroke, pageViewport.pdfHeight, pageViewport.scale)
+          : ''
+      );
+    });
+  };
 
   const handlePageSurfacePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (tool !== 'read' || !pageViewport) return;
@@ -216,9 +249,8 @@ export function useReaderAnnotationPointerTools(opts: UseReaderAnnotationPointer
       const prev = liveInkStrokeRef.current;
       const last = prev[prev.length - 1];
       if (Math.hypot(pdfPt.x - last.x, pdfPt.y - last.y) >= 0.8) {
-        const next = [...prev, pdfPt];
-        liveInkStrokeRef.current = next;
-        setLiveInkStroke(next);
+        prev.push(pdfPt);
+        scheduleLiveInkFlush();
       }
     }
   };
@@ -230,6 +262,7 @@ export function useReaderAnnotationPointerTools(opts: UseReaderAnnotationPointer
     if (autoInkPointerIdRef.current === e.pointerId) {
       autoInkPointerIdRef.current = null;
       setIsActiveAnnotationStroke(false);
+      cancelLiveInkRaf();
       const stroke = liveInkStrokeRef.current;
       liveInkStrokeRef.current = null;
       setLiveInkStroke(null);
@@ -334,9 +367,8 @@ export function useReaderAnnotationPointerTools(opts: UseReaderAnnotationPointer
       const prev = liveInkStrokeRef.current;
       const last = prev[prev.length - 1];
       if (Math.hypot(pdfPt.x - last.x, pdfPt.y - last.y) >= 0.8) {
-        const next = [...prev, pdfPt];
-        liveInkStrokeRef.current = next;
-        setLiveInkStroke(next);
+        prev.push(pdfPt);
+        scheduleLiveInkFlush();
       }
       return;
     }
@@ -393,6 +425,7 @@ export function useReaderAnnotationPointerTools(opts: UseReaderAnnotationPointer
         erasedIdsInDragRef.current = new Set();
         return;
       }
+      cancelLiveInkRaf();
       const stroke = liveInkStrokeRef.current;
       liveInkStrokeRef.current = null;
       setLiveInkStroke(null);

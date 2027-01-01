@@ -325,21 +325,50 @@ export async function getIndexedPageNumbersByBook(): Promise<Record<string, Set<
   });
 }
 
-export async function deletePageTextIndexForBook(bookId: string): Promise<void> {
+export async function deletePageTextIndexForBook(
+  bookId: string,
+  options?: { includeUserCorrections?: boolean }
+): Promise<void> {
+  const includeUserCorrections = options?.includeUserCorrections === true;
   const db = await openDb();
-  await writeTransaction(db, [STORE_PAGE_TEXT,STORE_OCR_REVIEW], (tx) => {
-    tx.objectStore(STORE_OCR_REVIEW).delete(IDBKeyRange.bound([bookId], [bookId, []]));
+  const preserved: IndexedPageTextEntry[] = [];
+  await writeTransaction(db, [STORE_PAGE_TEXT, STORE_OCR_REVIEW], (tx) => {
+    const reviewStore = tx.objectStore(STORE_OCR_REVIEW);
+    if (includeUserCorrections) {
+      reviewStore.delete(IDBKeyRange.bound([bookId], [bookId, []]));
+    } else {
+      const reviewReq = reviewStore.openCursor(IDBKeyRange.bound([bookId], [bookId, []]));
+      reviewReq.onsuccess = () => {
+        const cursor = reviewReq.result;
+        if (!cursor) return;
+        const rec = cursor.value as { id?: unknown[]; status?: string } | undefined;
+        const kind = Array.isArray(rec?.id) ? rec!.id[1] : undefined;
+        // Preserve user rollback snapshots (`previous`) and completed review decisions (`reviewed`).
+        const keep = kind === 'previous' || (kind === 'row' && rec?.status === 'reviewed');
+        if (!keep) cursor.delete();
+        cursor.continue();
+      };
+    }
+
     const idx = tx.objectStore(STORE_PAGE_TEXT).index('by_book');
     const req = idx.openCursor(IDBKeyRange.only(bookId));
     req.onsuccess = () => {
       const cursor = req.result;
       if (cursor) {
-        cursor.delete();
+        const entry = cursor.value as IndexedPageTextEntry | undefined;
+        if (includeUserCorrections || !entry?.correctedAt) {
+          cursor.delete();
+        } else {
+          preserved.push(entry);
+        }
         cursor.continue();
       }
     };
   });
   sharedPageTextLruCache.deleteBook(bookId);
+  for (const row of preserved) {
+    sharedPageTextLruCache.set(row.bookId, row.pageNumber, row.text);
+  }
 }
 
 export async function getStudyVaultSlotMap(): Promise<StudyVaultSlotMap | null> {
@@ -373,12 +402,49 @@ export async function applyStudyVaultIndexEntries(plan: StudyVaultIndexPlan): Pr
   });
 }
 
-export async function clearAllPageTextIndexes(): Promise<void> {
+export async function clearAllPageTextIndexes(
+  options?: { includeUserCorrections?: boolean }
+): Promise<void> {
+  const includeUserCorrections = options?.includeUserCorrections === true;
   const db = await openDb();
-  await writeTransaction(db, [STORE_PAGE_TEXT, STORE_INDEX_META,STORE_OCR_REVIEW], (tx) => {
-    tx.objectStore(STORE_OCR_REVIEW).clear();
-    tx.objectStore(STORE_PAGE_TEXT).clear();
+  const preserved: IndexedPageTextEntry[] = [];
+  await writeTransaction(db, [STORE_PAGE_TEXT, STORE_INDEX_META, STORE_OCR_REVIEW], (tx) => {
+    const reviewStore = tx.objectStore(STORE_OCR_REVIEW);
+    const pageStore = tx.objectStore(STORE_PAGE_TEXT);
+    if (includeUserCorrections) {
+      reviewStore.clear();
+      pageStore.clear();
+    } else {
+      const reviewReq = reviewStore.openCursor();
+      reviewReq.onsuccess = () => {
+        const cursor = reviewReq.result;
+        if (!cursor) return;
+        const rec = cursor.value as { id?: unknown[]; status?: string } | undefined;
+        const kind = Array.isArray(rec?.id) ? rec!.id[1] : undefined;
+        // Preserve user rollback snapshots (`previous`) and completed review decisions (`reviewed`).
+        const keep = kind === 'previous' || (kind === 'row' && rec?.status === 'reviewed');
+        if (!keep) cursor.delete();
+        cursor.continue();
+      };
+      const pageReq = pageStore.openCursor();
+      pageReq.onsuccess = () => {
+        const cursor = pageReq.result;
+        if (!cursor) return;
+        const entry = cursor.value as IndexedPageTextEntry | undefined;
+        const isUserCorrection =
+          Boolean(entry?.correctedAt) && entry?.bookId !== STUDY_VAULT_BOOK_ID;
+        if (isUserCorrection && entry) {
+          preserved.push(entry);
+        } else {
+          cursor.delete();
+        }
+        cursor.continue();
+      };
+    }
     tx.objectStore(STORE_INDEX_META).delete(STUDY_VAULT_SLOTS_META_ID);
   });
   sharedPageTextLruCache.clear();
+  for (const row of preserved) {
+    sharedPageTextLruCache.set(row.bookId, row.pageNumber, row.text);
+  }
 }

@@ -15,6 +15,7 @@ import {
   type VadeBackupPayload,
 } from '../lib/backupRestore';
 import { attachmentReport, previewRestore } from '../lib/restorePreview';
+import { getAllDurableOcrCorrections, type DurableOcrCorrection } from '../lib/ocrCorrections';
 import { isProtected, unlockBackup } from '../lib/protectedBackup';
 import { type SyncMergeSummary } from '../lib/syncProvider';
 import {
@@ -28,6 +29,7 @@ export interface RestoreBackupResult {
   missingPdfCount: number;
   autoRelinkedCount: number;
   restoredIndexPagesCount?: number;
+  restoredCorrectionsCount?: number;
 }
 
 interface BackupRestoreOptions {
@@ -72,6 +74,7 @@ export function useBackupRestore({
   const [restorePreferences, setRestorePreferences] = useState(false);
 
   const [pendingPayload, setPendingPayload] = useState<VadeBackupPayload | null>(null);
+  const [currentOcrCorrections, setCurrentOcrCorrections] = useState<DurableOcrCorrection[]>([]);
   const [pendingFileName, setPendingFileName] = useState('');
   const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge');
   const [replaceConfirm, setReplaceConfirm] = useState(false);
@@ -88,6 +91,7 @@ export function useBackupRestore({
           studyNoteFolders,
           studyNotebooks,
           noteMediaMeta,
+          ocrCorrections: currentOcrCorrections,
         },
         pendingPayload,
         restoreMode,
@@ -103,6 +107,7 @@ export function useBackupRestore({
       studyNoteFolders,
       studyNotebooks,
       noteMediaMeta,
+      currentOcrCorrections,
     ],
   );
   const attachments = useMemo(
@@ -126,12 +131,20 @@ export function useBackupRestore({
       const payload = await parseAndValidateVadeBackupInput(
         bytes && isProtected(bytes) ? await unlockBackup(bytes, unlock) : input,
       );
+      let existingCorrections: DurableOcrCorrection[] = [];
+      try {
+        existingCorrections = await getAllDurableOcrCorrections();
+      } catch {
+        existingCorrections = [];
+      }
       setUnlock('');
+      setCurrentOcrCorrections(existingCorrections);
       setPendingPayload(payload);
       setRestorePreferences(false);
       setPendingFileName(fileName);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Invalid Vade backup file.');
+      setCurrentOcrCorrections([]);
       setPendingPayload(null);
     }
   };
@@ -180,6 +193,11 @@ export function useBackupRestore({
           ? 'Workspace restored, but study plans and annotation settings could not be saved. Free local storage and retry.'
           : 'Workspace restored cleanly.',
       ];
+      if (res.restoredCorrectionsCount && res.restoredCorrectionsCount > 0) {
+        notes.push(
+          `Restored ${res.restoredCorrectionsCount} OCR fix${res.restoredCorrectionsCount === 1 ? '' : 'es'}.`,
+        );
+      }
       if (res.restoredIndexPagesCount && res.restoredIndexPagesCount > 0) {
         notes.push(
           `Restored ${res.restoredIndexPagesCount.toLocaleString()} indexed search page${res.restoredIndexPagesCount === 1 ? '' : 's'}.`,
@@ -192,6 +210,7 @@ export function useBackupRestore({
         notes.push(`${res.missingPdfCount} textbook(s) need local PDF relinking.`);
       }
       setSuccessMsg(notes.join(' '));
+      setCurrentOcrCorrections([]);
       setPendingPayload(null);
       setPendingFileName('');
     } catch (err) {
@@ -203,6 +222,7 @@ export function useBackupRestore({
 
   return {
     cancelRestore() {
+      setCurrentOcrCorrections([]);
       setPendingPayload(null);
       setPendingFileName('');
       setReplaceConfirm(false);

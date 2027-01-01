@@ -23,7 +23,14 @@ export function previousText(bookId:string,page:number):Promise<{text:string}|un
 export async function clearReport(bookId:string) {
   await writeTransaction(await openDb(),STORE_OCR_REVIEW,tx=>{
     const store=tx.objectStore(STORE_OCR_REVIEW);
-    store.delete(range(bookId));
+    const req=store.openCursor(range(bookId));
+    req.onsuccess=()=>{
+      const cursor=req.result;
+      if(!cursor)return;
+      const row=cursor.value as OcrRow|undefined;
+      if(row?.status!=='reviewed')cursor.delete();
+      cursor.continue();
+    };
     store.delete(IDBKeyRange.bound([bookId,'text'],[bookId,'text',[]]));
   });
 }

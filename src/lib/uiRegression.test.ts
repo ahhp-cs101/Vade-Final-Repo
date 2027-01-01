@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
@@ -263,11 +264,21 @@ test('WebDAV sync and picker overrides both apply metadata without replacing att
       onIndexAllBooksOffline: async () => {}, onCancelIndexing: () => {}, onClearSearchIndex: async () => {},
       onAutoRelinkMissingPdfs: async () => ({ matchedCount: 0, unmatchedCount: 0, message: '' }),
     })));
+    const waitForCalls = async (count: number) => {
+      const deadline = Date.now() + 2000;
+      while (calls.length < count && Date.now() < deadline) {
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 10));
+        });
+      }
+    };
     await click('webdav-sync-now-btn');
+    await waitForCalls(1);
     assert.deepEqual(calls, ['sync:remote']);
     await click('webdav-review-conflicts-btn');
     await click('sync-pick-local-shared');
     await click('sync-conflict-apply-btn');
+    await waitForCalls(2);
     assert.deepEqual(calls, ['sync:remote', 'sync:local']);
     assert.equal(JSON.parse(data).studyNotes[0].content, 'local');
   } finally {

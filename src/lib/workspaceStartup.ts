@@ -30,12 +30,23 @@ const indexedDbReader: WorkspaceStartupReader = {
   mediaMeta: getAllNoteMediaMeta,
 };
 
-// A rejected collection must never appear as an empty one to setup, sync or backup.
-export async function readWorkspaceStartup(reader: WorkspaceStartupReader = indexedDbReader) {
-  const [books, annotations, cards, logs, notebooks, folders, notes, mediaMeta] =
+/** Reads the 7 lightweight collections needed to render Library immediately without note bodies. */
+export async function readWorkspaceStartupCore(
+  reader: Omit<WorkspaceStartupReader, 'notes'> = indexedDbReader
+) {
+  const [books, annotations, cards, logs, notebooks, folders, mediaMeta] =
     await Promise.all([
       reader.books(), reader.annotations(), reader.cards(), reader.logs(),
-      reader.notebooks(), reader.folders(), reader.notes(), reader.mediaMeta(),
+      reader.notebooks(), reader.folders(), reader.mediaMeta(),
     ]);
-  return { books, annotations, cards, logs, notebooks, folders, notes, mediaMeta };
+  return { books, annotations, cards, logs, notebooks, folders, mediaMeta };
+}
+
+// A rejected collection must never appear as an empty one to setup, sync or backup.
+export async function readWorkspaceStartup(reader: WorkspaceStartupReader = indexedDbReader) {
+  const [core, notes] = await Promise.all([
+    readWorkspaceStartupCore(reader),
+    reader.notes(),
+  ]);
+  return { ...core, notes };
 }

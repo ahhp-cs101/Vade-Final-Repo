@@ -879,7 +879,7 @@ async function runSmokeSuite() {
       assert.ok(await page.getByRole('button',{name:'Replace indexed page text'}).isDisabled());
       await page.getByRole('checkbox',{name:/I checked the edited text/}).check();
       await page.getByRole('button',{name:'Replace indexed page text'}).click();
-      await page.getByText(/Correction saved to the search index/).waitFor({timeout:10000});
+      await page.getByText(/Correction saved locally/).waitFor({timeout:10000});
       await page.keyboard.press('Escape');
       await page.getByRole('button',{name:'Annotations & OCR'}).click({timeout:5000});
       await page.getByRole('button',{name:/Verify & correct page OCR text/}).click();
