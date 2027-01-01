@@ -227,7 +227,7 @@ interface PdfReaderViewProps extends CaptureActions {
   onPassivePageIndexed?: (bookId: string, pageNumber: number) => void;
   onJobError?: (alert: JobAlertItem) => void;
   studyNotes?: StudyNote[];
-  noteLinkStatus?: 'ready' | 'loading' | 'error';
+  noteLinkStatus?: 'ready' | 'loading' | 'error' | 'deferred';
   studyNotebooks?: StudyNotebook[];
   studyNoteFolders?: StudyNoteFolder[];
   noteMediaMeta?: StudyNoteMediaMeta[];
@@ -288,6 +288,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   onSendToStudyNote,
   onSaveNoteMediaAsset,
   studyNotes = [],
+  loadNotes,
   noteLinkStatus,
   studyNotebooks = [],
   studyNoteFolders = [],
@@ -814,6 +815,16 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     []
   );
 
+  useEffect(() => {
+    if (!showStudyNoteDrawer || !loadNotes) return;
+    let active = true;
+    void loadNotes().catch(() => {
+      if (!active) return;
+      setShowStudyNoteDrawer(false);
+      flashNotice('Couldn’t load study notes. Retry in Notebook.');
+    });
+    return () => { active = false; };
+  }, [showStudyNoteDrawer, loadNotes, flashNotice]);
   const onEditCapturedNote = useCallback((id: string) => {
     setActiveDrawerNoteId(id);
     setDrawerEditRequestNonce(n => n + 1);
@@ -827,6 +838,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     destination, composer, openNewCard, openCardModalFromHighlight, handleSnipCommitted,
     handleSendReflowCropToStudyNote, handleCreateOcclusionFromReflowCrop,
   } = useReaderCapture({
+    loadNotes,
     book, pdfDoc, activeTopicId, currentTopic, pageNumber, activeDrawerNoteId, studyNotes,
     onAddCard, onAddCards, onSendToStudyNote, onSaveNoteMediaAsset, onSaveStudyNoteImmediate,
     onOpenOrCreateDailyStudyNote, onOpenStudyNote, onEditNote: onEditCapturedNote,
@@ -3940,7 +3952,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         showCrossLookupDrawer={showCrossLookupDrawer}
         setShowCrossLookupDrawer={setShowCrossLookupDrawer}
         crossLookupInitialQuery={crossLookupInitialQuery}
-        showStudyNoteDrawer={showStudyNoteDrawer}
+        showStudyNoteDrawer={showStudyNoteDrawer && !loadNotes}
         setShowStudyNoteDrawer={setShowStudyNoteDrawer}
         activeDrawerNoteId={activeDrawerNoteId}
         setActiveDrawerNoteId={setActiveDrawerNoteId}

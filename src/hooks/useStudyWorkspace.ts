@@ -377,7 +377,7 @@ export function useStudyWorkspace() {
     needsFirstRunSetup, completeFirstRunSetup, reopenFirstRunSetup, grantPersistentStorage,
   } = useWorkspaceBootstrap({
     setStorageInfo, setBooks, setAllAnnotations, setCards, setLogs, setStudyNotebooks,
-    setStudyNoteFolders, setStudyNotes, setNoteMediaMeta, setReaderState,
+    setStudyNoteFolders, setStudyNotes, studyNotesRef, setNoteMediaMeta, setReaderState,
   });
   // Storage hygiene, missing-PDF detection, and offline search index diagnostics.
   const refreshStorageDiagnostics = useCallback(async (options?: { deep?: boolean }) => {
@@ -1256,6 +1256,7 @@ export function useStudyWorkspace() {
   }, []);
 
   const handlePurgeOrphanedImages = useCallback(async () => {
+    if (!notesLoaded) await ensureNotesLoaded();
     const res = await purgeOrphanedCardImages();
     const keptMediaIds = collectReferencedNoteMediaIds(
       studyNotesRef.current,
@@ -1274,7 +1275,7 @@ export function useStudyWorkspace() {
     }
     await refreshStorageDiagnostics({ deep: true });
     return res;
-  }, [refreshStorageDiagnostics]);
+  }, [refreshStorageDiagnostics, notesLoaded, ensureNotesLoaded]);
 
   const activeReaderBook = readerState
     ? books.find((b) => b.id === readerState.bookId) ?? null

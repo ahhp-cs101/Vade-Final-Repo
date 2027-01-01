@@ -16,6 +16,7 @@ import {
   requestPersistentStorage,
 } from '../lib/vadeStorage';
 import { readWorkspaceStartupCore } from '../lib/workspaceStartup';
+import { readDrafts } from '../lib/recoveryJournal';
 import {
   createNotesCoordinator,
   shouldShowFirstRunWithNotes,
@@ -34,6 +35,7 @@ interface WorkspaceBootstrapOptions {
   setStudyNotebooks: React.Dispatch<React.SetStateAction<StudyNotebook[]>>;
   setStudyNoteFolders: React.Dispatch<React.SetStateAction<StudyNoteFolder[]>>;
   setStudyNotes: React.Dispatch<React.SetStateAction<StudyNote[]>>;
+  studyNotesRef: React.MutableRefObject<StudyNote[]>;
   setNoteMediaMeta: React.Dispatch<React.SetStateAction<StudyNoteMediaMeta[]>>;
   setReaderState: React.Dispatch<React.SetStateAction<ReaderSessionState | null>>;
 }
@@ -47,6 +49,7 @@ export function useWorkspaceBootstrap({
   setStudyNotebooks,
   setStudyNoteFolders,
   setStudyNotes,
+  studyNotesRef,
   setNoteMediaMeta,
   setReaderState,
 }: WorkspaceBootstrapOptions) {
@@ -70,10 +73,11 @@ export function useWorkspaceBootstrap({
   const syncNotesSnapshot = useCallback(() => {
     if (!mountedRef.current) return;
     const snap = coordinatorRef.current.getSnapshot();
+    studyNotesRef.current = snap.notes;
     setStudyNotes(snap.notes);
     setNotesLoaded(snap.status === 'loaded');
     setNotesLoadError(snap.error);
-  }, [setStudyNotes]);
+  }, [setStudyNotes, studyNotesRef]);
 
   const ensureNotesLoaded = useCallback(async (): Promise<StudyNote[]> => {
     const coordinator = coordinatorRef.current;
@@ -123,9 +127,6 @@ export function useWorkspaceBootstrap({
   // immediately, then hydrate full studyNotes bodies behind the explicit notesLoaded state.
   useEffect(() => {
     let cancelled = false;
-    let deferredTimer: number | null = null;
-    let deferredRaf1: number | null = null;
-    let deferredRaf2: number | null = null;
 
     async function bootstrap() {
       try {
@@ -167,19 +168,8 @@ export function useWorkspaceBootstrap({
         setNeedsFirstRunSetup(showSetup);
         setLoading(false);
 
-        // Defer background studyNotes hydration until after Library renders and becomes interactive
-        // so note-body reads never contend with initial frame rendering or startup peak heap.
-        // Opening Notebook, Backup, or Sync invokes ensureNotesLoaded() immediately on demand.
-        deferredRaf1 = window.requestAnimationFrame(() => {
-          deferredRaf2 = window.requestAnimationFrame(() => {
-            deferredTimer = window.setTimeout(() => {
-              if (cancelled) return;
-              void ensureNotesLoaded().catch(() => {
-                // Kept explicit via notesLoaded === false and notesLoadError for retry UI.
-              });
-            }, 150);
-          });
-        });
+        // Recovery compares draft bodies. Otherwise leave full notes on disk until needed.
+        if (readDrafts().length) void ensureNotesLoaded().catch(() => {});
       } catch (err) {
         // Leave loading true and notesLoaded false: startup jobs must never act on a false empty workspace.
         if (!cancelled) {
@@ -194,11 +184,6 @@ export function useWorkspaceBootstrap({
     void bootstrap();
     return () => {
       cancelled = true;
-      if (deferredRaf1 !== null) window.cancelAnimationFrame(deferredRaf1);
-      if (deferredRaf2 !== null) window.cancelAnimationFrame(deferredRaf2);
-      if (deferredTimer !== null) {
-        window.clearTimeout(deferredTimer);
-      }
     };
   }, [ensureNotesLoaded, loadAttempt]);
 

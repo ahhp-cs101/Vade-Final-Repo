@@ -285,8 +285,9 @@ export function searchWorkspace(params: {
     .slice(0, limit);
 }
 
+export type TopicNote = Pick<StudyNote, 'id' | 'title' | 'bookCitations' | 'updatedAt'> & Partial<Pick<StudyNote, 'content'>>;
 export interface LinkedTopicStudyNote {
-  note: StudyNote;
+  note: TopicNote;
   reason: string;
   score: number;
 }
@@ -298,7 +299,7 @@ export interface LinkedTopicStudyNote {
 export function findStudyNotesForTopic(params: {
   bookId: string;
   topic: TopicSection;
-  notes: StudyNote[];
+  notes: TopicNote[];
   limit?: number;
 }): LinkedTopicStudyNote[] {
   const { bookId, topic, notes, limit = 5 } = params;

@@ -81,6 +81,28 @@ Android only allows updating an installed APK in place when the new APK is signe
 
 ---
 
+## Automated USB device check
+
+With the local build prerequisites below, `npm ci`, and `adb` on PATH, connect
+one unlocked Android device and approve USB debugging for this computer.
+Run `npm run test:device` from the repository root. Set `ANDROID_SERIAL` if
+more than one device is attached. Use `npm run test:device -- --build-only`
+to compile both debug APKs without connecting a device.
+
+The runner builds with `-PvadeDeviceTest`, checks the APK output metadata,
+then installs **Vade Test** (`com.vade.clinicalreader.devicetest`) and its
+instrumentation APK. Keep this sandbox for synthetic data only. Approve the
+installation prompts and keep the device unlocked. Speech may be audible.
+The runner stops the test app afterward and leaves both packages installed
+for repeat tests. The normal Vade package and release keys are not needed.
+
+The suite exercises SQLite, a synthetic 200-note vault, Explore summary reads,
+Notebook body loading and the Android speech bridge. It injects transient
+loss and gain callbacks into the running service and checks the UI and
+native playback state after automatic resume and manual pause. It cannot verify audible output, real
+calls, lock-screen playback or Bluetooth routing. Share the final test
+summary and any failure message, omitting identifiers and private data.
+
 ## Option B: Build Locally with Android Studio or Gradle
 
 **Prerequisites:** Node.js 22.22.2 with npm 10.9.7, JDK 21, Android SDK platform 36 and build-tools 35.0.0. Set `ANDROID_HOME` to your SDK directory.

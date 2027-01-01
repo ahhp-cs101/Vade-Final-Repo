@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-export type NativeSpeechMediaAction = 'play' | 'pause' | 'next' | 'prev' | 'stop' | 'duck' | 'unduck';
+export type NativeSpeechMediaAction = 'play' | 'pause' | 'focusPause' | 'focusResume' | 'next' | 'prev' | 'stop' | 'duck' | 'unduck';
 
 export interface NativeTtsEngineInfo {
   name: string;

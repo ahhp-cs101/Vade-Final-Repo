@@ -620,6 +620,7 @@ export function startHybridSpeechSession(params: {
 
   let destroyed = false;
   let paused = false;
+  let pausedForFocus = false;
   let pausedAtMs = 0;
   let currentIdx = Math.max(
     0,
@@ -909,7 +910,8 @@ export function startHybridSpeechSession(params: {
         onStop: () => destroySession(),
       }
     );
-    if (isAndroidNativeTtsSupported()) {
+    // Android already updated the notification and must retain its focus request.
+    if (!pausedForFocus && isAndroidNativeTtsSupported()) {
       const positionMs = activeWavState ? Math.max(0, Math.round(activeWavState.positionMs)) : -1;
       const durationMs = activeWavState ? Math.max(0, Math.round(activeWavState.durationMs)) : -1;
       const speed = currentPrefs.rate;
@@ -2498,7 +2500,11 @@ export function startHybridSpeechSession(params: {
     void subscribeNativeTtsEvents({
       onMediaAction: ({ action }) => {
         if (destroyed) return;
-        if (action === 'pause') pause();
+        if (action === 'focusPause') {
+          if (!paused) pause(true);
+        } else if (action === 'focusResume') {
+          if (pausedForFocus) resume();
+        } else if (action === 'pause') pause();
         else if (action === 'play') resume();
         else if (action === 'stop') destroySession();
         else if (action === 'duck') {
@@ -2521,8 +2527,16 @@ export function startHybridSpeechSession(params: {
     });
   }
 
-  const pause = () => {
-    if (destroyed || paused) return;
+  const pause = (forFocus = false) => {
+    if (destroyed) return;
+    if (paused) {
+      if (pausedForFocus && !forFocus) {
+        pausedForFocus = false;
+        syncMediaTransport(false);
+      }
+      return;
+    }
+    pausedForFocus = forFocus;
     paused = true;
     pausedAtMs = Date.now();
     pausedWordIdx = lastWordIdx;
@@ -2540,6 +2554,7 @@ export function startHybridSpeechSession(params: {
 
   const resume = () => {
     if (destroyed || !paused) return;
+    pausedForFocus = false;
     const pausedDurationMs = pausedAtMs > 0 ? Date.now() - pausedAtMs : 0;
     paused = false;
     pausedAtMs = 0;
@@ -2577,6 +2592,7 @@ export function startHybridSpeechSession(params: {
     cleanupCurrentPlayback();
     if (paused) {
       paused = false;
+      pausedForFocus = false;
     }
     void runChunkLoop();
   };
@@ -2815,7 +2831,7 @@ export function startHybridSpeechSession(params: {
   }
 
   return {
-    pause,
+    pause: () => pause(),
     resume,
     stop: destroySession,
     jumpToChunk,

@@ -35,7 +35,7 @@ async function seed(counts) {
     request.onerror = () => reject(request.error);
   });
   const now = Date.now();
-  const tx = db.transaction(Object.keys(counts), 'readwrite');
+  const tx = db.transaction([...Object.keys(counts), 'study_note_summaries'], 'readwrite');
   const complete = new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
@@ -80,10 +80,15 @@ async function seed(counts) {
         case 'study_note_folders':
           target.add({ ...base, name: `Folder ${i}`, notebookId, updatedAt: createdAt });
           break;
-        case 'study_notes':
-          target.add({ ...base, title: `Note ${i}`, notebookId, folderId: `study_note_folders-${i % 100}`,
-            content: `${i}\n${content}`, tags: ['review'], bookCitations: [], updatedAt: createdAt });
+        case 'study_notes': {
+          const summary = { ...base, title: `Note ${i}`, notebookId, folderId: `study_note_folders-${i % 100}`,
+            tags: ['review'], bookCitations: [], updatedAt: createdAt };
+          const body = `${i}\n${content}`;
+          target.add({ ...summary, content: body });
+          tx.objectStore('study_note_summaries').add({ ...summary, citedBookIds: [],
+            contentLength: body.length, wordCount: body.trim().split(/\s+/).length });
           break;
+        }
         case 'note_media_meta':
           target.add({ ...base, fileName: `${i}.webp`, kind: 'image', mimeType: 'image/webp', sizeBytes: 0 });
           break;
@@ -103,7 +108,7 @@ function observe(counts) {
     const start = performance.now();
     const request = original.apply(this, args);
     if (this.transaction.db.name === 'vade_offline_library_v1' &&
-        Object.hasOwn(counts, name) && !reads[name]) {
+        (Object.hasOwn(counts, name) || name === 'study_note_summaries') && !reads[name]) {
       const entry = reads[name] = { start };
       this.transaction.addEventListener('complete', () => {
         entry.end = performance.now();
@@ -171,6 +176,13 @@ async function sample(url, counts) {
       const entries = Object.values(reads).filter(r => r.end !== undefined);
       const readSpanMs = Math.max(...entries.map(r => r.end)) - Math.min(...entries.map(r => r.start));
       const deferredNotes = (!reads.study_notes || reads.study_notes.end === undefined) ? 1 : 0;
+      if (counts.books) {
+        await page.locator('nav button:visible').filter({ hasText: 'Explore' }).first().click();
+        await page.waitForFunction(() => window.startupReport.reads.study_note_summaries?.end !== undefined);
+        const after = await page.evaluate(() => window.startupReport.reads);
+        assert.equal(after.study_note_summaries.count, counts.study_notes);
+        assert.equal(after.study_notes, undefined, 'Library and Explore should not load note bodies');
+      }
       return { libraryMs, readSpanMs, heapMiB, deferredNotes, ...times };
     } finally {
       await context.close();

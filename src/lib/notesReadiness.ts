@@ -145,7 +145,7 @@ export function createNotesCoordinator(
   };
 
   const recordUpsert = (note: StudyNote): void => {
-    if (status === 'loading') {
+    if (status !== 'loaded') {
       pendingDeletes.delete(note.id);
       const prevPending = pendingUpserts.get(note.id);
       if (!prevPending || (note.updatedAt ?? 0) >= (prevPending.updatedAt ?? 0)) {
@@ -159,7 +159,7 @@ export function createNotesCoordinator(
   };
 
   const recordDelete = (noteId: string): void => {
-    if (status === 'loading') {
+    if (status !== 'loaded') {
       pendingUpserts.delete(noteId);
       pendingDeletes.add(noteId);
     }

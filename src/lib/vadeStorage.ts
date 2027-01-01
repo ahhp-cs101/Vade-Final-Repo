@@ -758,25 +758,30 @@ export async function hasAnyStudyNotes(): Promise<boolean> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_STUDY_NOTES, 'readonly');
-    const req = tx.objectStore(STORE_STUDY_NOTES).openCursor();
+    const req = tx.objectStore(STORE_STUDY_NOTES).openKeyCursor();
     req.onsuccess = () => resolve(Boolean(req.result));
     req.onerror = () => reject(req.error ?? new Error('Failed to check study notes.'));
     tx.onabort = () => reject(tx.error ?? new Error('Study notes check aborted.'));
   });
 }
 
-/**
- * Lightweight hot-path listing omitting note bodies (`study_note_summaries`, DB v9).
- * Falls back to deriving summaries from `study_notes` if summaries are empty while notes exist.
- */
-export async function getAllStudyNoteSummaries(): Promise<StudyNoteSummary[]> {
-  const list = await txPromise<StudyNoteSummary[]>(STORE_STUDY_NOTE_SUMMARIES, 'readonly', (store) =>
-    store.getAll()
-  );
-  if (list.length === 0 && (await hasAnyStudyNotes())) {
-    const notes = await getAllStudyNotes();
-    return notes.map(buildStudyNoteSummary);
+/** Compare counts in the same snapshot; older imports may lack some derived rows. */
+async function readNoteSummaries(bookId?: string): Promise<StudyNoteSummary[]> {
+  const db = await openDb();
+  const tx = db.transaction([STORE_STUDY_NOTES, STORE_STUDY_NOTE_SUMMARIES], 'readonly');
+  const summaries = tx.objectStore(STORE_STUDY_NOTE_SUMMARIES);
+  const total = tx.objectStore(STORE_STUDY_NOTES).count();
+  const indexed = summaries.count();
+  const rows = bookId === undefined ? summaries.getAll() : summaries.index('by_cited_book').getAll(bookId);
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('Note summary lookup aborted'));
+  });
+  if (total.result !== indexed.result) {
+    return (await getAllStudyNotes()).map(buildStudyNoteSummary)
+      .filter(row => bookId === undefined || row.citedBookIds.includes(bookId));
   }
+  const list: StudyNoteSummary[] = rows.result;
   return list
     .map((s) => ({
       ...s,
@@ -787,22 +792,13 @@ export async function getAllStudyNoteSummaries(): Promise<StudyNoteSummary[]> {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+export function getAllStudyNoteSummaries(): Promise<StudyNoteSummary[]> {
+  return readNoteSummaries();
+}
+
 /** Indexed reverse lookup of note summaries citing a textbook (DB v9 `by_cited_book` index). */
-export async function getStudyNoteSummariesForBook(bookId: string): Promise<StudyNoteSummary[]> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_STUDY_NOTE_SUMMARIES, 'readonly');
-    const req = tx
-      .objectStore(STORE_STUDY_NOTE_SUMMARIES)
-      .index('by_cited_book')
-      .getAll(IDBKeyRange.only(bookId));
-    req.onsuccess = () => {
-      const list = (req.result as StudyNoteSummary[]) ?? [];
-      resolve(list.sort((a, b) => b.updatedAt - a.updatedAt));
-    };
-    req.onerror = () => reject(req.error);
-    tx.onabort = () => reject(tx.error ?? new Error('Note citation summary lookup aborted'));
-  });
+export function getStudyNoteSummariesForBook(bookId: string): Promise<StudyNoteSummary[]> {
+  return readNoteSummaries(bookId);
 }
 
 /** Indexed lookup of full study notes carrying `tag` (DB v9 `by_tag` multiEntry index). */

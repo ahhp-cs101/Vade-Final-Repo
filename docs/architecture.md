@@ -9,6 +9,88 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 
 ## Current checkpoint
 
+- **USB automation on `639d65e` plus the uncommitted changes below.** Run
+  `npm run test:device` with one authorized device (see `ANDROID_BUILD.md`).
+  `scripts/android-device.mjs`, `package.json`, `android/app/build.gradle`,
+  the device-test labels and `VadeDeviceSmokeTest.java` build and exercise
+  an isolated `.devicetest` app. Do not reinstall or clear normal Vade.
+  Production browser build on physical Android 17 (Brave over USB, one
+  synthetic run): Library 525 ms, Explore 404 ms to read 1,793 summaries
+  with zero full reads, Notebook 614 ms to show a top-level note with one
+  full read. The initial fixture put the target inside a collapsed folder.
+  A separate USB browser probe followed an exact PDF citation, used one
+  `by_cited_book` query, loaded full notes once on opening Notebook and
+  returned to page 3 of the correct same-title volume. The instrumentation
+  fixture and selectors passed a desktop Chromium rehearsal. Cached JDK 21
+  and SDK 36 located; fixed `NativeTtsPlugin.java` compilation by boxing
+  finite envelope values for `JSONArray.put(Object)`. **33 Android JVM tests
+  passed** including Robolectric service tests. **5/5 device tests passed**
+  on Android 17 (API 37, MultiTTS configured) with `npm run test:device`.
+  The final run verified actual native playback state before, during and
+  after injected transient focus loss and after manual pause plus gain.
+  Vade Test and the test runner remain installed; the test app is stopped.
+  No release install or production library was touched. Physical calls,
+  audible quality, Bluetooth and locked-screen behavior remain manual checks.
+
+- **Phase G recheck on `639d65e` (7.2.0, Android base 202, IndexedDB 9).**
+  Phases E/F/G, notebook map, v9 and Android speech are committed. Earlier
+  missing-lockfile and v8-only notes below describe previous revisions.
+  `package-lock.json` is present. In an isolated checkout, `npm ci` with
+  Node 22.22.2 and npm 10.9.7, `npm run lint`, all 545 existing tests with
+  `VADE_LARGE_BACKUP=1`, `npm run android:sync` and `npm run test:production`
+  passed. Initial JS: 46 modules, 673,123 bytes (219,773 gzip); optional
+  PDF.js and MathJax still exceed Vite's 500 kB warning threshold. Local
+  production server checks passed for health, API 404, malformed JSON 400
+  and no-cache headers on `/` and `/sw.js`.
+- **Uncommitted verification changes:** `src/lib/workspaceDbMigration.test.ts`
+  simulates a failed summary backfill, verifies the original note bodies and
+  v8 schema, and retries successfully. `scripts/playwright-viewport-smoke.mjs`
+  checks the new table summary wording and rejects the retired prompt.
+  `scripts/playwright-source-links.mjs` waits for an activated controller and
+  allows 30 seconds for navigation after a network-idle timeout and a failed
+  offline start with DOM readiness alone. `README.md`, `CHANGELOG.md` and this
+  checkpoint now describe the v9 upgrade and handoff. Final clean-install checks:
+  TypeScript and **546/546** tests passed (large backup enabled); Chromium UI
+  passed at 360×780 and 1024×768 including Map and speech, with zero reported
+  overlaps/errors. Simulated quota failure, retry, both PDF relinks and offline
+  restarts passed at both widths. No runtime code changed in this recheck.
+- **Follow-up on the same base (uncommitted).** `VadeSpeechService.java`,
+  `nativeTtsBridge.ts` and `hybridSpeechEngine.ts` distinguish temporary
+  focus loss from manual pause. The service retains focus registration while
+  speech is interrupted. Only that interruption can trigger automatic resume.
+  An explicit pause, permanent loss or headset disconnect cancels it.
+  `androidSpeechFocus.test.ts` exercises the simulated Capacitor bridge;
+  `VadeSpeechServiceTest.java` covers service transitions under Robolectric.
+- **IndexedDB v9 in use.** `useWorkspaceBootstrap` no longer schedules an
+  unconditional full read. Explore shows title/citation matches from summaries
+  and searches bodies when a related panel opens. Reader lookup uses
+  `by_cited_book` for one book and summaries for mixed hits. `vadeStorage.ts`
+  falls back to full rows if counts disagree. Full notes still take precedence
+  after loading. Editors, captures, recovery, media cleanup, search, backups
+  and vault indexing require full data. `notesReadiness.ts` preserves edits
+  made before hydration. The handoff command below lists every changed path.
+  Browser regressions check IDB reads in Library, Explore and reader lookup.
+  TypeScript, `VADE_LARGE_BACKUP=1 npm test` (548/548), production build,
+  Capacitor Android sync and production asset checks passed in an isolated
+  install (43 startup modules, 673,425 bytes / 218,902 gzip). In one Chromium
+  `npm run bench:startup -- 1` run, Library and Explore read zero full note
+  collections with 1,793 synthetic notes. Explore read all 1,793 summaries.
+  The large Library sample was usable at 769 ms (15.16 MiB peak JS heap).
+  This single sample checks the read path; it does not establish a speedup.
+  Final Chromium UI and offline link reruns passed at 360×780 and 1024×768
+  with zero reported overlaps or errors. Single-book lookup used the citation
+  index without reading full notes. Opening the linked note triggered one full
+  read. Export, quota rollback, retry, both PDF relinks and offline restart passed.
+- **Next:** Run Android CI (including unsigned release APK checks)
+  and physical B4/D3 tests. Validate
+  a populated v8 upgrade with limited space, process interruption and retry,
+  large text/TalkBack, stylus, SAF relinks, offline speech, Bluetooth, audio
+  focus interruptions and lock-screen controls. Keep independent backups;
+  a v8 build cannot open an upgraded v9 database.
+  No signing, tagging, publishing or further migration authorized here.
+
+## Previous checkpoints (historical)
+
 - **IndexedDB v9 schema optimization migration complete (`VADE_DB_VERSION = 9`).**
   Approved and implemented strictly additively in `src/lib/workspaceDb.ts`:
   secondary indexes on `cards` (`by_book`, `by_dueAt`), `logs` (`by_book`,
@@ -563,7 +645,7 @@ With a shared working tree the checkpoint is enough. On a different machine,
 use the same Git revision plus all work in progress. A patch made with only
 `git diff` omits new and staged files. For uncommitted work, record the exact
 base with `git rev-parse HEAD`. Review `git status --short --untracked-files=all`
-and include only intended paths. This example covers F1–F3 and the Phase E refinement.
+and include only intended paths. This example covers the recheck on `639d65e`.
 Choose an unused output filename. The temporary index leaves staging untouched.
 
 ```sh
@@ -573,29 +655,31 @@ Choose an unused output filename. The temporary index leaves staging untouched.
   trap 'rm -f "$tmp/index" "$tmp/index.lock"; rmdir "$tmp"' EXIT
   export GIT_INDEX_FILE="$tmp/index"
   git read-tree HEAD
-  git add -- README.md docs/architecture.md package.json scripts/playwright-source-links.mjs \
-    scripts/playwright-viewport-smoke.mjs src/index.css src/lib/focusManagement.ts \
-    src/lib/backupRestore.ts src/components/BackupRestoreModal.tsx \
-    src/components/DeleteBookModal.tsx src/components/SegmentedTabs.tsx \
-    src/components/ExploreView.tsx src/components/LibraryView.tsx \
-    src/components/ReviewView.tsx src/components/reader/ReaderBottomDock.tsx \
-    src/App.tsx src/components/PdfReaderView.tsx src/components/NotebookView.tsx \
-    src/components/StudyNotesWorkspace.tsx \
-    src/components/StudyNoteCitationsAndBacklinks.tsx \
-    src/components/reader/ReaderModalHost.tsx src/components/reader/ReaderCrossLookupDrawer.tsx \
-    src/lib/clinicalSourceLinks.ts src/lib/crossTextbookLookup.ts \
-    src/lib/crossTextbookLookup.test.ts src/lib/uiRegression.test.ts
+  git add -- README.md CHANGELOG.md docs/architecture.md scripts/playwright-source-links.mjs \
+    ANDROID_BUILD.md package.json android/app/build.gradle scripts/android-device.mjs \
+    android/app/src/deviceTest/res/values/strings.xml \
+    android/app/src/androidTest/java/com/vade/clinicalreader/VadeDeviceSmokeTest.java \
+    scripts/playwright-viewport-smoke.mjs scripts/benchmark-startup.mjs \
+    android/app/src/main/java/com/vade/clinicalreader/VadeSpeechService.java \
+    android/app/src/main/java/com/vade/clinicalreader/NativeTtsPlugin.java \
+    android/app/src/test/java/com/vade/clinicalreader/VadeSpeechServiceTest.java \
+    src/App.tsx src/components/ExploreView.tsx src/components/PdfReaderView.tsx \
+    src/components/reader/ReaderCrossLookupDrawer.tsx src/components/reader/ReaderModalHost.tsx \
+    src/hooks/useReaderCapture.ts src/hooks/useStudyWorkspace.ts src/hooks/useWorkspaceBootstrap.ts \
+    src/lib/clinicalSourceLinks.ts src/lib/globalSearch.ts src/lib/hybridSpeechEngine.ts \
+    src/lib/nativeTtsBridge.ts src/lib/androidSpeechFocus.test.ts src/lib/notesReadiness.ts \
+    src/lib/notesReadiness.test.ts src/lib/vadeStorage.ts src/lib/workspaceDbMigration.test.ts
   git diff --cached --check HEAD
-  git diff --cached --binary HEAD > ../vade-phase-f-e2.patch
+  git diff --cached --binary HEAD > ../vade-phase-g-check.patch
   expected=$(git write-tree)
   git read-tree HEAD
-  git apply --cached ../vade-phase-f-e2.patch
+  git apply --cached ../vade-phase-g-check.patch
   test "$(git write-tree)" = "$expected"
 )
 ```
 
-On a clean checkout of that exact base, run `git apply --check ../vade-phase-f-e2.patch`
-then `git apply ../vade-phase-f-e2.patch`. Inspect status including untracked files.
+On a clean checkout of that exact base, run `git apply --check ../vade-phase-g-check.patch`
+then `git apply ../vade-phase-g-check.patch`. Inspect status including untracked files.
 
 For committed work, a local Git bundle can transfer the changes without publishing:
 
@@ -622,6 +706,7 @@ Run from the repository root:
 npm run lint
 npm test
 npm run build
+npm run test:production
 npm run test:ui
 npm run test:links
 git diff --check

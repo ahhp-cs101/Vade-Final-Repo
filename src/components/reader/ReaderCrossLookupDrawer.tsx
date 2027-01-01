@@ -29,6 +29,7 @@ import {
 } from '../../lib/crossTextbookLookup';
 import { useBackHandler } from '../../lib/backNavigation';
 import { notesCitingMatchedPages } from '../../lib/clinicalSourceLinks';
+import { getAllStudyNoteSummaries, getStudyNoteSummariesForBook, type StudyNoteSummary } from '../../lib/vadeStorage';
 import { useDialogFocus } from '../../lib/focusManagement';
 import { useScrollLock } from '../../lib/scrollLock';
 import { SegmentedTabs } from '../SegmentedTabs';
@@ -42,7 +43,7 @@ interface ReaderCrossLookupDrawerProps {
   annotations: PdfAnnotation[];
   cards: StudyCard[];
   studyNotes: StudyNote[];
-  noteLinkStatus?: 'ready' | 'loading' | 'error';
+  noteLinkStatus?: 'ready' | 'loading' | 'error' | 'deferred';
   onOpenStudyNote?: (noteId: string) => void;
   indexedPagesByBook?: Record<string, IndexedPageTextEntry[]>;
   onClose: () => void;
@@ -108,8 +109,8 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
   allBooks,
   annotations,
   cards,
-  studyNotes,
-  noteLinkStatus = 'ready',
+  studyNotes: fullNotes,
+  noteLinkStatus: vaultStatus = 'ready',
   onOpenStudyNote,
   indexedPagesByBook,
   onClose,
@@ -206,6 +207,27 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
     return total;
   }, [open, allBooks, activeBook.id, indexedPagesByBook]);
 
+  // A single textbook can use the reverse index. Mixed results (including
+  // standalone note hits) need one summary listing, never one read per hit.
+  const bookIds = new Set(lookup?.hits.map(hit => hit.bookId));
+  const onlyBook = bookIds.size === 1 ? [...bookIds][0] : undefined;
+  const target = onlyBook === '__study_note__' ? undefined : onlyBook;
+  const deferred = open && vaultStatus === 'deferred' && bookIds.size > 0;
+  const [result, setResult] = useState<{ target?: string; rows: StudyNoteSummary[] | null }>();
+  useEffect(() => {
+    if (!deferred) return;
+    let active = true;
+    const read = target === undefined ? getAllStudyNoteSummaries() : getStudyNoteSummariesForBook(target);
+    void read.then(
+      rows => { if (active) setResult({ target, rows }); },
+      () => { if (active) setResult({ target, rows: null }); }
+    );
+    return () => { active = false; };
+  }, [deferred, target]);
+  const rows = result?.target === target ? result?.rows : undefined;
+  const noteLinkStatus = vaultStatus !== 'deferred' ? vaultStatus :
+    !deferred ? 'ready' : rows === null ? 'error' : rows ? 'ready' : 'loading';
+  const studyNotes = vaultStatus === 'deferred' ? rows ?? [] : fullNotes;
   const linkedNotes = useMemo(() => {
     if (!lookup || !onOpenStudyNote || noteLinkStatus !== 'ready') return null;
     return notesCitingMatchedPages(lookup.hits, allBooks, studyNotes);

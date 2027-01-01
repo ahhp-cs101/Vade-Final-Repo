@@ -65,6 +65,14 @@ test('startup with only notes present bypasses first-run setup', () => {
   );
 });
 
+test('edits made before the first body read survive hydration', async () => {
+  const coordinator = createNotesCoordinator(async () => [makeNote('old', 'stored', 1)]);
+  const created = makeNote('new', 'distilled while reading', 2);
+  coordinator.recordUpsert(created);
+  coordinator.recordDelete('old');
+  assert.deepEqual(await coordinator.load(), [created]);
+});
+
 test('single-flight load deduplicates callers and preserves edits/deletes made while loading', async () => {
   const deferred = createDeferred<StudyNote[]>();
   let calls = 0;

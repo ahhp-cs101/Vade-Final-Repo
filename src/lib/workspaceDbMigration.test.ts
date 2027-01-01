@@ -244,6 +244,51 @@ function createPopulatedV8Database(): Promise<void> {
   });
 }
 
+test('an interrupted summary backfill leaves the v8 database intact and retryable', async t => {
+  t.after(() => new Promise<void>((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(VADE_DB_NAME);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('Migration fixture database still open'));
+  }));
+  await createPopulatedV8Database();
+  const put = IDBObjectStore.prototype.put;
+  let inserted = 0;
+  const fault = t.mock.method(IDBObjectStore.prototype, 'put', function (
+    this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>
+  ) {
+    const request = put.apply(this, args);
+    if (this.name === STORE_STUDY_NOTE_SUMMARIES && ++inserted === 2) {
+      request.onsuccess = () => this.transaction.abort();
+    }
+    return request;
+  });
+  await assert.rejects(openDb(), { name: 'AbortError' });
+  fault.mock.restore();
+  assert.equal(inserted, 2);
+  const old = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(VADE_DB_NAME);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  try {
+    assert.equal(old.version, 8);
+    assert.equal(old.objectStoreNames.contains(STORE_STUDY_NOTE_SUMMARIES), false);
+    const notes = old.transaction(STORE_STUDY_NOTES).objectStore(STORE_STUDY_NOTES);
+    assert.equal(notes.indexNames.contains('by_tag'), false);
+    const rows = await new Promise<StudyNote[]>((resolve, reject) => {
+      const req = notes.getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    assert.deepEqual(rows.map(n => n.content), ['Preoxygenate before RSI induction.', 'Early vasopressor titration.']);
+  } finally {
+    old.close();
+  }
+  assert.equal((await openDb()).version, 9);
+  assert.equal((await getAllStudyNoteSummaries()).length, 2);
+});
+
 test('v8 to v9 migration adds indexes, backfills note summaries without content, and serves indexed queries', async () => {
   await createPopulatedV8Database();
   assert.equal(VADE_DB_VERSION, 9);
@@ -350,6 +395,16 @@ test('v8 to v9 migration adds indexes, backfills note summaries without content,
     (await getStudyNoteSummariesForBook('book-b')).map((s) => s.id),
     ['n3', 'n1']
   );
+
+  // A partially populated derived store must not hide an existing citation.
+  const partial = db.transaction(STORE_STUDY_NOTE_SUMMARIES, 'readwrite');
+  partial.objectStore(STORE_STUDY_NOTE_SUMMARIES).delete('n3');
+  assert.deepEqual((await getStudyNoteSummariesForBook('book-b')).map(s => s.id), ['n3', 'n1']);
+  const recovered = await getAllStudyNoteSummaries();
+  assert.equal(recovered.length, 4);
+  assert.ok(recovered.every(row => !('content' in row)));
+  db.transaction(STORE_STUDY_NOTE_SUMMARIES, 'readwrite')
+    .objectStore(STORE_STUDY_NOTE_SUMMARIES).put(recovered.find(row => row.id === 'n3')!);
 
   await deleteStudyNote('n4');
   assert.deepEqual(

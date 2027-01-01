@@ -68,7 +68,7 @@ export interface ReaderModalHostProps {
   bookBookmarks: BookBookmark[];
   unsavedVadeAnnotsCount: number;
   studyNotes: StudyNote[];
-  noteLinkStatus?: 'ready' | 'loading' | 'error';
+  noteLinkStatus?: 'ready' | 'loading' | 'error' | 'deferred';
   studyNotebooks: StudyNotebook[];
   studyNoteFolders: StudyNoteFolder[];
   noteMediaMeta: StudyNoteMediaMeta[];

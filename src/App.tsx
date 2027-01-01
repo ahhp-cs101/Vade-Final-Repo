@@ -308,7 +308,7 @@ export default function App() {
       !workspace.loading &&
       !workspace.notesLoaded &&
       !workspace.notesLoadError &&
-      (activeTab === 'notebook' || globalSearchOpen || backupModalOpen)
+      (activeTab === 'notebook' || globalSearchOpen || backupModalOpen || sendToNotePayload)
     ) {
       void workspace.ensureNotesLoaded().catch(() => {});
     }
@@ -316,6 +316,7 @@ export default function App() {
     activeTab,
     backupModalOpen,
     globalSearchOpen,
+    sendToNotePayload,
     workspace.ensureNotesLoaded,
     workspace.loading,
     workspace.notesLoadError,
@@ -638,7 +639,12 @@ export default function App() {
     switch (options.shortcut) {
       case 'search': return handleOpenGlobalSearch();
       case 'review': return handleOpenReviewTab();
-      case 'note': return handleOpenStudyNote(workspace.handleOpenOrCreateDailyStudyNote().id);
+      case 'note': {
+        const openDaily = () => handleOpenStudyNote(workspace.handleOpenOrCreateDailyStudyNote().id);
+        if (workspace.notesLoaded) return openDaily();
+        void workspace.ensureNotesLoaded().then(openDaily, () => setActiveTab('notebook'));
+        return;
+      }
       case 'plan': setActiveTab('today'); setPlansOpen(true); return;
       case 'import': return handleTriggerImport();
       case 'resume': {
@@ -842,6 +848,7 @@ export default function App() {
                       allCards={workspace.cards}
                       allAnnotations={workspace.allAnnotations}
                       studyNotes={workspace.studyNotes}
+                      loadNotes={workspace.notesLoaded ? undefined : workspace.ensureNotesLoaded}
                       indexedPagesByBook={indexing.indexedPagesByBook}
                       onOpenBook={workspace.handleOpenBook}
                       onOpenStudyNote={handleOpenStudyNote}
@@ -1109,7 +1116,8 @@ export default function App() {
               allBooks={workspace.books}
               allAnnotations={workspace.allAnnotations}
               allCards={workspace.cards}
-              noteLinkStatus={workspace.notesLoaded ? 'ready' : workspace.notesLoadError ? 'error' : 'loading'}
+              loadNotes={workspace.notesLoaded ? undefined : workspace.ensureNotesLoaded}
+              noteLinkStatus={workspace.notesLoaded ? 'ready' : 'deferred'}
               indexedPagesByBook={indexing.indexedPagesByBook}
               openTabs={workspace.openReaderTabs}
               crossBookReturnEntry={crossBookReturnEntry}
@@ -1264,7 +1272,13 @@ export default function App() {
         </ScopedErrorBoundary>
       )}
 
-      {Boolean(sendToNotePayload) && (
+      {sendToNotePayload && !workspace.notesLoaded && workspace.notesLoadError && (
+        <div role="alert" className="fixed inset-x-0 bottom-0 z-[200] bg-white p-4 text-black">
+          Couldn’t load study notes. <button onClick={workspace.retryLoadNotes}>Retry</button>
+          <button onClick={handleCloseSendToNote}>Cancel</button>
+        </div>
+      )}
+      {Boolean(sendToNotePayload) && workspace.notesLoaded && (
         <ScopedErrorBoundary
           scopeLabel="Send to Study Note"
           resetKey={`${sendToNotePayload?.bookId ?? ''}-${sendToNotePayload?.pageNumber ?? 0}`}

@@ -485,7 +485,8 @@ public class NativeTtsPlugin extends Plugin {
             ret.put("durationMs", info.durationMs);
             JSArray envArr = new JSArray();
             for (float v : info.envelope) {
-                envArr.put(v);
+                // JSONArray.put(double) throws JSONException; box only finite samples.
+                envArr.put(Float.valueOf(Float.isFinite(v) ? v : 0f));
             }
             ret.put("envelope", envArr);
             try {

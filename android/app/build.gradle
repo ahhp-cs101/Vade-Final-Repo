@@ -37,6 +37,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (project.hasProperty('vadeDeviceTest')) {
+                applicationIdSuffix '.devicetest'
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
@@ -44,6 +49,9 @@ android {
                 signingConfig signingConfigs.release
             }
         }
+    }
+    if (project.hasProperty('vadeDeviceTest')) {
+        sourceSets.debug.res.srcDir 'src/deviceTest/res'
     }
     testOptions {
         unitTests {

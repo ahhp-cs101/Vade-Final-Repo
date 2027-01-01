@@ -7,7 +7,9 @@
 - Merge preserves records absent from the incoming snapshot. A failed workspace write rolls back changes to notes, attachments and corrections. If the optional index import is interrupted, Storage can rebuild it.
 - Backup, Sync and Storage have separate tabs. Textbook removal shows the full title and defaults to keeping linked flashcards.
 - Use arrow keys in setup, Explore, Notebook, Review and reader lookup. Scalable controls and short-window scrolling improve access at larger text sizes.
-- Deferred note loading and PDF layout work reduce startup costs. The local database remains at version 8.
+- Explore linked notes, textbooks and tags in **Notebook → Map**, with a list view for keyboard navigation.
+- Android read-aloud adds offline voice controls, background playback improvements and a sleep timer.
+- Deferred note loading and PDF layout work reduce startup costs. The offline database upgrades to version 9 with new indexes and note summaries. Export a workspace backup and keep copies of your PDFs before updating. Close older tabs; version 8 clients cannot reopen an upgraded database.
 
 ## v7.1.1 — Unified menus, consistent design, and streamlined Settings
 

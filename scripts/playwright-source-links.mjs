@@ -24,7 +24,7 @@ async function seed(files) {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
   });
-  const tx = db.transaction(['books', 'pdf_blobs', 'annotations', 'cards', 'study_notes'], 'readwrite');
+  const tx = db.transaction(['books', 'pdf_blobs', 'annotations', 'cards', 'study_notes', 'study_note_summaries'], 'readwrite');
   const done = new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
@@ -56,9 +56,13 @@ async function seed(files) {
     });
   }
   bookCitations.push({ id: 'lost', bookId: 'missing', bookTitle: 'Missing volume', pageNumber: 2 });
-  tx.objectStore('study_notes').put({
-    id: 'comparison', title: 'Compare sources', content: 'Synthetic note', tags: [], bookCitations,
+  const summary = {
+    id: 'comparison', title: 'Compare sources', tags: [], bookCitations,
     createdAt: 1, updatedAt: 1,
+  };
+  tx.objectStore('study_notes').put({ ...summary, content: 'Synthetic note' });
+  tx.objectStore('study_note_summaries').put({
+    ...summary, citedBookIds: ['alpha', 'beta', 'missing'], wordCount: 2, contentLength: 14,
   });
   await done;
   db.close();
@@ -86,8 +90,12 @@ async function followLinks(page, changed) {
   const link = drawer.getByRole('button', { name: /Compare sources/ });
   assert.match(await link.innerText(), /p\. 3/);
   assert.equal((await link.innerText()).includes('File or edition changed'), changed);
+  const reads = await page.evaluate(() => window.noteReads);
+  assert.equal(reads.bodies, 0, 'Browsing and citation lookup should leave full notes on disk');
+  assert.ok(reads.indexed > 0, 'Single-book lookup should query by_cited_book');
   await link.click();
   await page.getByText('Book unavailable', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.noteReads.bodies), 1);
   assert.ok(await page.getByRole('button', { name: /^Missing volume/ }).isDisabled());
   for (const [id, number] of [['alpha', 2], ['beta', 3]]) {
     const group = page.getByTestId(`cited-page-${id}-${number}`);
@@ -119,12 +127,27 @@ async function launch(profile, offline = false, viewport = { width: 1024, height
   await context?.close();
   context = await chromium.launchPersistentContext(join(dir, profile), { viewport, offline });
   page = context.pages()[0];
+  await page.addInitScript(() => {
+    window.noteReads = { bodies: 0, indexed: 0 };
+    const read = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function (...args) {
+      if (this.name === 'study_notes') window.noteReads.bodies++;
+      return read.apply(this, args);
+    };
+    const query = IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll = function (...args) {
+      if (this.name === 'by_cited_book') window.noteReads.indexed++;
+      return query.apply(this, args);
+    };
+  });
   page.on('pageerror', err => errors.push(err.message));
   page.setDefaultTimeout(9000);
-  await page.goto(url, { waitUntil: 'networkidle' });
+  // Allow the first page load and the local precache to finish on busy CI runners.
+  await page.goto(url, { waitUntil: 'networkidle', timeout: 30_000 });
   if (!offline) {
     await page.getByRole('heading', { name: 'Set Up Vade' }).waitFor();
-    await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active);
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated',
+      undefined, {timeout: 30_000});
   }
 }
 
@@ -139,6 +162,7 @@ try {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-backup-btn').click()]);
   const buffer = await readFile(await download.path());
   assert.equal(JSON.parse(buffer).studyNotes[0].bookCitations.length, 3);
+  assert.equal(JSON.parse(buffer).studyNotes[0].content, 'Synthetic note');
   console.log('Reader → note → cited PDF and export passed.');
 
   await launch('restored');

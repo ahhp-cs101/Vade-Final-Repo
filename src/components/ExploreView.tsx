@@ -39,7 +39,8 @@ import {
   buildCrossTextbookLookup,
   extractClinicalLookupKeywords,
 } from '../lib/crossTextbookLookup';
-import { findStudyNotesForTopic } from '../lib/globalSearch';
+import { findStudyNotesForTopic, type TopicNote } from '../lib/globalSearch';
+import { getAllStudyNoteSummaries } from '../lib/vadeStorage';
 import {
   attachWindowScrollPreservation,
   getExploreViewSession,
@@ -53,6 +54,7 @@ interface ExploreViewProps {
   allCards: StudyCard[];
   allAnnotations: PdfAnnotation[];
   studyNotes?: StudyNote[];
+  loadNotes?: () => Promise<StudyNote[]>;
   indexedPagesByBook?: Record<string, IndexedPageTextEntry[]>;
   onOpenBook: (bookId: string, pageNumber?: number, topicId?: string) => void;
   onOpenStudyNote?: (noteId: string) => void;
@@ -86,7 +88,8 @@ interface RelatedBooksPanelProps {
   allBooks: TextbookMeta[];
   annotationsByBook: Map<string, PdfAnnotation[]>;
   cardsByBook: Map<string, StudyCard[]>;
-  studyNotes?: StudyNote[];
+  studyNotes?: TopicNote[];
+  searchingText: boolean;
   indexedPagesByBook?: Record<string, IndexedPageTextEntry[]>;
   onOpenBook: (bookId: string, pageNumber?: number, topicId?: string) => void;
   onOpenStudyNote?: (noteId: string) => void;
@@ -99,6 +102,7 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
   annotationsByBook,
   cardsByBook,
   studyNotes = [],
+  searchingText,
   indexedPagesByBook,
   onOpenBook,
   onOpenStudyNote,
@@ -146,6 +150,7 @@ const RelatedBooksPanel: React.FC<RelatedBooksPanelProps> = React.memo(({
   );
 
   if (lookup.bookGroups.length === 0 && linkedNotes.length === 0) {
+    if (searchingText) return null;
     return (
       <div className="mt-3 pt-3 border-t border-[var(--vade-border-subtle)] eink:border-black/40 eink-dark:border-white/40 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
         No matching chapters in other textbooks or linked study notes for this topic yet.
@@ -242,6 +247,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   allCards,
   allAnnotations,
   studyNotes = [],
+  loadNotes,
   indexedPagesByBook,
   onOpenBook,
   onOpenStudyNote,
@@ -253,6 +259,22 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   onToggleTopicComplete,
   onMarkTopicUnread,
 }) => {
+  const [summaries, setSummaries] = useState<TopicNote[]>([]);
+  const [notesFailed, setNotesFailed] = useState(false);
+  const hasBooks = books.length > 0;
+  useEffect(() => {
+    if (!loadNotes || !hasBooks) {
+      setSummaries([]);
+      return;
+    }
+    let active = true;
+    void getAllStudyNoteSummaries().then(
+      rows => { if (active) setSummaries(rows); },
+      () => { if (active) setNotesFailed(true); }
+    );
+    return () => { active = false; };
+  }, [loadNotes, hasBooks]);
+  const topicNotes = loadNotes ? summaries : studyNotes;
   const [scopeMode, setScopeMode] = useState<ExploreScopeMode>(
     () => getExploreViewSession().scopeMode
   );
@@ -278,6 +300,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   );
   const [visibleLimit, setVisibleLimit] = useState(() => getExploreViewSession().visibleLimit);
   const [expandedRelatedTopicKey, setExpandedRelatedTopicKey] = useState<string | null>(null);
+  const hasNotes = topicNotes.length > 0 || Boolean(loadNotes && (notesFailed || expandedRelatedTopicKey));
 
   const annotationsByBook = useMemo(() => {
     const map = new Map<string, PdfAnnotation[]>();
@@ -451,6 +474,11 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const handleToggleRelated = (key: string) => {
     const next = expandedRelatedTopicKey === key ? null : key;
     setExpandedRelatedTopicKey(next);
+    // Show citation/title matches immediately; body-only matches require the vault.
+    if (next && loadNotes) {
+      setNotesFailed(false);
+      void loadNotes().catch(() => setNotesFailed(true));
+    }
     if (next && onRequestLoadIndexedPages) {
       onRequestLoadIndexedPages();
     }
@@ -983,7 +1011,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     </div>
 
                     {/* Lazy Cross-Book & Linked Study Note Discovery Trigger */}
-                    {(books.length > 1 || studyNotes.length > 0) && (
+                    {(books.length > 1 || hasNotes) && (
                       <div className="mt-2.5 flex items-center justify-between gap-2">
                         <button
                           type="button"
@@ -994,7 +1022,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         >
                           <Library className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>
-                            {books.length > 1 && studyNotes.length > 0
+                            {books.length > 1 && hasNotes
                               ? 'Related books & notes'
                               : books.length > 1
                                 ? 'Related in other books'
@@ -1009,6 +1037,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       </div>
                     )}
 
+                    {isRelatedOpen && loadNotes && (
+                      <p role="status">{notesFailed ? 'Full notes unavailable. Retry in Notebook.' : 'Searching note text…'}</p>
+                    )}
                     {isRelatedOpen && (
                       <RelatedBooksPanel
                         book={book}
@@ -1016,7 +1047,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         allBooks={books}
                         annotationsByBook={annotationsByBook}
                         cardsByBook={cardsByBook}
-                        studyNotes={studyNotes}
+                        studyNotes={topicNotes}
+                        searchingText={Boolean(loadNotes)}
                         indexedPagesByBook={indexedPagesByBook}
                         onOpenBook={onOpenBook}
                         onOpenStudyNote={onOpenStudyNote}

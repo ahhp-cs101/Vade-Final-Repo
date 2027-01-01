@@ -24,6 +24,7 @@ interface ReflowCrop {
 }
 
 export interface CaptureActions {
+  loadNotes?: () => Promise<StudyNote[]>;
   onAddCard: (card: NewStudyCardDraft) => void;
   onAddCards: (cards: NewStudyCardDraft[]) => void;
   onSendToStudyNote?: (payload: SendToStudyNotePayload) => void;
@@ -51,6 +52,7 @@ interface CaptureOptions extends CaptureActions {
 
 /** Owns one reader's capture session, including preview URLs transferred between dialogs. */
 export function useReaderCapture({
+  loadNotes,
   book, pdfDoc, activeTopicId, currentTopic, pageNumber, activeDrawerNoteId, studyNotes,
   onAddCard, onAddCards, onSendToStudyNote, onSaveNoteMediaAsset, onSaveStudyNoteImmediate,
   onOpenOrCreateDailyStudyNote, onOpenStudyNote, onEditNote, onFinishSnip, flashNotice,
@@ -183,6 +185,7 @@ export function useReaderCapture({
       if (!onSaveNoteMediaAsset) return false;
       const { draft, targetPage, caption, noteText } = params;
       const targetTopic = findTopicForPage(book.topics, targetPage, activeTopicId);
+      const notes = loadNotes ? await loadNotes() : studyNotes;
       const savedMeta = await saveSnipDraftToMediaAsset(draft, targetPage, caption);
       const cleanNote = noteText?.replace(/\r\n?/g, '\n').trim() ?? '';
       const cleanCaption =
@@ -190,7 +193,7 @@ export function useReaderCapture({
         (cleanNote ? cleanNote.split('\n')[0].slice(0, 60) : `${book.title} (p. ${targetPage})`);
 
       if (onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote) {
-        const targetNote = selectCaptureNote(studyNotes, activeDrawerNoteId, book.id)
+        const targetNote = selectCaptureNote(notes, activeDrawerNoteId, book.id)
           ?? onOpenOrCreateDailyStudyNote();
         const citationRecord = {
           id: createVaultEntityId('cit'),
@@ -248,6 +251,7 @@ export function useReaderCapture({
       onSaveStudyNoteImmediate,
       onSendToStudyNote,
       saveSnipDraftToMediaAsset,
+      loadNotes,
       studyNotes,
     ]
   );

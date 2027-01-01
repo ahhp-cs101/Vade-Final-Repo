@@ -65,7 +65,7 @@ export function materialOnCitedPages(
 export function notesCitingMatchedPages(
   hits: readonly { bookId: string; pageNumber: number }[],
   books: readonly TextbookMeta[],
-  notes: readonly StudyNote[]
+  notes: readonly Pick<StudyNote, 'id' | 'title' | 'bookCitations'>[]
 ) {
   const links = new Map<string, LinkedNote[]>();
   const byId = new Map(books.map(book => [book.id, book]));

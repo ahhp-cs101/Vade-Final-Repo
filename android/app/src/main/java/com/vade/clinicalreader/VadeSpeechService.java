@@ -70,7 +70,7 @@ public class VadeSpeechService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (intent != null && AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
-                if (currentIsPlaying) {
+                if (currentIsPlaying || pausedByTransientFocus) {
                     pausedByTransientFocus = false;
                     duckedByTransientFocus = false;
                     currentIsPlaying = false;
@@ -86,10 +86,12 @@ public class VadeSpeechService extends Service {
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+            boolean wasActive = currentIsPlaying || pausedByTransientFocus;
             pausedByTransientFocus = false;
             duckedByTransientFocus = false;
-            if (currentIsPlaying) {
+            if (wasActive) {
                 currentIsPlaying = false;
+                abandonPlaybackAudioFocus();
                 releaseWakeLock();
                 refreshMediaStateAndNotification();
                 NativeTtsPlugin.emitMediaActionFromService("unduck");
@@ -106,7 +108,8 @@ public class VadeSpeechService extends Service {
                 currentIsPlaying = false;
                 releaseWakeLock();
                 refreshMediaStateAndNotification();
-                NativeTtsPlugin.emitMediaActionFromService("pause");
+                // A normal pause would echo paused metadata and abandon our focus request.
+                NativeTtsPlugin.emitMediaActionFromService("focusPause");
             }
         } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
             if (duckedByTransientFocus) {
@@ -118,7 +121,7 @@ public class VadeSpeechService extends Service {
                 currentIsPlaying = true;
                 acquireBoundedWakeLock();
                 refreshMediaStateAndNotification();
-                NativeTtsPlugin.emitMediaActionFromService("play");
+                NativeTtsPlugin.emitMediaActionFromService("focusResume");
             }
         }
     };

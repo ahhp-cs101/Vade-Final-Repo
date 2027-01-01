@@ -537,7 +537,8 @@ async function runSmokeSuite() {
           const spoken=await speechPage.evaluate(()=>window.spoken.join(' '));
           assert.equal(/Propofol/i.test(spoken),mode==='read',`${mode}: ${spoken}`);
           assert.equal(/Monitoring/i.test(spoken),mode!=='skip',`${mode}: ${spoken}`);
-          assert.equal(/tap to inspect/i.test(spoken),mode==='summary',`${mode}: ${spoken}`);
+          assert.equal(/Table: Drug, Monitoring\. Continuing below\./i.test(spoken),mode==='summary',`${mode}: ${spoken}`);
+          assert.doesNotMatch(spoken,/tap to inspect/i);
         }
         await speechPage.close();
         await page.evaluate(()=>localStorage.removeItem('vade_speech_preferences_v1'));
