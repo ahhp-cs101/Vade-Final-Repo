@@ -1,16 +1,11 @@
+import { useNoteEditing } from '../hooks/useNoteEditing';
+import { useNoteNavigation } from '../hooks/useNoteNavigation';
+import { useNotePlayback } from '../hooks/useNotePlayback';
 import { getSettings } from '../lib/settings';
 import { VadeDisclosure, VadeSelect } from './VadeSelect';
 import { useStudyNoteSuggestions, type AutocompleteOption } from '../hooks/useStudyNoteSuggestions';
 import { useStudyNoteFind } from '../hooks/useStudyNoteFind';
-import React, {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { getNoteSaveStatus, subscribeToAutosaves } from '../lib/vadeStorage';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -63,7 +58,6 @@ import {
   formatLocalDateIso,
   formatTextbookCitationMarkdown,
   getFolderBreadcrumbPath,
-  mergeTagsWithInlineContent,
   normalizeNoteTitleKey,
   resolveNoteLinkGraph,
   STUDY_NOTEBOOK_COLOR_META,
@@ -75,51 +69,18 @@ import {
   exportStudyVaultCollectionMarkdown,
   exportStudyVaultZipArchive,
 } from '../lib/studyNotesFileActions';
-import {
-  getNotebookViewSession,
-  updateNotebookViewSession,
-} from '../lib/viewSessionState';
+import { getNotebookViewSession, updateNotebookViewSession } from '../lib/viewSessionState';
 import type { EnqueueToastOptions } from '../lib/toastQueue';
-import {
-  computePacerChunkDwellMs,
-  findFirstReadableWordIndex,
-  findLastReadableChunkStartIndex,
-  findNextReadableWordIndex,
-  findNextSentenceStartWordIndex,
-  loadBionicConfig,
-  loadWordPacerConfig,
-  resolveReadableWordRange,
-  saveBionicConfig,
-  saveWordPacerConfig,
-  type BionicReadingConfig,
-  type PacerWordTokenLike,
-  type WordPacerConfig,
-} from '../lib/bionicReading';
-import { createPacerCursorStore } from '../lib/pacerCursorStore';
+import { loadBionicConfig, saveBionicConfig, type BionicReadingConfig } from '../lib/bionicReading';
 import {
   loadReadingRulerConfig,
   saveReadingRulerConfig,
   type ReadingRulerConfig,
 } from '../lib/readingRuler';
 import {
-  buildPageSpeechChunks,
-  type SpeechSentenceChunk,
-} from '../lib/clinicalSpeechNormalizer';
-import {
-  openAndroidTtsSettings,
-  startHybridSpeechSession,
-  stopAllActiveVadeSpeech,
-  type SpeechEngineSource,
-  type SpeechPlaybackStatus,
-  type SpeechSessionHandle,
-  type SpeechUnavailableInfo,
-} from '../lib/hybridSpeechEngine';
-import {
   clampSpeechRate,
   DEFAULT_SPEECH_PREFERENCES,
-  saveSpeechPreferences,
   type SpeechPreferences,
-  type WordGlowDockMode,
 } from '../lib/speechPreferences';
 import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
 import type { ObsidianImportPlan } from '../lib/obsidianImporter';
@@ -134,39 +95,24 @@ import {
 import { useBackHandler } from '../lib/backNavigation';
 import { useScrollLock } from '../lib/scrollLock';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
-import {
-  countStudyNoteWords,
-  toggleMarkdownChecklistLine,
-} from '../lib/markdownEngine';
+import { countStudyNoteWords } from '../lib/markdownEngine';
 import {
   applyMarkdownEditAction,
-  canRedoEditHistory,
-  canUndoEditHistory,
-  createEditHistory,
   detectActiveMarkdownFormats,
   pushEditHistory,
-  redoEditHistory,
-  undoEditHistory,
-  type EditHistoryStack,
   type MarkdownEditKind,
 } from '../lib/markdownEditActions';
 import {
   applyTableDraftToText,
   detectMarkdownTableAtCursor,
-  updateNthMarkdownTableSizing,
   type DetectedMarkdownTable,
   type TableDraft,
 } from '../lib/markdownTableBuilder';
-import {
-  loadWorkspaceNoteAppearance,
-  resolveEffectiveNoteAppearance,
-} from '../lib/noteAppearance';
+import { loadWorkspaceNoteAppearance, resolveEffectiveNoteAppearance } from '../lib/noteAppearance';
 import {
   detectEditorAutocompleteTrigger,
   extractMarkdownOutline,
   duplicateNotes,
-  popNoteNavigationHistory,
-  pushNoteNavigationHistory,
   type NoteOutlineHeading,
 } from '../lib/studyNoteWorkflow';
 import {
@@ -330,7 +276,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     const mode=getSettings().values.noteMode;
     return externalActiveNoteId?'read':mode==='remember'?initialSession.noteMode??'read':mode;
   });
-  const [noteHistoryIds, setNoteHistoryIds] = useState<string[]>([]);
   const [showOutlineMenu, setShowOutlineMenu] = useState(false);
   const [checkingDuplicates,setCheckingDuplicates] = useState(()=>getSettings().values.duplicates);
   const duplicates = useMemo(() => checkingDuplicates ? duplicateNotes(notes) : [],[checkingDuplicates,notes]);
@@ -354,36 +299,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   );
   const [noteFontSize, setNoteFontSize] = useState<number>(() => loadNoteFontSize());
 
-  const [noteDockOpen, setNoteDockOpen] = useState<boolean>(() => {
-    try {
-      return typeof localStorage !== 'undefined' && localStorage.getItem('vade_notes_follow_dock_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [pacerConfig, setPacerConfig] = useState<WordPacerConfig>(() => loadWordPacerConfig());
-  const [localSpeechPrefs, setLocalSpeechPrefs] = useState<SpeechPreferences>(speechPreferences);
-  const speechPrefsRef = useRef<SpeechPreferences>(localSpeechPrefs);
-  speechPrefsRef.current = localSpeechPrefs;
-
-  const pacerCursorStore = useMemo(() => createPacerCursorStore(1), []);
-  const noteWordsRef = useRef<ReadonlyArray<PacerWordTokenLike>>([]);
-  const [noteWordsCount, setNoteWordsCount] = useState(0);
-  const [noteWordsVersion, setNoteWordsVersion] = useState(0);
-  const [pacerIsPlaying, setPacerIsPlaying] = useState(false);
-  const pacerIsPlayingRef = useRef(false);
-  pacerIsPlayingRef.current = pacerIsPlaying;
-  const pacerTimerRef = useRef<number | null>(null);
-
-  const [noteSpeechStatus, setNoteSpeechStatus] = useState<SpeechPlaybackStatus>('idle');
-  const noteSpeechStatusRef = useRef<SpeechPlaybackStatus>('idle');
-  noteSpeechStatusRef.current = noteSpeechStatus;
-  const [noteSpeechSource, setNoteSpeechSource] = useState<SpeechEngineSource | null>(null);
-  const noteSpeechSessionRef = useRef<SpeechSessionHandle | null>(null);
-  const noteSpeechChunksRef = useRef<SpeechSentenceChunk[]>([]);
-  const noteSpeechChunkIdxRef = useRef<number>(0);
-  const noteSpeechRunNonceRef = useRef<number>(0);
-  const pendingAutoSpeechRef = useRef<boolean>(false);
 
   // Inline creation states (clean forms, no window.prompt)
   const [showNewNotebookForm, setShowNewNotebookForm] = useState(false);
@@ -446,23 +361,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   const syncingSplitScrollRef = useRef(false);
 
   // Per-note Edit Undo/Redo history stack
-  const [historyStack, setHistoryStack] = useState<EditHistoryStack>(() =>
-    createEditHistory(null, '')
-  );
 
-  useEffect(() => {
-    setLocalSpeechPrefs(speechPreferences);
-    speechPrefsRef.current = speechPreferences;
-  }, [speechPreferences]);
-
-  useEffect(() => {
-    return () => {
-      if (pacerTimerRef.current !== null) {
-        window.clearTimeout(pacerTimerRef.current);
-      }
-      noteSpeechSessionRef.current?.stop();
-    };
-  }, []);
 
   useEffect(() => {
     if (externalActiveNoteId) {
@@ -601,17 +500,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     return filteredNotes[0] ?? notes[0] ?? null;
   }, [notes, activeNoteId, filteredNotes]);
 
-  const saveState = React.useSyncExternalStore(subscribeToAutosaves, () =>
-    activeNote ? getNoteSaveStatus(activeNote.id) : 'idle'
-  );
-  const [editedId, setEditedId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!editedId || saveState !== 'idle') return;
-    const timer = window.setTimeout(() => setEditedId(null), 1600);
-    return () => window.clearTimeout(timer);
-  }, [editedId, saveState]);
-  const saveLabel = saveState === 'failed' ? 'Unsaved' : saveState === 'saving' ? 'Saving…'
-    : editedId === activeNote?.id ? 'Saved' : '';
 
   const isMobileNoteOpen = !isDesktopSplit && mobilePane === 'editor' && Boolean(activeNote);
   const effectiveNoteMode: 'read' | 'edit' | 'split' = noteMode;
@@ -635,18 +523,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     return () => onMobileFullScreenChange?.(false);
   }, [isMobileNoteOpen, onMobileFullScreenChange]);
 
-  // Synchronize Undo/Redo history stack cleanly when switching notes
-  useEffect(() => {
-    if (!activeNote) {
-      setHistoryStack(createEditHistory(null, ''));
-      return;
-    }
-    setHistoryStack((prev) =>
-      prev.noteId === activeNote.id
-        ? prev
-        : createEditHistory(activeNote.id, activeNote.content)
-    );
-  }, [activeNote?.id]);
 
   // Focus Reading modal back handler
   useScrollLock(focusReadOpen);
@@ -706,6 +582,15 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     slashTrigger, setSlashTrigger, slashIdx, setSlashIdx, autocompleteOptions, slashOptions,
   } = useStudyNoteSuggestions(notes, activeNote, linkGraph, tagStats);
 
+  const {
+    setHistoryStack, handleUpdateActiveNote, restoreCursorSelection, handleDoneEditing,
+    saveLabel, handleEnterEditMode, handleToggleChecklistAtLine, canUndo, canRedo,
+    handleUndoEdit, handleRedoEdit, handleTextareaChange, handleEditorBlur,
+    handleResizeTableInActiveNote,
+  } = useNoteEditing({
+    activeNote, onSaveNoteImmediate, onScheduleNoteAutosave, setNoteMode, textareaRef,
+    setAutocompleteTrigger, setSlashTrigger, setCursorRange,
+  });
   const {
     findBarOpen, setFindBarOpen, findQuery, setFindQuery, findMatchIdx, findMatches, handleJumpFindMatch,
   } = useStudyNoteFind(activeNote, effectiveNoteMode, textareaRef, readPreviewRef);
@@ -856,145 +741,15 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     (activeFolderId !== 'all' ? 1 : 0) +
     (activeTag ? 1 : 0);
 
-  const openExistingNoteInReadMode = useCallback(
-    (noteId: string, options?: { pushHistory?: boolean }) => {
-      if (options?.pushHistory && activeNote && activeNote.id !== noteId) {
-        setNoteHistoryIds((prev) => pushNoteNavigationHistory(prev, activeNote.id, noteId));
-      } else if (!options?.pushHistory) {
-        setNoteHistoryIds([]);
-      }
-      setActiveNoteId(noteId);
-      setNoteMode('read');
-      setMobilePane('editor');
-      setAutocompleteTrigger(null);
-      setShowOutlineMenu(false);
-    },
-    [activeNote]
-  );
-
-  const handleNavigateBackNote = useCallback(() => {
-    const existingIds = new Set(notes.map((n) => n.id));
-    let remaining = noteHistoryIds;
-    while (remaining.length > 0) {
-      const { previousNoteId, nextHistory } = popNoteNavigationHistory(remaining);
-      remaining = nextHistory;
-      if (previousNoteId && existingIds.has(previousNoteId)) {
-        setNoteHistoryIds(nextHistory);
-        setActiveNoteId(previousNoteId);
-        setNoteMode('read');
-        setAutocompleteTrigger(null);
-        setShowOutlineMenu(false);
-        return;
-      }
-    }
-    setNoteHistoryIds([]);
-  }, [noteHistoryIds, notes]);
-
-  const handleCreateNote = useCallback(
-    (overrides?: {
-      title?: string;
-      content?: string;
-      tags?: string[];
-      pushHistoryFromId?: string;
-    }) => {
-      const now = Date.now();
-      const targetNotebookId =
-        activeNotebookId !== 'all' &&
-        activeNotebookId !== 'daily' &&
-        activeNotebookId !== 'unfiled'
-          ? activeNotebookId
-          : undefined;
-      const targetFolderId = activeFolderId !== 'all' ? activeFolderId : undefined;
-      const initialContent = overrides?.content ?? '';
-      const seedTags = [...(activeTag ? [activeTag] : []), ...(overrides?.tags ?? [])];
-      const initialTags = mergeTagsWithInlineContent(seedTags, initialContent);
-      const created: StudyNote = {
-        id: createVaultEntityId('note'),
-        title: overrides?.title?.trim() || 'Untitled Note',
-        content: initialContent,
-        ...(targetNotebookId ? { notebookId: targetNotebookId } : {}),
-        ...(targetFolderId ? { folderId: targetFolderId } : {}),
-        tags: initialTags,
-        bookCitations: [],
-        pinned: false,
-        createdAt: now,
-        updatedAt: now,
-      };
-      if (overrides?.pushHistoryFromId) {
-        setNoteHistoryIds((prev) =>
-          pushNoteNavigationHistory(prev, overrides.pushHistoryFromId!, created.id)
-        );
-      } else {
-        setNoteHistoryIds([]);
-      }
-      onSaveNoteImmediate(created);
-      setActiveNoteId(created.id);
-      setHistoryStack(createEditHistory(created.id, initialContent));
-      setNoteMode('edit');
-      setMobilePane('editor');
-      setAutocompleteTrigger(null);
-      setSlashTrigger(null);
-      setShowOutlineMenu(false);
-
-      // New notes open directly in Edit mode with immediate focus
-      window.setTimeout(() => {
-        if (!overrides?.title && titleInputRef.current) {
-          titleInputRef.current.focus();
-          titleInputRef.current.select();
-        } else {
-          textareaRef.current?.focus();
-        }
-      }, 45);
-      return created;
-    },
-    [activeNotebookId, activeFolderId, activeTag, onSaveNoteImmediate]
-  );
-
-  const handleOpenDaily = () => {
-    const note = onOpenOrCreateDailyNote();
-    setNoteHistoryIds([]);
-    setActiveNoteId(note.id);
-    setHistoryStack(createEditHistory(note.id, note.content));
-    const isFreshDaily = !note.content.trim();
-    setNoteMode(isFreshDaily ? 'edit' : 'read');
-    setMobilePane('editor');
-    setAutocompleteTrigger(null);
-    if (isFreshDaily) {
-      window.setTimeout(() => textareaRef.current?.focus(), 45);
-    }
-    onNotify?.({
-      tone: 'info',
-      message: `Opened Daily Study Log (${note.dailyDateIso ?? todayIso}).`,
-    });
-  };
-
-  const handleOpenOrCreateWikilinkTarget = useCallback(
-    (targetTitle: string) => {
-      const key = normalizeNoteTitleKey(targetTitle);
-      const existing = linkGraph.byNormalizedTitle.get(key);
-      if (existing) {
-        openExistingNoteInReadMode(existing.id, { pushHistory: true });
-        return;
-      }
-      const created = handleCreateNote({
-        title: targetTitle.trim(),
-        content: '',
-        pushHistoryFromId: activeNote?.id,
-      });
-      onNotify?.({
-        tone: 'success',
-        message: `Created linked note "${created.title}".`,
-      });
-    },
-    [
-      linkGraph.byNormalizedTitle,
-      openExistingNoteInReadMode,
-      handleCreateNote,
-      activeNote?.id,
-      onNotify,
-    ]
-  );
-
+  const {
+    handleCreateNote, handleOpenOrCreateWikilinkTarget, handleOpenDaily,
+    openExistingNoteInReadMode, handleNavigateBackNote, canNavigateBack,
+  } = useNoteNavigation({
+    activeNote, setActiveNoteId, setNoteMode, setMobilePane,
+    setAutocompleteTrigger, setShowOutlineMenu, notes, activeNotebookId,
+    activeFolderId, activeTag, onSaveNoteImmediate, setHistoryStack, setSlashTrigger,
+    titleInputRef, textareaRef, onOpenOrCreateDailyNote, onNotify, todayIso, linkGraph,
+  });
   const handleCreateNotebookSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newNotebookName.trim();
@@ -1044,97 +799,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     setNewFolderParentId(null);
     setShowNewFolderForm(false);
     onNotify?.({ tone: 'success', message: `Created folder "${folder.name}".` });
-  };
-
-  const handleUpdateActiveNote = useCallback(
-    (patch: Partial<StudyNote>, immediate = false) => {
-      if (!activeNote) return;
-      const nextContent = patch.content !== undefined ? patch.content : activeNote.content;
-      const prevContentTags = new Set(mergeTagsWithInlineContent([], activeNote.content));
-      const baseTags =
-        patch.tags !== undefined
-          ? patch.tags
-          : activeNote.tags.filter((t) => !prevContentTags.has(t));
-      const nextNote: StudyNote = {
-        ...activeNote,
-        ...patch,
-        tags: mergeTagsWithInlineContent(baseTags, nextContent),
-        updatedAt: Date.now(),
-      };
-      if (immediate) {
-        onSaveNoteImmediate(nextNote);
-      } else {
-        onScheduleNoteAutosave(nextNote);
-      }
-      setEditedId(nextNote.id);
-    },
-    [activeNote, onSaveNoteImmediate, onScheduleNoteAutosave]
-  );
-
-  const handleEnterEditMode = useCallback((mode: 'edit' | 'split' = 'edit') => {
-    if (!activeNote) return;
-    setNoteMode(mode);
-    setHistoryStack((prev) =>
-      prev.noteId === activeNote.id
-        ? prev
-        : createEditHistory(activeNote.id, activeNote.content)
-    );
-    window.setTimeout(() => {
-      const target = textareaRef.current;
-      if (target) {
-        target.focus();
-      }
-    }, 35);
-  }, [activeNote]);
-
-  const handleDoneEditing = useCallback(() => {
-    if (activeNote) {
-      onSaveNoteImmediate(activeNote);
-      setEditedId(activeNote.id);
-    }
-    setAutocompleteTrigger(null);
-    setSlashTrigger(null);
-    setNoteMode('read');
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-  }, [activeNote, onSaveNoteImmediate]);
-
-  const handleTextareaChange = (
-    nextVal: string,
-    selStart: number | null,
-    selEnd: number | null
-  ) => {
-    const start = selStart ?? nextVal.length;
-    const end = selEnd ?? start;
-    setCursorRange({ start, end });
-    setHistoryStack((prev) =>
-      pushEditHistory(prev, {
-        text: nextVal,
-        selStart: start,
-        selEnd: end,
-        source: 'typing',
-      })
-    );
-    handleUpdateActiveNote({ content: nextVal }, false);
-    if (selStart !== null) {
-      const nextAuto = detectEditorAutocompleteTrigger(nextVal, selStart);
-      setAutocompleteTrigger(nextAuto);
-      setSlashTrigger(nextAuto ? null : detectSlashCommandTrigger(nextVal, selStart));
-    } else {
-      setAutocompleteTrigger(null);
-      setSlashTrigger(null);
-    }
-  };
-
-  const restoreCursorSelection = (start: number, end: number) => {
-    setCursorRange({ start, end });
-    window.setTimeout(() => {
-      const target = textareaRef.current;
-      if (!target) return;
-      target.focus();
-      target.setSelectionRange(start, end);
-    }, 15);
   };
 
   const handleSelectOutlineItem = useCallback(
@@ -1471,67 +1135,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     [activeNote, slashTrigger, handleUpdateActiveNote]
   );
 
-  const handleUndoEdit = useCallback(() => {
-    if (!activeNote) return;
-    const { nextStack, snapshot } = undoEditHistory(historyStack);
-    if (!snapshot) return;
-    setHistoryStack(nextStack);
-    handleUpdateActiveNote({ content: snapshot.text }, false);
-    setAutocompleteTrigger(detectEditorAutocompleteTrigger(snapshot.text, snapshot.selStart));
-    restoreCursorSelection(snapshot.selStart, snapshot.selEnd);
-  }, [activeNote, historyStack, handleUpdateActiveNote]);
-
-  const handleRedoEdit = useCallback(() => {
-    if (!activeNote) return;
-    const { nextStack, snapshot } = redoEditHistory(historyStack);
-    if (!snapshot) return;
-    setHistoryStack(nextStack);
-    handleUpdateActiveNote({ content: snapshot.text }, false);
-    setAutocompleteTrigger(detectEditorAutocompleteTrigger(snapshot.text, snapshot.selStart));
-    restoreCursorSelection(snapshot.selStart, snapshot.selEnd);
-  }, [activeNote, historyStack, handleUpdateActiveNote]);
-
-  const handleToggleChecklistAtLine = useCallback(
-    (lineIndex: number) => {
-      if (!activeNote) return;
-      const nextContent = toggleMarkdownChecklistLine(activeNote.content, lineIndex);
-      if (nextContent === activeNote.content) return;
-      setHistoryStack((prev) =>
-        pushEditHistory(prev, {
-          text: nextContent,
-          selStart: 0,
-          selEnd: 0,
-          source: 'toolbar',
-        })
-      );
-      handleUpdateActiveNote({ content: nextContent }, true);
-    },
-    [activeNote, handleUpdateActiveNote]
-  );
-
-  const handleResizeTableInActiveNote = useCallback(
-    (tableIdx: number, nextCols: (number | null)[], nextRows: (number | null)[]) => {
-      if (!activeNote) return;
-      const nextContent = updateNthMarkdownTableSizing(
-        activeNote.content,
-        tableIdx,
-        nextCols,
-        nextRows
-      );
-      if (nextContent === activeNote.content) return;
-      setHistoryStack((prev) =>
-        pushEditHistory(prev, {
-          text: nextContent,
-          selStart: 0,
-          selEnd: 0,
-          source: 'toolbar',
-        })
-      );
-      handleUpdateActiveNote({ content: nextContent }, true);
-    },
-    [activeNote, handleUpdateActiveNote]
-  );
-
   const handleCommitAutocompleteSelection = (option: AutocompleteOption) => {
     if (!activeNote) return;
     const trigger = autocompleteTrigger;
@@ -1829,553 +1432,20 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
     });
   }, []);
 
-  const isNoteDockActive =
-    Boolean(activeNote) &&
-    effectiveNoteMode === 'read' &&
-    noteDockOpen &&
-    (isMobileNoteOpen || isDesktopSplit);
-
-  useEffect(() => {
-    onNoteSpeechDockActiveChange?.(isNoteDockActive);
-    return () => onNoteSpeechDockActiveChange?.(false);
-  }, [isNoteDockActive, onNoteSpeechDockActiveChange]);
-
-  const persistNoteDockOpen = useCallback((open: boolean) => {
-    setNoteDockOpen(open);
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('vade_notes_follow_dock_v1', open ? '1' : '0');
-      }
-    } catch {
-      // Ignore storage failures
-    }
-  }, []);
-
-  const updateNoteSpeechPrefs = useCallback(
-    (updater: (prev: SpeechPreferences) => SpeechPreferences) => {
-      const next = saveSpeechPreferences(updater(speechPrefsRef.current));
-      speechPrefsRef.current = next;
-      setLocalSpeechPrefs(next);
-      onUpdateSpeechPreferences?.(next);
-    },
-    [onUpdateSpeechPreferences]
-  );
-
-  const handleStopNoteSpeech = useCallback(() => {
-    noteSpeechRunNonceRef.current += 1;
-    pendingAutoSpeechRef.current = false;
-    if (noteSpeechSessionRef.current) {
-      noteSpeechSessionRef.current.stop();
-      noteSpeechSessionRef.current = null;
-    }
-    noteSpeechChunksRef.current = [];
-    noteSpeechChunkIdxRef.current = 0;
-    setNoteSpeechStatus('idle');
-    setNoteSpeechSource(null);
-  }, []);
-
-  // Pause/stop active note pacer or read aloud when leaving Read mode or switching notes
-  useEffect(() => {
-    if (!isNoteDockActive) {
-      setPacerIsPlaying(false);
-      handleStopNoteSpeech();
-    }
-  }, [isNoteDockActive, handleStopNoteSpeech]);
-
-  useEffect(() => {
-    setPacerIsPlaying(false);
-    handleStopNoteSpeech();
-    pacerCursorStore.setCursor(1, null, false);
-  }, [activeNote?.id, handleStopNoteSpeech, pacerCursorStore]);
-
-  const pendingSpeechRebuild = useRef(false);
-  const startNoteSpeechFromWord = useCallback(
-    (targetWordIndex = 0, preferLastChunk = false) => {
-      if (!activeNote) return;
-      const runNonce = ++noteSpeechRunNonceRef.current;
-      pendingSpeechRebuild.current = false;
-      setPacerIsPlaying(false);
-      stopAllActiveVadeSpeech();
-      if (noteSpeechSessionRef.current) {
-        noteSpeechSessionRef.current.stop();
-        noteSpeechSessionRef.current = null;
-      }
-
-      const words = noteWordsRef.current;
-      const prefs = speechPrefsRef.current;
-      const chunks = buildPageSpeechChunks(1, words, {
-        expandClinicalNotation: prefs.expandClinicalNotation,
-        cleanNarration: prefs.cleanNarration,
-        naturalPauses: prefs.naturalPauses,
-        tableFigureMode: prefs.tableFigureMode,
-        customRules: prefs.customPronunciations,
-      });
-
-      if (chunks.length === 0) {
-        setNoteSpeechStatus('idle');
-        onNotify?.({
-          tone: 'info',
-          message: 'Add readable text to this note before listening.',
-        });
-        return;
-      }
-
-      let startChunkIdx = 0;
-      if (preferLastChunk) {
-        startChunkIdx = chunks.length - 1;
-      } else if (targetWordIndex > 0) {
-        const matchedIdx = chunks.findIndex((c) => c.endWordIndex >= targetWordIndex);
-        if (matchedIdx < 0) {
-          setNoteSpeechStatus('idle');
-          pacerCursorStore.setCursor(1,null,false);
-          return;
-        }
-        startChunkIdx = matchedIdx;
-      }
-
-      const startWord = chunks[startChunkIdx].startWordIndex;
-      pacerCursorStore.setCursor(1, startWord, true);
-
-      noteSpeechChunksRef.current = chunks;
-      noteSpeechChunkIdxRef.current = startChunkIdx;
-
-      const session = startHybridSpeechSession({
-        chunks,
-        startChunkIndex: startChunkIdx,
-        prefs,
-        mediaContext: {
-          title: activeNote.title || 'Study Note',
-          subtitle: activeNotebookMeta?.name ?? 'Personal Study Notes',
-        },
-        callbacks: {
-          onStatusChange: (snap) => {
-            if (noteSpeechRunNonceRef.current !== runNonce) return;
-            setNoteSpeechStatus(snap.status);
-            setNoteSpeechSource(snap.source);
-            noteSpeechChunkIdxRef.current = snap.chunkIndex;
-          },
-          onWordChange: (_chunkPg, wordIdx) => {
-            if (noteSpeechRunNonceRef.current !== runNonce) return;
-            pacerCursorStore.setCursor(1, wordIdx, false);
-          },
-          onChunkStart: (chunk) => {
-            if (noteSpeechRunNonceRef.current !== runNonce) return;
-            noteSpeechChunkIdxRef.current = chunk.chunkIndex;
-          },
-          onSpeechUnavailable: (info: SpeechUnavailableInfo) => {
-            if (noteSpeechRunNonceRef.current !== runNonce) return;
-            noteSpeechSessionRef.current = null;
-            setNoteSpeechStatus('idle');
-            setNoteSpeechSource(null);
-            onNotify?.({
-              tone: 'warning',
-              message: info.message,
-              ...(info.platform === 'android'
-                ? {
-                    actionLabel: 'TTS Settings',
-                    onAction: () => {
-                      void openAndroidTtsSettings();
-                    },
-                  }
-                : {}),
-            });
-          },
-          onSequenceComplete: () => {
-            if (noteSpeechRunNonceRef.current !== runNonce) return;
-            noteSpeechSessionRef.current = null;
-            setNoteSpeechStatus('idle');
-          },
-          onRequestPrevTrack: () => {
-            void startNoteSpeechFromWord(0, false);
-          },
-          onRequestNextTrack: () => {
-            noteSpeechSessionRef.current?.stop();
-            noteSpeechSessionRef.current = null;
-            setNoteSpeechStatus('idle');
-          },
-        },
-      });
-
-      if (noteSpeechRunNonceRef.current !== runNonce) {
-        session.stop();
-        return;
-      }
-      noteSpeechSessionRef.current = session;
-    },
-    [activeNote, activeNotebookMeta?.name, onNotify, pacerCursorStore]
-  );
-
-  const lastNoteSpeechNotationRef = useRef<string>('');
-  useEffect(() => {
-    noteSpeechSessionRef.current?.updatePreferences(localSpeechPrefs);
-    const notationKey = JSON.stringify({
-      expand: localSpeechPrefs.expandClinicalNotation,
-      clean: localSpeechPrefs.cleanNarration,
-      pauses: localSpeechPrefs.naturalPauses,
-      tables: localSpeechPrefs.tableFigureMode,
-      rules: localSpeechPrefs.customPronunciations,
-    });
-    if (
-      lastNoteSpeechNotationRef.current &&
-      lastNoteSpeechNotationRef.current !== notationKey &&
-      noteSpeechSessionRef.current &&
-      (noteSpeechStatusRef.current === 'playing' ||
-        noteSpeechStatusRef.current === 'loading' ||
-        noteSpeechStatusRef.current === 'paused')
-    ) {
-      const snap = pacerCursorStore.getSnapshot();
-      const wasPaused = noteSpeechStatusRef.current === 'paused';
-      if (wasPaused) pendingSpeechRebuild.current = true;
-      else startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
-    }
-    lastNoteSpeechNotationRef.current = notationKey;
-  }, [localSpeechPrefs, pacerCursorStore, startNoteSpeechFromWord]);
-
-  // Adaptive Visual Follow timer loop
-  useEffect(() => {
-    if (!isNoteDockActive || localSpeechPrefs.dockMode === 'speech' || !pacerIsPlaying) {
-      if (pacerTimerRef.current !== null) {
-        window.clearTimeout(pacerTimerRef.current);
-        pacerTimerRef.current = null;
-      }
-      return;
-    }
-
-    let cancelled = false;
-
-    const scheduleNextTick = () => {
-      if (cancelled || !pacerIsPlayingRef.current) return;
-      const words = noteWordsRef.current;
-      if (words.length === 0) {
-        setPacerIsPlaying(false);
-        return;
-      }
-      const snap = pacerCursorStore.getSnapshot();
-      const curIdx = snap.wordIndex ?? findFirstReadableWordIndex(words);
-      if (curIdx === null) {
-        setPacerIsPlaying(false);
-        return;
-      }
-      if (snap.wordIndex === null) {
-        pacerCursorStore.setCursor(1, curIdx, false);
-      }
-
-      const activeIndices = resolveReadableWordRange(words, curIdx, pacerConfig.chunkSize);
-      const chunkTexts = activeIndices
-        .map((i) => words[i]?.text ?? '')
-        .filter(Boolean);
-      const dwellMs = computePacerChunkDwellMs(
-        chunkTexts,
-        pacerConfig.wpm,
-        pacerConfig.punctuationPauses
-      );
-
-      pacerTimerRef.current = window.setTimeout(() => {
-        if (cancelled || !pacerIsPlayingRef.current) return;
-        const latestWords = noteWordsRef.current;
-        const nextIdx = findNextReadableWordIndex(
-          latestWords,
-          curIdx,
-          1,
-          pacerConfig.chunkSize
-        );
-        if (nextIdx === null) {
-          setPacerIsPlaying(false);
-          onNotify?.({ tone: 'info', message: 'Reached end of note.' });
-          return;
-        }
-        pacerCursorStore.setCursor(1, nextIdx, false);
-        scheduleNextTick();
-      }, dwellMs);
-    };
-
-    scheduleNextTick();
-
-    return () => {
-      cancelled = true;
-      if (pacerTimerRef.current !== null) {
-        window.clearTimeout(pacerTimerRef.current);
-        pacerTimerRef.current = null;
-      }
-    };
-  }, [
-    isNoteDockActive,
-    localSpeechPrefs.dockMode,
-    pacerIsPlaying,
-    pacerConfig.wpm,
-    pacerConfig.chunkSize,
-    pacerConfig.punctuationPauses,
-    noteWordsVersion,
-    pacerCursorStore,
-    onNotify,
-  ]);
-
-  const handleNotePacerWordsChange = useCallback(
-    (words: ReadonlyArray<PacerWordTokenLike>) => {
-      noteWordsRef.current = words;
-      setNoteWordsCount(words.length);
-      setNoteWordsVersion((v) => v + 1);
-
-      const snap = pacerCursorStore.getSnapshot();
-      if (words.length === 0) {
-        if (snap.wordIndex !== null) pacerCursorStore.setCursor(1, null, false);
-        pendingAutoSpeechRef.current = false;
-        return;
-      }
-
-      if (snap.wordIndex === null || snap.wordIndex >= words.length) {
-        const first = findFirstReadableWordIndex(words);
-        if (first !== null) {
-          pacerCursorStore.setCursor(1, first, false);
-        }
-      }
-
-      if (pendingAutoSpeechRef.current) {
-        pendingAutoSpeechRef.current = false;
-        const nextSnap = pacerCursorStore.getSnapshot();
-        startNoteSpeechFromWord(nextSnap.wordIndex ?? 0, false);
-      }
-    },
-    [pacerCursorStore, startNoteSpeechFromWord]
-  );
-
-  const handleToggleNotePacerPlay = useCallback(() => {
-    if (!isNoteDockActive) return;
-    handleStopNoteSpeech();
-    if (pacerIsPlayingRef.current) {
-      setPacerIsPlaying(false);
-      return;
-    }
-    const words = noteWordsRef.current;
-    const first = findFirstReadableWordIndex(words);
-    if (first === null) {
-      onNotify?.({ tone: 'info', message: 'No readable text in this note.' });
-      return;
-    }
-    const snap = pacerCursorStore.getSnapshot();
-    if (snap.wordIndex === null || snap.wordIndex >= words.length) {
-      pacerCursorStore.setCursor(1, first, true);
-    }
-    setPacerIsPlaying(true);
-  }, [isNoteDockActive, handleStopNoteSpeech, pacerCursorStore, onNotify]);
-
-  const handleStepNotePacer = useCallback(
-    (direction: 1 | -1) => {
-      const words = noteWordsRef.current;
-      if (words.length === 0) return;
-      const snap = pacerCursorStore.getSnapshot();
-      const nextIdx =
-        snap.wordIndex !== null
-          ? findNextReadableWordIndex(words, snap.wordIndex, direction, pacerConfig.chunkSize)
-          : direction === 1
-            ? findFirstReadableWordIndex(words)
-            : findLastReadableChunkStartIndex(words, pacerConfig.chunkSize);
-      if (nextIdx !== null) {
-        pacerCursorStore.setCursor(1, nextIdx, true);
-      } else {
-        setPacerIsPlaying(false);
-      }
-    },
-    [pacerConfig.chunkSize, pacerCursorStore]
-  );
-
-  const handleStepNotePacerSentence = useCallback(
-    (direction: 1 | -1) => {
-      const words = noteWordsRef.current;
-      if (words.length === 0) return;
-      const snap = pacerCursorStore.getSnapshot();
-      const nextIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, direction);
-      if (nextIdx !== null) {
-        pacerCursorStore.setCursor(1, nextIdx, true);
-      } else {
-        setPacerIsPlaying(false);
-      }
-    },
-    [pacerCursorStore]
-  );
-
-  const handleAdjustNotePacerWpm = useCallback((delta: number) => {
-    setPacerConfig((prev) => {
-      const next: WordPacerConfig = {
-        ...prev,
-        wpm: Math.max(120, Math.min(600, prev.wpm + delta)),
-      };
-      saveWordPacerConfig(next);
-      return next;
-    });
-  }, []);
-
-  const handleCycleNotePacerChunkSize = useCallback(() => {
-    setPacerConfig((prev) => {
-      const nextChunk: 1 | 2 | 3 = prev.chunkSize === 1 ? 2 : prev.chunkSize === 2 ? 3 : 1;
-      const next: WordPacerConfig = { ...prev, chunkSize: nextChunk };
-      saveWordPacerConfig(next);
-      return next;
-    });
-  }, []);
-
-  const handleToggleNoteSpeechPlay = useCallback(() => {
-    if (!isNoteDockActive) return;
-    if (noteSpeechStatusRef.current === 'playing' || noteSpeechStatusRef.current === 'loading') {
-      noteSpeechSessionRef.current?.pause();
-      return;
-    }
-    if (noteSpeechStatusRef.current === 'paused' && noteSpeechSessionRef.current) {
-      if (pendingSpeechRebuild.current) startNoteSpeechFromWord(pacerCursorStore.getSnapshot().wordIndex ?? 0);
-      else noteSpeechSessionRef.current.resume();
-      return;
-    }
-    const snap = pacerCursorStore.getSnapshot();
-    startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
-  }, [isNoteDockActive, pacerCursorStore, startNoteSpeechFromWord]);
-
-  const handleNoteSpeechStepWord = useCallback(
-    (direction: 1 | -1) => {
-      const words = noteWordsRef.current;
-      if (words.length === 0) return;
-      const snap = pacerCursorStore.getSnapshot();
-      const nextWordIdx =
-        snap.wordIndex !== null
-          ? findNextReadableWordIndex(words, snap.wordIndex, direction, 1)
-          : direction === 1
-            ? findFirstReadableWordIndex(words)
-            : findLastReadableChunkStartIndex(words, 1);
-      if (nextWordIdx === null) return;
-      pacerCursorStore.setCursor(1, nextWordIdx, true);
-      if (noteSpeechSessionRef.current) {
-        const jumped = noteSpeechSessionRef.current.jumpToWord(nextWordIdx);
-        if (!jumped && noteSpeechStatusRef.current !== 'paused') {
-          startNoteSpeechFromWord(nextWordIdx, false);
-        }
-      }
-    },
-    [pacerCursorStore, startNoteSpeechFromWord]
-  );
-
-  const handleNoteSpeechStepSentence = useCallback(
-    (direction: 1 | -1) => {
-      const chunks = noteSpeechChunksRef.current;
-      const curChunkIdx = noteSpeechChunkIdxRef.current;
-      if (noteSpeechSessionRef.current && chunks.length > 0) {
-        const targetIdx = curChunkIdx + direction;
-        if (targetIdx >= 0 && targetIdx < chunks.length) {
-          noteSpeechSessionRef.current.jumpToChunk(targetIdx);
-        }
-        return;
-      }
-      const words = noteWordsRef.current;
-      const snap = pacerCursorStore.getSnapshot();
-      const nextSentenceIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, direction);
-      if (nextSentenceIdx !== null) {
-        startNoteSpeechFromWord(nextSentenceIdx, false);
-      }
-    },
-    [pacerCursorStore, startNoteSpeechFromWord]
-  );
-
-  const handleNoteSpeechRewindSeconds = useCallback(
-    (seconds = 10) => {
-      if (noteSpeechSessionRef.current) {
-        noteSpeechSessionRef.current.rewindSeconds(seconds);
-        return;
-      }
-      const words = noteWordsRef.current;
-      const snap = pacerCursorStore.getSnapshot();
-      const prevIdx = findNextSentenceStartWordIndex(words, snap.wordIndex, -1);
-      if (prevIdx !== null) {
-        startNoteSpeechFromWord(prevIdx, false);
-      }
-    },
-    [pacerCursorStore, startNoteSpeechFromWord]
-  );
-
-  const handleChangeNoteDockMode = useCallback(
-    (nextMode: WordGlowDockMode) => {
-      if (nextMode === 'speech') {
-        setPacerIsPlaying(false);
-      } else {
-        handleStopNoteSpeech();
-      }
-      updateNoteSpeechPrefs((prev) => ({ ...prev, dockMode: nextMode }));
-    },
-    [handleStopNoteSpeech, updateNoteSpeechPrefs]
-  );
-
-  const handleNoteSelectWord = useCallback(
-    (wordIndex: number) => {
-      const words = noteWordsRef.current;
-      const range =
-        words.length > 0 ? resolveReadableWordRange(words, wordIndex, 1) : [wordIndex];
-      const resolvedIdx = range[0] ?? wordIndex;
-      pacerCursorStore.setCursor(1, resolvedIdx, true);
-      if (
-        speechPrefsRef.current.dockMode === 'speech' &&
-        (noteSpeechSessionRef.current !== null || noteSpeechStatusRef.current !== 'idle')
-      ) {
-        startNoteSpeechFromWord(resolvedIdx, false);
-      }
-    },
-    [pacerCursorStore, startNoteSpeechFromWord]
-  );
-
-  const handleTopListenButtonClick = useCallback(() => {
-    if (!activeNote) return;
-    if (effectiveNoteMode !== 'read') {
-      handleDoneEditing();
-    }
-    if (noteSpeechStatusRef.current === 'playing' || noteSpeechStatusRef.current === 'loading') {
-      noteSpeechSessionRef.current?.pause();
-      return;
-    }
-    if (pacerIsPlayingRef.current) {
-      setPacerIsPlaying(false);
-      return;
-    }
-    if (noteSpeechStatusRef.current === 'paused' && noteSpeechSessionRef.current) {
-      persistNoteDockOpen(true);
-      updateNoteSpeechPrefs((prev) => ({ ...prev, dockMode: 'speech' }));
-      if (pendingSpeechRebuild.current) startNoteSpeechFromWord(pacerCursorStore.getSnapshot().wordIndex ?? 0);
-      else noteSpeechSessionRef.current.resume();
-      return;
-    }
-
-    updateNoteSpeechPrefs((prev) => ({ ...prev, dockMode: 'speech' }));
-    if (isNoteDockActive && noteWordsRef.current.length > 0) {
-      const snap = pacerCursorStore.getSnapshot();
-      startNoteSpeechFromWord(snap.wordIndex ?? 0, false);
-    } else {
-      pendingAutoSpeechRef.current = true;
-      persistNoteDockOpen(true);
-    }
-  }, [
-    activeNote,
-    noteMode,
+  const {
+    isNoteDockActive, pacerConfig, pacerIsPlaying, noteWordsCount, localSpeechPrefs,
+    noteSpeechStatus, noteSpeechSource, handleChangeNoteDockMode, handleToggleNoteSpeechPlay,
+    handleNoteSpeechRewindSeconds, handleNoteSpeechStepWord, handleNoteSpeechStepSentence,
+    updateNoteSpeechPrefs, handleToggleNotePacerPlay, handleStepNotePacer,
+    handleStepNotePacerSentence, handleAdjustNotePacerWpm, handleCycleNotePacerChunkSize,
+    handleCloseNoteDock, handleTopListenButtonClick, isFollowingOrSpeaking, noteDockOpen,
+    isSpeakingThisNote, isSpeechActive, handleStopNoteSpeech, pacerCursorStore,
+    handleNotePacerWordsChange, handleNoteSelectWord, handleToggleFollowListenDock,
+  } = useNotePlayback({
+    speechPreferences, activeNote, effectiveNoteMode, isMobileNoteOpen, isDesktopSplit,
+    onNoteSpeechDockActiveChange, onUpdateSpeechPreferences, onNotify, activeNotebookMeta,
     handleDoneEditing,
-    persistNoteDockOpen,
-    updateNoteSpeechPrefs,
-    isNoteDockActive,
-    pacerCursorStore,
-    startNoteSpeechFromWord,
-  ]);
-
-  const handleToggleFollowListenDock = useCallback(() => {
-    if (noteDockOpen) {
-      setPacerIsPlaying(false);
-      handleStopNoteSpeech();
-      persistNoteDockOpen(false);
-    } else {
-      if (effectiveNoteMode !== 'read') {
-        handleDoneEditing();
-      }
-      persistNoteDockOpen(true);
-    }
-  }, [noteDockOpen, noteMode, handleDoneEditing, handleStopNoteSpeech, persistNoteDockOpen]);
-
-  const handleCloseNoteDock = useCallback(() => {
-    setPacerIsPlaying(false);
-    handleStopNoteSpeech();
-    persistNoteDockOpen(false);
-  }, [handleStopNoteSpeech, persistNoteDockOpen]);
+  });
 
   const resolveEmbedNoteForReader = useCallback(
     (target: string) => {
@@ -2574,11 +1644,6 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
       );
     });
 
-  const canUndo = canUndoEditHistory(historyStack);
-  const canRedo = canRedoEditHistory(historyStack);
-  const isSpeechActive = noteSpeechStatus === 'playing' || noteSpeechStatus === 'loading';
-  const isSpeakingThisNote = noteSpeechStatus !== 'idle';
-  const isFollowingOrSpeaking = isSpeechActive || pacerIsPlaying;
   const wordCount = activeNote ? countStudyNoteWords(activeNote.content) : 0;
 
   return (
@@ -3282,7 +2347,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                     <span>Notes</span>
                   </button>
 
-                  {noteHistoryIds.length > 0 && (
+                  {canNavigateBack && (
                     <button
                       type="button"
                       data-testid="study-note-nav-back-btn"
@@ -4090,14 +3155,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                               });
                             }}
                             onScroll={handleSplitEditorScroll}
-                            onBlur={() => {
-                              onSaveNoteImmediate(activeNote);
-                              setEditedId(activeNote.id);
-                              window.setTimeout(() => {
-                                setAutocompleteTrigger(null);
-                                setSlashTrigger(null);
-                              }, 160);
-                            }}
+                            onBlur={handleEditorBlur}
                             placeholder="Write study pearls, checklists (- [ ]), or tables in Markdown. Type / for commands & templates, [[ to link, or # for tags..."
                             aria-label="Study note Markdown content"
                             data-testid="study-note-body-textarea"

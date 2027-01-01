@@ -5,7 +5,6 @@ import type {
   BookBookmark,
   ConfidenceLevel,
   DisplayTheme,
-  ImageOcclusionMask,
   PdfAnnotation,
   StudyCard,
   StudyNote,
@@ -16,19 +15,15 @@ import type {
   TopicSection,
 } from '../../types/vade';
 import type { CrossBookReturnEntry } from '../PdfReaderView';
-import type { OcclusionCardMode } from '../../lib/imageOcclusion';
 import type { IndexedPageTextEntry } from '../../lib/searchIndexEngine';
-import { pushJumpHistory, type PdfJumpHistoryEntry } from '../../lib/pdfInternalLinks';
-import { findTopicForPage } from '../../lib/topicEngine';
 import type { CustomPronunciationRule, SpeechPreferences } from '../../lib/speechPreferences';
-import type { SendToStudyNotePayload } from '../SendToStudyNoteModal';
-import { loadOrGetNoteMediaUrl } from '../../lib/noteMediaCache';
 import {
   ReaderCardComposerModal,
   ReaderCompleteSectionModal,
   ReaderSavePdfModal,
   ReaderSnipDestinationModal,
-  type ReaderSnipDraft,
+  type ReaderCardComposerModalProps,
+  type ReaderSnipDestinationModalProps,
 } from './ReaderOverlays';
 import type { SaveBookmarkInput } from './ReaderBookmarksDrawer';
 
@@ -55,13 +50,6 @@ const ReaderSpeechRuleModal = lazy(() =>
 const TocEditorModal = lazy(() =>
   import('../TocEditorModal').then((m) => ({ default: m.TocEditorModal }))
 );
-
-export interface SnipDestinationState {
-  draft: ReaderSnipDraft;
-  pageNumber: number;
-  caption?: string;
-  noteText: string;
-}
 
 export interface ReaderModalHostProps {
   book: TextbookMeta;
@@ -99,26 +87,8 @@ export interface ReaderModalHostProps {
   selectionDraftText?: string;
   reflowSelectionActive: boolean;
 
-  snipDestination: SnipDestinationState | null;
-  setSnipDestination: Dispatch<SetStateAction<SnipDestinationState | null>>;
-  snipDestSaving: boolean;
-  setSnipDestSaving: Dispatch<SetStateAction<boolean>>;
-
-  showCardModal: boolean;
-  setShowCardModal: Dispatch<SetStateAction<boolean>>;
-  snipDraft: ReaderSnipDraft | null;
-  snipTargetPage: number | null;
-  occlusionMasks: ImageOcclusionMask[];
-  setOcclusionMasks: Dispatch<SetStateAction<ImageOcclusionMask[]>>;
-  occlusionCardMode: OcclusionCardMode;
-  setOcclusionCardMode: Dispatch<SetStateAction<OcclusionCardMode>>;
-  cardFront: string;
-  setCardFront: Dispatch<SetStateAction<string>>;
-  cardBack: string;
-  setCardBack: Dispatch<SetStateAction<string>>;
-  cardError: string;
-  setCardError: Dispatch<SetStateAction<string>>;
-  cardSaving: boolean;
+  destination: ReaderSnipDestinationModalProps;
+  composer: ReaderCardComposerModalProps;
 
   showCompleteSheet: boolean;
   setShowCompleteSheet: Dispatch<SetStateAction<boolean>>;
@@ -143,7 +113,7 @@ export interface ReaderModalHostProps {
   setShowTocEditor: Dispatch<SetStateAction<boolean>>;
 
   // Actions / callbacks
-  setJumpHistory: Dispatch<SetStateAction<PdfJumpHistoryEntry[]>>;
+  jumpToCitation: (targetPage: number) => void;
   setPageNumber: Dispatch<SetStateAction<number>>;
   keepChromeAwake: () => void;
   flashNotice: (message: string) => void;
@@ -158,32 +128,6 @@ export interface ReaderModalHostProps {
   onScheduleStudyNoteAutosave?: (note: StudyNote) => void;
   onOpenOrCreateDailyStudyNote?: () => StudyNote;
   onOpenStudyNote?: (noteId: string) => void;
-  onSendToStudyNote?: (payload: SendToStudyNotePayload) => void;
-  onSaveNoteMediaAsset?: (
-    blob: Blob,
-    options: { fileName: string; mimeType?: string; vaultPath?: string }
-  ) => Promise<StudyNoteMediaMeta>;
-  insertSnipDraftIntoFloatingStudyNote: (params: {
-    draft: ReaderSnipDraft;
-    targetPage: number;
-    caption?: string;
-    noteText?: string;
-  }) => Promise<boolean>;
-  saveSnipDraftToMediaAsset: (
-    draft: ReaderSnipDraft,
-    targetPage: number,
-    caption?: string
-  ) => Promise<StudyNoteMediaMeta>;
-  clearSnipDestination: (revokeUrl: boolean) => void;
-  openSnipDraftInOcclusionEditor: (
-    draft: ReaderSnipDraft,
-    targetPage: number,
-    caption?: string,
-    noteText?: string
-  ) => void;
-  handleSaveSnipToNote: () => Promise<void>;
-  clearSnipDraft: () => void;
-  handleSaveCard: (e: React.FormEvent) => void;
   handleConfirmComplete: () => void;
   handleEmbedAndExportPdf: () => Promise<void>;
   handleExportXfdf: () => Promise<void>;
@@ -233,25 +177,8 @@ export const ReaderModalHost: React.FC<ReaderModalHostProps> = ({
   drawerEditRequestNonce,
   selectionDraftText,
   reflowSelectionActive,
-  snipDestination,
-  setSnipDestination,
-  snipDestSaving,
-  setSnipDestSaving,
-  showCardModal,
-  setShowCardModal,
-  snipDraft,
-  snipTargetPage,
-  occlusionMasks,
-  setOcclusionMasks,
-  occlusionCardMode,
-  setOcclusionCardMode,
-  cardFront,
-  setCardFront,
-  cardBack,
-  setCardBack,
-  cardError,
-  setCardError,
-  cardSaving,
+  destination,
+  composer,
   showCompleteSheet,
   setShowCompleteSheet,
   quickPearlFront,
@@ -270,7 +197,7 @@ export const ReaderModalHost: React.FC<ReaderModalHostProps> = ({
   speechRuleInitialTerm,
   showTocEditor,
   setShowTocEditor,
-  setJumpHistory,
+  jumpToCitation,
   setPageNumber,
   keepChromeAwake,
   flashNotice,
@@ -282,15 +209,6 @@ export const ReaderModalHost: React.FC<ReaderModalHostProps> = ({
   onScheduleStudyNoteAutosave,
   onOpenOrCreateDailyStudyNote,
   onOpenStudyNote,
-  onSendToStudyNote,
-  onSaveNoteMediaAsset,
-  insertSnipDraftIntoFloatingStudyNote,
-  saveSnipDraftToMediaAsset,
-  clearSnipDestination,
-  openSnipDraftInOcclusionEditor,
-  handleSaveSnipToNote,
-  clearSnipDraft,
-  handleSaveCard,
   handleConfirmComplete,
   handleEmbedAndExportPdf,
   handleExportXfdf,
@@ -306,16 +224,7 @@ export const ReaderModalHost: React.FC<ReaderModalHostProps> = ({
     targetTopicId?: string
   ) => {
     if (targetBookId === book.id) {
-      setJumpHistory((prev) =>
-        pushJumpHistory(prev, {
-          pageNumber,
-          scrollTop: 0,
-          scrollLeft: 0,
-          fromLabel: `p. ${pageNumber}`,
-        })
-      );
-      setPageNumber(targetPage);
-      keepChromeAwake();
+      jumpToCitation(targetPage);
       return;
     }
     onCrossBookJump?.(
@@ -408,135 +317,8 @@ export const ReaderModalHost: React.FC<ReaderModalHostProps> = ({
           </Suspense>
         )}
 
-      {/* Snip Destination Chooser: Floating Study Note vs. Image Occlusion Editor */}
-      <ReaderSnipDestinationModal
-        open={Boolean(snipDestination)}
-        bookTitle={book.title}
-        topicTitle={
-          snipDestination
-            ? findTopicForPage(book.topics, snipDestination.pageNumber, activeTopicId)?.title
-            : undefined
-        }
-        pageNumber={snipDestination?.pageNumber ?? pageNumber}
-        snipDraft={snipDestination?.draft ?? null}
-        noteText={snipDestination?.noteText ?? ''}
-        saving={snipDestSaving}
-        onChangeNoteText={(nextText) =>
-          setSnipDestination((prev) => (prev ? { ...prev, noteText: nextText } : null))
-        }
-        onSendToStudyNote={() => {
-          if (!snipDestination) return;
-          void (async () => {
-            setSnipDestSaving(true);
-            try {
-              const inserted = await insertSnipDraftIntoFloatingStudyNote({
-                draft: snipDestination.draft,
-                targetPage: snipDestination.pageNumber,
-                caption: snipDestination.caption,
-                noteText: snipDestination.noteText,
-              });
-              if (inserted) {
-                clearSnipDestination(false);
-              } else {
-                flashNotice('Study Note storage is unavailable.');
-              }
-            } catch {
-              flashNotice('Could not insert figure crop into Study Notes.');
-            } finally {
-              setSnipDestSaving(false);
-            }
-          })();
-        }}
-        onChooseDifferentNote={
-          onSendToStudyNote && onSaveNoteMediaAsset
-            ? () => {
-                if (!snipDestination) return;
-                void (async () => {
-                  setSnipDestSaving(true);
-                  try {
-                    const targetPage = snipDestination.pageNumber;
-                    const savedMeta = await saveSnipDraftToMediaAsset(
-                      snipDestination.draft,
-                      targetPage,
-                      snipDestination.caption
-                    );
-                    const previewUrl = await loadOrGetNoteMediaUrl(savedMeta.id);
-                    const targetTopic = findTopicForPage(
-                      book.topics,
-                      targetPage,
-                      activeTopicId
-                    );
-                    const noteText = snipDestination.noteText.trim() || undefined;
-                    clearSnipDestination(true);
-                    onSendToStudyNote({
-                      bookId: book.id,
-                      bookTitle: book.title,
-                      pageNumber: targetPage,
-                      topicId: targetTopic?.id,
-                      topicTitle: targetTopic?.title,
-                      existingNoteText: noteText,
-                      mediaEmbed: {
-                        mediaId: savedMeta.id,
-                        fileName: savedMeta.fileName,
-                        kind: savedMeta.kind,
-                        caption: snipDestination.caption ?? `${book.title} (p. ${targetPage})`,
-                        previewUrl,
-                      },
-                    });
-                  } catch {
-                    flashNotice('Could not save snipped image to Study Notes.');
-                  } finally {
-                    setSnipDestSaving(false);
-                  }
-                })();
-              }
-            : undefined
-        }
-        onOpenOcclusionEditor={() => {
-          if (!snipDestination) return;
-          const { draft, pageNumber: destPage, caption, noteText } = snipDestination;
-          clearSnipDestination(false);
-          openSnipDraftInOcclusionEditor(draft, destPage, caption, noteText);
-        }}
-        onClose={() => clearSnipDestination(true)}
-      />
-
-      {/* Create Card / Snipped Diagram Pearl: Modal on Phones, Docked Right Split-Pane on Tablets */}
-      <ReaderCardComposerModal
-        open={showCardModal}
-        bookTitle={book.title}
-        currentTopicTitle={
-          (snipDraft && snipTargetPage !== null
-            ? findTopicForPage(book.topics, snipTargetPage, activeTopicId)?.title
-            : undefined) ?? currentTopic?.title
-        }
-        pageNumber={snipDraft && snipTargetPage !== null ? snipTargetPage : pageNumber}
-        snipDraft={snipDraft}
-        occlusionMasks={occlusionMasks}
-        onChangeOcclusionMasks={setOcclusionMasks}
-        occlusionCardMode={occlusionCardMode}
-        onChangeOcclusionCardMode={setOcclusionCardMode}
-        cardFront={cardFront}
-        onChangeCardFront={setCardFront}
-        cardBack={cardBack}
-        onChangeCardBack={setCardBack}
-        cardError={cardError}
-        onClearCardError={() => setCardError('')}
-        cardSaving={cardSaving}
-        onSaveSnipToNote={
-          onSaveNoteMediaAsset &&
-          (onSendToStudyNote || (onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote))
-            ? () => {
-                void handleSaveSnipToNote();
-              }
-            : undefined
-        }
-        onClose={() => {
-          setShowCardModal(false);
-          clearSnipDraft();
-        }}
-        onSubmit={handleSaveCard}
-      />
+      <ReaderSnipDestinationModal {...destination} />
+      <ReaderCardComposerModal {...composer} />
 
       {/* Gentle Active-Recall Topic Completion Sheet */}
       <ReaderCompleteSectionModal

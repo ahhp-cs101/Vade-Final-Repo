@@ -60,15 +60,26 @@ Use **Ctrl/Cmd + K** inside Settings to search, **Down** to focus the first matc
 
 ## Architecture Overview
 
+For ongoing refactoring, see the [roadmap and current handoff](docs/architecture.md)
+and [contributor instructions](AGENTS.md).
+
+To measure startup on synthetic libraries, run `npm run build` followed by
+`npm run bench:startup`. See the [benchmark methodology](docs/architecture.md#b1--baseline)
+for the fixtures and limitations. The benchmark runs in temporary Chromium profiles.
+
 - `src/App.tsx` — Top-level workspace shell composing focused domain hooks:
-  - `src/hooks/useStudyWorkspace.ts` — Workspace state, IndexedDB/localStorage hydration & persistence, display/ergonomics preferences, rotation focus, and study entity CRUD.
+  - `src/hooks/useStudyWorkspace.ts` — Shared collections, preferences and reader sessions. `useWorkspaceBootstrap.ts` loads the library via `src/lib/workspaceStartup.ts`; `useAnnotationPersistence.ts` and `useNotebookPersistence.ts` coordinate edits and storage.
   - `src/hooks/useIndexingController.ts` — Offline full-text indexing pipeline, signature-guarded search engine backfill, legacy index upgrades, and Android foreground service coordination.
-  - `src/hooks/useRelinkAndRestore.ts` — PDF import, single/batch/folder SAF relinking, backup/index archive restore, and app-private imported PDF cleanup.
+  - `src/hooks/useRelinkAndRestore.ts` — Import, restore and automatic backup. `usePdfRelinking.ts` handles missing PDFs; `WorkspaceFilePickers.tsx` connects browser file inputs.
 - `src/components/PdfReaderView.tsx` — PDF reader surface paired with:
   - `src/hooks/usePdfDocumentLifecycle.ts` — PDF.js open/destroy lifecycle, pre-render cache & `page.cleanup()`, text layer binding, passive page indexing, and in-doc search scanning.
-  - `src/hooks/useReaderReadingAids.ts` and `useReaderPdfExport.ts` — Reading preferences, pacing, PDF embedding, and XFDF export.
+  - `src/hooks/useReaderReadingAids.ts` — Preferences and shared cursor state. `useReaderPacerPosition.ts` and `useReaderPacerPlayback.ts` handle pacing.
+  - `src/hooks/useReaderNavigation.ts`, `useReaderLayoutControls.ts` and `useReaderPdfExport.ts` — Link history, reading modes, PDF embedding and XFDF export.
+  - `src/hooks/useReaderCapture.ts` — PDF snips, reflow crops, flashcard composition and preview cleanup. `src/lib/readerCapture.ts` selects the destination note and appends cited figures.
   - `src/components/reader/ReaderOverlays.tsx` — TOC drawer, in-doc search bar, Save/Embed sheet, Section Complete sheet, Flashcard/Snip/Image Occlusion modal, and overflow settings menu.
-- `src/hooks/useStudyNoteFind.ts` and `useStudyNoteSuggestions.ts` — In-note search, links, tags, and slash commands.
+- `src/components/StudyNotesWorkspace.tsx` — Notebook panes, supported by `useNoteEditing.ts`, `useNoteNavigation.ts`, `useNotePlayback.ts`, `useStudyNoteFind.ts` and `useStudyNoteSuggestions.ts`.
+- `src/components/MarkdownRichText.tsx` — Inline rendering and speech offsets. `ResizableMarkdownTableBlock.tsx` renders tables and manages resizing in edit mode.
+- `src/components/BackupRestoreModal.tsx` — Manual archive controls backed by `useBackupExport.ts`, `useBackupRestore.ts` and `useIndexBackup.ts`.
 - `src/lib/workspaceDb.ts` — Shared IndexedDB schema and transaction helpers for the app and worker. `vadeStorage.ts` exposes workspace operations and `pageIndexStorage.ts` manages page text and study vault indexing.
 - `src/lib/syncProvider.ts` — WebDAV requests and configuration. `syncMerge.ts` resolves conflicts and `syncTombstones.ts` tracks deletions. `archiveInput.ts` bounds archive and network reads.
 - `android/app/src/main/java/com/vade/clinicalreader/` — Native Capacitor plugins, including `SafPdfPlugin`, with descriptor management in `SafReadCache` and file replacement in `PdfFileCommit`.

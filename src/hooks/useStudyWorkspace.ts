@@ -1,3 +1,6 @@
+import { useNotebookPersistence } from './useNotebookPersistence';
+import { useAnnotationPersistence } from './useAnnotationPersistence';
+import { useWorkspaceBootstrap } from './useWorkspaceBootstrap';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AutoBackupSettings,
@@ -42,61 +45,28 @@ import {
   toggleTopicCompleted,
 } from '../lib/topicEngine';
 import { applyStudyCardEdits } from '../lib/reviewArchiveFilter';
-import {getSettings} from '../lib/settings';
+import { getSettings } from '../lib/settings';
 import { applyBookDraftToMeta, type BookMetadataDraft } from '../lib/bookMetadata';
 import { recordSyncTombstone } from '../lib/syncProvider';
 import {
-  deleteAnnotation,
   deleteCard,
-  deleteStudyNote,
-  deleteStudyNotebook,
-  deleteStudyNoteFoldersBatch,
   flushCoalescedBookSaves,
   flushAutosaves,
-  getAllAnnotations,
-  getAllBooks,
-  getAllCards,
-  getAllLogs,
-  getAllNoteMediaMeta,
-  getAllStudyNoteFolders,
-  getAllStudyNotebooks,
-  getAllStudyNotes,
   getPdfBlob,
   getStorageHealthDiagnostics,
   purgeOrphanedCardImages,
   purgeOrphanedNoteMediaAssets,
-  requestPersistentStorage,
-  saveAnnotation,
-  commitAnnotatedPdf,
   saveBookMeta,
   saveCard,
   saveCardImageBlob,
   saveCardsBatch,
   saveLog,
-  saveNoteMediaAsset,
-  commitStudyVaultImport,
   saveStudyNote,
-  saveStudyNoteFolder,
-  saveStudyNoteFoldersBatch,
-  saveStudyNotebook,
-  saveStudyNotesBatch,
   scheduleCoalescedBookSave,
-  scheduleCoalescedStudyNoteSave,
 } from '../lib/vadeStorage';
-import {
-  createVaultEntityId,
-  ensureDailyStudyLogNote,
-  getDescendantFolderIds,
-  mergeTagsWithInlineContent,
-} from '../lib/studyNotesVault';
-import {
-  classifyNoteMediaFile,
-  collectReferencedNoteMediaIds,
-  createNoteMediaId,
-  sanitizeNoteMediaFileName,
-} from '../lib/noteMedia';
+import { createVaultEntityId, mergeTagsWithInlineContent } from '../lib/studyNotesVault';
+import { collectReferencedNoteMediaIds } from '../lib/noteMedia';
 import { evictNoteMediaUrl } from '../lib/noteMediaCache';
-import type { ObsidianImportPlan } from '../lib/obsidianImporter';
 import { distillChapterToStudyNote, type DistillChapterResult } from '../lib/chapterDistiller';
 import type { ImportedAnkiCardDraft } from '../lib/ankiPackage';
 import type { SendToStudyNoteCommitParams } from '../components/SendToStudyNoteModal';
@@ -121,11 +91,6 @@ import {
   saveSpeechPreferences,
   type SpeechPreferences,
 } from '../lib/speechPreferences';
-import {
-  loadFirstRunSetupCompleted,
-  saveFirstRunSetupCompleted,
-  shouldShowFirstRunSetup,
-} from '../lib/firstRunSetup';
 import {
   checkNativeSafUriAccessible,
   getNativeDynamicThemePalette,
@@ -194,14 +159,6 @@ export function useStudyWorkspace() {
   const [studyNoteFolders, setStudyNoteFolders] = useState<StudyNoteFolder[]>([]);
   const [studyNotes, setStudyNotes] = useState<StudyNote[]>([]);
   const [noteMediaMeta, setNoteMediaMeta] = useState<StudyNoteMediaMeta[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const retryLoad = useCallback(() => {
-    setLoadError(null);
-    setLoadAttempt((attempt) => attempt + 1);
-  }, []);
-  const [needsFirstRunSetup, setNeedsFirstRunSetup] = useState(false);
 
   const [uiTextScale, setUiTextScale] = useState<UiTextScale>(() => loadUiTextScale());
   const [readerHandedness, setReaderHandedness] = useState<ReaderHandedness>(() =>
@@ -414,93 +371,13 @@ export function useStudyWorkspace() {
     []
   );
 
-  // Bootstrap offline IndexedDB library & evaluate first-run setup state
-  useEffect(() => {
-    let cancelled = false;
-
-    async function bootstrap() {
-      try {
-        const [
-          existingBooks,
-          existingAnnots,
-          existingCards,
-          existingLogs,
-          existingNotebooks,
-          existingFolders,
-          existingNotes,
-          existingNoteMedia,
-          storage,
-        ] = await Promise.all([
-          getAllBooks(),
-          getAllAnnotations(),
-          getAllCards(),
-          getAllLogs(),
-          getAllStudyNotebooks(),
-          getAllStudyNoteFolders(),
-          getAllStudyNotes(),
-          getAllNoteMediaMeta(),
-          requestPersistentStorage(),
-        ]);
-
-        if (cancelled) return;
-        setStorageInfo(storage);
-
-        const setupCompletedFlag = loadFirstRunSetupCompleted();
-        const hasExistingWorkspaceData =
-          existingBooks.length > 0 ||
-          existingCards.length > 0 ||
-          existingAnnots.length > 0 ||
-          existingNotes.length > 0;
-
-        if (hasExistingWorkspaceData && !setupCompletedFlag) {
-          saveFirstRunSetupCompleted(true);
-        }
-
-        const showSetup = shouldShowFirstRunSetup({
-          existingBooksCount: existingBooks.length,
-          existingCardsCount: existingCards.length,
-          existingAnnotationsCount: existingAnnots.length,
-          setupCompletedFlag: setupCompletedFlag || hasExistingWorkspaceData,
-        });
-
-        setBooks(existingBooks);
-        setAllAnnotations(existingAnnots);
-        setCards(existingCards);
-        setLogs(existingLogs);
-        setStudyNotebooks(existingNotebooks);
-        setStudyNoteFolders(existingFolders);
-        setStudyNotes(existingNotes);
-        setNoteMediaMeta(existingNoteMedia);
-        setNeedsFirstRunSetup(showSetup);
-        setLoading(false);
-      } catch (err) {
-        // Leave loading true: startup jobs must never act on a false empty workspace.
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Offline storage unavailable.');
-      }
-    }
-
-    void bootstrap();
-    return () => {
-      cancelled = true;
-    };
-  }, [loadAttempt]);
-
-  const completeFirstRunSetup = useCallback(() => {
-    saveFirstRunSetupCompleted(true);
-    setNeedsFirstRunSetup(false);
-  }, []);
-
-  const reopenFirstRunSetup = useCallback(() => {
-    setReaderState(null);
-    setNeedsFirstRunSetup(true);
-  }, []);
-
-  const grantPersistentStorage = useCallback(async (): Promise<StorageQuotaInfo> => {
-    const info = await requestPersistentStorage();
-    setStorageInfo(info);
-    return info;
-  }, []);
-
+  const {
+    loading, loadError, retryLoad, needsFirstRunSetup, completeFirstRunSetup,
+    reopenFirstRunSetup, grantPersistentStorage,
+  } = useWorkspaceBootstrap({
+    setStorageInfo, setBooks, setAllAnnotations, setCards, setLogs, setStudyNotebooks,
+    setStudyNoteFolders, setStudyNotes, setNoteMediaMeta, setReaderState,
+  });
   // Storage hygiene, missing-PDF detection, and offline search index diagnostics.
   const refreshStorageDiagnostics = useCallback(async (options?: { deep?: boolean }) => {
     try {
@@ -996,77 +873,12 @@ export function useStudyWorkspace() {
     scheduleCoalescedBookSave(updatedBook, 600);
   }, []);
 
-  const handleAddAnnotation = useCallback((ann: PdfAnnotation) => {
-    setAllAnnotations((prev) => [ann, ...prev]);
-    void saveAnnotation(ann);
-    const targetBook = booksRef.current.find((b) => b.id === ann.bookId);
-    if (targetBook && ann.source === 'vade' && !ann.syncedToPdf) {
-      const updated: TextbookMeta = {
-        ...targetBook,
-        unsavedAnnotationCount: (targetBook.unsavedAnnotationCount || 0) + 1,
-      };
-      setBooks((prev) => prev.map((b) => (b.id === ann.bookId ? updated : b)));
-      void saveBookMeta(updated);
-    }
-  }, []);
-
-  const handleUpdateAnnotation = useCallback((updatedAnn: PdfAnnotation) => {
-    const previous = allAnnotationsRef.current.find((a) => a.id === updatedAnn.id);
-    const becameUnsynced = Boolean(
-      previous && previous.source === 'vade' && previous.syncedToPdf && !updatedAnn.syncedToPdf
-    );
-
-    setAllAnnotations((prev) =>
-      prev.map((a) => (a.id === updatedAnn.id ? updatedAnn : a))
-    );
-    void saveAnnotation(updatedAnn);
-
-    if (becameUnsynced) {
-      const targetBook = booksRef.current.find((b) => b.id === updatedAnn.bookId);
-      if (targetBook) {
-        const nextBook: TextbookMeta = {
-          ...targetBook,
-          unsavedAnnotationCount: (targetBook.unsavedAnnotationCount || 0) + 1,
-        };
-        booksRef.current = booksRef.current.map((b) => b.id === nextBook.id ? nextBook : b);
-        setBooks((prev) => prev.map((b) => (b.id === updatedAnn.bookId ? nextBook : b)));
-        void saveBookMeta(nextBook);
-      }
-    }
-  }, []);
-
-  const handleDeleteAnnotation = useCallback((id: string) => {
-    const target = allAnnotationsRef.current.find((a) => a.id === id);
-    setAllAnnotations((prev) => prev.filter((a) => a.id !== id));
-    recordSyncTombstone('annotation', id);
-    void deleteAnnotation(id);
-
-    if (target && target.source === 'vade' && !target.syncedToPdf) {
-      const targetBook = booksRef.current.find((b) => b.id === target.bookId);
-      if (targetBook) {
-        const updated: TextbookMeta = {
-          ...targetBook,
-          unsavedAnnotationCount: Math.max(0, (targetBook.unsavedAnnotationCount || 0) - 1),
-        };
-        setBooks((prev) => prev.map((b) => (b.id === target.bookId ? updated : b)));
-        void saveBookMeta(updated);
-      }
-    }
-  }, []);
-
-  const handleMarkAnnotationsSynced = useCallback(
-    async (source: TextbookMeta, output: Blob | number, embedded: PdfAnnotation[]) => {
-      const { markSynced, ...fields } = await commitAnnotatedPdf(source, output, embedded);
-      const unsavedAnnotationCount = allAnnotationsRef.current.filter((a) =>
-        a.bookId === source.id && a.source === 'vade' && !markSynced(a).syncedToPdf
-      ).length;
-      setAllAnnotations((prev) => prev.map(markSynced));
-      setBooks((prev) => prev.map((book) => book.id === source.id
-        ? { ...book, ...fields, unsavedAnnotationCount } : book));
-    },
-    []
-  );
-
+  const {
+    handleAddAnnotation, handleUpdateAnnotation, handleDeleteAnnotation,
+    handleMarkAnnotationsSynced,
+  } = useAnnotationPersistence({
+    setAllAnnotations, booksRef, setBooks, allAnnotationsRef,
+  });
   const handleAddCard = useCallback(
     (
       draft: Omit<
@@ -1480,255 +1292,15 @@ export function useStudyWorkspace() {
     );
   }, [cards, readerState, activeReaderBook]);
 
-  const handleSaveStudyNotebook = useCallback((notebook: StudyNotebook) => {
-    setStudyNotebooks((prev) => {
-      const idx = prev.findIndex((n) => n.id === notebook.id);
-      const next =
-        idx >= 0 ? prev.map((n) => (n.id === notebook.id ? notebook : n)) : [...prev, notebook];
-      studyNotebooksRef.current = next;
-      return next;
-    });
-    void saveStudyNotebook(notebook);
-  }, []);
-
-  const handleDeleteStudyNotebook = useCallback((notebookId: string) => {
-    setStudyNotebooks((prev) => {
-      const next = prev.filter((n) => n.id !== notebookId);
-      studyNotebooksRef.current = next;
-      return next;
-    });
-    recordSyncTombstone('notebook', notebookId);
-    void deleteStudyNotebook(notebookId);
-
-    const updatedFolders: StudyNoteFolder[] = [];
-    setStudyNoteFolders((prev) => {
-      const next = prev.map((f) => {
-        if (f.notebookId !== notebookId) return f;
-        const cleared = { ...f, notebookId: undefined, updatedAt: Date.now() };
-        updatedFolders.push(cleared);
-        return cleared;
-      });
-      studyNoteFoldersRef.current = next;
-      return next;
-    });
-    if (updatedFolders.length > 0) {
-      void saveStudyNoteFoldersBatch(updatedFolders);
-    }
-
-    const updatedNotes: StudyNote[] = [];
-    setStudyNotes((prev) => {
-      const next = prev.map((n) => {
-        if (n.notebookId !== notebookId) return n;
-        const cleared = { ...n, notebookId: undefined, updatedAt: Date.now() };
-        updatedNotes.push(cleared);
-        return cleared;
-      });
-      studyNotesRef.current = next;
-      return next;
-    });
-    if (updatedNotes.length > 0) {
-      void saveStudyNotesBatch(updatedNotes);
-    }
-  }, []);
-
-  const handleSaveStudyNoteFolder = useCallback((folder: StudyNoteFolder) => {
-    setStudyNoteFolders((prev) => {
-      const idx = prev.findIndex((f) => f.id === folder.id);
-      const next =
-        idx >= 0 ? prev.map((f) => (f.id === folder.id ? folder : f)) : [...prev, folder];
-      studyNoteFoldersRef.current = next;
-      return next;
-    });
-    void saveStudyNoteFolder(folder);
-  }, []);
-
-  const handleDeleteStudyNoteFolder = useCallback((folderId: string) => {
-    const idsToDelete = getDescendantFolderIds(folderId, studyNoteFoldersRef.current);
-    setStudyNoteFolders((prev) => {
-      const next = prev.filter((f) => !idsToDelete.has(f.id));
-      studyNoteFoldersRef.current = next;
-      return next;
-    });
-    for (const fid of idsToDelete) {
-      recordSyncTombstone('folder', fid);
-    }
-    void deleteStudyNoteFoldersBatch(Array.from(idsToDelete));
-
-    const updatedNotes: StudyNote[] = [];
-    setStudyNotes((prev) => {
-      const next = prev.map((n) => {
-        if (!n.folderId || !idsToDelete.has(n.folderId)) return n;
-        const cleared = { ...n, folderId: undefined, updatedAt: Date.now() };
-        updatedNotes.push(cleared);
-        return cleared;
-      });
-      studyNotesRef.current = next;
-      return next;
-    });
-    if (updatedNotes.length > 0) {
-      void saveStudyNotesBatch(updatedNotes);
-    }
-  }, []);
-
-  const handleSaveStudyNoteImmediate = useCallback((note: StudyNote) => {
-    setStudyNotes((prev) => {
-      const exists = prev.some((n) => n.id === note.id);
-      const next = exists
-        ? prev.map((n) => (n.id === note.id ? note : n))
-        : [note, ...prev];
-      studyNotesRef.current = next;
-      return next;
-    });
-    void saveStudyNote(note);
-  }, []);
-
-  const handleScheduleStudyNoteAutosave = useCallback((note: StudyNote) => {
-    setStudyNotes((prev) => {
-      const exists = prev.some((n) => n.id === note.id);
-      const next = exists
-        ? prev.map((n) => (n.id === note.id ? note : n))
-        : [note, ...prev];
-      studyNotesRef.current = next;
-      return next;
-    });
-    scheduleCoalescedStudyNoteSave(note, getSettings().values.autosave);
-  }, []);
-
-  const handleSaveNoteMediaAsset = useCallback(
-    async (
-      blob: Blob,
-      options?: {
-        id?: string;
-        fileName?: string;
-        vaultPath?: string;
-        mimeType?: string;
-      }
-    ): Promise<StudyNoteMediaMeta> => {
-      const rawName =
-        options?.fileName || (blob instanceof File ? blob.name : undefined) || 'attachment';
-      const classified = classifyNoteMediaFile(rawName, options?.mimeType || blob.type);
-      const kind = classified?.kind ?? 'image';
-      const mimeType =
-        classified?.mimeType || options?.mimeType || blob.type || 'application/octet-stream';
-      const fileName = sanitizeNoteMediaFileName(rawName, kind, mimeType);
-      const meta: StudyNoteMediaMeta = {
-        id: options?.id || createNoteMediaId(),
-        kind,
-        fileName,
-        ...(options?.vaultPath ? { vaultPath: options.vaultPath } : {}),
-        mimeType,
-        sizeBytes: blob.size,
-        createdAt: Date.now(),
-      };
-      await saveNoteMediaAsset(meta, blob);
-      evictNoteMediaUrl(meta.id);
-      setNoteMediaMeta((prev) => {
-        const filtered = prev.filter((m) => m.id !== meta.id);
-        const next = [meta, ...filtered];
-        noteMediaMetaRef.current = next;
-        return next;
-      });
-      return meta;
-    },
-    []
-  );
-
-  const handleDeleteStudyNote = useCallback((noteId: string) => {
-    setStudyNotes((prev) => {
-      const next = prev.filter((n) => n.id !== noteId);
-      studyNotesRef.current = next;
-      return next;
-    });
-    recordSyncTombstone('note', noteId);
-    void deleteStudyNote(noteId).then(async () => {
-      const keptIds = collectReferencedNoteMediaIds(
-        studyNotesRef.current.filter((n) => n.id !== noteId),
-        noteMediaMetaRef.current
-      );
-      const { purgedCount } = await purgeOrphanedNoteMediaAssets(keptIds);
-      if (purgedCount > 0) {
-        for (const old of noteMediaMetaRef.current) {
-          if (!keptIds.has(old.id)) evictNoteMediaUrl(old.id);
-        }
-        setNoteMediaMeta((prev) => {
-          const next = prev.filter((m) => keptIds.has(m.id));
-          noteMediaMetaRef.current = next;
-          return next;
-        });
-      }
-    });
-  }, []);
-
-  const handleOpenOrCreateDailyStudyNote = useCallback((): StudyNote => {
-    const res = ensureDailyStudyLogNote({
-      notes: studyNotesRef.current,
-      notebooks: studyNotebooksRef.current,
-    });
-    if (res.createdNotebook) {
-      const nb = res.createdNotebook;
-      setStudyNotebooks((prev) => {
-        const next = [...prev, nb];
-        studyNotebooksRef.current = next;
-        return next;
-      });
-      void saveStudyNotebook(nb);
-    }
-    if (res.createdNote) {
-      const note = res.note;
-      setStudyNotes((prev) => {
-        const next = [note, ...prev];
-        studyNotesRef.current = next;
-        return next;
-      });
-      void saveStudyNote(note);
-    }
-    return res.note;
-  }, []);
-
-  const handleImportStudyVaultBatch = useCallback(async (plan: ObsidianImportPlan) => {
-    await commitStudyVaultImport(plan);
-    if (plan.mediaToSave && plan.mediaToSave.length > 0) {
-      for (const item of plan.mediaToSave) {
-        evictNoteMediaUrl(item.meta.id);
-      }
-      const incomingById = new Map(plan.mediaToSave.map((item) => [item.meta.id, item.meta]));
-      setNoteMediaMeta((prev) => {
-        const filtered = prev.filter((m) => !incomingById.has(m.id));
-        const next = [...plan.mediaToSave!.map((item) => item.meta), ...filtered];
-        noteMediaMetaRef.current = next;
-        return next;
-      });
-    }
-
-    if (plan.notebooksToCreate.length > 0) {
-      setStudyNotebooks((prev) => {
-        const next = [...prev, ...plan.notebooksToCreate];
-        studyNotebooksRef.current = next;
-        return next;
-      });
-    }
-
-    if (plan.foldersToCreate.length > 0) {
-      setStudyNoteFolders((prev) => {
-        const next = [...prev, ...plan.foldersToCreate];
-        studyNoteFoldersRef.current = next;
-        return next;
-      });
-    }
-
-    const updatedById = new Map(plan.notesToUpdate.map((n) => [n.id, n]));
-    if (plan.notesToCreate.length || plan.notesToUpdate.length) {
-      setStudyNotes((prev) => {
-        const replaced = prev.map((n) => updatedById.get(n.id) ?? n);
-        const next = [...plan.notesToCreate, ...replaced].sort(
-          (a, b) => b.updatedAt - a.updatedAt
-        );
-        studyNotesRef.current = next;
-        return next;
-      });
-    }
-  }, []);
-
+  const {
+    handleOpenOrCreateDailyStudyNote, handleSaveStudyNotebook, handleDeleteStudyNotebook,
+    handleSaveStudyNoteFolder, handleDeleteStudyNoteFolder, handleSaveStudyNoteImmediate,
+    handleScheduleStudyNoteAutosave, handleDeleteStudyNote, handleSaveNoteMediaAsset,
+    handleImportStudyVaultBatch,
+  } = useNotebookPersistence({
+    setStudyNotebooks, studyNotebooksRef, setStudyNoteFolders, studyNoteFoldersRef,
+    setStudyNotes, studyNotesRef, setNoteMediaMeta, noteMediaMetaRef,
+  });
   const handleSendSnippetToStudyNote = useCallback(
     (
       params: Pick<SendToStudyNoteCommitParams, 'destination' | 'markdownSnippet' | 'citation'>

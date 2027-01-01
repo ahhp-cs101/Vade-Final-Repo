@@ -4,7 +4,6 @@ import { mapHardwareKeyToPageAction } from '../lib/displayTheme';
 import { stepPdfZoom } from '../lib/pdfZoom';
 import { stepSpreadPage } from '../lib/readerSpread';
 import type { ColumnSnapState } from '../lib/pdfSmartViewport';
-import type { PdfJumpHistoryEntry } from '../lib/pdfInternalLinks';
 import type { SpeechPreferences } from '../lib/speechPreferences';
 
 export interface UseReaderKeyboardShortcutsParams {
@@ -18,8 +17,7 @@ export interface UseReaderKeyboardShortcutsParams {
   wordPacerEnabled: boolean;
   undoAnnotRef: MutableRefObject<() => void>;
   redoAnnotRef: MutableRefObject<() => void>;
-  jumpHistoryRef: MutableRefObject<PdfJumpHistoryEntry[]>;
-  handleJumpBack: () => void;
+  handleJumpBack: () => boolean;
   zoomRef: MutableRefObject<number>;
   applyZoomKeepingFocalPoint: (nextZoom: number, focalX?: number, focalY?: number) => void;
   setColumnSnap: Dispatch<SetStateAction<ColumnSnapState>>;
@@ -48,7 +46,6 @@ export function useReaderKeyboardShortcuts({
   wordPacerEnabled,
   undoAnnotRef,
   redoAnnotRef,
-  jumpHistoryRef,
   handleJumpBack,
   zoomRef,
   applyZoomKeepingFocalPoint,
@@ -97,9 +94,8 @@ export function useReaderKeyboardShortcuts({
           return;
         }
       }
-      if (e.altKey && e.key === 'ArrowLeft' && jumpHistoryRef.current.length > 0) {
+      if (e.altKey && e.key === 'ArrowLeft' && handleJumpBack()) {
         e.preventDefault();
-        handleJumpBack();
         return;
       }
       if (e.key === '+' || e.key === '=') {
@@ -158,7 +154,6 @@ export function useReaderKeyboardShortcuts({
     docSearchInputRef,
     effectiveTwoPageSpreadRef,
     handleJumpBack,
-    jumpHistoryRef,
     keepChromeAwake,
     redoAnnotRef,
     setColumnSnap,

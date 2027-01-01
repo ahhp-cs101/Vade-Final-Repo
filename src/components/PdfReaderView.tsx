@@ -1,20 +1,24 @@
+import { ReaderPassageMarker } from './reader/ReaderPassageMarker';
+import { ReaderCaptureOverlay } from './reader/ReaderCaptureOverlay';
+import { ReaderGestureFeedback } from './reader/ReaderGestureFeedback';
+import { useReaderLayoutControls } from '../hooks/useReaderLayoutControls';
 import { useReaderPdfExport } from '../hooks/useReaderPdfExport';
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { PDFPageProxy } from 'pdfjs-dist';
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  FilePlus2,
-  Minimize2,
-  Undo2,
-  X,
-} from 'lucide-react';
+import { FilePlus2, Minimize2 } from 'lucide-react';
 import type {
   ConfidenceLevel,
   DisplayTheme,
   HighlightColor,
-  ImageOcclusionMask,
   JobAlertItem,
   PdfAnnotation,
   PdfInkPoint,
@@ -27,20 +31,9 @@ import type {
   TextbookMeta,
   TopicSection,
 } from '../types/vade';
-import {
-  isStrictEinkActiveInDom,
-} from '../lib/displayTheme';
-import {
-  pdfTopYToFraction,
-  popJumpHistory,
-  pushJumpHistory,
-  resolveNamedAction,
-  type PdfInternalLink,
-  type PdfJumpHistoryEntry,
-} from '../lib/pdfInternalLinks';
-import {
-  saveCardImageBlob,
-} from '../lib/vadeStorage';
+import { isStrictEinkActiveInDom } from '../lib/displayTheme';
+import { useLinkLanding, useReaderNavigation } from '../hooks/useReaderNavigation';
+import { ReaderReturnControls } from './reader/ReaderReturnControls';
 import {
   isNativeAndroid,
   type ReaderOrientationMode,
@@ -49,10 +42,7 @@ import {
   setReaderOrientation,
 } from '../lib/nativeSafBridge';
 import { copyTextWithFallback } from '../lib/clipboard';
-import {
-  computeBookProgress,
-  findTopicForPage,
-} from '../lib/topicEngine';
+import { computeBookProgress, findTopicForPage } from '../lib/topicEngine';
 import { buildTopicBreakIndex } from '../lib/topicBreaks';
 import { useBackHandler } from '../lib/backNavigation';
 import {
@@ -70,10 +60,7 @@ import {
   type ReaderGestureMode,
 } from '../lib/pdfSwipe';
 import { extractCanonicalPositionedTextItems } from '../lib/pdfCoordinateTransform';
-import {
-  extractTextForPdfRects,
-  type PositionedPdfTextItem,
-} from '../lib/pdfTextExtract';
+import { extractTextForPdfRects, type PositionedPdfTextItem } from '../lib/pdfTextExtract';
 import {
   buildPageWordSpatialIndex,
   hitTestWordAtPdfPoint,
@@ -87,20 +74,12 @@ import {
 } from '../lib/annotationGeometry';
 import { pushAnnotationAction } from '../lib/annotationHistory';
 import {
-  buildOcclusionStudyCards,
-  type OcclusionCardMode,
-} from '../lib/imageOcclusion';
-import { imageUrlToWebpDraft } from '../lib/cardImageCodec';
-import {
   type ColumnSnapState,
   computeColumnSnapTarget,
   findHitInkStrokeAnnotation,
 } from '../lib/pdfSmartViewport';
 import type { IndexedPageTextEntry } from '../lib/searchIndexEngine';
-import {
-  canUseTwoPageSpread,
-  stepSpreadPage,
-} from '../lib/readerSpread';
+import { canUseTwoPageSpread, stepSpreadPage } from '../lib/readerSpread';
 import {
   addOrUpdateBookmark,
   applyBookmarksToBook,
@@ -123,35 +102,48 @@ import { useReaderAnnotationHistory } from '../hooks/useReaderAnnotationHistory'
 import { ReaderSpreadSecondaryPage } from './reader/ReaderSpreadSecondaryPage';
 import { ReaderBottomDock } from './reader/ReaderBottomDock';
 import { useWorkspaceOptions } from '../lib/workspaceOptions';
-import { readerSettings,useSettings } from '../lib/settings';
+import { readerSettings, useSettings } from '../lib/settings';
 import { MarkupSheet } from './reader/MarkupSheet';
-import {useReaderPaper} from '../hooks/useReaderPaper';
+import { useReaderPaper } from '../hooks/useReaderPaper';
 import { ReaderTopicDivider } from './reader/ReaderTopicDivider';
 import { ReaderFocusRuler } from './reader/ReaderFocusRuler';
 import { ReaderPdfBionicOverlay } from './reader/ReaderPdfBionicOverlay';
 import { ReaderPdfWordGlowOverlay } from './reader/ReaderPdfWordGlowOverlay';
 import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
-import type { SendToStudyNotePayload } from './SendToStudyNoteModal';
 import type { StudyNoteMediaMeta } from '../types/vade';
-import { formatNoteMediaMarkdown } from '../lib/noteMedia';
-import { loadOrGetNoteMediaUrl } from '../lib/noteMediaCache';
-import {
-  createVaultEntityId,
-  formatTextbookCitationMarkdown,
-  mergeTagsWithInlineContent,
-} from '../lib/studyNotesVault';
 import { distillChapterToStudyNote } from '../lib/chapterDistiller';
-import {
-  ReaderTocPanel,
-  type ReaderSnipDraft,
-} from './reader/ReaderOverlays';
+import { ReaderTocPanel } from './reader/ReaderOverlays';
 import { ReaderModalHost } from './reader/ReaderModalHost';
+import { useReaderCapture, type CaptureActions } from '../hooks/useReaderCapture';
 import { ReaderScannedPageOcrBanner } from './reader/ReaderScannedPageOcrBanner';
 import { useReaderTouchAndWheelGestures } from '../hooks/useReaderTouchAndWheelGestures';
 import { useReaderKeyboardShortcuts } from '../hooks/useReaderKeyboardShortcuts';
 import { useReaderAnnotationPointerTools } from '../hooks/useReaderAnnotationPointerTools';
 
 import type { SaveBookmarkInput } from './reader/ReaderBookmarksDrawer';
+import { DEFAULT_READING_RULER_CONFIG } from '../lib/readingRuler';
+import {
+  clampPacerWpm,
+  findFirstReadableWordIndex,
+  type BionicStrength,
+  type PacerChunkSize,
+  type PacerWordTokenLike,
+} from '../lib/bionicReading';
+import { useReaderReadingAids } from '../hooks/useReaderReadingAids';
+import { useReaderPacerPlayback } from '../hooks/useReaderPacerPlayback';
+import { useReaderPacerPosition } from '../hooks/useReaderPacerPosition';
+import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
+import {
+  clampSpeechRate,
+  type SpeechPreferences,
+  type WordHighlightStyle,
+} from '../lib/speechPreferences';
+import { useReaderSpeechController } from '../hooks/useReaderSpeechController';
+import { extractPdfPageReflowContent } from '../lib/pdfReaderEngine';
+import {
+  annotatePdfWordsWithTableRegions,
+  extractReflowPageWordTokens,
+} from '../lib/pdfReflowEngine';
 
 const ReaderAnnotationInspector = lazy(() =>
   import('./reader/ReaderAnnotationInspector').then((m) => ({
@@ -169,41 +161,6 @@ const ReaderVerticalScrollView = lazy(() =>
 const ReaderToolsSheet = lazy(() =>
   import('./reader/ReaderToolsSheet').then((m) => ({ default: m.ReaderToolsSheet }))
 );
-import {
-  DEFAULT_READING_RULER_CONFIG,
-} from '../lib/readingRuler';
-import {
-  clampPacerWpm,
-  computePacerChunkDwellMs,
-  findFirstReadableWordIndex,
-  findLastReadableChunkStartIndex,
-  findLastSentenceStartWordIndex,
-  findNextReadableWordIndex,
-  findNextSentenceStartWordIndex,
-  resolveReadableWordRange,
-  saveWordPacerConfig,
-  type BionicStrength,
-  type PacerChunkSize,
-  type PacerWordTokenLike,
-  type WordPacerConfig,
-} from '../lib/bionicReading';
-import { useReaderReadingAids } from '../hooks/useReaderReadingAids';
-import type { ReaderHandedness } from '../lib/ergonomicsPreferences';
-import {
-  clampSpeechRate,
-  type SpeechPreferences,
-  type WordHighlightStyle,
-} from '../lib/speechPreferences';
-import { useReaderSpeechController } from '../hooks/useReaderSpeechController';
-import {
-  extractPdfPageReflowContent,
-  renderPdfPageRegionDataUrl,
-} from '../lib/pdfReaderEngine';
-import {
-  annotatePdfWordsWithTableRegions,
-  extractReflowPageWordTokens,
-  type ReflowPdfRect,
-} from '../lib/pdfReflowEngine';
 
 export interface CrossBookReturnEntry {
   bookId: string;
@@ -222,7 +179,7 @@ interface ReaderTabSnapshot {
   reflowMode?: boolean;
 }
 
-interface PdfReaderViewProps {
+interface PdfReaderViewProps extends CaptureActions {
   onOpenSettings?:()=>void;
   book: TextbookMeta;
   initialPage: number;
@@ -256,8 +213,6 @@ interface PdfReaderViewProps {
   onMarkAnnotationsSynced: (source: TextbookMeta, output: Blob | number, embedded: PdfAnnotation[]) => Promise<void>;
   onUpdateBook: (updated: TextbookMeta) => void;
   onRelinkPdf?: (bookId: string) => void;
-  onAddCard: (card: Omit<StudyCard, 'id' | 'createdAt' | 'stabilityDays' | 'difficulty' | 'reps' | 'lapses' | 'dueAt'>) => void;
-  onAddCards: (cards: Omit<StudyCard, 'id' | 'createdAt' | 'stabilityDays' | 'difficulty' | 'reps' | 'lapses' | 'dueAt'>[]) => void;
   onCompleteTopic: (bookId: string, topicId: string, confidence: ConfidenceLevel, cardsCount: number) => void;
   onToggleTopicComplete?: (bookId: string, topicId: string) => 'completed' | 'unread' | null;
   onMarkTopicUnread?: (bookId: string, topicId: string) => void;
@@ -280,22 +235,12 @@ interface PdfReaderViewProps {
   ) => Promise<Blob | { safUri: string; fileSizeBytes: number } | null>;
   onPassivePageIndexed?: (bookId: string, pageNumber: number) => void;
   onJobError?: (alert: JobAlertItem) => void;
-  onSendToStudyNote?: (payload: SendToStudyNotePayload) => void;
-  onSaveNoteMediaAsset?: (
-    blob: Blob,
-    options: { fileName: string; mimeType?: string; vaultPath?: string }
-  ) => Promise<StudyNoteMediaMeta>;
   studyNotes?: StudyNote[];
   studyNotebooks?: StudyNotebook[];
   studyNoteFolders?: StudyNoteFolder[];
   noteMediaMeta?: StudyNoteMediaMeta[];
-  onSaveStudyNoteImmediate?: (note: StudyNote) => void;
   onScheduleStudyNoteAutosave?: (note: StudyNote) => void;
-  onOpenOrCreateDailyStudyNote?: () => StudyNote;
-  onOpenStudyNote?: (noteId: string) => void;
 }
-
-type SnipDraft = ReaderSnipDraft;
 
 export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   book,
@@ -402,15 +347,16 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const [autoCropMargins, setAutoCropMargins] = useState<boolean>(prefs.crop);
   const [columnSnap, setColumnSnap] = useState<ColumnSnapState>('full');
 
+  const readingAids = useReaderReadingAids(initialPage, speechPrefsProp, onChangeSpeechPreferences);
   const {
     readingRuler, updateReadingRuler, reflowTypography, setReflowTypography,
-    bionicReading, updateBionicReading, wordPacer, updateWordPacer, setWordPacer,
-    pacerIsPlaying, setPacerIsPlaying, pacerIsPlayingRef, pacerActivePage, pacerActivePageRef,
+    bionicReading, updateBionicReading, wordPacer, updateWordPacer,
+    pacerIsPlaying, setPacerIsPlaying, pacerActivePage, pacerActivePageRef,
     pacerCursorStore, pacerPageWordsRef, pacerPendingTargetRef, pacerWordsVersion,
     setPacerWordsVersion, lastHorizontalFocusNonceRef, syncPacerCursor, effectiveSpeechPrefs,
     speechPrefsRef, updateSpeechPrefs, speechStatus, setSpeechStatus, speechStatusRef,
     effectiveWordPacerChunkSize, effectiveSurfaceWordPacer,
-  } = useReaderReadingAids(initialPage, speechPrefsProp, onChangeSpeechPreferences);
+  } = readingAids;
   const bookAbbreviationsRef = useRef(book.abbreviations);
   bookAbbreviationsRef.current = book.abbreviations;
 
@@ -440,24 +386,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     [onRequestLoadIndexedPages]
   );
 
-  const [jumpHistory, setJumpHistory] = useState<PdfJumpHistoryEntry[]>([]);
-  const jumpHistoryRef = useRef<PdfJumpHistoryEntry[]>([]);
-  jumpHistoryRef.current = jumpHistory;
-  const [activeLinkLanding, setActiveLinkLanding] = useState<{
-    pageNumber: number;
-    destTopPdfY?: number;
-    yFraction?: number;
-    label: string;
-    nonce: number;
-  } | null>(null);
-  const activeLinkLandingRef = useRef<{
-    pageNumber: number;
-    destTopPdfY?: number;
-    yFraction?: number;
-    label: string;
-    nonce: number;
-  } | null>(null);
-  activeLinkLandingRef.current = activeLinkLanding;
+  const landing = useLinkLanding();
+  const { activeLinkLanding, setActiveLinkLanding, activeLinkLandingRef } = landing;
   const [markerDismissed, setMarkerDismissed] = useState(false);
 
   // Direct-DOM 60fps pinch-to-zoom feedback ref (commits to crisp render on lift without per-frame React re-renders)
@@ -611,23 +541,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   const [activeDrawerNoteId, setActiveDrawerNoteId] = useState<string | null>(null);
   const [drawerEditRequestNonce, setDrawerEditRequestNonce] = useState(0);
   const [twoPageSpread, setTwoPageSpread] = useState(prefs.mode==='spread'&&!initialReflowMode&&window.innerWidth>window.innerHeight);
-  const [showCardModal, setShowCardModal] = useState(false);
-  const [cardFront, setCardFront] = useState('');
-  const [cardBack, setCardBack] = useState('');
-  const [snipDraft, setSnipDraft] = useState<SnipDraft | null>(null);
-  const [snipTargetPage, setSnipTargetPage] = useState<number | null>(null);
-  const [snipDestination, setSnipDestination] = useState<{
-    draft: SnipDraft;
-    pageNumber: number;
-    caption?: string;
-    noteText: string;
-  } | null>(null);
-  const [snipDestSaving, setSnipDestSaving] = useState(false);
-  const [occlusionMasks, setOcclusionMasks] = useState<ImageOcclusionMask[]>([]);
-  const [occlusionCardMode, setOcclusionCardMode] = useState<OcclusionCardMode>('all_in_one');
-  const [cardSaving, setCardSaving] = useState(false);
-  const [cardError, setCardError] = useState('');
-
   const [showCompleteSheet, setShowCompleteSheet] = useState(false);
   const [selectedConfidence, setSelectedConfidence] = useState<ConfidenceLevel>('solid');
   const [quickPearlFront, setQuickPearlFront] = useState('');
@@ -731,43 +644,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     flushPendingPagePersistence();
     onBack();
   }, [flushPendingPagePersistence, onBack]);
-
-  const snipPreviewUrlRef = useRef<string | null>(null);
-  snipPreviewUrlRef.current = snipDraft?.previewUrl ?? null;
-  const snipDestPreviewUrlRef = useRef<string | null>(null);
-  snipDestPreviewUrlRef.current = snipDestination?.draft.previewUrl ?? null;
-
-  useEffect(() => {
-    return () => {
-      if (snipPreviewUrlRef.current) {
-        URL.revokeObjectURL(snipPreviewUrlRef.current);
-      }
-      if (snipDestPreviewUrlRef.current) {
-        URL.revokeObjectURL(snipDestPreviewUrlRef.current);
-      }
-    };
-  }, []);
-
-  const clearSnipDraft = useCallback(() => {
-    setSnipDraft((prev) => {
-      if (prev?.previewUrl) {
-        URL.revokeObjectURL(prev.previewUrl);
-      }
-      return null;
-    });
-    setSnipTargetPage(null);
-    setOcclusionMasks([]);
-    setOcclusionCardMode('all_in_one');
-  }, []);
-
-  const clearSnipDestination = useCallback((revokePreview = true) => {
-    setSnipDestination((prev) => {
-      if (revokePreview && prev?.draft.previewUrl) {
-        URL.revokeObjectURL(prev.draft.previewUrl);
-      }
-      return null;
-    });
-  }, []);
 
   const currentTopic: TopicSection | undefined = useMemo(
     () => findTopicForPage(book.topics, pageNumber, activeTopicId),
@@ -912,24 +788,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     [bookBookmarks, pageNumber]
   );
 
-  const hasPinnedOverlay =
-    Boolean(markup) ||
-    tool !== 'read' ||
-    showDocSearch ||
-    showBookmarksDrawer ||
-    showOverflowMenu ||
-    showToc ||
-    showCardModal ||
-    showCompleteSheet ||
-    showSaveSheet ||
-    Boolean(loadError);
-
-  const effectiveChromeVisible = immersiveMode
-    ? showDocSearch || Boolean(loadError)
-    : chromeVisible || hasPinnedOverlay;
-  const isVisualLandscape =
-    orientationMode === 'landscape' || (orientationMode === 'auto' && isLandscapeViewport);
-
   const keepChromeAwake = useCallback(() => {
     if (immersiveModeRef.current) return;
     setChromeVisible(true);
@@ -961,6 +819,44 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     },
     []
   );
+
+  const onEditCapturedNote = useCallback((id: string) => {
+    setActiveDrawerNoteId(id);
+    setDrawerEditRequestNonce(n => n + 1);
+    setShowStudyNoteDrawer(true);
+  }, []);
+  const onFinishSnip = useCallback(() => {
+    setTool('read');
+    keepChromeAwake();
+  }, [keepChromeAwake]);
+  const {
+    destination, composer, openNewCard, openCardModalFromHighlight, handleSnipCommitted,
+    handleSendReflowCropToStudyNote, handleCreateOcclusionFromReflowCrop,
+  } = useReaderCapture({
+    book, pdfDoc, activeTopicId, currentTopic, pageNumber, activeDrawerNoteId, studyNotes,
+    onAddCard, onAddCards, onSendToStudyNote, onSaveNoteMediaAsset, onSaveStudyNoteImmediate,
+    onOpenOrCreateDailyStudyNote, onOpenStudyNote, onEditNote: onEditCapturedNote,
+    onFinishSnip, flashNotice,
+  });
+  const showCardModal = composer.open;
+
+  const hasPinnedOverlay =
+    Boolean(markup) ||
+    tool !== 'read' ||
+    showDocSearch ||
+    showBookmarksDrawer ||
+    showOverflowMenu ||
+    showToc ||
+    showCardModal ||
+    showCompleteSheet ||
+    showSaveSheet ||
+    Boolean(loadError);
+
+  const effectiveChromeVisible = immersiveMode
+    ? showDocSearch || Boolean(loadError)
+    : chromeVisible || hasPinnedOverlay;
+  const isVisualLandscape =
+    orientationMode === 'landscape' || (orientationMode === 'auto' && isLandscapeViewport);
 
   const {
     annotHistory,
@@ -1016,119 +912,12 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     );
   }, [isVisualLandscape, keepChromeAwake, flashNotice]);
 
-  const handleJumpBack = useCallback(() => {
-    const { entry, nextStack } = popJumpHistory(jumpHistoryRef.current);
-    if (!entry) return;
-    setJumpHistory(nextStack);
-    setActiveLinkLanding(null);
-    activeLinkLandingRef.current = null;
-    pendingScrollRestoreRef.current = {
-      scrollLeft: entry.scrollLeft,
-      scrollTop: entry.scrollTop,
-    };
-    keepChromeAwake();
-    if (entry.pageNumber === pageNumberRef.current && scrollContainerRef.current) {
-      const targetScroll = pendingScrollRestoreRef.current;
-      pendingScrollRestoreRef.current = null;
-      ignoreScrollHideUntilRef.current = Date.now() + 600;
-      scrollContainerRef.current.scrollTo({
-        top: targetScroll.scrollTop,
-        left: targetScroll.scrollLeft,
-        behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
-      });
-    } else {
-      setPageNumber(entry.pageNumber);
-    }
-    flashNotice(`Returned to p. ${entry.pageNumber}`);
-  }, [flashNotice, isEinkReader, keepChromeAwake]);
-
-  const handleActivatePdfLink = useCallback(
-    (link: PdfInternalLink) => {
-      const currentPg = pageNumberRef.current;
-      const maxPages = totalPagesRef.current;
-      const container = scrollContainerRef.current;
-      const originEntry: PdfJumpHistoryEntry = {
-        pageNumber: currentPg,
-        scrollTop: container?.scrollTop ?? 0,
-        scrollLeft: container?.scrollLeft ?? 0,
-        fromLabel: currentTopic?.title,
-      };
-
-      if (link.kind === 'named_action' && link.namedAction) {
-        const resolved = resolveNamedAction(link.namedAction, currentPg, maxPages);
-        if (!resolved) return;
-        if (resolved.type === 'back') {
-          if (jumpHistoryRef.current.length > 0) {
-            handleJumpBack();
-          }
-          return;
-        }
-        if (resolved.pageNumber !== currentPg) {
-          if (link.namedAction === 'FirstPage' || link.namedAction === 'LastPage') {
-            setJumpHistory((prev) => pushJumpHistory(prev, originEntry));
-          }
-          setActiveLinkLanding(null);
-          activeLinkLandingRef.current = null;
-          setPageNumber(resolved.pageNumber);
-          keepChromeAwake();
-        }
-        return;
-      }
-
-      if (link.kind === 'internal' && typeof link.targetPage === 'number') {
-        const target = Math.max(1, Math.min(maxPages, link.targetPage));
-        setJumpHistory((prev) => pushJumpHistory(prev, originEntry));
-        setMarkerDismissed(false);
-        keepChromeAwake();
-
-        const hasExplicitY =
-          typeof link.destTopPdfY === 'number' || typeof link.targetYFraction === 'number';
-        const landing = hasExplicitY
-          ? {
-              pageNumber: target,
-              destTopPdfY: link.destTopPdfY,
-              yFraction: link.targetYFraction,
-              label: `Linked destination · p. ${target}`,
-              nonce: Date.now(),
-            }
-          : null;
-
-        setActiveLinkLanding(landing);
-        activeLinkLandingRef.current = landing;
-
-        if (target === currentPg) {
-          if (landing && pageViewport && container) {
-            const frac =
-              pdfTopYToFraction(landing.destTopPdfY, pageViewport.pdfHeight) ??
-              landing.yFraction ??
-              0;
-            setHeadingMarkerFrac(frac);
-            ignoreScrollHideUntilRef.current = Date.now() + 750;
-            container.scrollTo({
-              top: Math.max(0, frac * pageViewport.height - 36),
-              behavior: isEinkReader && isStrictEinkActiveInDom() ? 'auto' : 'smooth',
-            });
-          }
-          flashNotice(`Jumped within p. ${target}`);
-        } else {
-          if (!landing) {
-            pendingScrollRestoreRef.current = { scrollLeft: 0, scrollTop: 0 };
-          }
-          setPageNumber(target);
-          flashNotice(`Jumped to p. ${target} (from p. ${currentPg})`);
-        }
-      }
-    },
-    [
-      currentTopic?.title,
-      flashNotice,
-      handleJumpBack,
-      isEinkReader,
-      keepChromeAwake,
-      pageViewport,
-      setHeadingMarkerFrac,
-    ]
-  );
+  const { jumpHistory, handleJumpBack, handleActivatePdfLink, jumpToCitation } = useReaderNavigation({
+    bookId: book.id, topicTitle: currentTopic?.title, pageNumberRef, totalPagesRef,
+    scrollContainerRef, pendingScrollRestoreRef, ignoreScrollHideUntilRef, landing,
+    pageViewport, isEinkReader, setHeadingMarkerFrac, setMarkerDismissed, setPageNumber,
+    keepChromeAwake, flashNotice,
+  });
 
   const pageFlipContainerRef = useRef<HTMLDivElement>(null);
 
@@ -1172,8 +961,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         return true;
       }
       if (showCardModal) {
-        setShowCardModal(false);
-        clearSnipDraft();
+        composer.onClose();
         return true;
       }
       if (showBookmarksDrawer) {
@@ -1206,11 +994,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         setChromeActivityNonce((n) => n + 1);
         return true;
       }
-      if (jumpHistoryRef.current.length > 0) {
-        handleJumpBack();
-        return true;
-      }
-      return false;
+      return handleJumpBack();
     },
     true,
     { dismissOnEscape: true }
@@ -1254,118 +1038,12 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     };
   }, [flushPendingPagePersistence]);
 
-  // Reset link jump history and ephemeral pacer state when switching books.
-  useEffect(() => {
-    setJumpHistory([]);
-    setActiveLinkLanding(null);
-    activeLinkLandingRef.current = null;
-    setPacerIsPlaying(false);
-    pacerPageWordsRef.current.clear();
-    pacerPendingTargetRef.current = { page: initialPage, edge: 'first' };
-    syncPacerCursor(initialPage, null);
-    setPacerWordsVersion((v) => v + 1);
-  }, [book.id, syncPacerCursor]);
-
-  // Synchronously clear stale page word maps BEFORE child surfaces mount when switching
-  // reading surface (Reflow / Vertical / Horizontal), never wiping child maps when toggling pacer.
-  const readingSurfaceKey = reflowMode ? 'reflow' : scrollMode;
-  const prevReadingSurfaceKeyRef = useRef<string>(readingSurfaceKey);
-  if (prevReadingSurfaceKeyRef.current !== readingSurfaceKey) {
-    prevReadingSurfaceKeyRef.current = readingSurfaceKey;
-    pacerPageWordsRef.current.clear();
-    if (wordPacer.enabled) {
-      pacerPendingTargetRef.current = { page: pageNumberRef.current, edge: 'first' };
-    }
-  }
-
-  useEffect(() => {
-    setPacerWordsVersion((v) => v + 1);
-    if (!wordPacer.enabled) return;
-    const anchorPage = pageNumberRef.current;
-    const existing = pacerPageWordsRef.current.get(anchorPage);
-    if (existing) {
-      pacerPendingTargetRef.current = null;
-      syncPacerCursor(anchorPage, findFirstReadableWordIndex(existing));
-    } else {
-      pacerPendingTargetRef.current = { page: anchorPage, edge: 'first' };
-      syncPacerCursor(anchorPage, null);
-    }
-  }, [readingSurfaceKey, wordPacer.enabled, syncPacerCursor]);
-
-  // Re-anchor Word Glow onto the newly visible page when manually scrolling or flipping while paused
-  useEffect(() => {
-    if (!wordPacer.enabled || pacerIsPlaying || speechStatus !== 'idle') return;
-    const isVisible =
-      !reflowMode && scrollMode !== 'vertical'
-        ? effectiveTwoPageSpread && spreadPair.rightPage !== null
-          ? pacerActivePage === spreadPair.leftPage || pacerActivePage === spreadPair.rightPage
-          : pacerActivePage === primaryDisplayPage
-        : pacerActivePage === pageNumber;
-    if (isVisible) return;
-
-    const anchorPage =
-      !reflowMode && scrollMode !== 'vertical' ? primaryDisplayPage : pageNumber;
-    const existing = pacerPageWordsRef.current.get(anchorPage);
-    if (existing) {
-      pacerPendingTargetRef.current = null;
-      syncPacerCursor(anchorPage, findFirstReadableWordIndex(existing));
-    } else {
-      pacerPendingTargetRef.current = { page: anchorPage, edge: 'first' };
-      syncPacerCursor(anchorPage, null);
-    }
-  }, [
-    wordPacer.enabled,
-    pacerIsPlaying,
-    speechStatus,
-    pacerActivePage,
-    pageNumber,
-    primaryDisplayPage,
-    effectiveTwoPageSpread,
-    spreadPair.leftPage,
-    spreadPair.rightPage,
-    reflowMode,
-    scrollMode,
-    syncPacerCursor,
-  ]);
-
-  // Pause auto-pace timer cleanly while overlays, editors, search, or drawing tools are active
-  useEffect(() => {
-    if (
-      pacerIsPlaying &&
-      (tool !== 'read' ||
-        showDocSearch ||
-        showToc ||
-        showBookmarksDrawer ||
-        showCrossLookupDrawer ||
-        showCardModal ||
-        showCompleteSheet ||
-        showSaveSheet ||
-        Boolean(loadError))
-    ) {
-      setPacerIsPlaying(false);
-    }
-  }, [
-    pacerIsPlaying,
-    tool,
-    showDocSearch,
-    showToc,
-    showBookmarksDrawer,
-    showCrossLookupDrawer,
-    showCardModal,
-    showCompleteSheet,
-    showSaveSheet,
-    loadError,
-  ]);
-
-  const handlePacerPageWordsChange = useCallback(
-    (pg: number, words: ReadonlyArray<PacerWordTokenLike>) => {
-      const prev = pacerPageWordsRef.current.get(pg);
-      if (prev === words) return;
-      pacerPageWordsRef.current.set(pg, words);
-      setPacerWordsVersion((v) => v + 1);
-    },
-    []
-  );
+  const handlePacerPageWordsChange = useReaderPacerPosition(readingAids, {
+    bookId: book.id, initialPage, pageNumber, pageNumberRef, primaryDisplayPage,
+    effectiveTwoPageSpread, spreadPair, reflowMode, scrollMode,
+    pausedByOverlay: tool !== 'read' || showDocSearch || showToc || showBookmarksDrawer ||
+      showCrossLookupDrawer || showCardModal || showCompleteSheet || showSaveSheet || Boolean(loadError),
+  });
 
   // Horizontal Page Flip primary page indexed words for Bionic Reading & Word Glow Pacer
   const primaryPageWords = useMemo(() => {
@@ -1525,61 +1203,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     pacerCursorStore,
   ]);
 
-  // Resolve pending edge / initial word when a page's words hydrate
-  useEffect(() => {
-    if (!wordPacer.enabled) return;
-    const resolveForActivePage = () => {
-      if (speechStatusRef.current !== 'idle') return;
-      const activePage = pacerActivePageRef.current;
-      const words = pacerPageWordsRef.current.get(activePage);
-      if (!words) return;
-
-      const curWordIndex = pacerCursorStore.getSnapshot().wordIndex;
-
-      if (pacerPendingTargetRef.current?.page === activePage) {
-        const edge = pacerPendingTargetRef.current.edge;
-        pacerPendingTargetRef.current = null;
-        const resolved =
-          edge === 'last'
-            ? findLastReadableChunkStartIndex(words, wordPacer.chunkSize)
-            : findFirstReadableWordIndex(words);
-        syncPacerCursor(activePage, resolved);
-        if (resolved === null && pacerIsPlayingRef.current) {
-          setPacerIsPlaying(false);
-        }
-        return;
-      }
-
-      if (words.length === 0) {
-        if (curWordIndex !== null) {
-          pacerCursorStore.setWordIndex(null);
-        }
-        if (pacerIsPlayingRef.current) {
-          setPacerIsPlaying(false);
-        }
-        return;
-      }
-
-      if (curWordIndex === null || curWordIndex >= words.length) {
-        const first = findFirstReadableWordIndex(words);
-        if (first !== null) {
-          syncPacerCursor(activePage, first);
-        }
-      }
-    };
-
-    resolveForActivePage();
-    return pacerCursorStore.subscribe(resolveForActivePage);
-  }, [
-    wordPacer.enabled,
-    wordPacer.chunkSize,
-    pacerActivePage,
-    pacerWordsVersion,
-    pacerIsPlaying,
-    pacerCursorStore,
-    syncPacerCursor,
-  ]);
-
   const tableTaggedWordsRef = useRef<WeakSet<ReadonlyArray<PacerWordTokenLike>>>(new WeakSet());
 
   const extractReadableWordsForPage = useCallback(
@@ -1698,247 +1321,26 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     keepChromeAwake,
   });
 
-  const stepPacer = useCallback(
-    (direction: 1 | -1) => {
-      if (!wordPacer.enabled) return;
-      const maxPages = Math.max(1, totalPagesRef.current);
-      const snap = pacerCursorStore.getSnapshot();
-      const curPage = Math.max(1, Math.min(maxPages, snap.activePage));
-      const curWordIndex = snap.wordIndex;
-      const words = pacerPageWordsRef.current.get(curPage) ?? [];
-
-      const nextIdx =
-        words.length > 0
-          ? curWordIndex !== null
-            ? findNextReadableWordIndex(
-                words,
-                curWordIndex,
-                direction,
-                wordPacer.chunkSize
-              )
-            : direction === 1
-            ? findFirstReadableWordIndex(words)
-            : findLastReadableChunkStartIndex(words, wordPacer.chunkSize)
-          : null;
-
-      if (nextIdx !== null) {
-        const visibleInView = effectiveTwoPageSpreadRef.current
-          ? curPage === spreadPairRef.current.leftPage ||
-            curPage === spreadPairRef.current.rightPage
-          : curPage === pageNumberRef.current;
-        if (!visibleInView) {
-          setPageNumber(curPage);
-        }
-        pacerCursorStore.setCursor(curPage, nextIdx, !pacerIsPlayingRef.current);
-        return;
-      }
-
-      if (direction === 1) {
-        if (curPage >= maxPages) {
-          setPacerIsPlaying(false);
-          flashNotice('Reached end of book');
-          return;
-        }
-        const nextPage = curPage + 1;
-        const nextWords = pacerPageWordsRef.current.get(nextPage);
-        if (nextPage !== pageNumberRef.current) {
-          setPageNumber(nextPage);
-        }
-        if (nextWords) {
-          const firstIdx = findFirstReadableWordIndex(nextWords);
-          syncPacerCursor(nextPage, firstIdx);
-          if (firstIdx === null) {
-            setPacerIsPlaying(false);
-          }
-        } else {
-          pacerPendingTargetRef.current = { page: nextPage, edge: 'first' };
-          syncPacerCursor(nextPage, null);
-        }
-      } else {
-        if (curPage <= 1) {
-          setPacerIsPlaying(false);
-          flashNotice('At start of book');
-          return;
-        }
-        const prevPage = curPage - 1;
-        const prevWords = pacerPageWordsRef.current.get(prevPage);
-        if (prevPage !== pageNumberRef.current) {
-          setPageNumber(prevPage);
-        }
-        if (prevWords) {
-          const lastIdx = findLastReadableChunkStartIndex(prevWords, wordPacer.chunkSize);
-          syncPacerCursor(prevPage, lastIdx);
-          if (lastIdx === null) {
-            setPacerIsPlaying(false);
-          }
-        } else {
-          pacerPendingTargetRef.current = { page: prevPage, edge: 'last' };
-          syncPacerCursor(prevPage, null);
-        }
-      }
-    },
-    [wordPacer.enabled, wordPacer.chunkSize, flashNotice, pacerCursorStore, syncPacerCursor]
-  );
-
-  const stepPacerSentence = useCallback(
-    (direction: 1 | -1) => {
-      if (!wordPacer.enabled) return;
-      const maxPages = Math.max(1, totalPagesRef.current);
-      const snap = pacerCursorStore.getSnapshot();
-      const curPage = Math.max(1, Math.min(maxPages, snap.activePage));
-      const words = pacerPageWordsRef.current.get(curPage) ?? [];
-
-      const nextSentenceStart =
-        words.length > 0
-          ? findNextSentenceStartWordIndex(words, snap.wordIndex, direction)
-          : null;
-
-      if (nextSentenceStart !== null) {
-        const visibleInView = effectiveTwoPageSpreadRef.current
-          ? curPage === spreadPairRef.current.leftPage ||
-            curPage === spreadPairRef.current.rightPage
-          : curPage === pageNumberRef.current;
-        if (!visibleInView) {
-          setPageNumber(curPage);
-        }
-        pacerCursorStore.setCursor(curPage, nextSentenceStart, !pacerIsPlayingRef.current);
-        return;
-      }
-
-      if (direction === 1) {
-        if (curPage >= maxPages) {
-          setPacerIsPlaying(false);
-          flashNotice('Reached end of book');
-          return;
-        }
-        const nextPage = curPage + 1;
-        const nextWords = pacerPageWordsRef.current.get(nextPage);
-        if (nextPage !== pageNumberRef.current) {
-          setPageNumber(nextPage);
-        }
-        if (nextWords) {
-          const firstIdx = findFirstReadableWordIndex(nextWords);
-          syncPacerCursor(nextPage, firstIdx);
-          if (firstIdx === null) {
-            setPacerIsPlaying(false);
-          }
-        } else {
-          pacerPendingTargetRef.current = { page: nextPage, edge: 'first' };
-          syncPacerCursor(nextPage, null);
-        }
-      } else {
-        if (curPage <= 1) {
-          setPacerIsPlaying(false);
-          flashNotice('At start of book');
-          return;
-        }
-        const prevPage = curPage - 1;
-        const prevWords = pacerPageWordsRef.current.get(prevPage);
-        if (prevPage !== pageNumberRef.current) {
-          setPageNumber(prevPage);
-        }
-        if (prevWords) {
-          const lastSentenceIdx = findLastSentenceStartWordIndex(prevWords);
-          syncPacerCursor(prevPage, lastSentenceIdx);
-          if (lastSentenceIdx === null) {
-            setPacerIsPlaying(false);
-          }
-        } else {
-          pacerPendingTargetRef.current = { page: prevPage, edge: 'last' };
-          syncPacerCursor(prevPage, null);
-        }
-      }
-    },
-    [wordPacer.enabled, flashNotice, pacerCursorStore, syncPacerCursor]
-  );
+  const {
+    stepPacer, stepPacerSentence, stepPacerRef, handleTogglePacerPlay,
+    togglePacerPlayRef, handleCloseWordPacer,
+  } = useReaderPacerPlayback(readingAids, {
+    pageNumberRef, totalPagesRef, effectiveTwoPageSpreadRef, spreadPairRef,
+    setPageNumber, stopDockSpeech, flashNotice,
+  });
 
   const handleToggleWordPacer = useCallback(() => {
     setShowOverflowMenu(false);
-    setWordPacer((prev) => {
-      const enabling = !prev.enabled;
-      const next: WordPacerConfig = { ...prev, enabled: enabling };
-      saveWordPacerConfig(next);
-      if (enabling) {
-        const startPage = pageNumberRef.current;
-        if (toolRef.current !== 'read') setTool('read');
-        setPacerIsPlaying(false);
-        const existing = pacerPageWordsRef.current.get(startPage);
-        if (existing) {
-          pacerPendingTargetRef.current = null;
-          syncPacerCursor(startPage, findFirstReadableWordIndex(existing));
-        } else {
-          pacerPendingTargetRef.current = { page: startPage, edge: 'first' };
-          syncPacerCursor(startPage, null);
-        }
-      } else {
-        setPacerIsPlaying(false);
-        stopDockSpeech();
-        pacerPendingTargetRef.current = null;
-        pacerCursorStore.setWordIndex(null);
-      }
-      return next;
-    });
-    keepChromeAwake();
-  }, [keepChromeAwake, pacerCursorStore, stopDockSpeech, syncPacerCursor]);
-
-  const handleTogglePacerPlay = useCallback(() => {
-    if (!wordPacer.enabled) return;
-    if (pacerIsPlayingRef.current) {
-      setPacerIsPlaying(false);
-      return;
-    }
-
-    const snap = pacerCursorStore.getSnapshot();
-    const targetPage = Math.max(1, Math.min(totalPagesRef.current, snap.activePage));
-    const curWordIndex = snap.wordIndex;
-    const visibleInView = effectiveTwoPageSpreadRef.current
-      ? targetPage === spreadPairRef.current.leftPage ||
-        targetPage === spreadPairRef.current.rightPage
-      : targetPage === pageNumberRef.current;
-
-    if (!visibleInView) {
-      setPageNumber(targetPage);
-    }
-
-    const words = pacerPageWordsRef.current.get(targetPage);
-    if (!words) {
-      if (curWordIndex === null) {
-        pacerPendingTargetRef.current = { page: targetPage, edge: 'first' };
-      }
-      pacerCursorStore.bumpFocus();
-      setPacerIsPlaying(true);
-      return;
-    }
-    if (words.length === 0) {
-      pacerCursorStore.bumpFocus();
-      if (targetPage < totalPagesRef.current) {
-        setPacerIsPlaying(true);
-        stepPacer(1);
-        return;
-      }
-      flashNotice('No selectable text on this page');
-      return;
-    }
-    if (curWordIndex === null) {
-      const first = findFirstReadableWordIndex(words);
-      if (first === null) {
-        flashNotice('No selectable text on this page');
-        return;
-      }
-      syncPacerCursor(targetPage, first, true);
+    if (wordPacer.enabled) {
+      handleCloseWordPacer();
     } else {
-      pacerCursorStore.bumpFocus();
+      setTool('read');
+      setPacerIsPlaying(false);
+      // useReaderPacerPosition anchors the cursor when the pacer becomes enabled.
+      updateWordPacer(prev => ({ ...prev, enabled: true }));
     }
-    setPacerIsPlaying(true);
-  }, [wordPacer.enabled, stepPacer, flashNotice, pacerCursorStore, syncPacerCursor]);
-
-  const handleCloseWordPacer = useCallback(() => {
-    setPacerIsPlaying(false);
-    stopDockSpeech();
-    pacerCursorStore.setWordIndex(null);
-    pacerPendingTargetRef.current = null;
-    updateWordPacer((prev) => ({ ...prev, enabled: false }));
-  }, [updateWordPacer, pacerCursorStore, stopDockSpeech]);
+    keepChromeAwake();
+  }, [wordPacer.enabled, handleCloseWordPacer, setPacerIsPlaying, updateWordPacer, keepChromeAwake]);
 
   const skipScanTokenRef = useRef<number>(0);
   const handleSkipToNextReadablePage = useCallback(async () => {
@@ -2015,65 +1417,10 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     flashNotice(`Skipped to p. ${foundPage} with selectable text`);
   }, [wordPacer.enabled, bionicReading.enabled, pdfDoc, flashNotice, syncPacerCursor]);
 
-  const stepPacerRef = useRef(stepPacer);
-  stepPacerRef.current = stepPacer;
-  const togglePacerPlayRef = useRef(handleTogglePacerPlay);
-  togglePacerPlayRef.current = handleTogglePacerPlay;
   const toggleSpeechPlayRef = useRef(handleToggleSpeechPlay);
   toggleSpeechPlayRef.current = handleToggleSpeechPlay;
   const stepSpeechSentenceRef = useRef(handleSpeechStepSentence);
   stepSpeechSentenceRef.current = handleSpeechStepSentence;
-
-  // Auto-pace WPM timer advancing active word chunk by chunk (subscribes without parent re-renders)
-  useEffect(() => {
-    if (!wordPacer.enabled || !pacerIsPlaying) return;
-    let timer: number | null = null;
-
-    const scheduleNext = () => {
-      if (timer !== null) {
-        window.clearTimeout(timer);
-        timer = null;
-      }
-      const snap = pacerCursorStore.getSnapshot();
-      if (snap.wordIndex === null) return;
-      const words = pacerPageWordsRef.current.get(snap.activePage);
-      if (!words || words.length === 0) return;
-
-      const activeIndices = resolveReadableWordRange(
-        words,
-        snap.wordIndex,
-        wordPacer.chunkSize
-      );
-      if (activeIndices.length === 0) return;
-
-      const activeTexts = activeIndices.map((idx) => words[idx]?.text ?? '');
-      const dwellMs = computePacerChunkDwellMs(
-        activeTexts,
-        wordPacer.wpm,
-        wordPacer.punctuationPauses
-      );
-
-      timer = window.setTimeout(() => {
-        timer = null;
-        stepPacerRef.current(1);
-      }, dwellMs);
-    };
-
-    scheduleNext();
-    const unsubscribe = pacerCursorStore.subscribe(scheduleNext);
-    return () => {
-      unsubscribe();
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [
-    wordPacer.enabled,
-    wordPacer.wpm,
-    wordPacer.chunkSize,
-    wordPacer.punctuationPauses,
-    pacerIsPlaying,
-    pacerWordsVersion,
-    pacerCursorStore,
-  ]);
 
   const pacerActivePageWords = useMemo(() => {
     void pacerWordsVersion;
@@ -2362,73 +1709,12 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
 
   const [showTocEditor, setShowTocEditor] = useState(false);
 
-  const handleToggleTwoPageSpread = useCallback(() => {
-    setTwoPageSpread((prev) => {
-      const next = !prev;
-      if (next) {
-        setTool('read');
-        setColumnSnap('full');
-        setZoom(1.0);
-        zoomRef.current = 1.0;
-        flashNotice('2-Page Landscape Spread ON');
-      } else {
-        flashNotice('Single-Page View ON');
-      }
-      return next;
-    });
-    setShowOverflowMenu(false);
-    keepChromeAwake();
-  }, [flashNotice, keepChromeAwake]);
-
-  const handleToggleReflowMode = useCallback(() => {
-    setReflowMode((prev) => {
-      const next = !prev;
-      if (next) {
-        setTool((cur) => (cur === 'pen' || cur === 'snip' ? 'read' : cur));
-        setTwoPageSpread(false);
-        flashNotice('Reading Mode ON — semantic text, inline figures & annotations');
-      } else {
-        flashNotice('Returned to PDF Page Layout');
-      }
-      return next;
-    });
-    setShowOverflowMenu(false);
-    keepChromeAwake();
-  }, [flashNotice, keepChromeAwake]);
-
-  const handleChangeScrollMode = useCallback(
-    (nextMode: ReaderScrollMode) => {
-      setScrollMode(nextMode);
-      if (nextMode === 'vertical') {
-        setTwoPageSpread(false);
-        setTool((cur) => (cur === 'pen' || cur === 'snip' ? 'read' : cur));
-        flashNotice('Continuous Vertical Scroll ON');
-      } else {
-        flashNotice('Horizontal Page Flip ON');
-      }
-      setShowOverflowMenu(false);
-      keepChromeAwake();
-    },
-    [flashNotice, keepChromeAwake]
-  );
-
-  const handleSelectReadingMode = useCallback(
-    (mode: 'vertical' | 'horizontal' | 'reflow') => {
-      if (mode === 'reflow') {
-        if (!reflowMode) {
-          handleToggleReflowMode();
-        } else {
-          setShowOverflowMenu(false);
-        }
-        return;
-      }
-      if (reflowMode) {
-        setReflowMode(false);
-      }
-      handleChangeScrollMode(mode);
-    },
-    [reflowMode, handleToggleReflowMode, handleChangeScrollMode]
-  );
+  const {
+    handleOpenPageInLayout, handleSelectReadingMode, handleToggleTwoPageSpread,
+  } = useReaderLayoutControls({
+    setTwoPageSpread, setTool, setColumnSnap, setZoom, zoomRef, flashNotice, setShowOverflowMenu,
+    keepChromeAwake, setReflowMode, setScrollMode, reflowMode, setPageNumber,
+  });
 
   const handleVerticalScrollTopChange = useCallback((top: number) => {
     verticalScrollTopRef.current = top;
@@ -2580,7 +1866,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     wordPacerEnabled: wordPacer.enabled,
     undoAnnotRef,
     redoAnnotRef,
-    jumpHistoryRef,
     handleJumpBack,
     zoomRef,
     applyZoomKeepingFocalPoint,
@@ -2600,19 +1885,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     if (direct) return direct;
     return extractTextForPdfRects(pageTextItemsRef.current, ann.rects);
   }, []);
-
-  const openCardModalFromHighlight = useCallback(
-    (highlightedText: string, pageNum: number) => {
-      const cleaned = highlightedText.trim();
-      const cueLabel = currentTopic?.title ?? book.title;
-      setCardFront(cleaned ? `Key takeaway from ${cueLabel} (p. ${pageNum}):` : '');
-      setCardBack(cleaned);
-      clearSnipDraft();
-      setCardError('');
-      setShowCardModal(true);
-    },
-    [currentTopic?.title, book.title, clearSnipDraft]
-  );
 
   // Extract live selection bounds inside the PDF text layer (supports Android selection handles)
   const readCurrentSelectionDraft = useCallback((): {
@@ -2940,362 +2212,10 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     onAddAnnotation,
     setAnnotHistory,
     flashNotice,
-    handleSnipCommitted: (draft, targetPage) => handleSnipCommitted(draft, targetPage),
+    handleSnipCommitted,
   });
 
   // Annotation undo/redo is managed uniformly via annotHistory + handleUndoAnnotation / handleRedoAnnotation
-
-  const openSnipDraftInOcclusionEditor = useCallback(
-    (draft: SnipDraft, targetPage: number, caption?: string, noteText?: string) => {
-      const targetTopic = findTopicForPage(book.topics, targetPage, activeTopicId);
-      clearSnipDraft();
-      setSnipDraft(draft);
-      setSnipTargetPage(targetPage);
-      setCardFront(
-        caption?.trim()
-          ? `${caption.trim()} — identify key structures/steps (p. ${targetPage})`
-          : targetTopic
-          ? `Recall the key labels/steps in ${targetTopic.title} (p. ${targetPage})`
-          : `Clinical figure from ${book.title} (p. ${targetPage})`
-      );
-      setCardBack(noteText?.trim() ?? '');
-      setCardError('');
-      setShowCardModal(true);
-    },
-    [activeTopicId, book.title, book.topics, clearSnipDraft]
-  );
-
-  const handleSnipCommitted = useCallback(
-    (draft: SnipDraft, targetPage: number, caption?: string) => {
-      clearSnipDestination(true);
-      setSnipDestination({
-        draft,
-        pageNumber: targetPage,
-        caption,
-        noteText: caption?.trim() ?? '',
-      });
-      setTool('read');
-      keepChromeAwake();
-    },
-    [clearSnipDestination, keepChromeAwake]
-  );
-
-  const saveSnipDraftToMediaAsset = useCallback(
-    async (draft: SnipDraft, targetPage: number, caption?: string) => {
-      if (!onSaveNoteMediaAsset) {
-        throw new Error('Note media storage is unavailable.');
-      }
-      const targetTopic = findTopicForPage(book.topics, targetPage, activeTopicId);
-      const rawStem = (caption?.trim() || targetTopic?.title || book.title || 'pdf-snip')
-        .replace(/[^a-zA-Z0-9_-]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 36);
-      const ext =
-        draft.mimeType === 'image/png'
-          ? 'png'
-          : draft.mimeType === 'image/jpeg'
-          ? 'jpg'
-          : 'webp';
-      const fileName = `${rawStem || 'pdf-snip'}-p${targetPage}.${ext}`;
-      return onSaveNoteMediaAsset(draft.blob, {
-        fileName,
-        mimeType: draft.mimeType || 'image/webp',
-      });
-    },
-    [activeTopicId, book.title, book.topics, onSaveNoteMediaAsset]
-  );
-
-  const insertSnipDraftIntoFloatingStudyNote = useCallback(
-    async (params: {
-      draft: SnipDraft;
-      targetPage: number;
-      caption?: string;
-      noteText?: string;
-      revokeDraftUrl?: boolean;
-    }): Promise<boolean> => {
-      if (!onSaveNoteMediaAsset) return false;
-      const { draft, targetPage, caption, noteText, revokeDraftUrl = true } = params;
-      const targetTopic = findTopicForPage(book.topics, targetPage, activeTopicId);
-      const savedMeta = await saveSnipDraftToMediaAsset(draft, targetPage, caption);
-      const cleanNote = noteText?.replace(/\r\n?/g, '\n').trim() ?? '';
-      const cleanCaption =
-        caption?.trim() ||
-        (cleanNote ? cleanNote.split('\n')[0].slice(0, 60) : `${book.title} (p. ${targetPage})`);
-
-      const canInsertFloating = Boolean(
-        onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote
-      );
-
-      if (canInsertFloating && onSaveStudyNoteImmediate && onOpenOrCreateDailyStudyNote) {
-        const existingActive = activeDrawerNoteId
-          ? studyNotes.find((n) => n.id === activeDrawerNoteId)
-          : undefined;
-        const rankedFallback = [...studyNotes].sort((a, b) => {
-          const aHasBook = a.bookCitations.some((c) => c.bookId === book.id) ? 1 : 0;
-          const bHasBook = b.bookCitations.some((c) => c.bookId === book.id) ? 1 : 0;
-          if (aHasBook !== bHasBook) return bHasBook - aHasBook;
-          return b.updatedAt - a.updatedAt;
-        })[0];
-        const targetNote = existingActive ?? rankedFallback ?? onOpenOrCreateDailyStudyNote();
-
-        const mediaMarkdown = formatNoteMediaMarkdown({
-          mediaId: savedMeta.id,
-          fileName: savedMeta.fileName,
-          caption: cleanCaption,
-          kind: savedMeta.kind,
-          pageNumber: targetPage,
-        });
-        const citationRecord = {
-          id: createVaultEntityId('cit'),
-          bookId: book.id,
-          bookTitle: book.title,
-          pageNumber: targetPage,
-          topicId: targetTopic?.id,
-          topicTitle: targetTopic?.title,
-        };
-        const citationMarkdown = formatTextbookCitationMarkdown(citationRecord);
-        const blockLines = [mediaMarkdown];
-        if (cleanNote && cleanNote !== cleanCaption) {
-          blockLines.push(`> ${cleanNote.replace(/\r?\n/g, '\n> ')}`);
-        }
-        blockLines.push(citationMarkdown);
-        const block = blockLines.join('\n');
-
-        const alreadyCited = targetNote.bookCitations.some(
-          (c) => c.bookId === book.id && c.pageNumber === targetPage
-        );
-        const nextCitations = alreadyCited
-          ? targetNote.bookCitations
-          : [...targetNote.bookCitations, citationRecord];
-
-        const nextContent = targetNote.content.trim()
-          ? `${targetNote.content.trimEnd()}\n\n${block}`
-          : block;
-
-        const updatedNote: StudyNote = {
-          ...targetNote,
-          content: nextContent,
-          bookCitations: nextCitations,
-          tags: mergeTagsWithInlineContent(targetNote.tags, nextContent),
-          updatedAt: Date.now(),
-        };
-
-        onSaveStudyNoteImmediate(updatedNote);
-        setActiveDrawerNoteId(updatedNote.id);
-        setDrawerEditRequestNonce((n) => n + 1);
-        setShowStudyNoteDrawer(true);
-        if (revokeDraftUrl && draft.previewUrl) {
-          URL.revokeObjectURL(draft.previewUrl);
-        }
-        flashNotice(`Added figure from p. ${targetPage} to "${updatedNote.title}"`, {
-          actionLabel: onOpenStudyNote ? 'Open Tab' : undefined,
-          onAction: onOpenStudyNote ? () => onOpenStudyNote(updatedNote.id) : undefined,
-        });
-        return true;
-      }
-
-      if (onSendToStudyNote) {
-        const previewUrl = await loadOrGetNoteMediaUrl(savedMeta.id);
-        if (revokeDraftUrl && draft.previewUrl) {
-          URL.revokeObjectURL(draft.previewUrl);
-        }
-        onSendToStudyNote({
-          bookId: book.id,
-          bookTitle: book.title,
-          pageNumber: targetPage,
-          topicId: targetTopic?.id,
-          topicTitle: targetTopic?.title,
-          existingNoteText: cleanNote || undefined,
-          mediaEmbed: {
-            mediaId: savedMeta.id,
-            fileName: savedMeta.fileName,
-            kind: savedMeta.kind,
-            caption: cleanCaption,
-            previewUrl,
-          },
-        });
-        return true;
-      }
-
-      return false;
-    },
-    [
-      activeDrawerNoteId,
-      activeTopicId,
-      book.id,
-      book.title,
-      book.topics,
-      flashNotice,
-      onOpenOrCreateDailyStudyNote,
-      onOpenStudyNote,
-      onSaveNoteMediaAsset,
-      onSaveStudyNoteImmediate,
-      onSendToStudyNote,
-      saveSnipDraftToMediaAsset,
-      studyNotes,
-    ]
-  );
-
-  const resolveCropToSnipDraft = useCallback(
-    async (crop: {
-      imageUrl: string;
-      pageNumber: number;
-      caption?: string;
-      kind: 'figure' | 'table';
-      pdfRect?: ReflowPdfRect;
-    }): Promise<SnipDraft> => {
-      if (crop.pdfRect && pdfDoc) {
-        try {
-          const rendered = await renderPdfPageRegionDataUrl(pdfDoc, crop.pageNumber, {
-            pdfRect: crop.pdfRect,
-            desiredScale: 2.5,
-          });
-          return await imageUrlToWebpDraft(rendered.dataUrl, 0.85);
-        } catch {
-          // Fall back cleanly to the already-rendered preview URL
-        }
-      }
-      return imageUrlToWebpDraft(crop.imageUrl, 0.85);
-    },
-    [pdfDoc]
-  );
-
-  const handleSendReflowCropToStudyNote = useCallback(
-    (crop: {
-      imageUrl: string;
-      pageNumber: number;
-      caption?: string;
-      kind: 'figure' | 'table';
-      pdfRect?: ReflowPdfRect;
-    }) => {
-      void (async () => {
-        try {
-          const draft = await resolveCropToSnipDraft(crop);
-          const inserted = await insertSnipDraftIntoFloatingStudyNote({
-            draft,
-            targetPage: crop.pageNumber,
-            caption: crop.caption,
-          });
-          if (!inserted && draft.previewUrl) {
-            URL.revokeObjectURL(draft.previewUrl);
-            flashNotice('Study Note storage is unavailable for image crops.');
-          }
-        } catch {
-          flashNotice('Could not capture figure crop. Please try again.');
-        }
-      })();
-    },
-    [flashNotice, insertSnipDraftIntoFloatingStudyNote, resolveCropToSnipDraft]
-  );
-
-  const handleCreateOcclusionFromReflowCrop = useCallback(
-    (crop: {
-      imageUrl: string;
-      pageNumber: number;
-      caption?: string;
-      kind: 'figure' | 'table';
-      pdfRect?: ReflowPdfRect;
-    }) => {
-      void (async () => {
-        try {
-          const draft = await resolveCropToSnipDraft(crop);
-          openSnipDraftInOcclusionEditor(draft, crop.pageNumber, crop.caption);
-        } catch {
-          flashNotice('Could not open figure in Image Occlusion editor.');
-        }
-      })();
-    },
-    [flashNotice, openSnipDraftInOcclusionEditor, resolveCropToSnipDraft]
-  );
-
-  const handleSaveCard = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const hasMasks = Boolean(snipDraft && occlusionMasks.length > 0);
-    if (cardFront.trim().length < 4 || (!hasMasks && cardBack.trim().length < 4)) {
-      setCardError(
-        hasMasks
-          ? 'Please add a short clinical prompt (at least 4 characters).'
-          : 'Please add both a clinical prompt and answer (at least 4 characters each).'
-      );
-      return;
-    }
-
-    const effectivePage = snipDraft && snipTargetPage !== null ? snipTargetPage : pageNumber;
-    const effectiveTopic = findTopicForPage(book.topics, effectivePage, activeTopicId);
-
-    setCardSaving(true);
-    try {
-      let imageBlobId: string | undefined;
-      if (snipDraft) {
-        imageBlobId = `cimg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await saveCardImageBlob(imageBlobId, snipDraft.blob);
-      }
-
-      const drafts = buildOcclusionStudyCards({
-        baseDraft: {
-          bookId: book.id,
-          bookTitle: book.title,
-          topicId: effectiveTopic?.id ?? `${book.id}_p${effectivePage}`,
-          topicTitle: effectiveTopic?.title ?? `Page ${effectivePage}`,
-          pageNumber: effectivePage,
-          front: cardFront.trim(),
-          back: cardBack.trim(),
-          imageBlobId,
-        },
-        masks: snipDraft ? occlusionMasks : [],
-        mode: occlusionCardMode,
-      });
-
-      if (drafts.length > 1) {
-        onAddCards(drafts);
-      } else if (drafts.length === 1) {
-        onAddCard(drafts[0]);
-      }
-
-      setShowCardModal(false);
-      setCardFront('');
-      setCardBack('');
-      clearSnipDraft();
-      flashNotice(
-        drafts.length > 1
-          ? `Saved ${drafts.length} image-occlusion flashcards (WebP)`
-          : hasMasks
-          ? 'Image occlusion card saved to your recall deck (WebP)'
-          : 'Clinical pearl saved to your spaced-review deck'
-      );
-    } catch {
-      setCardError('Could not save diagram image locally. Please try again.');
-    } finally {
-      setCardSaving(false);
-    }
-  };
-
-  const handleSaveSnipToNote = async () => {
-    const draft = snipDraft;
-    if (!draft || !onSaveNoteMediaAsset) return;
-    const effectivePage = snipTargetPage ?? pageNumber;
-    setCardSaving(true);
-    try {
-      const inserted = await insertSnipDraftIntoFloatingStudyNote({
-        draft,
-        targetPage: effectivePage,
-        noteText: cardBack.trim() || undefined,
-        revokeDraftUrl: false,
-      });
-      if (inserted) {
-        setShowCardModal(false);
-        setCardFront('');
-        setCardBack('');
-        clearSnipDraft();
-      } else {
-        setCardError('Could not save snipped image to Study Notes. Please try again.');
-      }
-    } catch {
-      setCardError('Could not save snipped image to Study Notes. Please try again.');
-    } finally {
-      setCardSaving(false);
-    }
-  };
 
   const { saveBusy, handleEmbedAndExportPdf, handleExportXfdf } = useReaderPdfExport({
     book, annotations, onMarkAnnotationsSynced, setShowSaveSheet, flashNotice, onJobError,
@@ -3575,14 +2495,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     setPageNumber(pg);
   }, []);
 
-  const handleOpenPageInLayout = useCallback(
-    (pg: number) => {
-      setPageNumber(pg);
-      setReflowMode(false);
-      flashNotice(`Opened p. ${pg} in Page View`);
-    },
-    [flashNotice]
-  );
 
   const handleCreateAnnotationFromReflow = useCallback(
     ({
@@ -3943,81 +2855,18 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
           </button>
         )}
 
-      {/* Cross-Book Return Trail, Notebook Citation Return & Internal Hyperlink Jump-Back Controls */}
-      {(crossBookReturnEntry || (returnToNotebookLabel && onReturnToNotebook) || jumpHistory.length > 0) && !showDocSearch && (
-        <div
-          style={
-            effectiveChromeVisible
-              ? {
-                  top:
-                    measuredTopBarHeight !== null
-                      ? `${measuredTopBarHeight + 6}px`
-                      : `calc(${fallbackTopBarHeight + 6}px + max(0px, env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)))`,
-                }
-              : undefined
-          }
-          className={`fixed left-3 z-30 flex flex-wrap items-center gap-1.5 max-w-[calc(100vw-24px)] transition-[transform,opacity] duration-200 ease-out ${
-            effectiveChromeVisible
-              ? ''
-              : 'top-[calc(12px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]'
-          }`}
-        >
-          {returnToNotebookLabel && onReturnToNotebook && (
-            <button
-              type="button"
-              data-testid="return-to-notebook-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onReturnToNotebook();
-              }}
-              aria-label={`Return to ${returnToNotebookLabel}`}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] max-w-[260px] px-3.5 py-1.5 rounded-lg bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-xs font-semibold text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black shadow-md hover:opacity-95 whitespace-nowrap"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Return: {returnToNotebookLabel}</span>
-            </button>
-          )}
-
-          {crossBookReturnEntry && onReturnToOriginBook && (
-            <button
-              type="button"
-              data-testid="cross-book-return-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onReturnToOriginBook();
-              }}
-              aria-label={`Return to ${crossBookReturnEntry.bookTitle}, page ${crossBookReturnEntry.pageNumber}`}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] max-w-[280px] px-3.5 py-1.5 rounded-lg bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white text-xs font-semibold text-[var(--vade-on-accent)] eink:text-white eink-dark:text-black shadow-md hover:opacity-95 whitespace-nowrap"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                Return: {crossBookReturnEntry.bookTitle}
-              </span>
-              <span className="font-mono-num shrink-0 opacity-85">
-                · p. {crossBookReturnEntry.pageNumber}
-              </span>
-            </button>
-          )}
-
-          {jumpHistory.length > 0 && (
-            <button
-              type="button"
-              data-testid="pdf-jump-back-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleJumpBack();
-              }}
-              aria-label={`Return to page ${jumpHistory[jumpHistory.length - 1].pageNumber}`}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black text-xs font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white border border-[var(--vade-accent-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-md backdrop-blur-md hover:bg-[var(--vade-surface-hover)] eink:hover:bg-neutral-100 whitespace-nowrap"
-            >
-              <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="font-mono-num">
-                Back to p. {jumpHistory[jumpHistory.length - 1].pageNumber}
-                {jumpHistory.length > 1 ? ` (${jumpHistory.length})` : ''}
-              </span>
-            </button>
-          )}
-        </div>
+      {!showDocSearch && (
+        <ReaderReturnControls
+          crossBookReturnEntry={crossBookReturnEntry}
+          onReturnToOriginBook={onReturnToOriginBook}
+          returnToNotebookLabel={returnToNotebookLabel}
+          onReturnToNotebook={onReturnToNotebook}
+          jumpHistory={jumpHistory}
+          handleJumpBack={handleJumpBack}
+          effectiveChromeVisible={effectiveChromeVisible}
+          measuredTopBarHeight={measuredTopBarHeight}
+          fallbackTopBarHeight={fallbackTopBarHeight}
+        />
       )}
 
       {/* Subtle transient feedback banner */}
@@ -4440,46 +3289,17 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                 />
               )}
 
-            {/* Non-occluding mid-page passage / internal link / section start bookmark */}
-            {headingMarkerFrac !== null && !markerDismissed && displayPageViewport && (() => {
-              const isLinkLanding =
-                activeLinkLanding !== null && activeLinkLanding.pageNumber === pageNumber;
-              const isTargetedPassage =
-                isLinkLanding ||
-                (pageNumber === initialPage && typeof targetYFraction === 'number');
-              const cueLabel = isLinkLanding
-                ? activeLinkLanding.label
-                : isTargetedPassage && targetPassageLabel
-                ? targetPassageLabel
-                : 'Section start';
-              return (
-                <div
-                  data-testid="pdf-passage-marker"
-                  className="pointer-events-none absolute left-0 right-0 z-10 border-t border-dashed border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white"
-                  style={{ top: `${headingMarkerFrac * displayPageViewport.height}px` }}
-                >
-                  {isTargetedPassage && (
-                    <div
-                      aria-hidden="true"
-                      className="w-full h-20 bg-[var(--vade-accent-soft)] eink:bg-transparent eink-dark:bg-transparent"
-                    />
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-0.5 w-[3px] h-6 rounded-r-full bg-[var(--vade-accent)] eink:bg-black eink-dark:bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setMarkerDismissed(true)}
-                    aria-label={`Dismiss ${cueLabel} indicator`}
- className="pointer-events-auto absolute right-1.5 bottom-full mb-1 inline-flex items-center gap-1 px-3 py-1 rounded bg-white/95 dark:bg-[#0E1318]/95 eink:bg-white eink-dark:bg-black border border-[var(--vade-accent-border)] eink:border-black eink-dark:border-white text-[10px] font-medium tracking-wide text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shadow-xs whitespace-nowrap"
-                  >
-                    <span>{cueLabel}</span>
-                    <X className="w-2.5 h-2.5 opacity-75" aria-hidden="true" />
-                  </button>
-                </div>
-              );
-            })()}
+            <ReaderPassageMarker
+              headingMarkerFrac={headingMarkerFrac}
+              markerDismissed={markerDismissed}
+              displayPageViewport={displayPageViewport}
+              activeLinkLanding={activeLinkLanding}
+              pageNumber={pageNumber}
+              initialPage={initialPage}
+              targetYFraction={targetYFraction}
+              targetPassageLabel={targetPassageLabel}
+              setMarkerDismissed={setMarkerDismissed}
+            />
 
             {/* Isolated Memoized SVG Highlights, Search Matches, Underlines, Pen Ink, Note Dots & PDF Links */}
             {displayPageViewport && (
@@ -4538,50 +3358,18 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
               />
             )}
 
-            {/* Drag / Ink capture overlay for Highlight, Underline, Free Pen, or Diagram Snip */}
-            {tool !== 'read' && (
-              <div
-                ref={dragOverlayRef}
-                data-testid="pdf-drag-overlay"
-                onPointerDown={handleOverlayPointerDown}
-                onPointerMove={handleOverlayPointerMove}
-                onPointerUp={handleOverlayPointerUp}
-                onPointerCancel={handleOverlayPointerUp}
-                className={`absolute inset-0 z-20 cursor-crosshair ${
-                  palmRejection && !isActiveAnnotationStroke ? 'touch-pan-x touch-pan-y' : 'touch-none'
-                }`}
-              >
-                {dragBox && (
-                  <div
-                    className={`absolute border-2 ${
-                      tool === 'snip'
-                        ? isEinkDark
-                          ? 'border-white bg-white/15'
-                          : isEinkLight
-                          ? 'border-black bg-black/10'
-                          : 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)]'
-                        : tool === 'underline'
-                        ? isEinkDark
-                          ? 'border-b-2 border-t-0 border-x-0 border-white bg-transparent'
-                          : isEinkLight
-                          ? 'border-b-2 border-t-0 border-x-0 border-black bg-transparent'
-                          : 'border-b-2 border-t-0 border-x-0 border-[#0F766E] bg-transparent'
-                        : isEinkDark
-                        ? 'border-white bg-white/20'
-                        : isEinkLight
-                        ? 'border-black bg-black/15'
-                        : 'border-amber-600 bg-amber-400/20'
-                    }`}
-                    style={{
-                      left: `${Math.min(dragBox.x1, dragBox.x2)}px`,
-                      top: `${Math.min(dragBox.y1, dragBox.y2)}px`,
-                      width: `${Math.abs(dragBox.x2 - dragBox.x1)}px`,
-                      height: `${Math.abs(dragBox.y2 - dragBox.y1)}px`,
-                    }}
-                  />
-                )}
-              </div>
-            )}
+            <ReaderCaptureOverlay
+              tool={tool}
+              dragOverlayRef={dragOverlayRef}
+              handleOverlayPointerDown={handleOverlayPointerDown}
+              handleOverlayPointerMove={handleOverlayPointerMove}
+              handleOverlayPointerUp={handleOverlayPointerUp}
+              palmRejection={palmRejection}
+              isActiveAnnotationStroke={isActiveAnnotationStroke}
+              dragBox={dragBox}
+              isEinkDark={isEinkDark}
+              isEinkLight={isEinkLight}
+            />
           </div>
 
           {/* Optional Companion Right-Hand Page in 2-Page Landscape Spread Mode */}
@@ -4630,60 +3418,13 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         </div>
         )}
 
-        {/* Subtle live feedback pills during pinch zoom or horizontal page swipe */}
-        <div
-          ref={pinchBadgeRef}
-          aria-live="polite"
-          style={{
-            opacity: 0,
-            ...(effectiveChromeVisible && measuredTopBarHeight !== null
-              ? { top: `${measuredTopBarHeight + 8}px` }
-              : {}),
-          }}
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 ${
-            effectiveChromeVisible && measuredTopBarHeight !== null
-              ? ''
-              : 'top-[calc(16px+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]'
-          } z-40 px-3 py-1 rounded-full ${
-            nightPaper
-              ? 'bg-[#14191F]/92 text-white border border-[#2B3540]'
-              : 'bg-[var(--vade-surface-card)]/96 text-[var(--vade-ink)] border border-[var(--vade-border)]'
-          } eink:bg-white eink:text-black eink:border eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border eink-dark:border-white font-mono-num text-xs font-medium shadow-md backdrop-blur-md transition-opacity duration-100`}
+        <ReaderGestureFeedback
+          pinchBadgeRef={pinchBadgeRef}
+          effectiveChromeVisible={effectiveChromeVisible}
+          measuredTopBarHeight={measuredTopBarHeight}
+          nightPaper={nightPaper}
+          swipeHint={swipeHint}
         />
-
-        {swipeHint && (
-          <div
-            aria-live="polite"
-            data-testid="swipe-page-hint"
-            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 inline-flex items-center gap-1 px-3 py-2 rounded-2xl ${
-              nightPaper
-                ? 'bg-[#14191F]/92 text-white border border-[var(--vade-pacer-night-accent,#4DA897)]/45'
-                : 'bg-[var(--vade-surface-card)]/96 text-[var(--vade-ink)] border border-[var(--vade-border)]'
-            } eink:bg-white eink:text-black eink:border-black eink-dark:bg-black eink-dark:text-white eink-dark:border-white text-xs font-mono-num font-medium shadow-xl backdrop-blur-md ${
-              swipeHint.direction === 'prev' ? 'left-3' : 'right-3'
-            }`}
-          >
-            {swipeHint.direction === 'prev' && (
-              <ChevronLeft
-                className={`w-4 h-4 ${
-                  nightPaper
-                    ? 'text-[var(--vade-pacer-night-accent,#7CD0BF)]'
-                    : 'text-[var(--vade-accent-text)]'
-                } eink:text-black eink-dark:text-white`}
-              />
-            )}
-            <span>p. {swipeHint.targetPage}</span>
-            {swipeHint.direction === 'next' && (
-              <ChevronRight
-                className={`w-4 h-4 ${
-                  nightPaper
-                    ? 'text-[var(--vade-pacer-night-accent,#7CD0BF)]'
-                    : 'text-[var(--vade-accent-text)]'
-                } eink:text-black eink-dark:text-white`}
-              />
-            )}
-          </div>
-        )}
 
         {/* Viewport-Anchored Reading Ruler / Focus Mask (PDF Scroll, Page Flip & Text Reflow) */}
         {!loadError && pdfDoc && (
@@ -5085,11 +3826,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         }}
         onOpenNewCardModal={() => {
           setShowOverflowMenu(false);
-          setCardFront('');
-          setCardBack('');
-          clearSnipDraft();
-          setCardError('');
-          setShowCardModal(true);
+          openNewCard();
         }}
         onSendPageToStudyNote={
           onSendToStudyNote
@@ -5361,25 +4098,8 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         drawerEditRequestNonce={drawerEditRequestNonce}
         selectionDraftText={selectionDraft?.text}
         reflowSelectionActive={reflowSelectionActive}
-        snipDestination={snipDestination}
-        setSnipDestination={setSnipDestination}
-        snipDestSaving={snipDestSaving}
-        setSnipDestSaving={setSnipDestSaving}
-        showCardModal={showCardModal}
-        setShowCardModal={setShowCardModal}
-        snipDraft={snipDraft}
-        snipTargetPage={snipTargetPage}
-        occlusionMasks={occlusionMasks}
-        setOcclusionMasks={setOcclusionMasks}
-        occlusionCardMode={occlusionCardMode}
-        setOcclusionCardMode={setOcclusionCardMode}
-        cardFront={cardFront}
-        setCardFront={setCardFront}
-        cardBack={cardBack}
-        setCardBack={setCardBack}
-        cardError={cardError}
-        setCardError={setCardError}
-        cardSaving={cardSaving}
+        destination={destination}
+        composer={composer}
         showCompleteSheet={showCompleteSheet}
         setShowCompleteSheet={setShowCompleteSheet}
         quickPearlFront={quickPearlFront}
@@ -5398,7 +4118,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         speechRuleInitialTerm={speechRuleInitialTerm}
         showTocEditor={showTocEditor}
         setShowTocEditor={setShowTocEditor}
-        setJumpHistory={setJumpHistory}
+        jumpToCitation={jumpToCitation}
         setPageNumber={setPageNumber}
         keepChromeAwake={keepChromeAwake}
         flashNotice={flashNotice}
@@ -5410,15 +4130,6 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         onScheduleStudyNoteAutosave={onScheduleStudyNoteAutosave}
         onOpenOrCreateDailyStudyNote={onOpenOrCreateDailyStudyNote}
         onOpenStudyNote={onOpenStudyNote}
-        onSendToStudyNote={onSendToStudyNote}
-        onSaveNoteMediaAsset={onSaveNoteMediaAsset}
-        insertSnipDraftIntoFloatingStudyNote={insertSnipDraftIntoFloatingStudyNote}
-        saveSnipDraftToMediaAsset={saveSnipDraftToMediaAsset}
-        clearSnipDestination={clearSnipDestination}
-        openSnipDraftInOcclusionEditor={openSnipDraftInOcclusionEditor}
-        handleSaveSnipToNote={handleSaveSnipToNote}
-        clearSnipDraft={clearSnipDraft}
-        handleSaveCard={handleSaveCard}
         handleConfirmComplete={handleConfirmComplete}
         handleEmbedAndExportPdf={handleEmbedAndExportPdf}
         handleExportXfdf={handleExportXfdf}

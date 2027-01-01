@@ -101,6 +101,118 @@ after(() => {
   dom?.window.close();
 });
 
+test('paused note speech applies table preferences on resume and stops on a note switch', async (t) => {
+  const { useNotePlayback } = await import('../hooks/useNotePlayback');
+  const { DEFAULT_SPEECH_PREFERENCES } = await import('./speechPreferences');
+  const spoken: string[] = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');
+  const synth = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', previous);
+    else Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance');
+    if (synth) Object.defineProperty(window, 'speechSynthesis', synth);
+    else Reflect.deleteProperty(window, 'speechSynthesis');
+  });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+    configurable: true, value: class { constructor(public text: string) {} },
+  });
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+    getVoices: () => [], cancel() {},
+    speak(u: SpeechSynthesisUtterance) {
+      spoken.push(u.text);
+      u.onstart?.call(u, {} as SpeechSynthesisEvent);
+    },
+  } });
+  let playback: ReturnType<typeof useNotePlayback>;
+  function Harness({ id, mode }: { id: string; mode: 'read' | 'skip' }) {
+    const speechPreferences = React.useMemo(() => ({
+      ...DEFAULT_SPEECH_PREFERENCES, voiceProvider: 'device' as const, dockMode: 'speech' as const,
+      tableFigureMode: mode, naturalPauses: false,
+    }), [mode]);
+    playback = useNotePlayback({
+      activeNote: { id, title: id, content: '', tags: [], bookCitations: [], createdAt: 1, updatedAt: 1 },
+      speechPreferences,
+      effectiveNoteMode: 'read', isDesktopSplit: true, isMobileNoteOpen: false,
+      handleDoneEditing() {}, activeNotebookMeta: null, onNoteSpeechDockActiveChange: undefined,
+      onUpdateSpeechPreferences: undefined, onNotify: undefined,
+    });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  const render = (id: string, mode: 'read' | 'skip') =>
+    act(async () => root.render(React.createElement(Harness, { id, mode })));
+  try {
+    await render('first', 'read');
+    await act(async () => playback.handleToggleFollowListenDock());
+    await act(async () => playback.handleNotePacerWordsChange([
+      { text: 'Propofol.', blockKind: 'table', blockId: 'tbl' },
+      { text: 'Afterward.', blockKind: 'paragraph', blockId: 'body' },
+    ]));
+    await act(async () => playback.handleToggleNoteSpeechPlay());
+    assert.match(spoken[0], /Propofol/i);
+    await act(async () => playback.handleToggleNoteSpeechPlay());
+    await render('first', 'skip');
+    assert.equal(playback!.noteSpeechStatus, 'paused');
+    assert.equal(spoken.length, 1);
+    await act(async () => playback.handleToggleNoteSpeechPlay());
+    assert.match(spoken[1], /Afterward/i);
+    await render('second', 'skip');
+    assert.equal(playback!.noteSpeechStatus, 'idle');
+    assert.equal(playback!.pacerCursorStore.getSnapshot().wordIndex, null);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('failed restore retains the preview for retry and cancellation clears replacement approval', async () => {
+  const { useBackupRestore } = await import('../hooks/useBackupRestore');
+  const { buildVadeBackupPayload } = await import('./backupRestore');
+  const archive = JSON.stringify(buildVadeBackupPayload({
+    books: [], annotations: [], cards: [], logs: [],
+  }));
+  let restore: ReturnType<typeof useBackupRestore>;
+  const modes: string[] = [];
+  const noop = () => {};
+  function Harness() {
+    const [error, setErrorMsg] = React.useState<string | null>(null);
+    const [busy, setBusy] = React.useState(false);
+    restore = useBackupRestore({
+      books: [], annotations: [], cards: [], logs: [], studyNotes: [],
+      studyNoteFolders: [], studyNotebooks: [], noteMediaMeta: [],
+      setErrorMsg, setBusy, setSuccessMsg: noop, setExportProgressLabel: noop,
+      setLastSyncSummary: noop, setLastSyncMergedPayload: noop,
+      async onRestoreBackup(_, mode) {
+        modes.push(mode);
+        if (modes.length === 1) throw new Error('Write failed');
+        return { missingPdfCount: 0, autoRelinkedCount: 0 };
+      },
+    });
+    return busy ? 'busy' : error;
+  }
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(React.createElement(Harness)));
+    await act(async () => restore.handleLoadBackupInput(archive, 'study.json'));
+    await act(async () => restore.handleConfirmRestore());
+    assert.equal(host.textContent, 'Write failed');
+    assert.ok(restore!.preview);
+    await act(async () => restore.handleConfirmRestore());
+    assert.equal(restore!.pendingPayload, null);
+    await act(async () => restore.handleLoadBackupInput(archive, 'study.json'));
+    await act(async () => {
+      restore.setRestoreMode('replace');
+      restore.setReplaceConfirm(true);
+    });
+    await act(async () => restore.cancelRestore());
+    assert.equal(restore!.replaceConfirm, false);
+    assert.equal(restore!.pendingPayload, null);
+    assert.deepEqual(modes, ['merge', 'merge']);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test('WebDAV sync and picker overrides both apply metadata without replacing attachments', async (t) => {
   const { BackupRestoreModal } = await import('../components/BackupRestoreModal');
   const { buildVadeBackupPayload } = await import('./backupRestore');

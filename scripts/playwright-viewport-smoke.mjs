@@ -123,10 +123,150 @@ async function maybeShot(page, screenshotDir, fileName) {
   await page.screenshot({ path: path.join(screenshotDir, fileName), fullPage: false });
 }
 
+async function checkReaderCapture(page) {
+  const composer=page.getByTestId('reader-card-composer');
+  const openComposer=async()=>{
+    await page.getByTestId('reader-tools-trigger').click({timeout:5000});
+    await page.getByRole('button',{name:'New Clinical Pearl Flashcard'}).click({timeout:5000});
+    await composer.waitFor({state:'visible',timeout:5000});
+  };
+  await openComposer();
+  const saveCard=composer.getByRole('button',{name:'Save to Deck'});
+  await saveCard.click();
+  await composer.getByText(/Please add both a clinical prompt/).waitFor({timeout:4000});
+  await composer.locator('#reader-card-front').fill('Discard this draft');
+  await composer.getByRole('button',{name:'Cancel',exact:true}).click();
+  await openComposer();
+  assert.equal(await composer.locator('#reader-card-front').inputValue(),'');
+  await composer.locator('#reader-card-front').fill('Which page did I capture?');
+  await composer.locator('#reader-card-back').fill('The current page.');
+  await saveCard.click();
+  await composer.waitFor({state:'hidden',timeout:4000});
+  await page.getByText('Clinical pearl saved to your spaced-review deck').waitFor({timeout:4000});
+  // A preview must survive the handoff to the mask editor, then be released on cancel.
+  await page.getByTestId('reader-tools-trigger').click({timeout:5000});
+  await page.getByTestId('tools-mode-snip').click({timeout:5000});
+  const overlay=page.locator('[data-testid="pdf-drag-overlay"],[data-testid^="pdf-vertical-snip-overlay-"]');
+  await overlay.first().waitFor({state:'visible',timeout:5000});
+  const area=await overlay.evaluateAll(nodes=>nodes.map(node=>{
+    const r=node.getBoundingClientRect();
+    const left=Math.max(12,r.left),top=Math.max(120,r.top);
+    return {left,top,width:Math.min(innerWidth-12,r.right)-left,height:Math.min(innerHeight-125,r.bottom)-top};
+  }).find(r=>r.width>150&&r.height>100));
+  assert.ok(area,'A rendered page should be available for capture');
+  await page.mouse.move(area.left+25,area.top+20);
+  await page.mouse.down();
+  await page.mouse.move(area.left+140,area.top+90,{steps:8});
+  await page.mouse.up();
+  const preview=page.getByTestId('reader-snip-destination-modal').locator('img');
+  const url=await preview.getAttribute('src',{timeout:5000});
+  await page.evaluate(()=>{
+    const revoke=URL.revokeObjectURL;
+    window.revokedPreviews=[];
+    URL.revokeObjectURL=src=>{
+      window.revokedPreviews.push(src);
+      revoke.call(URL,src);
+    };
+    window.restoreRevoke=()=>{URL.revokeObjectURL=revoke;};
+  });
+  await page.getByTestId('snip-dest-occlusion').click();
+  const editorImage=composer.getByTestId('occlusion-draw-stage').locator('img');
+  assert.equal(await editorImage.getAttribute('src',{timeout:5000}),url);
+  await editorImage.evaluate(img=>img.decode());
+  assert.ok(!await page.evaluate(src=>window.revokedPreviews.includes(src),url));
+  await composer.getByRole('button',{name:'Cancel',exact:true}).click();
+  await composer.waitFor({state:'hidden',timeout:4000});
+  await page.waitForFunction(src=>window.revokedPreviews.includes(src),url,{timeout:4000});
+  await page.evaluate(()=>window.restoreRevoke());
+}
+
+function addReaderLinks(pdf) {
+  const source = pdf.getPage(11);
+  const next = pdf.getPage(12);
+  function link(from, to, x, y) {
+    from.node.addAnnot(pdf.context.register(pdf.context.obj({
+      Type: 'Annot', Subtype: 'Link', Rect: [x, 540, x + 100, 586],
+      Dest: [to.ref, 'XYZ', 0, y, null], Border: [0, 0, 0],
+    })));
+  }
+  link(source, source, 90, 300);
+  link(source, next, 260, 700);
+  link(next, source, 120, 500);
+}
+
+async function checkReaderLinks(page) {
+  const link = n => page.locator(`[data-testid="pdf-internal-link"][data-target-page="${n}"]:visible`).first();
+  const back = page.getByTestId('pdf-jump-back-btn');
+  await link(12).click({timeout:5000});
+  await back.waitFor({state:'visible',timeout:4000});
+  assert.equal(await back.getAttribute('aria-label'),'Return to page 12');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await back.waitFor({state:'hidden',timeout:4000});
+  await link(13).click({timeout:5000});
+  await page.getByText('Jumped to p. 13 (from p. 12)').waitFor({timeout:4000});
+  await page.getByTestId('reader-tools-trigger').click({timeout:4000});
+  await page.getByTestId('reader-tools-sheet').waitFor({timeout:4000});
+  await page.keyboard.press('Escape');
+  await page.getByTestId('reader-tools-sheet').waitFor({state:'hidden',timeout:4000});
+  await back.click({timeout:4000});
+  await back.waitFor({state:'hidden',timeout:4000});
+  await link(13).waitFor({timeout:5000});
+}
+
+async function checkReaderPacer(page) {
+  await page.getByTestId('reader-tools-trigger').click({timeout:5000});
+  await page.getByTestId('tools-word-pacer-toggle').click({timeout:5000});
+  const dock = page.getByTestId('reader-word-pacer-dock');
+  await dock.waitFor({timeout:4000});
+  await dock.getByTestId('pacer-mode-menu-btn').click();
+  await dock.getByTestId('pacer-mode-visual-btn').click();
+  const play = dock.getByTestId('pacer-play-pause-btn');
+  await play.click();
+  await page.getByLabel('Pause word pacer').waitFor({timeout:4000});
+  await page.getByTestId('reader-toc-btn').click({timeout:4000});
+  await page.getByTestId('reader-toc-panel').waitFor({timeout:4000});
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Play word pacer').waitFor({timeout:4000});
+  await dock.getByTestId('pacer-step-next-btn').click();
+  await dock.getByTestId('pacer-mode-menu-btn').click();
+  await dock.getByTestId('pacer-mode-speech-btn').click();
+  await dock.getByTestId('speech-next-word-btn').waitFor({timeout:4000});
+  await dock.getByTestId('pacer-close-btn').click();
+  await dock.waitFor({state:'hidden',timeout:4000});
+}
+
+async function checkReaderLayouts(page, vp) {
+  const select = async id => {
+    await page.getByTestId('reader-tools-trigger').click({timeout:5000});
+    await page.getByTestId(id).click({timeout:5000});
+    await page.getByTestId('reader-tools-sheet').waitFor({state:'hidden',timeout:4000});
+  };
+  await select('layout-mode-vertical');
+  await page.getByTestId('pdf-vertical-scroll-view').waitFor({timeout:6000});
+  await select('layout-mode-reflow');
+  await page.getByTestId('pdf-reflow-view').waitFor({timeout:6000});
+  await select('layout-mode-horizontal');
+  const canvas=page.getByTestId('pdf-page-surface').locator('canvas').first();
+  await canvas.waitFor({timeout:6000});
+  if(vp.width>=1024){
+    await select('two-page-spread-toggle');
+    const companion=page.getByTestId('pdf-spread-secondary-page');
+    await companion.waitFor({timeout:6000});
+    await select('two-page-spread-toggle');
+    await companion.waitFor({state:'hidden',timeout:4000});
+  }
+  const before=await canvas.evaluate(el=>el.getBoundingClientRect().width);
+  await page.keyboard.press('=');
+  await page.waitForFunction(width=>document.querySelector('[data-testid="pdf-page-surface"] canvas')
+    ?.getBoundingClientRect().width>width,before,{timeout:5000});
+  await page.keyboard.press('0');
+}
+
 async function runSmokeSuite() {
   const { screenshotDir, url: providedUrl } = parseArgs(process.argv.slice(2));
   const pdf = await PDFDocument.create();
   for (let i = 1; i <= 120; i++) pdf.addPage().drawText(`Reader test page ${i}`, { x: 60, y: 520 });
+  addReaderLinks(pdf);
   const pdfBase64 = await pdf.saveAsBase64();
   const port = 4177;
   const targetUrl = providedUrl || `http://127.0.0.1:${port}/`;
@@ -421,6 +561,19 @@ async function runSmokeSuite() {
           await page.waitForTimeout(150);
         }
 
+        await page.getByTestId('study-note-mode-edit-btn').click({timeout:5000});
+        const editor = page.getByTestId('study-note-body-textarea');
+        const original = await editor.inputValue();
+        await editor.fill(`${original}\n\nTemporary edit`);
+        await page.getByTestId('study-note-md-undo').click({timeout:5000});
+        assert.equal(await editor.inputValue(), original);
+        if (vp.width >= 1024) {
+          await page.getByTestId('study-note-mode-split-btn').click();
+          await table.getByTestId('table-col-resize-0').waitFor({timeout:5000});
+        }
+        await page.getByTestId('study-note-mode-read-btn').click();
+        await table.waitFor({timeout:5000});
+        assert.equal(await table.getByTestId('table-col-resize-0').count(), 0);
         const backToListBtn = page.getByRole('button', { name: 'Back to study notes list' });
         if ((await backToListBtn.count()) && (await backToListBtn.isVisible())) {
           await backToListBtn.click();
@@ -709,6 +862,10 @@ async function runSmokeSuite() {
       await page.locator('nav button:visible').filter({ hasText: 'Library' }).first().click();
       await page.getByTestId('continue-reading-btn-book_smoke_miller').click();
       await page.locator('canvas:visible').first().waitFor({ timeout: 10_000 });
+      await checkReaderLinks(page);
+      await checkReaderPacer(page);
+      await checkReaderLayouts(page,vp);
+      await checkReaderCapture(page);
       await page.getByRole('button',{ name:'Annotations & OCR' }).click();
       await page.getByLabel('Preset name').fill('Blue pen');
       await page.getByRole('button',{name:'Save preset'}).click();
@@ -740,7 +897,9 @@ async function runSmokeSuite() {
       ]);
       const saved = await PDFDocument.load(await fs.readFile(await download.path()));
       assert.equal(saved.getPageCount(), 120);
-      assert.equal(saved.getPage(11).node.lookup(PDFName.of('Annots'), PDFArray).size(), 1);
+      const annotations=saved.getPage(11).node.lookup(PDFName.of('Annots'), PDFArray);
+      assert.deepEqual(annotations.asArray().map(ref=>saved.context.lookup(ref).get(PDFName.of('Subtype')).toString()).sort(),
+        ['/Highlight','/Link','/Link']);
       await page.getByRole('button', { name: 'Save highlights into PDF', exact: true }).waitFor();
       await page.evaluate(() => localStorage.setItem('vade_pending_v1:old:note:note_smoke_1',JSON.stringify({
         kind:'note',at:Date.now(),value:{id:'note_smoke_1',title:'Interrupted note',content:'Draft content',tags:[],bookCitations:[]},

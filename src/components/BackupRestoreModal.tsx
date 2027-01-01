@@ -1,3 +1,6 @@
+import { useIndexBackup, type RestoreIndexBackupResult } from '../hooks/useIndexBackup';
+import { useBackupRestore, type RestoreBackupResult } from '../hooks/useBackupRestore';
+import { useBackupExport, LAST_BACKUP_KEY } from '../hooks/useBackupExport';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { VadeSelect } from './VadeSelect';
 import {
@@ -27,42 +30,14 @@ import type {
   StudyNoteMediaMeta,
   TextbookMeta,
 } from '../types/vade';
-import {
-  formatBackupTimestampSlug,
-  validateVadeBackup,
-  parseAndValidateVadeBackupInput,
-  type RestoreMode,
-  streamSerializeVadeBackupToGzipSink,
-  streamSerializeVadeBackupToSink,
-  type VadeBackupPayload,
-} from '../lib/backupRestore';
+import { type RestoreMode, type VadeBackupPayload } from '../lib/backupRestore';
 import { checkArchiveSize } from '../lib/archiveInput';
-import { attachmentReport, previewRestore } from '../lib/restorePreview';
 import { ConfirmAction } from './WorkspaceSheet';
-import { readPortableStudy } from '../lib/portableStudy';
-import {isProtected,unlockBackup} from '../lib/protectedBackup';
-import {verifiedExport} from '../lib/verifiedExport';
-import {saveBinaryFileWithAndroidSafFallback} from '../lib/nativeSafBridge';
-import {formatDate} from '../lib/settings';
-import {
-  estimateIndexBackupBytes,
-  matchIndexBackupBooksToLibrary,
-  parseIndexBackupInput,
-  streamEncodeIndexBackupToSink,
-  triggerWebBinaryDownload,
-  type IndexRestoreMode,
-  type IndexRestorePlan,
-  type VadeIndexBackupPayload,
-} from '../lib/searchIndexBackup';
+import { formatDate } from '../lib/settings';
+import { type IndexRestoreMode, type VadeIndexBackupPayload } from '../lib/searchIndexBackup';
 import type { StorageHealthSummary } from '../lib/storageHygiene';
 import { formatFileSize } from '../lib/topicEngine';
-import {
-  flushAutosaves,
-  getAllCardImageBlobs,
-  getAllNoteMediaBlobs,
-  getIndexedPagesForBook,
-} from '../lib/vadeStorage';
-import { blobToDataUrl } from '../lib/cardImageCodec';
+import { flushAutosaves } from '../lib/vadeStorage';
 import { loadSpeechPreferences } from '../lib/speechPreferences';
 import {
   applyConflictResolution,
@@ -81,25 +56,8 @@ import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
 import { useKeyboardViewport } from '../lib/keyboardViewport';
-import {
-  isNativeAndroid,
-  isUserCancelledSafError,
-  openNativeChunkedWriteSession,
-  pickBackupBytesViaNativeSaf,
-} from '../lib/nativeSafBridge';
 
-export interface RestoreBackupResult {
-  studyRestoreFailed?: boolean;
-  missingPdfCount: number;
-  autoRelinkedCount: number;
-  restoredIndexPagesCount?: number;
-}
-
-export interface RestoreIndexBackupResult {
-  restoredPages: number;
-  matchedBooks: number;
-  skippedBooks: number;
-}
+export type { RestoreBackupResult, RestoreIndexBackupResult };
 
 interface BackupRestoreModalProps {
   open: boolean;
@@ -140,7 +98,6 @@ interface BackupRestoreModalProps {
   onJumpToLibraryForRelink?: () => void;
 }
 
-const LAST_BACKUP_KEY = 'vade_last_backup_at';
 const EMPTY_LIST: never[] = [];
 
 const FREQUENCY_OPTIONS: { id: AutoBackupFrequency; label: string }[] = [
@@ -206,32 +163,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   onAutoRelinkMissingPdfs,
   onJumpToLibraryForRelink,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const indexFileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [modalTab, setModalTab] = useState<'sync' | 'health'>(initialTab);
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => readStoredLastBackupAt());
-  const [includeSearchIndex, setIncludeSearchIndex] = useState(false);
-  const [protectedExport,setProtectedExport]=useState(false);
-  const [password,setPassword]=useState('');
-  const [repeat,setRepeat]=useState('');
-  const [unlock,setUnlock]=useState('');
-  const [verifyExport,setVerifyExport]=useState(false);
-  const [restorePreferences,setRestorePreferences]=useState(false);
   const [securityOpen,setSecurityOpen]=useState(false);
-  const [pendingPayload, setPendingPayload] = useState<VadeBackupPayload | null>(null);
-  const [pendingFileName, setPendingFileName] = useState('');
-  const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge');
-  const [replaceConfirm, setReplaceConfirm] = useState(false);
-  const preview = useMemo(() => pendingPayload && previewRestore({
-    books, annotations, cards, logs, studyNotes, studyNoteFolders, studyNotebooks, noteMediaMeta,
-  }, pendingPayload, restoreMode), [pendingPayload,restoreMode,books,annotations,cards,logs,studyNotes,studyNoteFolders,studyNotebooks,noteMediaMeta]);
-  const attachments = useMemo(() => pendingPayload && attachmentReport(pendingPayload), [pendingPayload]);
-  const [pendingIndexPayload, setPendingIndexPayload] = useState<VadeIndexBackupPayload | null>(
-    null
-  );
-  const [pendingIndexFileName, setPendingIndexFileName] = useState('');
-  const [indexRestoreMode, setIndexRestoreMode] = useState<IndexRestoreMode>('merge');
   const [backupBusy, setBusy] = useState(false);
   const [exportProgressLabel, setExportProgressLabel] = useState<string | null>(null);
   const [indexProgressLabel, setIndexProgressLabel] = useState<string | null>(null);
@@ -368,12 +303,35 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     { dismissOnEscape: true }
   );
 
+  const {
+    cancelIndexRestore, setIndexRestoreMode, indexFileInputRef,
+    handleLoadIndexBytes, indexBackupEstimate, handleExportIndexBackup,
+    handlePickIndexRestoreFile, pendingIndexPayload, pendingIndexPlan, pendingIndexFileName,
+    indexRestoreMode, handleConfirmRestoreIndex,
+  } = useIndexBackup({
+    books, storageHealth, setBusy, setErrorMsg, setSuccessMsg, setIndexProgressLabel,
+    onRestoreIndexBackup,
+  });
+  const {
+    setPassword, setRepeat, protectedExport, verifyExport, setVerifyExport, setProtectedExport,
+    password, repeat, includeSearchIndex, setIncludeSearchIndex, handleExportBackup,
+  } = useBackupExport({
+    ...workspace, setBusy, setErrorMsg, setSuccessMsg, setExportProgressLabel, setLastBackupAt,
+  });
+  const {
+    cancelRestore, setRestoreMode, setUnlock, setReplaceConfirm,
+    setRestorePreferences, pendingPayload, fileInputRef, handleLoadBackupInput, unlock,
+    handlePickRestoreFile, pendingFileName, attachments, restoreMode, restorePreferences,
+    preview, replaceConfirm, handleConfirmRestore,
+  } = useBackupRestore({
+    ...workspace, setErrorMsg, setSuccessMsg, setBusy, setExportProgressLabel, onRestoreBackup,
+    setLastSyncSummary, setLastSyncMergedPayload,
+  });
+
   useEffect(() => {
     if (!open) {
-      setPendingPayload(null);
-      setPendingFileName('');
-      setPendingIndexPayload(null);
-      setPendingIndexFileName('');
+      cancelRestore();
+      cancelIndexRestore();
       setErrorMsg(null);
       setSuccessMsg(null);
       setExportProgressLabel(null);
@@ -387,7 +345,6 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       setPassword('');
       setRepeat('');
       setUnlock('');
-      setReplaceConfirm(false);
       setRestorePreferences(false);
       setSecurityOpen(false);
     } else {
@@ -401,442 +358,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     void onRefreshStorageHealth({ deep: modalTab === 'health' });
   }, [open, modalTab, onRefreshStorageHealth]);
 
-  const pendingIndexPlan: IndexRestorePlan | null = useMemo(() => {
-    if (!pendingIndexPayload) return null;
-    return matchIndexBackupBooksToLibrary(pendingIndexPayload.books, books);
-  }, [pendingIndexPayload, books]);
-
-  const indexBackupEstimate = useMemo(() => {
-    if (!storageHealth?.indexStatsByBook) return null;
-    return estimateIndexBackupBytes(storageHealth.indexStatsByBook);
-  }, [storageHealth]);
-
   if (!open) return null;
-
-  const handleExportBackup = async () => {
-    setBusy(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setExportProgressLabel(
-      includeSearchIndex ? 'Compressing combined backup…' : 'Preparing backup…'
-    );
-    try {
-      const now = Date.now();
-      const timestampSlug = formatBackupTimestampSlug(now);
-      const imageBlobMap = await getAllCardImageBlobs();
-      const hasCardImages = Object.keys(imageBlobMap).length > 0;
-      const noteMediaBlobMap = await getAllNoteMediaBlobs();
-      const hasNoteMedia = Object.keys(noteMediaBlobMap).length > 0;
-
-      const streamOptions: Parameters<typeof streamSerializeVadeBackupToSink>[2] = {
-        nowMs: now,
-        ...(hasCardImages
-          ? {
-              streamCardImages: {
-                blobs: imageBlobMap,
-                encodeBlob: blobToDataUrl,
-                onImageProgress: (done: number, total: number) =>
-                  setExportProgressLabel(`Encoding diagrams (${done}/${total})…`),
-              },
-            }
-          : {}),
-        ...(hasNoteMedia
-          ? {
-              streamNoteMedia: {
-                blobs: noteMediaBlobMap,
-                encodeBlob: blobToDataUrl,
-                onMediaProgress: (done: number, total: number) =>
-                  setExportProgressLabel(`Encoding note media (${done}/${total})…`),
-              },
-            }
-          : {}),
-        ...(includeSearchIndex
-          ? {
-              loadBookPages: getIndexedPagesForBook,
-              onIndexProgress: (booksDone: number, totalBooks: number) =>
-                setExportProgressLabel(`Compressing search text (${booksDone}/${totalBooks})…`),
-            }
-          : {}),
-      };
-
-      const speechCustomRules = loadSpeechPreferences().customPronunciations;
-      const snapshotCore = {
-        studyPreferences: readPortableStudy(),
-        books,
-        annotations,
-        cards,
-        logs,
-        studyNotebooks,
-        studyNoteFolders,
-        studyNotes,
-        noteMediaMeta,
-        speechCustomRules,
-      };
-      validateVadeBackup(buildVadeBackupPayload(snapshotCore,now));
-      const missingImages = cards.filter((c) => c.imageBlobId && !c.imageDataUrl && !imageBlobMap[c.imageBlobId]);
-      const missingMedia = noteMediaMeta.filter((m) => !noteMediaBlobMap[m.id]);
-      const missingCount = missingImages.length + missingMedia.length;
-      let savedLabel = `vade-backup-${timestampSlug}.json`;
-      let stats: { bytesWritten: number; exportedIndexPages: number; exportedIndexBooks: number };
-
-      if(protectedExport||verifyExport){
-        if(protectedExport&&(password.length<12||password!==repeat))throw Error('Use at least 12 characters and matching passwords.');
-        const {info,output}=await verifiedExport(snapshotCore,{...streamOptions,preferGzip:includeSearchIndex||protectedExport},
-          protectedExport?password:undefined,()=>setExportProgressLabel('Verifying generated archive…'));
-        const saved=await saveBinaryFileWithAndroidSafFallback(`vade-backup-${timestampSlug}${protectedExport?'.vade-sec':info.extension}`,
-          output,protectedExport?'application/octet-stream':info.mimeType.split(';')[0]);
-        if(saved.cancelled)return;
-        stats={...info,bytesWritten:output.length};
-        savedLabel=saved.fileName;
-        setPassword('');setRepeat('');
-      }else if (includeSearchIndex) {
-        if (isNativeAndroid()) {
-          const session = await openNativeChunkedWriteSession();
-          try {
-            const gzStats = await streamSerializeVadeBackupToGzipSink(
-              snapshotCore,
-              async (chunk) => {
-                await session.write(chunk);
-              },
-              { ...streamOptions, preferGzip: true }
-            );
-            stats = gzStats;
-            const fileName = `vade-backup-${timestampSlug}${gzStats.extension}`;
-            const cleanMime = gzStats.mimeType.split(';')[0].trim() || 'application/gzip';
-            const saved = await session.commitAsDocument(fileName, cleanMime);
-            savedLabel = saved.fileName || fileName;
-          } catch (err) {
-            await session.abort();
-            throw err;
-          }
-        } else {
-          const chunks: Uint8Array[] = [];
-          const gzStats = await streamSerializeVadeBackupToGzipSink(
-            snapshotCore,
-            (chunk) => {
-              chunks.push(chunk.slice());
-            },
-            { ...streamOptions, preferGzip: true }
-          );
-          stats = gzStats;
-          const fileName = `vade-backup-${timestampSlug}${gzStats.extension}`;
-          savedLabel = fileName;
-          triggerWebBinaryDownload(fileName, chunks, gzStats.mimeType);
-        }
-      } else {
-        const fileName = `vade-backup-${timestampSlug}.json`;
-        savedLabel = fileName;
-        if (isNativeAndroid()) {
-          const session = await openNativeChunkedWriteSession();
-          try {
-            stats = await streamSerializeVadeBackupToSink(
-              snapshotCore,
-              async (chunk) => {
-                await session.write(chunk);
-              },
-              streamOptions
-            );
-            const saved = await session.commitAsDocument(fileName, 'application/json');
-            savedLabel = saved.fileName || fileName;
-          } catch (err) {
-            await session.abort();
-            throw err;
-          }
-        } else {
-          const parts: BlobPart[] = [];
-          stats = await streamSerializeVadeBackupToSink(
-            snapshotCore,
-            (chunk) => {
-              const copy = new Uint8Array(chunk.byteLength);
-              copy.set(chunk);
-              parts.push(copy.buffer);
-            },
-            streamOptions
-          );
-          const blob = new Blob(parts, { type: 'application/json;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = fileName;
-          a.rel = 'noopener';
-          a.style.display = 'none';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
-        }
-      }
-
-      const verification = missingCount ? `Warning: ${missingCount} referenced attachments missing.` : 'Records and attachment references checked.';
-      const actionVerb = `${protectedExport||verifyExport?'Generated archive verified. ':''}${verification} ${isNativeAndroid() ? 'Saved backup to' : 'Download requested for'}`;
-      if (includeSearchIndex) {
-        if (stats.exportedIndexPages > 0) {
-          setSuccessMsg(
-            `${actionVerb} ${savedLabel} (${formatFileSize(stats.bytesWritten)} · ${stats.exportedIndexPages.toLocaleString()} indexed pp. across ${stats.exportedIndexBooks} textbook${stats.exportedIndexBooks === 1 ? '' : 's'}).`
-          );
-        } else {
-          setSuccessMsg(
-            `${actionVerb} ${savedLabel} (${formatFileSize(stats.bytesWritten)}). No offline search index pages existed yet, so only workspace data was bundled.`
-          );
-        }
-      } else {
-        setSuccessMsg(`${actionVerb} ${savedLabel}.`);
-      }
-
-      setLastBackupAt(now);
-      try {
-        localStorage.setItem(LAST_BACKUP_KEY, String(now));
-        const rawHistory=JSON.parse(localStorage.getItem('vade_export_history')??'[]');
-        const history=Array.isArray(rawHistory)?rawHistory:[];
-        localStorage.setItem('vade_export_history',JSON.stringify([{at:now,bytes:stats.bytesWritten,verified:verifyExport||protectedExport,protectedExport,missingCount},...history].slice(0,20)));
-      } catch {
-        // Ignore private browsing quota errors
-      }
-    } catch (err) {
-      if (!isUserCancelledSafError(err)) {
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to export backup.');
-      }
-    } finally {
-      setBusy(false);
-      setExportProgressLabel(null);
-    }
-  };
-
-  const handleLoadBackupInput = async (
-    input: string | Uint8Array | ArrayBuffer,
-    fileName: string
-  ) => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const bytes=typeof input==='string'?undefined:input instanceof Uint8Array?input:new Uint8Array(input);
-      const payload = await parseAndValidateVadeBackupInput(bytes&&isProtected(bytes)?await unlockBackup(bytes,unlock):input);
-      setUnlock('');
-      setPendingPayload(payload);
-      setRestorePreferences(false);
-      setPendingFileName(fileName);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Invalid Vade backup file.');
-      setPendingPayload(null);
-    }
-  };
-
-  const handlePickRestoreFile = async () => {
-    if (isNativeAndroid()) {
-      setBusy(true);
-      setErrorMsg(null);
-      setSuccessMsg(null);
-      try {
-        const picked = await pickBackupBytesViaNativeSaf((pct) =>
-          setExportProgressLabel(`Reading backup (${pct}%)…`)
-        );
-        await handleLoadBackupInput(picked.bytes, picked.fileName);
-      } catch (err) {
-        if (!isUserCancelledSafError(err)) {
-          setErrorMsg(err instanceof Error ? err.message : 'Could not open backup file.');
-        }
-      } finally {
-        setBusy(false);
-        setExportProgressLabel(null);
-      }
-      return;
-    }
-    fileInputRef.current?.click();
-  };
-
-  const handleConfirmRestore = async () => {
-    if (!pendingPayload) return;
-    setBusy(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const payload=!restorePreferences&&pendingPayload.studyPreferences?.settings
-        ? {...pendingPayload,studyPreferences:{...pendingPayload.studyPreferences,settings:undefined}}
-        :pendingPayload;
-      const res = await onRestoreBackup(payload, restoreMode);
-      setLastSyncSummary(null);
-      setLastSyncMergedPayload(null);
-      const notes: string[] = [res.studyRestoreFailed
-        ? 'Workspace restored, but study plans and annotation settings could not be saved. Free local storage and retry.'
-        : 'Workspace restored cleanly.'];
-      if (res.restoredIndexPagesCount && res.restoredIndexPagesCount > 0) {
-        notes.push(
-          `Restored ${res.restoredIndexPagesCount.toLocaleString()} indexed search page${res.restoredIndexPagesCount === 1 ? '' : 's'}.`
-        );
-      }
-      if (res.autoRelinkedCount > 0) {
-        notes.push(`Auto-relinked ${res.autoRelinkedCount} PDF(s).`);
-      }
-      if (res.missingPdfCount > 0) {
-        notes.push(`${res.missingPdfCount} textbook(s) need local PDF relinking.`);
-      }
-      setSuccessMsg(notes.join(' '));
-      setPendingPayload(null);
-      setPendingFileName('');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Restore failed.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleExportIndexBackup = async () => {
-    setBusy(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setIndexProgressLabel('Exporting search index…');
-    try {
-      const now = Date.now();
-      const timestampSlug = formatBackupTimestampSlug(now);
-
-      if (isNativeAndroid()) {
-        const session = await openNativeChunkedWriteSession();
-        let aborted = false;
-        try {
-          const stats = await streamEncodeIndexBackupToSink(
-            books,
-            getIndexedPagesForBook,
-            async (chunk) => {
-              await session.write(chunk);
-            },
-            {
-              nowMs: now,
-              onProgress: (info) =>
-                setIndexProgressLabel(
-                  `Exporting index (${info.booksProcessed}/${info.totalBooks})…`
-                ),
-            }
-          );
-          if (stats.exportedPages === 0) {
-            aborted = true;
-            await session.abort();
-            setErrorMsg('No indexed textbook pages found to export yet. Run Index All Books first.');
-            return;
-          }
-          const fileName = `vade-search-index-${timestampSlug}${stats.extension}`;
-          const cleanMime = stats.mimeType.split(';')[0].trim() || 'application/octet-stream';
-          const saved = await session.commitAsDocument(fileName, cleanMime);
-          setSuccessMsg(
-            `Saved search index (${stats.exportedPages.toLocaleString()} pp. across ${stats.exportedBooks} book${stats.exportedBooks === 1 ? '' : 's'}) to ${saved.fileName || fileName}.`
-          );
-        } catch (err) {
-          if (!aborted) {
-            await session.abort();
-          }
-          throw err;
-        }
-      } else {
-        const chunks: Uint8Array[] = [];
-        const stats = await streamEncodeIndexBackupToSink(
-          books,
-          getIndexedPagesForBook,
-          (chunk) => {
-            chunks.push(chunk.slice());
-          },
-          {
-            nowMs: now,
-            onProgress: (info) =>
-              setIndexProgressLabel(
-                `Exporting index (${info.booksProcessed}/${info.totalBooks})…`
-              ),
-          }
-        );
-        if (stats.exportedPages === 0) {
-          setErrorMsg('No indexed textbook pages found to export yet. Run Index All Books first.');
-          return;
-        }
-        const fileName = `vade-search-index-${timestampSlug}${stats.extension}`;
-        triggerWebBinaryDownload(fileName, chunks, stats.mimeType);
-        setSuccessMsg(
-          `Downloaded ${fileName} (${stats.exportedPages.toLocaleString()} pp. across ${stats.exportedBooks} book${stats.exportedBooks === 1 ? '' : 's'}).`
-        );
-      }
-    } catch (err) {
-      if (!isUserCancelledSafError(err)) {
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to export search index backup.');
-      }
-    } finally {
-      setBusy(false);
-      setIndexProgressLabel(null);
-    }
-  };
-
-  const handleLoadIndexBytes = async (input: Uint8Array | ArrayBuffer, fileName: string) => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const payload = await parseIndexBackupInput(input);
-      if (payload.books.length === 0) {
-        setErrorMsg('Selected search index backup contains no indexed books.');
-        setPendingIndexPayload(null);
-        return;
-      }
-      setPendingIndexPayload(payload);
-      setPendingIndexFileName(fileName);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Invalid Search Index backup file.');
-      setPendingIndexPayload(null);
-    }
-  };
-
-  const handlePickIndexRestoreFile = async () => {
-    if (!onRestoreIndexBackup) return;
-    if (isNativeAndroid()) {
-      setBusy(true);
-      setErrorMsg(null);
-      setSuccessMsg(null);
-      try {
-        const picked = await pickBackupBytesViaNativeSaf((pct) =>
-          setIndexProgressLabel(`Reading index (${pct}%)…`)
-        );
-        await handleLoadIndexBytes(picked.bytes, picked.fileName);
-      } catch (err) {
-        if (!isUserCancelledSafError(err)) {
-          setErrorMsg(
-            err instanceof Error ? err.message : 'Could not open search index backup file.'
-          );
-        }
-      } finally {
-        setBusy(false);
-        setIndexProgressLabel(null);
-      }
-      return;
-    }
-    indexFileInputRef.current?.click();
-  };
-
-  const handleConfirmRestoreIndex = async () => {
-    if (!pendingIndexPayload || !onRestoreIndexBackup) return;
-    setBusy(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setIndexProgressLabel('Restoring search index…');
-    try {
-      const res = await onRestoreIndexBackup(pendingIndexPayload, indexRestoreMode);
-      if (res.restoredPages > 0) {
-        const skippedNote =
-          res.skippedBooks > 0
-            ? ` (${res.skippedBooks} archive book${res.skippedBooks === 1 ? '' : 's'} not in library yet.)`
-            : '';
-        setSuccessMsg(
-          `Restored ${res.restoredPages.toLocaleString()} indexed page${res.restoredPages === 1 ? '' : 's'} across ${res.matchedBooks} textbook${res.matchedBooks === 1 ? '' : 's'}.${skippedNote}`
-        );
-      } else if (res.matchedBooks > 0) {
-        setSuccessMsg(
-          `Matched ${res.matchedBooks} textbook${res.matchedBooks === 1 ? '' : 's'} — all archived pages were already indexed locally.`
-        );
-      } else {
-        setErrorMsg('No matching textbooks found in your library for this index backup.');
-      }
-      setPendingIndexPayload(null);
-      setPendingIndexFileName('');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Search index restore failed.');
-    } finally {
-      setBusy(false);
-      setIndexProgressLabel(null);
-    }
-  };
 
   const handleRunAutoBackup = async () => {
     setBusy(true);
@@ -1227,7 +749,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => setPendingPayload(null)}
+                        onClick={cancelRestore}
                         className="vade-btn-ghost text-xs"
                       >
                         Cancel
@@ -1797,8 +1319,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => {
-                          setPendingIndexPayload(null);
-                          setPendingIndexFileName('');
+                          cancelIndexRestore();
                         }}
                         className="vade-btn-ghost text-xs"
                       >
