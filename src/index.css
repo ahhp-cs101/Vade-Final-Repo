@@ -9,6 +9,10 @@
     --font-display: 'Fraunces', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --vade-ui-meta: max(12px, .75rem);
+    --vade-ui-label: max(13px, .8125rem);
+    --vade-ui-gap: clamp(8px, .75rem, 16px);
+    --vade-panel-pad: clamp(12px, 4vw, 20px);
 
     /* Unified dynamic theme tokens (Daylight Teal defaults when MD3 is inactive) */
     --vade-accent: #1E4D45;
@@ -33,7 +37,7 @@
     --vade-border-subtle: #F1F5F9;
     --vade-border-strong: #CBD5E1;
     --vade-ink: #14191F;
-    --vade-ink-muted: #64748B;
+    --vade-ink-muted: #475569;
 
     /* Unified shape scale (nested radius math: inner = control - track padding) */
     --vade-radius-card: 0.875rem;
@@ -158,7 +162,7 @@
   }
 
   .vade-fluid-heading {
-    font-size: clamp(1.15rem, 2.4vw + 0.65rem, 1.5rem);
+    font-size: clamp(1.375rem, 2.4vw + 0.65rem, 1.5rem);
     line-height: 1.25;
   }
 
@@ -369,7 +373,7 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   }
   html.dark .vade-btn-danger:hover:not(:disabled) {
-    background-color: #f43f5e;
+    background-color: #be123c;
   }
   html.eink .vade-btn-danger {
     background-color: #000000;
@@ -1625,8 +1629,8 @@ html[data-density="spacious"] :is(.vade-card,.vade-field,.vade-choice,.vade-btn-
 }
 /* Modal surfaces share a scrim and controls. Keep full-screen viewers and
    nonmodal reader panels independent of bottom-sheet geometry. */
-:is([role="dialog"],[role="alertdialog"])[aria-modal="true"].fixed.inset-0:not(.flex-col),
-.fixed.inset-0.flex:has(> [aria-modal="true"].vade-sheet-up) {
+:is([role="dialog"],[role="alertdialog"])[aria-modal="true"].fixed.inset-0:not(.flex-col,.vade-dialog-backdrop),
+.fixed.inset-0.flex:not(.vade-dialog-backdrop):has(> [aria-modal="true"].vade-sheet-up) {
   background-color: rgb(0 0 0 / 52%);
   overscroll-behavior: contain;
 }
@@ -1645,6 +1649,136 @@ html[data-density="spacious"] :is(.vade-card,.vade-field,.vade-choice,.vade-btn-
 [aria-modal="true"] :focus-visible {
   outline: 2px solid var(--vade-accent-text);
   outline-offset: -2px;
+}
+
+.vade-meta {
+  font-size: var(--vade-ui-meta);
+  line-height: 1.5;
+  color: var(--vade-ink-muted);
+}
+.vade-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+}
+.vade-tabs > button {
+  min-height: 44px;
+  padding: 5px 3px;
+  font-size: var(--vade-ui-label);
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--vade-ink-muted);
+  overflow-wrap: anywhere;
+}
+.vade-tabs > button[aria-selected=true] {
+  background: var(--vade-accent);
+  color: var(--vade-on-accent);
+}
+.vade-tabs > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.vade-radio-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vade-ui-gap);
+  padding: var(--vade-ui-gap);
+  border: 1px solid var(--vade-border-strong);
+  border-radius: var(--ui-corner);
+  font-size: var(--vade-ui-label);
+  cursor: pointer;
+}
+.vade-radio-row:has(:checked) {
+  border-color: var(--vade-accent);
+  background: var(--vade-accent-soft);
+}
+.vade-radio-row input {
+  width: 1.15em;
+  height: 1.15em;
+  margin-top: .15em;
+  flex: none;
+  accent-color: var(--vade-accent);
+}
+.vade-radio-row:focus-within { outline: 2px solid var(--vade-accent-text); outline-offset: 1px; }
+:is(.vade-backup,.vade-removal) {
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+:is(.vade-backup,.vade-removal) > :is(.vade-dialog-header,.vade-dialog-body,.vade-dialog-footer,.px-5) {
+  padding-inline: var(--vade-panel-pad);
+  padding-block: var(--vade-ui-gap);
+  gap: var(--vade-ui-gap);
+}
+:is(.vade-backup,.vade-removal) .vade-dialog-header h2 {
+  font-size: clamp(18px, 1.125rem, 24px);
+  line-height: 1.25;
+}
+:is(.vade-backup,.vade-removal) .vade-dialog-header svg { max-width: 24px; max-height: 24px; }
+.vade-removal .vade-dialog-header span:has(svg) { width: 32px; height: 32px; }
+:is(.vade-removal,.vade-backup) .vade-dialog-header button { width: 44px; height: 44px; }
+:is(.vade-removal,.vade-backup) .vade-dialog-header button::before { inset: 0; }
+:is(.vade-backup,.vade-removal) .vade-dialog-body :is(.text-\[11px\],.text-\[10px\]) {
+  font-size: var(--vade-ui-meta);
+  line-height: 1.45;
+}
+.vade-backup .vade-dialog-body h3 { font-size: max(15px, .9375rem); color: var(--vade-ink); }
+.vade-backup .vade-dialog-body :is(.text-slate-500,.text-slate-400) { color: var(--vade-ink-muted); }
+.vade-backup .vade-dialog-body :is(.justify-between,.justify-end) { flex-wrap: wrap; }
+.vade-backup .vade-dialog-body fieldset { min-width: 0; }
+.vade-backup .vade-dialog-body .vade-segmented-track {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+}
+.vade-backup .vade-segmented-track > button { min-height: 44px; }
+:is(.vade-backup,.vade-removal) :is(.vade-btn-danger,.vade-btn-ghost,.vade-btn-secondary,.vade-btn-primary,.vade-choice) {
+  white-space: normal;
+  max-width: 100%;
+  font-size: var(--vade-ui-label);
+  min-height: 44px;
+  padding-inline: min(.875rem, 14px);
+}
+.vade-dialog-footer > button { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+[aria-modal="true"] .vade-btn-danger:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+@container (width < 21em) {
+  .vade-removal .vade-dialog-footer button { width: 100%; }
+  .vade-backup .vade-tabs button { font-size: clamp(13px, 5cqi, 1rem); }
+}
+/* Short viewports need one scroll surface, including the header and actions. */
+@media (max-height: 500px) {
+  :is(.vade-removal,.vade-backup).vade-dialog-surface {
+    display: block;
+    overflow-y: auto;
+    max-height: calc(var(--vade-vv-height, 100dvh) - 2rem);
+  }
+  :is(.vade-removal,.vade-backup) .vade-dialog-body { overflow: visible; }
+}
+.vade-resume-strip > button {
+  padding-block: 9px;
+  text-align: start;
+  border-inline-start: 4px solid var(--vade-accent);
+}
+.vade-resume-strip > button:first-child { background: var(--vade-accent-soft); }
+.vade-resume-strip p:not(.text-sm), .vade-reading-actions button {
+  font-size: var(--vade-ui-meta);
+}
+.vade-reading-actions {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vade-border-strong) transparent;
+  scroll-padding-inline: 8px;
+}
+.vade-reading-actions button { min-height: 44px; }
+.vade-notebook-actions :is(button.vade-btn-secondary,button.vade-btn-primary) {
+  min-height: 44px;
+  font-size: var(--vade-ui-label);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.vade-notebook-actions .vade-meta { overflow-wrap: anywhere; }
+.vade-answer {
+  border-inline-start: 3px solid var(--vade-accent);
+  background: var(--vade-accent-soft);
+  padding: var(--vade-panel-pad);
+  border-radius: var(--ui-corner);
 }
 
 .settings-root[role="dialog"][aria-modal="true"] {

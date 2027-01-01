@@ -20,6 +20,7 @@ import type {
   DisplayTheme,
   HighlightColor,
   PdfAnnotation,
+  StudyCard,
   StudyNote,
   StudyNoteFolder,
   StudyNoteMediaMeta,
@@ -61,6 +62,7 @@ import type { EnqueueToastOptions } from '../lib/toastQueue';
 interface NotebookViewProps {
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
+  cards?: StudyCard[];
   studyNotebooks?: StudyNotebook[];
   studyNoteFolders?: StudyNoteFolder[];
   studyNotes?: StudyNote[];
@@ -120,6 +122,7 @@ const noop = () => {};
 export const NotebookView: React.FC<NotebookViewProps> = ({
   books,
   annotations,
+  cards,
   studyNotebooks = [],
   studyNoteFolders = [],
   studyNotes = [],
@@ -770,6 +773,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
       {mode === 'notes' ? (
         <StudyNotesWorkspace
           books={books}
+          cards={cards}
           annotations={annotations}
           notebooks={studyNotebooks}
           folders={studyNoteFolders}

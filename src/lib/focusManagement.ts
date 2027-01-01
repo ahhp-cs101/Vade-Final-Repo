@@ -15,6 +15,7 @@ export function getFocusableElements(container: HTMLElement | null): HTMLElement
   const nodes = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
   const result: HTMLElement[] = [];
   for (const el of nodes) {
+    if (el.tabIndex < 0 || el.matches(':disabled')) continue;
     if (el.getAttribute('aria-hidden') === 'true') continue;
     if (el.closest('[aria-hidden="true"]')) continue;
     if (el.closest('[inert],[hidden]') || !el.getClientRects().length) continue;

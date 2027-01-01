@@ -68,6 +68,7 @@ export interface ReaderModalHostProps {
   bookBookmarks: BookBookmark[];
   unsavedVadeAnnotsCount: number;
   studyNotes: StudyNote[];
+  noteLinkStatus?: 'ready' | 'loading' | 'error';
   studyNotebooks: StudyNotebook[];
   studyNoteFolders: StudyNoteFolder[];
   noteMediaMeta: StudyNoteMediaMeta[];
@@ -161,6 +162,7 @@ export const ReaderModalHost: React.FC<ReaderModalHostProps> = ({
   bookBookmarks,
   unsavedVadeAnnotsCount,
   studyNotes,
+  noteLinkStatus,
   studyNotebooks,
   studyNoteFolders,
   noteMediaMeta,
@@ -272,6 +274,9 @@ export const ReaderModalHost: React.FC<ReaderModalHostProps> = ({
             allBooks={allBooks && allBooks.length > 0 ? allBooks : [book]}
             annotations={allAnnotations ?? annotations}
             cards={allCards ?? topicCards}
+            studyNotes={studyNotes}
+            noteLinkStatus={noteLinkStatus}
+            onOpenStudyNote={onOpenStudyNote}
             indexedPagesByBook={indexedPagesByBook}
             onClose={() => setShowCrossLookupDrawer(false)}
             onOpenIndexSettings={onOpenIndexSettings}

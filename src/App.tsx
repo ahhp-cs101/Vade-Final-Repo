@@ -117,7 +117,7 @@ export default function App() {
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
-  const [backupInitialTab, setBackupInitialTab] = useState<'sync' | 'health'>('sync');
+  const [backupInitialTab, setBackupInitialTab] = useState<'backup' | 'health'>('backup');
   const [jobAlert, setJobAlert] = useState<JobAlertItem | null>(null);
   const [libraryStatusMessage, setLibraryStatusMessage] = useState<string | null>(null);
   const libraryStatusRef = useRef<string | null>(null);
@@ -348,7 +348,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [workspace.needsFirstRunSetup]);
 
-  const openBackupModal = useCallback((tab: 'sync' | 'health' = 'sync') => {
+  const openBackupModal = useCallback((tab: 'backup' | 'health' = 'backup') => {
     setBackupInitialTab(tab);
     setBackupModalOpen(true);
   }, []);
@@ -400,7 +400,7 @@ export default function App() {
   const handleOpenGlobalSearch = useCallback(() => setGlobalSearchOpen(true), []);
   const handleCloseGlobalSearch = useCallback(() => setGlobalSearchOpen(false), []);
   const handleCloseBackupModal = useCallback(() => setBackupModalOpen(false), []);
-  const handleOpenBackupSync = useCallback(() => openBackupModal('sync'), [openBackupModal]);
+  const handleOpenBackupSync = useCallback(() => openBackupModal('backup'), [openBackupModal]);
   const handleOpenStorageHealth = useCallback(() => openBackupModal('health'), [openBackupModal]);
   const handleClosePrefs = useCallback(() => setPrefsOpen(false), []);
   const handleCloseSmartCloze = useCallback(() => setSmartClozeSeed(null), []);
@@ -920,6 +920,7 @@ export default function App() {
                   <Suspense fallback={<TabPanelSkeleton label="Loading clinical notebook…" />}>
                     <NotebookView
                       books={workspace.books}
+                      cards={workspace.cards}
                       annotations={workspace.allAnnotations}
                       studyNotebooks={workspace.studyNotebooks}
                       studyNoteFolders={workspace.studyNoteFolders}
@@ -1104,6 +1105,7 @@ export default function App() {
               allBooks={workspace.books}
               allAnnotations={workspace.allAnnotations}
               allCards={workspace.cards}
+              noteLinkStatus={workspace.notesLoaded ? 'ready' : workspace.notesLoadError ? 'error' : 'loading'}
               indexedPagesByBook={indexing.indexedPagesByBook}
               openTabs={workspace.openReaderTabs}
               crossBookReturnEntry={crossBookReturnEntry}

@@ -228,6 +228,7 @@ interface PdfReaderViewProps extends CaptureActions {
   onPassivePageIndexed?: (bookId: string, pageNumber: number) => void;
   onJobError?: (alert: JobAlertItem) => void;
   studyNotes?: StudyNote[];
+  noteLinkStatus?: 'ready' | 'loading' | 'error';
   studyNotebooks?: StudyNotebook[];
   studyNoteFolders?: StudyNoteFolder[];
   noteMediaMeta?: StudyNoteMediaMeta[];
@@ -288,6 +289,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
   onSendToStudyNote,
   onSaveNoteMediaAsset,
   studyNotes = [],
+  noteLinkStatus,
   studyNotebooks = [],
   studyNoteFolders = [],
   noteMediaMeta = [],
@@ -3943,6 +3945,7 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         bookBookmarks={bookBookmarks}
         unsavedVadeAnnotsCount={unsavedVadeAnnots.length}
         studyNotes={studyNotes}
+        noteLinkStatus={noteLinkStatus}
         studyNotebooks={studyNotebooks}
         studyNoteFolders={studyNoteFolders}
         noteMediaMeta={noteMediaMeta}

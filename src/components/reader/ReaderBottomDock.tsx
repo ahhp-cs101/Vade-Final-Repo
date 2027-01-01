@@ -112,7 +112,7 @@ export const ReaderBottomDock: React.FC<ReaderBottomDockProps> = React.memo(
               isLeftHanded ? 'flex-row-reverse' : 'flex-row'
             }`}
           >
-            <div className="flex-1 min-w-0 overflow-x-auto vade-no-scrollbar touch-pan-x flex items-center gap-1 sm:gap-1.5">
+            <div className="vade-reading-actions flex-1 min-w-0 overflow-x-auto touch-pan-x flex items-center gap-1 sm:gap-1.5">
               {tools.map((id) => {
                 switch (id) {
                 case 'highlight': return <button key={id}

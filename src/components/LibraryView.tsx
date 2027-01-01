@@ -418,7 +418,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onImportFiles(e.dataTransfer.files);
           }
         }}
-        className={`mt-4 rounded-2xl border border-dashed px-4 py-3.5 transition-colors ${
+        className={`mt-4 rounded-2xl border border-dashed px-4 transition-colors ${
+          books.length && !importingStatus ? 'py-2' : 'py-3.5'
+        } ${
           dragOver
  ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink:bg-neutral-100 eink-dark:border-2 eink-dark:border-white eink-dark:bg-neutral-900'
             : 'border-slate-300/90 dark:border-[#2A333E] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-white/60 dark:bg-[#14191F]/60 eink:bg-white eink-dark:bg-black'
@@ -429,6 +431,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" />
             <span className="truncate">{importingStatus}</span>
           </div>
+        ) : books.length > 0 ? (
+          <p className="vade-meta text-center">{dragOver ? 'Release to import PDFs' : 'Drop PDFs here to import'}</p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 min-w-0">

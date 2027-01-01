@@ -44,6 +44,7 @@ import type {
   NoteAppearanceSettings,
   NoteTextbookCitation,
   PdfAnnotation,
+  StudyCard,
   ReaderPaperMode,
   StudyNote,
   StudyNoteFolder,
@@ -179,6 +180,7 @@ function useIsDesktopSplit(): boolean {
 interface StudyNotesWorkspaceProps {
   books: TextbookMeta[];
   annotations?: PdfAnnotation[];
+  cards?: StudyCard[];
   notebooks: StudyNotebook[];
   folders: StudyNoteFolder[];
   notes: StudyNote[];
@@ -226,6 +228,7 @@ const VISIBLE_NOTES_PAGE_SIZE = 60;
 export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
   books,
   annotations = [],
+  cards = [],
   notebooks,
   folders,
   notes,
@@ -1654,7 +1657,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
         <div className="space-y-3">
           {/* Action Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 lg:gap-1.5 xl:gap-2 w-full lg:w-auto min-w-0">
+            <div className="vade-notebook-actions grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 lg:gap-1.5 xl:gap-2 w-full lg:w-auto min-w-0">
               <button
                 type="button"
                 data-testid="daily-study-log-btn"
@@ -1671,7 +1674,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   {dailyNoteExistsToday ? "Today's Log" : 'Daily Note'}
                   <span className="hidden xl:inline"> ({todayIso})</span>
                 </span>
-                <span className="sm:hidden truncate">Daily Note</span>
+                <span className="sm:hidden">{dailyNoteExistsToday ? "Today's Log" : 'Daily Note'}</span>
               </button>
 
               <button
@@ -1715,7 +1718,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                         <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white truncate">
                           {tpl.label}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-snug break-words">
+                        <p className="mt-0.5 vade-meta">
                           {tpl.shortDesc}
                         </p>
                       </button>
@@ -1730,7 +1733,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 onClick={() =>
                   openQuickNewFolder(activeFolderId !== 'all' ? activeFolderId : null)
                 }
-                className="vade-btn-secondary w-full sm:w-auto !px-2.5 sm:!px-3 lg:!px-2.5 xl:!px-3.5 min-h-[42px] sm:min-h-[38px] text-xs lg:text-xs xl:text-[13px] whitespace-nowrap"
+                className="vade-btn-secondary hidden sm:inline-flex !px-2.5 min-h-[38px] text-xs"
               >
                 <FolderPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>New Folder</span>
@@ -1741,14 +1744,14 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                 type="button"
                 data-testid="study-vault-drawer-trigger"
                 onClick={() => setShowVaultDrawer(true)}
-                className={`lg:hidden col-span-2 sm:col-span-1 vade-btn-secondary w-full sm:w-auto !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] ${
+                className={`lg:hidden vade-btn-secondary w-full sm:w-auto !px-2.5 sm:!px-4 min-h-[42px] sm:min-h-[38px] text-xs sm:text-[13px] ${
                   activeFilterCount > 0
                     ? 'border-[var(--vade-accent-border)] bg-[var(--vade-accent-soft)] text-[var(--vade-accent-text)] eink:bg-black eink:text-white eink-dark:bg-white eink-dark:text-black'
                     : ''
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Vault{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+                <span>Vault &amp; folders{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
               </button>
             </div>
 
@@ -3250,6 +3253,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   {/* Textbook Citations & Backlinks Panels */}
                   <StudyNoteConnectionsPanel
                     note={activeNote}
+                    annotations={annotations}
+                    cards={cards}
                     outgoingLinks={activeNoteGraph.outgoing}
                     backlinks={activeNoteGraph.backlinks}
                     booksById={booksById}

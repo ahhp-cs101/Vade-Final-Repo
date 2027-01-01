@@ -9,8 +9,61 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 
 ## Current checkpoint
 
-- **Restore and installation fixes on top of `a951e10` (7.1.1).** Preserve
-  the working tree until these changes are committed. No schema, native,
+- **Phase E refinement after F1–F3.** Base `fe59946`. Preserve all 26 paths
+  including the three new files. The handoff recipe below includes both phases.
+  `src/index.css`, `src/App.tsx`, `src/components/{BackupRestoreModal,DeleteBookModal,SegmentedTabs}.tsx`,
+  `src/lib/{focusManagement,backupRestore}.ts` and `src/lib/uiRegression.test.ts`:
+  full book title, native keep/delete options, scrollable short dialogs, scalable
+  labels, contrast and keyboard tabs for Backup / Sync / Storage and reader lookup.
+  `src/components/{ExploreView,LibraryView,StudyNotesWorkspace,ReviewView}.tsx`
+  and `src/components/reader/{ReaderBottomDock,ReaderCrossLookupDrawer}.tsx`:
+  prioritize study plans, compact PDF drop area, phone folders in Vault,
+  clearer answers and larger reader controls.
+  `scripts/playwright-viewport-smoke.mjs` checks keyboard selection, enlarged
+  text, short landscape, reachable actions and Review before navigating away.
+  **Desktop verification complete** (Node 22.22.2): TypeScript, all 528 tests
+  with `VADE_LARGE_BACKUP=1`, production build (140 precached entries, existing
+  chunk-size warning), `npm run test:ui` and `npm run test:links` passed.
+  Zero reported overlaps/errors at 360×780 and 1024×768. Removal and Backup
+  checked at 130% and 200% on phone and 200% at 640×320 including wheel scroll.
+  Next: verify touch scrolling and focus with Android large text and TalkBack
+  alongside the hardware checks below. No device attached.
+- **Phase F (F1–F3) complete.** Earlier results below cover Phase F alone.
+- **F2 — note to sources.**
+  `src/App.tsx`, `src/components/{NotebookView,StudyNotesWorkspace,StudyNoteCitationsAndBacklinks}.tsx`
+  and `src/lib/clinicalSourceLinks.ts` show annotations and cards grouped by
+  exact citation, with source preview and missing/changed file handling.
+  TypeScript and `src/lib/crossTextbookLookup.test.ts` passed. `README.md`
+  covers the workflow.
+- **F3 — offline round trip.** `package.json` and `scripts/playwright-source-links.mjs`
+  add `npm run test:links`. Restore, relink, and offline Chromium restarts
+  passed at 1024×768 and 360×780, including the renamed PDF and missing book.
+- **F1 — source links in Cross-Book Lookup.**
+  `src/lib/clinicalSourceLinks.ts` joins existing note citations to ranked
+  results by book ID and exact page. `src/lib/crossTextbookLookup.ts` keeps
+  note cards out of Other Books. No schema, backup format or native changes.
+- `src/App.tsx`, `src/components/PdfReaderView.tsx` and
+  `src/components/reader/{ReaderModalHost,ReaderCrossLookupDrawer}.tsx` pass
+  note readiness and open cited notes or note-backed cards. Manual cards and
+  unavailable sources have no PDF action. `src/components/StudyNoteCitationsAndBacklinks.tsx`
+  shares the file and edition warning with the reader.
+- TypeScript and focused tests passed in `src/lib/crossTextbookLookup.test.ts`
+  and `src/lib/uiRegression.test.ts`: backup round-trip, merge and replace,
+  simulated file change, duplicate citations, deferred readiness and navigation.
+  All 528 tests passed with `VADE_LARGE_BACKUP=1` on Node 22.22.2.
+  Production build passed (139 precached entries, existing chunk-size warning).
+  Final Chromium viewport smoke passed at 360×780 and 1024×768 with
+  zero overlaps and zero errors.
+- **Remaining hardware checks:** Physical Android validation remains open (B4, D3,
+  stylus, native navigation, file access, storage pressure and process death
+  during restore). No device attached. Migrations require separate approval.
+
+## Earlier implementation and verification records
+
+These entries describe earlier environments and results. Use the checkpoint
+above for current status and the repository commands below for verification.
+
+- **Restore and installation fixes committed in `fe59946` (7.1.1).** No schema, native,
   version or dependency manifest changes. `package-lock.json` again matches
   the manifest, including `@streamparser/json` 0.0.22. Clean `npm ci` and
   parser import passed in an isolated directory with npm 10.9.7.
@@ -31,12 +84,6 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 - **Roadmap:** A, B1–B3, C1–C2, D1–D2 and E implemented. Physical Android
   validation remains open (B4, D3, stylus, native navigation and file access,
   storage pressure and process death during restore). No device attached.
-  Next feature scope: F, pending approval. Migrations also require approval.
-
-## Earlier implementation and verification records
-
-These entries describe earlier environments and results. Use the checkpoint
-above for current status and the repository commands below for verification.
 
 - **A10 cleanups complete (extracted 6 focused modules from PDF engine, reflow engine, markdown renderer, notebook workspace, and PDF reader).**
   No version, dependency, schema (`VADE_DB_VERSION = 8`), or native Android changes.
@@ -383,8 +430,28 @@ Findings:
 - D — PDF performance (desktop complete): verify rendering, pen latency and
   memory on physical Android hardware (D3).
 - E — Design system (implemented): shared controls, spacing and theme tokens.
-- F — Clinical concepts (proposed): link evidence, notes and cards across books with source
-  references. Verify links survive backup, restore and relinking.
+- F — Clinical concepts (complete): link evidence, notes and cards across books
+  with source references. Verify links survive backup, restore and relinking.
+
+### F — Clinical concept relationships
+
+1. **F1: reader to notes.** For each book in Cross-Book Lookup, show notes
+   citing the pages of returned results, including card sources. Limit links
+   to existing ranked hits. A shared page does not establish agreement or
+   imply that a note discusses the query. Never match by book title alone.
+   Inspect citation metadata only while the drawer is open.
+2. **F2: note to sources.** Group text annotations and flashcards by exact
+   cited page across volumes. Duplicate citations share a group. Display
+   filename and page, allow reading text answers without scheduling a
+   review, and open the existing citation preview. Missing books and invalid
+   pages cannot trigger navigation. Legacy citations without a source snapshot
+   cannot detect changes in file metadata.
+3. **F3: verify round trips.** `npm run test:links` creates two synthetic
+   PDFs with identical titles and a note with a third missing citation.
+   It follows reader → note → source, exports the workspace, restores it in
+   a fresh profile, and relinks both PDFs with one renamed. After Chromium
+   restarts offline, verify the change warning, excerpts and card answers,
+   selected book ID, page number and rendered canvas. No device data is used.
 
 ## Moving between machines
 
@@ -392,7 +459,7 @@ With a shared working tree the checkpoint is enough. On a different machine,
 use the same Git revision plus all work in progress. A patch made with only
 `git diff` omits new and staged files. For uncommitted work, record the exact
 base with `git rev-parse HEAD`. Review `git status --short --untracked-files=all`
-and include only intended paths. This example covers the restore fixes.
+and include only intended paths. This example covers F1–F3 and the Phase E refinement.
 Choose an unused output filename. The temporary index leaves staging untouched.
 
 ```sh
@@ -402,21 +469,29 @@ Choose an unused output filename. The temporary index leaves staging untouched.
   trap 'rm -f "$tmp/index" "$tmp/index.lock"; rmdir "$tmp"' EXIT
   export GIT_INDEX_FILE="$tmp/index"
   git read-tree HEAD
-  git add -- docs/architecture.md package-lock.json src/components/BackupRestoreModal.tsx \
-    src/hooks/useBackupRestore.ts src/hooks/useRelinkAndRestore.ts \
-    src/lib/ocrCorrections.ts src/lib/vadeStorage.ts src/lib/workspaceRestore.test.ts \
-    src/lib/uiRegression.test.ts src/lib/v23Features.test.ts
+  git add -- README.md docs/architecture.md package.json scripts/playwright-source-links.mjs \
+    scripts/playwright-viewport-smoke.mjs src/index.css src/lib/focusManagement.ts \
+    src/lib/backupRestore.ts src/components/BackupRestoreModal.tsx \
+    src/components/DeleteBookModal.tsx src/components/SegmentedTabs.tsx \
+    src/components/ExploreView.tsx src/components/LibraryView.tsx \
+    src/components/ReviewView.tsx src/components/reader/ReaderBottomDock.tsx \
+    src/App.tsx src/components/PdfReaderView.tsx src/components/NotebookView.tsx \
+    src/components/StudyNotesWorkspace.tsx \
+    src/components/StudyNoteCitationsAndBacklinks.tsx \
+    src/components/reader/ReaderModalHost.tsx src/components/reader/ReaderCrossLookupDrawer.tsx \
+    src/lib/clinicalSourceLinks.ts src/lib/crossTextbookLookup.ts \
+    src/lib/crossTextbookLookup.test.ts src/lib/uiRegression.test.ts
   git diff --cached --check HEAD
-  git diff --cached --binary HEAD > ../vade-restore.patch
+  git diff --cached --binary HEAD > ../vade-phase-f-e2.patch
   expected=$(git write-tree)
   git read-tree HEAD
-  git apply --cached ../vade-restore.patch
+  git apply --cached ../vade-phase-f-e2.patch
   test "$(git write-tree)" = "$expected"
 )
 ```
 
-On a clean checkout of that exact base, run `git apply --check ../vade-restore.patch`
-then `git apply ../vade-restore.patch`. Inspect status including untracked files.
+On a clean checkout of that exact base, run `git apply --check ../vade-phase-f-e2.patch`
+then `git apply ../vade-phase-f-e2.patch`. Inspect status including untracked files.
 
 For committed work, a local Git bundle can transfer the changes without publishing:
 
@@ -444,10 +519,12 @@ npm run lint
 npm test
 npm run build
 npm run test:ui
+npm run test:links
 git diff --check
 ```
 
-The UI suite uses the built `dist/` and port 4177. Run it after the build,
+The source link suite uses `localhost:4189` for PWA service-worker support
+and temporary browser profiles. The UI suite uses the built `dist/` and port 4177. Run it after the build,
 without a competing preview server. For backup work also run
 `VADE_LARGE_BACKUP=1 npm test`. See `ANDROID_BUILD.md` for native changes.
 Record actual results, distinguish simulated checks from hardware tests, and

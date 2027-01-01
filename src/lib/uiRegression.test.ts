@@ -165,6 +165,56 @@ test('paused note speech applies table preferences on resume and stops on a note
   }
 });
 
+test('cross-book lookup opens cited notes and note cards without sending note IDs to PDF navigation', async () => {
+  const { ReaderCrossLookupDrawer } = await import('../components/reader/ReaderCrossLookupDrawer');
+  const book = {
+    id: 'other', title: 'Other volume', fileName: 'other.pdf', fileSizeBytes: 50, totalPages: 10,
+    topics: [], addedAt: 1, detectionMethod: 'outline' as const, coreStartPage: 1, coreEndPage: 10,
+    unsavedAnnotationCount: 0,
+  };
+  const activeBook = { ...book, id: 'active', title: 'Active volume' };
+  const card = {
+    id: 'c', bookId: book.id, bookTitle: book.title, topicId: 'topic', topicTitle: 'Chapter',
+    pageNumber: 4, front: 'Airway review', back: 'Airway', createdAt: 1, stabilityDays: 1,
+    difficulty: 1, reps: 0, lapses: 0, dueAt: 1,
+  };
+  const note = {
+    id: 'n', title: 'My outline', content: '', tags: [], createdAt: 1, updatedAt: 1,
+    bookCitations: [{ id: 'ref', bookId: book.id, bookTitle: book.title, pageNumber: 4 }],
+  };
+  const opened: string[] = [];
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const render = (status: 'ready' | 'loading') => act(async () => root.render(
+    React.createElement(ReaderCrossLookupDrawer, {
+      open: true, initialQuery: 'Airway', activeBook, allBooks: [activeBook, book], annotations: [],
+      studyNotes: [note], noteLinkStatus: status,
+      cards: [card, { ...card, id: 'nc', bookId: '__study_note__', topicId: 'n', front: 'Airway note card' }],
+      onClose() {}, onOpenStudyNote(id) { opened.push(id); },
+      onJumpToLocation(id, page) { opened.push(`${id}:${page}`); },
+    })
+  ));
+  const click = (label: string) => act(async () => {
+    const button = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(label));
+    assert.ok(button, label);
+    button.click();
+  });
+  try {
+    await render('loading');
+    assert.match(host.textContent!, /Loading linked notes/);
+    assert.doesNotMatch(host.textContent!, /My outline|Airway note card/);
+    await render('ready');
+    await click('Airway review');
+    host.querySelector('summary')!.click();
+    await click('My outline');
+    await click('All Library');
+    await click('Airway note card');
+    assert.deepEqual(opened, ['other:4', 'n', 'n']);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test('failed restore retains the preview for retry and cancellation clears replacement approval', async () => {
   const { useBackupRestore } = await import('../hooks/useBackupRestore');
   const { buildVadeBackupPayload } = await import('./backupRestore');
@@ -282,6 +332,7 @@ test('WebDAV sync and picker overrides both apply metadata without replacing att
         });
       }
     };
+    await click('backup-tab-sync');
     await click('webdav-sync-now-btn');
     await waitForCalls(1);
     assert.deepEqual(calls, ['sync:remote']);

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { PdfAnnotation, StudyCard, TextbookMeta, TopicSection } from '../types/vade';
 import type { IndexedPageTextEntry } from './searchIndexEngine';
+import { materialOnCitedPages, notesCitingMatchedPages } from './clinicalSourceLinks';
+import { mergeVadeBackup, parseAndValidateVadeBackup, serializeVadeBackup } from './backupRestore';
 import {
   buildCrossTextbookLookup,
   extractClinicalLookupKeywords,
@@ -77,6 +79,61 @@ test('extractClinicalLookupKeywords extracts phrases, clinical acronyms, and dru
     !keywords.some((k) => /^(?:never wait|protocol|crisis)$/i.test(k)),
     `Generic cue phrases should be excluded: ${JSON.stringify(keywords)}`
   );
+});
+
+test('citation links survive backup and relinking without matching by title or page alone', () => {
+  const book = makeBook({ id: 'b', title: 'Volume', topics: [] });
+  const other = makeBook({ id: 'other', title: 'Volume', topics: [] });
+  const cite = (pageNumber: number) => ({
+    id: `cite-${pageNumber}`, bookId: book.id, bookTitle: book.title, pageNumber,
+    source: { fileName: book.fileName, bytes: book.fileSizeBytes, capturedAt: 1 },
+  });
+  const note = {
+    id: 'note', title: 'Airway', content: '', tags: [], createdAt: 1, updatedAt: 2,
+    bookCitations: [cite(9), cite(3), { ...cite(3), id: 'duplicate' }, cite(5)],
+  };
+  const base = { books: [], annotations: [], cards: [], logs: [] };
+  const archive = serializeVadeBackup({ ...base, books: [book, other], studyNotes: [note] });
+  const payload = parseAndValidateVadeBackup(archive);
+  const hits = [3, 9, 3].map(pageNumber => ({ bookId: 'b', pageNumber }));
+  for (const mode of ['merge', 'replace'] as const) {
+    const { books, studyNotes = [] } = mergeVadeBackup(base, payload, mode);
+    const links = notesCitingMatchedPages(hits, books, studyNotes);
+    assert.deepEqual(links.get('b'), [{ id: 'note', title: 'Airway', pages: [3, 9], sourceChanged: false }]);
+    assert.equal(notesCitingMatchedPages([{ bookId: 'other', pageNumber: 9 }], books, studyNotes).size, 0);
+    assert.equal(notesCitingMatchedPages(hits, [other], studyNotes).size, 0);
+    const relinked = { ...book, fileName: 'replacement.pdf', totalPages: 8 };
+    const changed = notesCitingMatchedPages(hits, [relinked], studyNotes);
+    assert.deepEqual(changed.get('b')?.[0], { id: 'note', title: 'Airway', pages: [3], sourceChanged: true });
+  }
+});
+
+test('note connections use exact cited pages, not matching words, and flag changed editions', () => {
+  const a = makeBook({ id: 'a', title: 'Volume', topics: [] });
+  const b = makeBook({ id: 'b', title: 'Volume', topics: [] });
+  const books = new Map([['a', a], ['b', b]]);
+  const cite = (bookId: string, pageNumber = 3) => ({
+    id: bookId, bookId, pageNumber, bookTitle: 'Volume',
+  });
+  const citations = [
+    cite('b'), cite('missing'), cite('a'), cite('a', 121),
+    { ...cite('b'), id: 'other', source: { fileName: b.fileName, bytes: b.fileSizeBytes, edition: '1', capturedAt: 1 } },
+  ];
+  const annotations = [cite('a'), cite('b', 2), cite('missing'), cite('a', 121)]
+    .map((loc): PdfAnnotation => ({
+      ...loc, selectedText: 'Airway', kind: 'highlight', color: 'rose', source: 'vade',
+      syncedToPdf: false, rects: [], createdAt: 1, updatedAt: 1,
+    }));
+  const cards = [cite('a', 4), cite('b'), cite('__study_note__')]
+    .map((loc): StudyCard => ({
+      ...loc, front: 'Airway', back: 'Answer', topicId: 'topic', topicTitle: 'Review',
+      createdAt: 1, stabilityDays: 1, difficulty: 1, reps: 0, lapses: 0, dueAt: 1,
+    }));
+  const groups = materialOnCitedPages(citations, books, annotations, cards);
+  assert.deepEqual(groups.map(g => [
+    g.citation.bookId, g.sourceChanged, g.highlights.map(h => h.id), g.cards.map(c => c.id),
+  ]), [['b', true, [], ['b']], ['a', false, ['a'], []]]);
+  assert.deepEqual(materialOnCitedPages([], books, annotations, cards), []);
 });
 
 test('buildCrossTextbookLookup prioritizes other textbooks and spans topics, bookmarks, highlights, cards, and indexed pages', () => {

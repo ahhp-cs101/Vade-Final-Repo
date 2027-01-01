@@ -12,10 +12,13 @@ import {
 } from 'lucide-react';
 import type {
   NoteTextbookCitation,
+  PdfAnnotation,
+  StudyCard,
   StudyNote,
   TextbookMeta,
 } from '../types/vade';
 import type { BacklinkEntry } from '../lib/studyNotesVault';
+import { citationSourceChanged, hasCitedPage, materialOnCitedPages } from '../lib/clinicalSourceLinks';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
@@ -268,6 +271,8 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
 
 interface StudyNoteConnectionsPanelProps {
   note: StudyNote;
+  annotations: PdfAnnotation[];
+  cards: StudyCard[];
   outgoingLinks: Array<{ target: string; label?: string; resolvedNote: StudyNote | null }>;
   backlinks: BacklinkEntry[];
   booksById: Map<string, TextbookMeta>;
@@ -280,6 +285,8 @@ interface StudyNoteConnectionsPanelProps {
 
 export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps> = ({
   note,
+  annotations,
+  cards,
   outgoingLinks,
   backlinks,
   booksById,
@@ -290,6 +297,10 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
   onOpenNoteById,
 }) => {
   const [backlinksExpanded, setBacklinksExpanded] = useState(true);
+  const sources = useMemo(
+    () => materialOnCitedPages(note.bookCitations, booksById, annotations, cards),
+    [note.bookCitations, booksById, annotations, cards]
+  );
 
   return (
     <div className="space-y-4 pt-4 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white">
@@ -320,11 +331,10 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
         ) : (
           <div className="divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 border border-[var(--vade-border)] eink:border eink:border-black eink-dark:border eink-dark:border-white rounded-xl overflow-hidden bg-slate-50/50 dark:bg-[#0E1217]/60 eink:bg-white eink-dark:bg-black">
             {note.bookCitations.map((cite) => {
-              const bookExists = booksById.has(cite.bookId);
               const current=booksById.get(cite.bookId);
+              const available = hasCitedPage(current, cite.pageNumber);
               const source=cite.source;
-              const changed=source && current && (source.bytes!==current.fileSizeBytes ||
-                source.fileName!==current.fileName || source.edition!==current.bookInfo?.edition);
+              const changed = citationSourceChanged(source, current);
               return (
                 <div
                   key={cite.id}
@@ -332,7 +342,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                 >
                   <button
                     type="button"
-                    disabled={!bookExists}
+                    disabled={!available}
                     onClick={() =>
                       onOpenBookCitation(cite.bookId, cite.pageNumber, cite.topicId)
                     }
@@ -342,7 +352,8 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                       className="w-3.5 h-3.5 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
                       aria-hidden="true"
                     />
-                    <span className="min-w-0 font-medium"><bdi>{cite.bookTitle}</bdi>
+                    <span className="min-w-0 font-medium"><bdi>{current?.title ?? cite.bookTitle}</bdi>
+                      {!available && <strong className="block">{current ? 'Page unavailable' : 'Book unavailable'}</strong>}
                       {source && <small className="block break-words">
                         {[source.ocr && 'OCR',source.fileName,source.edition,new Date(source.capturedAt).toLocaleDateString()].filter(Boolean).join(' · ')}
                         {changed && <strong className="block">File or edition changed. Recheck this citation.</strong>}
@@ -356,7 +367,7 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                         · {cite.topicTitle}
                       </span>
                     )}
-                    {bookExists && (
+                    {available && (
                       <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
                     )}
                   </button>
@@ -374,6 +385,49 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
           </div>
         )}
       </section>
+
+      {sources.length > 0 && (
+        <section key={note.id} className="space-y-2 text-xs text-[var(--vade-ink)]">
+          <h3 className="font-semibold">Highlights and cards on cited pages</h3>
+          {sources.map(({ citation, sourceChanged, highlights, cards: pageCards }) => {
+            const { bookId, pageNumber, topicId } = citation;
+            const book = booksById.get(bookId)!;
+            return (
+              <details key={`${bookId}:${pageNumber}`} data-testid={`cited-page-${bookId}-${pageNumber}`}
+                className="rounded-xl border border-[var(--vade-border)] px-3">
+                <summary className="cursor-pointer py-3 break-words">
+                  <bdi className="font-medium">{book.title}</bdi> · p. {pageNumber}
+                  <span className="block mt-1 break-all">{book.fileName}</span>
+                  <span className="block mt-1">
+                    {highlights.length} {highlights.length === 1 ? 'annotation' : 'annotations'} · {pageCards.length} {pageCards.length === 1 ? 'card' : 'cards'}
+                  </span>
+                  {sourceChanged && <strong className="block">File or edition changed. Recheck this citation.</strong>}
+                </summary>
+                <div className="space-y-3 pb-3 break-words">
+                  {highlights.map(ann => (
+                    <div key={ann.id} className="border-s-2 border-[var(--vade-accent)] ps-2">
+                      {ann.selectedText && <blockquote dir="auto">{ann.selectedText}</blockquote>}
+                      {ann.noteText && <p dir="auto" className="mt-1 italic">{ann.noteText}</p>}
+                    </div>
+                  ))}
+                  {pageCards.map(card => (
+                    <details key={card.id}>
+                      <summary className="cursor-pointer py-2 font-medium">
+                        Card · <bdi>{card.front || 'Image card'}</bdi>
+                      </summary>
+                      <p dir="auto" className="whitespace-pre-wrap">{card.back || 'Open Review for the full card.'}</p>
+                    </details>
+                  ))}
+                  <button type="button" className="vade-btn-secondary text-xs"
+                    onClick={() => onOpenBookCitation(bookId, pageNumber, topicId)}>
+                    Preview source · p. {pageNumber}
+                  </button>
+                </div>
+              </details>
+            );
+          })}
+        </section>
+      )}
 
       {/* Outgoing Links + Incoming Backlinks */}
       <section className="space-y-2">

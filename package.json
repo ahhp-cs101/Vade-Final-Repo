@@ -13,6 +13,7 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test src/lib/*.test.ts",
     "test:ui": "node scripts/playwright-viewport-smoke.mjs",
+    "test:links": "node scripts/playwright-source-links.mjs",
     "bench:startup": "node scripts/benchmark-startup.mjs",
     "bench:pdf": "node scripts/benchmark-pdf.mjs",
     "android:sync": "npm run build && cap sync android",

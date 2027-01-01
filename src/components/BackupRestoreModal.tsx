@@ -53,6 +53,7 @@ import {
 import { SyncConflictPickerModal } from './SyncConflictPickerModal';
 import { buildVadeBackupPayload } from '../lib/backupRestore';
 import { getAllDurableOcrCorrections } from '../lib/ocrCorrections';
+import { SegmentedTabs } from './SegmentedTabs';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
@@ -62,7 +63,7 @@ export type { RestoreBackupResult, RestoreIndexBackupResult };
 
 interface BackupRestoreModalProps {
   open: boolean;
-  initialTab?: 'sync' | 'health';
+  initialTab?: 'backup' | 'sync' | 'health';
   books: TextbookMeta[];
   annotations: PdfAnnotation[];
   cards: StudyCard[];
@@ -135,7 +136,7 @@ function formatTimestamp(ms: number): string {
 
 export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   open,
-  initialTab = 'sync',
+  initialTab = 'backup',
   books,
   annotations,
   cards,
@@ -169,7 +170,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   onJumpToLibraryForRelink,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const [modalTab, setModalTab] = useState<'sync' | 'health'>(initialTab);
+  const [modalTab, setModalTab] = useState<'backup' | 'sync' | 'health'>(initialTab);
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => readStoredLastBackupAt());
   const [securityOpen,setSecurityOpen]=useState(false);
   const [backupBusy, setBusy] = useState(false);
@@ -354,7 +355,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       setIndexProgressLabel(null);
       setRestoreMode('merge');
       setIndexRestoreMode('merge');
-      setModalTab('sync');
+      setModalTab('backup');
       setLastSyncSummary(null);
       setLastSyncMergedPayload(null);
       setConflictPickerOpen(false);
@@ -474,7 +475,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="vade-dialog-surface w-full sm:max-w-xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        data-vade-scroll-container="true"
+        className="vade-dialog-surface vade-backup w-full sm:max-w-xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
           <span className="vade-sheet-handle" />
@@ -490,15 +492,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
             <div className="min-w-0">
               <h2
                 id="backup-modal-title"
-                className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
+                className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)]"
               >
-                Backup &amp; Search Index
+                Backup &amp; storage
               </h2>
-              <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                {books.length} books · {annotations.length} highlights ·{' '}
-                {notesLoaded ? `${studyNotes.length} notes` : 'notes loading…'} · {cards.length}{' '}
-                cards
-              </p>
             </div>
           </div>
 
@@ -515,37 +512,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
         {/* Tab Switcher */}
         <div className="px-5 pt-3 pb-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white shrink-0">
-          <div
-            role="tablist"
-            className="vade-segmented-track grid grid-cols-2 gap-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={modalTab === 'sync'}
-              onClick={() => setModalTab('sync')}
-              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                modalTab === 'sync'
-                  ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
-              }`}
-            >
-              Backup &amp; Restore
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={modalTab === 'health'}
-              onClick={() => setModalTab('health')}
-              className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                modalTab === 'health'
-                  ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
-              }`}
-            >
-              Search Index &amp; Storage
-            </button>
-          </div>
+          <SegmentedTabs id="backup-tab" label="Backup and storage" value={modalTab}
+            tabs={[{ id: 'backup', label: 'Backup' }, { id: 'sync', label: 'Sync' }, { id: 'health', label: 'Storage' }]}
+            onChange={setModalTab} />
         </div>
 
         {/* Hidden file input for web workspace restore (.json or .vade.json.gz) */}
@@ -600,8 +569,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
         {/* Body */}
         <div
-          data-vade-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-5"
+          key={modalTab}
+          id="backup-tab-panel" role="tabpanel" aria-labelledby={`backup-tab-${modalTab}`} tabIndex={0}
+          className="vade-dialog-body px-5 py-4 space-y-5"
         >
           {errorMsg && (
             <div
@@ -623,7 +593,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
             </div>
           )}
 
-          {modalTab === 'sync' ? (
+          {modalTab === 'backup' ? (
             <>
               {/* Export / Restore Workspace */}
               <section className="space-y-3">
@@ -637,7 +607,13 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-neutral-800 eink-dark:text-neutral-200 leading-relaxed">
+                <p className="vade-meta" data-testid="backup-counts">
+                  {books.length} {books.length === 1 ? 'book' : 'books'} ·{' '}
+                  {annotations.length} {annotations.length === 1 ? 'highlight' : 'highlights'} ·{' '}
+                  {notesLoaded ? `${studyNotes.length} ${studyNotes.length === 1 ? 'note' : 'notes'}` : 'notes loading…'} ·{' '}
+                  {cards.length} {cards.length === 1 ? 'card' : 'cards'}
+                </p>
+                <p className="text-sm text-[var(--vade-ink)] leading-relaxed">
                   Includes your library, progress, highlights, notes, flashcards and media. PDFs stay on this device.
                 </p>
                 <button className="vade-choice text-xs" aria-expanded={securityOpen} onClick={()=>setSecurityOpen(!securityOpen)}>Manual backup protection & verification {protectedExport?'· Password required':''}</button>
@@ -674,7 +650,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                               (b) => (storageHealth?.indexStatsByBook[b.id]?.total ?? 0) > 0
                             ).length
                           } textbooks. Approved OCR fixes and rollback snapshots are always included.`
-                        : 'No indexed textbook pages found yet — run Index All Books in Search Index & Storage first to include search text. Approved OCR fixes are still included.'
+                        : 'No indexed pages yet. Run Index All Books in Storage to include search text. Approved OCR fixes are still included.'
                       : 'Approved OCR fixes and rollback snapshots are always included even without the search index.'}
                   </p>
                 </div>
@@ -751,6 +727,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setRestoreMode(opt.id)}
+                          aria-pressed={restoreMode === opt.id}
                           className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs transition-colors ${
                             restoreMode === opt.id
                               ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-semibold shadow-xs'
@@ -842,6 +819,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() =>
                           onChangeAutoBackupSettings({
                             ...autoBackupSettings,
@@ -880,8 +858,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 </div>
               </section>
 
-              {/* Incremental Cross-Device Sync (WebDAV / Nextcloud / Syncthing) */}
-              <section className="pt-5 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white space-y-3">
+            </>
+          ) : modalTab === 'sync' ? (
+              <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <FolderSync
@@ -1020,7 +999,6 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   </div>
                 )}
               </section>
-            </>
           ) : (
             <>
               {/* Missing PDFs Relink Notice */}
@@ -1334,6 +1312,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setIndexRestoreMode(opt.id)}
+                          aria-pressed={indexRestoreMode === opt.id}
                           className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-xs transition-colors ${
                             indexRestoreMode === opt.id
                               ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black font-semibold shadow-xs'

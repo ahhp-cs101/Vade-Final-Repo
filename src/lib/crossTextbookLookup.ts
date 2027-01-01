@@ -891,7 +891,8 @@ export function buildCrossTextbookLookup(params: {
 
   // 4. FSRS Flashcards (Clinical Pearls)
   for (const card of cards) {
-    const isOtherBook = card.bookId !== activeBookId && card.bookId !== 'manual';
+    const book = bookById.get(card.bookId);
+    const isOtherBook = !!book && card.bookId !== activeBookId;
     if (onlyOtherBooks && !isOtherBook) continue;
     const haystack = `${card.front} ${card.back} ${card.topicTitle}`;
     const evalRes = evaluateTextMatches(haystack, compiledMatchers);
@@ -902,7 +903,7 @@ export function buildCrossTextbookLookup(params: {
       id: `xref-card-${card.id}`,
       kind: 'card',
       bookId: card.bookId,
-      bookTitle: card.bookTitle,
+      bookTitle: book?.title ?? card.bookTitle,
       isOtherBook,
       pageNumber: card.pageNumber,
       topicId: card.topicId,

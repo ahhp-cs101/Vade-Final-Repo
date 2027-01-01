@@ -556,16 +556,16 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           className="w-full min-h-[56px] p-3.5 rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white text-left flex items-center justify-between gap-3 hover:border-[var(--vade-accent-border)] transition-colors"
         >
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-              Spaced Recall
+            <p className="vade-meta font-semibold">
+              Review
             </p>
             <p className="mt-0.5 text-sm font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
               {dueCards.length > 0
                 ? `${dueCards.length} flashcard${dueCards.length === 1 ? '' : 's'} due`
                 : 'All caught up'}
             </p>
-            <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-              {allCards.length} cards in deck
+            <p className="vade-meta font-mono-num">
+              {allCards.length} {allCards.length === 1 ? 'card' : 'cards'} in deck
             </p>
           </div>
           <Layers
@@ -591,7 +591,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   id="explore-topics-heading"
                   className="font-display vade-fluid-heading font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white"
                 >
-                  Random Topics to Read
+                  Explore topics
                 </h1>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
                   {scopeSummaryLabel} ·{' '}
@@ -602,6 +602,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button className="vade-btn-primary text-sm" data-testid="study-plans" onClick={onPlans}>Study plans</button>
                 {isShowingFullFeed && !hasSearchQuery && (
                   <button
                     type="button"
@@ -620,12 +621,11 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   data-testid="explore-random-refresh-btn"
                   disabled={feed.items.length === 0}
                   onClick={handleRefreshRandomPicks}
-                  className="vade-btn-primary text-xs"
+                  className="vade-btn-secondary text-sm"
                 >
                   <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{isShowingFullFeed ? 'Shuffle Matches' : 'New Random Picks'}</span>
+                  <span>{isShowingFullFeed ? 'Shuffle matches' : 'Shuffle topics'}</span>
                 </button>
-                <button className="vade-btn-secondary text-xs" data-testid="study-plans" onClick={onPlans}>Study plans</button>
               </div>
             </div>
 
@@ -775,7 +775,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     setExcludeRandomKeys(new Set());
                     setVisibleLimit(PAGE_STEP);
                   }}
-                  placeholder="Filter topics by title, chapter, or textbook…"
+                  placeholder="Filter topics…"
                   aria-label="Filter topics"
                   className="w-full min-h-[44px] pl-10 pr-11 rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/60 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black text-sm text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 eink:placeholder:text-neutral-600 eink-dark:placeholder:text-neutral-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--vade-accent-ring)]"
                 />

@@ -1149,10 +1149,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 {revealed && (
                   <div
                     data-testid="review-answer-section"
-                    className="mt-6 pt-6 border-t border-[var(--vade-border)] eink:border-black eink-dark:border-white min-w-0"
+                    className="vade-answer mt-5 min-w-0"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white eink:font-semibold eink-dark:font-semibold">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-[var(--vade-accent-text)]">
                         Clinical Answer
                       </p>
                       <button
@@ -1189,24 +1189,24 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               </div>
 
               {/* Lower Thumb-Zone FSRS Action Dock */}
-              <div data-testid="review-action-dock" className="pt-1">
+              <div data-testid="review-action-dock" className="pt-1 @container">
                 {revealed ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-2 @[19rem]:grid-cols-4 gap-1.5 sm:gap-2.5">
                     {RATING_BUTTONS.map((btn) => (
                       <button
                         key={btn.rating}
                         type="button"
                         data-testid={`rate-${btn.rating}-btn`}
                         onClick={() => handleGrade(btn.rating)}
-                        className={`relative flex flex-col items-center justify-center min-h-[48px] px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${btn.toneClass}`}
+                        className={`relative flex flex-col items-center justify-center min-h-[48px] px-1 py-2 rounded-lg border text-sm font-medium transition-colors ${btn.toneClass}`}
                       >
                         <span className="inline-flex items-center gap-1.5">
                           <span>{btn.label}</span>
-                          <kbd className="hidden md:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded border border-current/25 text-[10px] font-mono-num opacity-65">
+                          <kbd className="hidden @[32rem]:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded border border-current/25 text-xs font-mono-num">
                             {btn.shortcutKey}
                           </kbd>
                         </span>
-                        <span className="font-mono-num text-[11px] opacity-75 mt-0.5">
+                        <span className="font-mono-num text-xs mt-0.5">
                           {prefs.intervals&&intervals?.[btn.rating]}
                         </span>
                       </button>

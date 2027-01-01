@@ -14,6 +14,7 @@ import {
 import type {
   PdfAnnotation,
   StudyCard,
+  StudyNote,
   TextbookMeta,
   TopicSection,
 } from '../../types/vade';
@@ -27,8 +28,10 @@ import {
   type HighlightedSnippetSegment,
 } from '../../lib/crossTextbookLookup';
 import { useBackHandler } from '../../lib/backNavigation';
+import { notesCitingMatchedPages } from '../../lib/clinicalSourceLinks';
 import { useDialogFocus } from '../../lib/focusManagement';
 import { useScrollLock } from '../../lib/scrollLock';
+import { SegmentedTabs } from '../SegmentedTabs';
 
 interface ReaderCrossLookupDrawerProps {
   open: boolean;
@@ -38,6 +41,9 @@ interface ReaderCrossLookupDrawerProps {
   allBooks: TextbookMeta[];
   annotations: PdfAnnotation[];
   cards: StudyCard[];
+  studyNotes: StudyNote[];
+  noteLinkStatus?: 'ready' | 'loading' | 'error';
+  onOpenStudyNote?: (noteId: string) => void;
   indexedPagesByBook?: Record<string, IndexedPageTextEntry[]>;
   onClose: () => void;
   onJumpToLocation: (bookId: string, pageNumber: number, topicId?: string) => void;
@@ -102,6 +108,9 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
   allBooks,
   annotations,
   cards,
+  studyNotes,
+  noteLinkStatus = 'ready',
+  onOpenStudyNote,
   indexedPagesByBook,
   onClose,
   onJumpToLocation,
@@ -197,6 +206,11 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
     return total;
   }, [open, allBooks, activeBook.id, indexedPagesByBook]);
 
+  const linkedNotes = useMemo(() => {
+    if (!lookup || !onOpenStudyNote || noteLinkStatus !== 'ready') return null;
+    return notesCitingMatchedPages(lookup.hits, allBooks, studyNotes);
+  }, [lookup, allBooks, studyNotes, noteLinkStatus, onOpenStudyNote]);
+
   if (!open || !lookup) return null;
 
   const toggleExpandBook = (bookId: string) => {
@@ -208,10 +222,31 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
     });
   };
 
-  const handleSelectHit = (hit: CrossLookupHit) => {
-    if (hit.bookId === 'manual') return;
-    onJumpToLocation(hit.bookId, hit.pageNumber, hit.topicId);
+  const openNote = (id: string) => {
     onClose();
+    onOpenStudyNote?.(id);
+  };
+
+  const destination = (hit: CrossLookupHit) => {
+    if (hit.bookId === '__study_note__') {
+      const id = hit.topicId;
+      if (linkedNotes && id && studyNotes.some(note => note.id === id)) {
+        return { label: 'Open note', go: () => openNote(id) };
+      }
+      return { label: noteLinkStatus === 'loading' ? 'Loading…' : 'Note unavailable' };
+    }
+    if (hit.bookId === 'manual') return { label: 'Manual card' };
+    const book = allBooks.find(b => b.id === hit.bookId);
+    if (!book || hit.pageNumber < 1 || hit.pageNumber > book.totalPages) {
+      return { label: 'Source unavailable' };
+    }
+    return {
+      label: `p. ${hit.pageNumber}`,
+      go: () => {
+        onJumpToLocation(hit.bookId, hit.pageNumber, hit.topicId);
+        onClose();
+      },
+    };
   };
 
   return (
@@ -290,32 +325,8 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
             )}
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Reader lookup scope"
-            className="vade-segmented-track grid grid-cols-3 gap-1"
-          >
-            {SCOPE_TABS.map((tab) => {
-              const active = scope === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-testid={`reader-lookup-scope-${tab.id}`}
-                  onClick={() => setScope(tab.id)}
-                  className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-slate-900 dark:text-white eink:text-white eink-dark:text-black shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedTabs id="reader-lookup-scope" label="Reader lookup scope"
+            tabs={SCOPE_TABS} value={scope} onChange={setScope} />
 
           {topicKeywords.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
@@ -348,15 +359,22 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
 
         {/* Grouped Results */}
         <div
+          id="reader-lookup-scope-panel" role="tabpanel" aria-labelledby={`reader-lookup-scope-${scope}`} tabIndex={0}
           data-vade-scroll-container="true"
           className="flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] space-y-2.5"
         >
+          {noteLinkStatus !== 'ready' && (
+            <p role="status" className="text-xs text-[var(--vade-ink)]">
+              {noteLinkStatus === 'loading' ? 'Loading linked notes…' : 'Linked notes unavailable. Retry in Notebook.'}
+            </p>
+          )}
           {lookup.bookGroups.length > 0 ? (
             lookup.bookGroups.map((group) => {
               const isExpanded = expandedBookIds.has(group.bookId);
               const groupHits = [group.topHit, ...group.extraHits];
               const visibleHits = isExpanded ? groupHits : groupHits.slice(0, 3);
               const hiddenCount = Math.max(0, groupHits.length - visibleHits.length);
+              const cited = linkedNotes?.get(group.bookId);
 
               return (
                 <div
@@ -379,44 +397,50 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                   </div>
 
                   <div className="divide-y divide-slate-200/60 dark:divide-[#1D242C] eink:divide-black/30 eink-dark:divide-white/30">
-                    {visibleHits.map((hit) => (
-                      <button
-                        key={hit.id}
-                        type="button"
-                        data-testid="reader-cross-lookup-hit"
-                        onClick={() => handleSelectHit(hit)}
-                        className="w-full text-start px-3.5 py-2.5 hover:bg-slate-100/80 dark:hover:bg-[#161E26] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
-                      >
-                        <div className="flex items-start justify-between gap-2 min-w-0">
-                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                            <span className="text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0">
-                              <HitKindIcon kind={hit.kind} />
-                            </span>
-                            <span
-                              dir="auto"
-                              className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate text-start"
-                            >
-                              {hit.title}
+                    {visibleHits.map((hit) => {
+                      const target = destination(hit);
+                      return (
+                        <button
+                          key={hit.id}
+                          type="button"
+                          data-testid="reader-cross-lookup-hit"
+                          disabled={!target.go}
+                          onClick={target.go}
+                          className="w-full text-start px-3.5 py-2.5 hover:bg-slate-100/80 dark:hover:bg-[#161E26] eink:hover:bg-neutral-100 eink-dark:hover:bg-neutral-900 transition-colors"
+                        >
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                              <span className="text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0">
+                                <HitKindIcon kind={hit.kind} />
+                              </span>
+                              <span
+                                dir="auto"
+                                className="text-xs font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white truncate text-start"
+                              >
+                                {hit.title}
+                              </span>
+                            </div>
+                            <span className="inline-flex items-center gap-0.5 text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0">
+                              <span>{target.label}</span>
+                              {target.go && (
+                                <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              )}
                             </span>
                           </div>
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white shrink-0">
-                            <span>p. {hit.pageNumber}</span>
-                            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          </span>
-                        </div>
-                        {hit.snippet && (
-                          <p
-                            dir="auto"
-                            className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-3 break-words text-start"
-                          >
-                            <HighlightedSnippet
-                              segments={hit.snippetSegments}
-                              fallback={hit.snippet}
-                            />
-                          </p>
-                        )}
-                      </button>
-                    ))}
+                          {hit.snippet && (
+                            <p
+                              dir="auto"
+                              className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-neutral-200 line-clamp-3 break-words text-start"
+                            >
+                              <HighlightedSnippet
+                                segments={hit.snippetSegments}
+                                fallback={hit.snippet}
+                              />
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {hiddenCount > 0 && (
@@ -427,6 +451,32 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
                     >
                       Show +{hiddenCount} more in {group.bookTitle}
                     </button>
+                  )}
+                  {cited && (
+                    <details className="border-t border-[var(--vade-border)] text-xs text-[var(--vade-ink)]">
+                      <summary className="cursor-pointer px-3 py-3 font-medium text-[var(--vade-accent-text)]">
+                        Notes citing matched pages ({cited.length})
+                      </summary>
+                      {cited.map((note) => (
+                        <button
+                          key={note.id}
+                          type="button"
+                          onClick={() => openNote(note.id)}
+                          className="block w-full min-h-11 px-3 py-2 text-start hover:bg-[var(--vade-accent-tint)]"
+                        >
+                          <span className="flex items-center gap-2">
+                            <bdi className="flex-1 truncate">{note.title}</bdi>
+                            <span>
+                              {note.pages.length > 1 ? 'pp.' : 'p.'} {note.pages.join(', ')}
+                            </span>
+                            <ChevronRight size={14} aria-hidden="true" />
+                          </span>
+                          {note.sourceChanged && (
+                            <strong>File or edition changed. Recheck this citation.</strong>
+                          )}
+                        </button>
+                      ))}
+                    </details>
                   )}
                 </div>
               );

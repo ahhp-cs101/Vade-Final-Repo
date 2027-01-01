@@ -513,7 +513,7 @@ export function validateVadeBackup(parsed: unknown): VadeBackupPayload {
   const obj = parsed as Record<string, unknown>;
   if (obj.app === 'vade-index') {
     throw new Error(
-      'This is a standalone Search Index Backup. Use Restore Index in Search Index & Storage instead.'
+      'This is a standalone Search Index Backup. Use Restore Index in the Storage tab instead.'
     );
   }
   if (obj.app !== 'vade' || (obj.schemaVersion !== 1 && obj.schemaVersion !== '1')) {

@@ -117,6 +117,52 @@ async function auditViewportGeometry(page, label, viewport) {
   return report;
 }
 
+async function checkDialogLayout(page, surface, vp, screenshotDir, name) {
+  const original = await page.evaluate(() => document.documentElement.style.fontSize);
+  try {
+    for (const [width, height, scale] of [[360, 780, 130], [360, 780, 200], [640, 320, 200]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(value => { document.documentElement.style.fontSize = `${value}%`; }, scale);
+      await surface.evaluate(async el => {
+        await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {})));
+      });
+      const failures = await surface.evaluate(el => {
+        const errors = [];
+        for (const node of el.querySelectorAll('h2,button,[data-testid="backup-counts"],#delete-book-name,.vade-dialog-body')) {
+          if (!node.clientWidth) continue;
+          const r = node.getBoundingClientRect();
+          if (node.scrollWidth > node.clientWidth + 2 || r.left < -1 || r.right > innerWidth + 1) {
+            errors.push(`${node.dataset.testid || node.tagName}: ${node.innerText.slice(0, 30)}`);
+          }
+        }
+        if (el.scrollHeight > el.clientHeight + 2 && getComputedStyle(el).overflowY === 'hidden') errors.push('hidden vertical overflow');
+        return errors;
+      });
+      assert.deepEqual(failures, [], `${name} ${width}px at ${scale}%: ${failures.join(', ')}`);
+      await maybeShot(page, screenshotDir, `${name}-${width}-${scale}.png`);
+      if (height === 320) {
+        await surface.evaluate(el => { el.scrollTop = 0; });
+        await page.mouse.move(width / 2, height * .75);
+        await page.mouse.wheel(0, 100);
+        await page.waitForFunction(el => el.scrollTop > 0, await surface.elementHandle(), {timeout: 2000});
+      }
+      const action = page.getByTestId(name === 'remove' ? 'confirm-delete-book-btn' : 'export-backup-btn');
+      await action.scrollIntoViewIfNeeded();
+      assert.ok(await action.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return [r.top + 4, r.bottom - 4].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      }), `${name} action must remain reachable`);
+    }
+  } finally {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size; }, original);
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await surface.evaluate(el => {
+      el.scrollTop = 0;
+      el.querySelector('.vade-dialog-body').scrollTop = 0;
+    });
+  }
+}
+
 async function maybeShot(page, screenshotDir, fileName) {
   if (!screenshotDir) return;
   await fs.mkdir(screenshotDir, { recursive: true });
@@ -148,6 +194,12 @@ async function checkReaderCapture(page) {
   await page.getByTestId('tools-mode-snip').click({timeout:5000});
   const overlay=page.locator('[data-testid="pdf-drag-overlay"],[data-testid^="pdf-vertical-snip-overlay-"]');
   await overlay.first().waitFor({state:'visible',timeout:5000});
+  await page.getByTestId('reader-tools-sheet').waitFor({state:'hidden',timeout:5000});
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="pdf-drag-overlay"],[data-testid^="pdf-vertical-snip-overlay-"]')].some(node => {
+    const r = node.getBoundingClientRect();
+    const x = Math.max(12, r.left) + 25, y = Math.max(120, r.top) + 20;
+    return node.contains(document.elementFromPoint(x, y));
+  }));
   const area=await overlay.evaluateAll(nodes=>nodes.map(node=>{
     const r=node.getBoundingClientRect();
     const left=Math.max(12,r.left),top=Math.max(120,r.top);
@@ -519,6 +571,20 @@ async function runSmokeSuite() {
         await page.waitForTimeout(200);
       }
       await maybeShot(page, screenshotDir, `${vp.name}-02-library.png`);
+      if (vp.width === 360) {
+        await bookActionsBtn.click();
+        await page.getByTestId('sheet-delete-book-book_smoke_miller').click();
+        const keep = page.getByTestId('delete-choice-keep-cards');
+        assert.ok(await keep.isChecked());
+        await keep.focus();
+        await page.keyboard.press('ArrowDown');
+        assert.ok(await page.getByTestId('delete-choice-delete-cards').isChecked());
+        await checkDialogLayout(page, page.locator('.vade-removal'), vp, screenshotDir, 'remove');
+        await page.keyboard.press('ArrowUp');
+        assert.ok(await keep.isChecked());
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await page.getByTestId('delete-book-modal').waitFor({state:'hidden'});
+      }
 
       // Exercise Notebook view (Study Notes list + Note Editor + CitationPeekPopover + Book Highlights + Distill button)
       await page.locator('nav button:visible').filter({ hasText: 'Notebook' }).first().click();
@@ -627,12 +693,11 @@ async function runSmokeSuite() {
           }
           await page.evaluate(() => window.scrollTo(0, 0));
           await page.waitForTimeout(100);
-          // Switch back to unrevealed card view before auditing drawer
-          await page.locator('nav button:visible').filter({ hasText: 'Explore' }).first().click();
-          await page.waitForTimeout(200);
         }
       }
       await maybeShot(page, screenshotDir, `${vp.name}-06-review.png`);
+      await page.locator('nav button:visible').filter({ hasText: 'Explore' }).first().click();
+      await page.getByTestId('study-plans').waitFor();
 
       // Verify Global Search bilingual snippet dir="auto"
       await page.keyboard.press('Control+k');
@@ -803,6 +868,7 @@ async function runSmokeSuite() {
       await page.getByTestId('pref-open-backup-btn').click();
       await page.waitForTimeout(300);
       await auditViewportGeometry(page, 'BackupModal-Sync', vp);
+      if (vp.width === 360) await checkDialogLayout(page, page.locator('.vade-backup'), vp, screenshotDir, 'backup');
       const [backup] = await Promise.all([
         page.waitForEvent('download',{timeout:8000}),
         page.getByTestId('export-backup-btn').click({timeout:5000}),
@@ -838,23 +904,21 @@ async function runSmokeSuite() {
       await page.getByTestId('confirm-restore-backup-btn').locator('..').getByText('Cancel').click();
       await page.getByRole('button',{name:/Manual backup protection/}).click();
 
-      const webdavToggle = page.getByTestId('sync-provider-webdav');
-      if (await webdavToggle.count()) {
-        await webdavToggle.click();
-        await page.waitForTimeout(150);
-      }
+      await page.getByTestId('backup-tab-backup').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.getByTestId('backup-tab-sync').getAttribute('aria-selected'), 'true');
       const webdavInput = page.getByTestId('webdav-url-input');
       await webdavInput.scrollIntoViewIfNeeded();
       await webdavInput.waitFor({ state: 'visible', timeout: 5_000 });
       await auditViewportGeometry(page, 'BackupModal-WebDAV', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-07-backup-sync.png`);
 
-      const healthTab = page.locator('button:visible').filter({ hasText: /Search Index/i }).first();
-      if (await healthTab.count()) {
-        await healthTab.click();
-        await page.waitForTimeout(200);
-        await auditViewportGeometry(page, 'BackupModal-Health', vp);
-      }
+      await page.getByTestId('backup-tab-sync').focus();
+      await page.keyboard.press('End');
+      assert.equal(await page.getByTestId('backup-tab-health').getAttribute('aria-selected'), 'true');
+      await auditViewportGeometry(page, 'BackupModal-Health', vp);
+      await page.keyboard.press('Home');
+      await page.getByTestId('export-backup-btn').waitFor();
 
       await page.keyboard.press('Escape');
       // Open the seeded PDF, embed the highlight, and verify the downloaded document.

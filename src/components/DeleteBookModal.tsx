@@ -54,6 +54,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="delete-book-modal-title"
+      aria-describedby="delete-book-name"
       data-testid="delete-book-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
@@ -62,7 +63,8 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="vade-dialog-surface w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        data-vade-scroll-container="true"
+        className="vade-dialog-surface vade-removal w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
         <div className="vade-dialog-header items-start py-4">
           <div className="flex items-start gap-2.5 min-w-0">
@@ -76,9 +78,6 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
               >
                 Remove Textbook
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                {impact.bookTitle}
-              </p>
             </div>
           </div>
           <button
@@ -93,15 +92,16 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
         </div>
 
         <div
-          data-vade-scroll-container="true"
           className="vade-dialog-body p-5 space-y-4"
         >
-          {/* Impact Summary */}
+          <p id="delete-book-name" dir="auto" className="font-semibold text-start [overflow-wrap:anywhere]">
+            {impact.bookTitle}
+          </p>
           <div className="rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border-subtle)] eink:border eink:border-black eink-dark:border eink-dark:border-white p-3.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white space-y-1 break-words">
             <p className="font-medium text-slate-800 dark:text-slate-100 eink:text-black eink-dark:text-white">
-              Removing this volume clears its local PDF cache, search index, and:
+              Removing this book clears its local PDF cache, search index, highlights and bookmarks.
             </p>
-            <p className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-800 eink-dark:text-neutral-300">
+            <p className="font-mono-num vade-meta">
               {impact.annotationCount} highlight{impact.annotationCount === 1 ? '' : 's'} ·{' '}
               {impact.bookmarkCount} pinned bookmark{impact.bookmarkCount === 1 ? '' : 's'} ·{' '}
               {impact.linkedCardCount} linked flashcard{impact.linkedCardCount === 1 ? '' : 's'}
@@ -113,56 +113,30 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
 
           {/* Explicit Flashcard & Diagram Choice */}
           {impact.linkedCardCount > 0 ? (
-            <div
-              role="radiogroup"
-              aria-label="Linked flashcards cleanup choice"
-              className="space-y-2"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!deleteLinkedCards}
-                data-testid="delete-choice-keep-cards"
-                onClick={() => setDeleteLinkedCards(false)}
-                className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors break-words ${
-                  !deleteLinkedCards
- ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-black'
-                    : 'border-[var(--vade-border)] eink:border-neutral-400 eink-dark:border-neutral-600'
-                }`}
-              >
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  Remove Textbook Only (Keep {impact.linkedCardCount} Flashcard
-                  {impact.linkedCardCount === 1 ? '' : 's'})
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  Preserves your FSRS review schedule and snipped diagram images in Review.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                role="radio"
-                aria-checked={deleteLinkedCards}
-                data-testid="delete-choice-delete-cards"
-                onClick={() => setDeleteLinkedCards(true)}
-                className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors break-words ${
-                  deleteLinkedCards
-                    ? 'border-rose-500 bg-rose-50/70 dark:border-rose-400 dark:bg-rose-950/25 eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white eink-dark:bg-black'
-                    : 'border-[var(--vade-border)] eink:border-neutral-400 eink-dark:border-neutral-600'
-                }`}
-              >
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 eink:text-black eink-dark:text-white">
-                  Delete Textbook &amp; Linked Flashcards
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  Also deletes {impact.linkedCardCount} flashcard
-                  {impact.linkedCardCount === 1 ? '' : 's'}
-                  {impact.exclusiveImageBlobIds.length > 0
-                    ? ` and reclaims ${impact.exclusiveImageBlobIds.length} unreferenced diagram image${impact.exclusiveImageBlobIds.length === 1 ? '' : 's'}.`
-                    : '.'}
-                </p>
-              </button>
-            </div>
+            <fieldset className="min-w-0 space-y-2" disabled={busy}>
+              <legend className="text-sm font-semibold">Linked flashcards</legend>
+              <label className="vade-radio-row">
+                <input type="radio" name="linked-cards" data-testid="delete-choice-keep-cards"
+                  checked={!deleteLinkedCards} onChange={() => setDeleteLinkedCards(false)} />
+                <span>
+                  <strong>Keep cards</strong>
+                  <span className="block vade-meta">Keep review progress and saved diagrams.</span>
+                </span>
+              </label>
+              <label className="vade-radio-row">
+                <input type="radio" name="linked-cards" data-testid="delete-choice-delete-cards"
+                  checked={deleteLinkedCards} onChange={() => setDeleteLinkedCards(true)} />
+                <span>
+                  <strong>Delete cards too</strong>
+                  <span className="block vade-meta">
+                    Delete {impact.linkedCardCount} linked flashcard{impact.linkedCardCount === 1 ? '' : 's'}
+                    {impact.exclusiveImageBlobIds.length > 0
+                      ? ` and ${impact.exclusiveImageBlobIds.length} unshared diagram${impact.exclusiveImageBlobIds.length === 1 ? '' : 's'}.`
+                      : '.'}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
           ) : (
             <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 break-words">
               No flashcards are linked to this textbook. Your original PDF on device storage is never deleted.
