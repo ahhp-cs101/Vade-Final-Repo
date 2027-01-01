@@ -1,7 +1,6 @@
 import { releaseMuPdfModuleCache } from './anchorGuidedMupdf';
 import { isNativeAndroid } from './nativeSafBridge';
 import { sharedPdfDocumentPool } from './pdfDocumentPool';
-import { terminateReflowWorker } from './reflowWorkerClient';
 
 export interface PdfMemoryHygieneDeps {
   getActiveBookId: () => string | null;
@@ -26,7 +25,6 @@ export async function runPdfMemoryTrim(
   const clearBitmaps =
     deps.clearActiveBitmaps ?? ((id) => sharedPdfDocumentPool.clearBitmapsForBook(id));
   const releaseMuPdf = deps.releaseMuPdf ?? releaseMuPdfModuleCache;
-  const terminateReflow = deps.terminateReflow ?? terminateReflowWorker;
   const android = deps.isAndroid ? deps.isAndroid() : isNativeAndroid();
 
   await releaseInactive(reason === 'pagehide' ? null : activeBookId);
@@ -38,7 +36,13 @@ export async function runPdfMemoryTrim(
   releaseMuPdf();
 
   if (reason === 'pagehide' || !activeBookId) {
-    terminateReflow();
+    if (deps.terminateReflow) {
+      deps.terminateReflow();
+    } else {
+      await import('./reflowWorkerClient')
+        .then((m) => m.terminateReflowWorker())
+        .catch(() => {});
+    }
   }
 }
 

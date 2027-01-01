@@ -9,6 +9,110 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 
 ## Current checkpoint
 
+- **IndexedDB v9 schema optimization migration complete (`VADE_DB_VERSION = 9`).**
+  Approved and implemented strictly additively in `src/lib/workspaceDb.ts`:
+  secondary indexes on `cards` (`by_book`, `by_dueAt`), `logs` (`by_book`,
+  `by_completedAt`), and `study_notes` (`by_updatedAt`, multi-entry `by_tag`);
+  compound `by_book_page` (`['bookId', 'pageNumber']`) on `page_text_index` and
+  `concept_facts`; and companion hot/cold store `study_note_summaries` (omitting
+  Markdown `content`, indexed by `by_notebook`, `by_folder`, `by_updatedAt`,
+  `by_tag`, and multi-entry `by_cited_book`) with transactional `oldVersion < 9`
+  backfill inside `onupgradeneeded`. Dual-writes wired across `noteSaves`,
+  `commitStudyVaultImport`, `saveStudyNotesBatch`, `deleteStudyNote`, and
+  `restoreWorkspaceSnapshot` in `src/lib/vadeStorage.ts`. Eliminated full
+  `cardStore.getAll()` scan in `deleteBookWithOptions` via `by_book` (scanning
+  remaining cards only when a deleted card references an `imageBlobId`), added
+  indexed helpers (`getCardsForBook`, `getDueCards`, `getLogsForBook`,
+  `getAllStudyNoteSummaries` with fallback, `getStudyNoteSummariesForBook`,
+  `getStudyNotesByTag`), and added `by_book_page` fallback in
+  `src/lib/pageIndexStorage.ts`. Added `src/lib/workspaceDbMigration.test.ts`
+  (`12/12` DB & startup tests pass). Verified `compile_applet`, `tsc --noEmit`,
+  `NODE_ENV=production npm run build && npm run test:production` (`46 modules,
+  668,000 bytes / 219,078 gzip`, `155` SW precache entries),
+  `VADE_LARGE_BACKUP=1 npm test` (**534/536**, only absent `package-lock.json`
+  failures), and `scripts/playwright-source-links.mjs` (reader→note→cited PDF,
+  quota rollback/retry, relink, and offline restarts at `1024px` & `360px`).
+  (Note: the container shell defaults `NODE_ENV=development`; pass
+  `NODE_ENV=production` for SW-enabled production builds.)
+
+- **A10 pass #2, clinical relationship map, and notebook/reader refinements
+  complete.**
+  - **Expanded clinical relationship visualization:** Added pure deterministic
+    graph builder & layout engine `src/lib/clinicalRelationshipGraph.ts` (`723`),
+    unit tests `src/lib/clinicalRelationshipGraph.test.ts` (`3/3` pass), and
+    lazy-loaded interactive SVG/list view `src/components/notes/ClinicalRelationshipMap.tsx`
+    (`856`, separate `35.48 kB` / `9.10 kB` gzip chunk). Wired as the 3rd
+    segmented tab (`Study Notes` | `Highlights` | `Map`) in `src/components/NotebookView.tsx`
+    (`viewSessionState.ts` updated to `'notes' | 'highlights' | 'map'`), with
+    pan/zoom, scopes (`All Vault`, `Focused`, `By Textbook`, `Unlinked`),
+    `Books`/`Tags`/`Unlinked` toggles, search, accessible `List` mode, changed/missing
+    citation flags, and one-tap **Open Note**, **Open Textbook**, and **Focus Here**.
+  - **Component decompositions (A10 pass #2):**
+    - `src/components/StudyNotesWorkspace.tsx` (`3,504 → 3,404`): extracted
+      `src/components/notes/StudyNoteAutocompleteMenus.tsx` (`154`).
+    - `src/components/NotebookView.tsx` (`1,347 → 1,331`, adding Map tab + color
+      strip): extracted `src/components/notes/BookHighlightsShelf.tsx` (`175`).
+    - `src/components/PdfReaderView.tsx` (`4,008 → 3,993`): extracted
+      `src/components/reader/ReaderFloatingAids.tsx` (`157`, using
+      `WordPacerConfig` from `src/lib/bionicReading.ts` and `activePageWordCount`).
+  - **Workflow refinements:** In `src/components/StudyNoteCitationsAndBacklinks.tsx`,
+    added **Explore Map** button in the Backlinks header (`onExploreNoteMap`),
+    one-tap **Copy Citation** button on each textbook citation row, and
+    uncreated outgoing wikilink count (`· N uncreated`). In `NotebookView.tsx`,
+    added clickable unboxed semantic color breakdown strip in the drilled-in
+    textbook header (`book-semantic-breakdown`) that toggles the color filter.
+    Updated `scripts/playwright-viewport-smoke.mjs` for the 3-tab keyboard order
+    and added `Notebook-Map` geometry audit.
+  - **Verification:** `compile_applet` and `lint_applet` (`tsc --noEmit`) passed;
+    `node --import tsx --test src/lib/clinicalRelationshipGraph.test.ts` passed
+    **3/3**; `npm run build && npm run test:production` passed (**exit 0**,
+    `46 modules, 893,248 bytes / 281,612 gzip`, `156` SW precache entries);
+    `VADE_LARGE_BACKUP=1 npm test` passed **533/535** (only pre-existing
+    missing `package-lock.json` failures); Playwright viewport smoke passed
+    across `360×780` & `1024×768` (**0 overlaps & 0 errors**, including
+    `Notebook-Map`).
+  - **IndexedDB v9 proposal:** Documented below; awaiting explicit user
+    approval before modifying `src/lib/workspaceDb.ts`.
+  - **Open items:** Restore `package-lock.json` before `npm ci` / release
+    dry-run; physical Android checks (**B4**, **D3**) remain open.
+
+- **Phase G — Production readiness complete (desktop web/server).** No version,
+  dependency, schema (`VADE_DB_VERSION = 8`), or native Android changes;
+  release checks remain aligned (`package.json` & `build.gradle` `7.2.0`,
+  `vadeVersionCode=202`, `CHANGELOG.md` `## v7.2.0`).
+  - **Initial JS startup budget fixed** (without altering `scripts/check-production.mjs`
+    max `900,000` raw / `290,000` gzip): reduced from `50 modules, 1,079,327 bytes (337,621 gzip)`
+    to **`46 modules, 892,620 bytes (281,473 gzip)`** (`-186,707` raw / `-56,148` gzip).
+    Extracted zero-dependency `src/lib/globalSpeechState.ts` (re-exported by
+    `src/lib/hybridSpeechEngine.ts`), lazy-loaded `ExploreView` in `src/App.tsx`,
+    lazily imported `reflowWorkerClient` in `src/lib/pdfMemoryHygiene.ts`,
+    switched `recordSyncTombstone(s)` in `useStudyWorkspace.ts`,
+    `useNotebookPersistence.ts`, `useAnnotationPersistence.ts`, and
+    `useRelinkAndRestore.ts` to `src/lib/syncTombstones.ts`, and lazily loaded
+    `intelligenceClient` / `backupRestore` in `useIndexingController.ts`,
+    `usePdfRelinking.ts`, and `useRelinkAndRestore.ts`.
+  - **Production server hardened (`server.ts`):** Added `Permissions-Policy`
+    header (without `X-Frame-Options` so iframe preview works), sanitized
+    5xx `/api/tts` errors, added JSON `404` handler for unmatched `/api/*`
+    routes, clean JSON `400`/`413` body-parser errors, `dotfiles: 'ignore'`,
+    and `Cache-Control` policies (`immutable` for hashed `/assets/*`,
+    `no-cache` for `index.html`, `sw.js`, `manifest.webmanifest`, `workbox-*.js`,
+    and SPA fallback). Removed stale root duplicate `.smoke-probe.mjs`.
+  - **Verification:** `compile_applet` and `tsc --noEmit` (`lint_applet`) passed;
+    `npm run test:production` passed (**exit 0**, `46 modules, 892,620 bytes / 281,473 gzip`,
+    PDF worker/OCR/WASM/SW precache 155 entries); `VADE_LARGE_BACKUP=1 npm test`
+    passed **530/532** (only `releaseMetadata.test.ts:28` and `v23Features.test.ts:110`
+    failed due to absent `package-lock.json` in this container); Playwright
+    viewport smoke (`360×780` & `1024×768`) passed with **0 overlaps & 0 errors**;
+    `scripts/playwright-source-links.mjs` passed all offline round-trip checks;
+    production HTTP probe verified headers, `/api` 404 JSON, malformed-JSON 400,
+    and `Cache-Control`.
+  - **Remaining blockers / hardware checks:** `package-lock.json` is absent in
+    `/app/applet` (do not fabricate; restore from repo checkout before release
+    dry-run / `npm ci`). Physical Android checks (**B4**, **D3**, stylus,
+    large-text/TalkBack, SAF, storage pressure, process death during restore)
+    remain open. No device attached.
+
 - **Phase E refinement after F1–F3.** Base `fe59946`. Preserve all 26 paths
   including the three new files. The handoff recipe below includes both phases.
   `src/index.css`, `src/App.tsx`, `src/components/{BackupRestoreModal,DeleteBookModal,SegmentedTabs}.tsx`,
@@ -749,3 +853,79 @@ is implied by this audit.
   `useRelinkAndRestore` / `BackupRestoreModal` WebDAV logic, and remaining
   sections of `PdfReaderView` / `StudyNotesWorkspace` can be scheduled
   independently if desired.
+
+### Phase G — Production readiness
+
+- **Startup bundle budget fix (`scripts/check-production.mjs` unchanged):**
+  Initial JS dropped from `50 modules, 1,079,327 bytes (337,621 gzip)` to
+  **`46 modules, 892,620 bytes (281,473 gzip)`** (`-17.3%` raw / `-16.6%` gzip),
+  clearing the `900,000` raw / `290,000` gzip ceiling with PDF worker, OCR,
+  WASM, and SW precache (`155` entries) checks passing.
+- **Changed & created files:**
+  - Created `src/lib/globalSpeechState.ts` (zero-dependency speech transport pub/sub).
+  - Modified `src/lib/hybridSpeechEngine.ts` (import & re-export from `globalSpeechState.ts`).
+  - Modified `src/App.tsx` (import global speech state from `globalSpeechState.ts`; lazy-load `ExploreView` inside `Suspense`).
+  - Modified `src/lib/pdfMemoryHygiene.ts` (dynamic import of `reflowWorkerClient` when trimming without an injected callback).
+  - Modified `src/hooks/useStudyWorkspace.ts`, `src/hooks/useNotebookPersistence.ts`, `src/hooks/useAnnotationPersistence.ts` (import `recordSyncTombstone` from `src/lib/syncTombstones.ts` instead of `syncProvider.ts`).
+  - Modified `src/hooks/usePdfRelinking.ts`, `src/hooks/useIndexingController.ts`, `src/hooks/useRelinkAndRestore.ts` (lazy dynamic imports for `intelligenceClient` and `backupRestore`; `recordSyncTombstones` from `syncTombstones.ts`).
+  - Modified `server.ts` (`Permissions-Policy`, sanitized 5xx `/api/tts` errors, `/api` 404 JSON catch-all, JSON `400`/`413` parser error responses, `dotfiles: 'ignore'`, and `Cache-Control` headers for immutable `/assets/*` vs `no-cache` shell/SW).
+  - Deleted stale root duplicate `.smoke-probe.mjs` (kept `scripts/playwright-viewport-smoke.mjs`).
+- **Verification:** `compile_applet`, `lint_applet` (`tsc --noEmit`), and
+  `npm run test:production` passed. `VADE_LARGE_BACKUP=1 npm test` passed
+  **530/532** (only `releaseMetadata.test.ts:28` and `v23Features.test.ts:110`
+  failed on missing `package-lock.json`). `playwright-source-links.mjs` passed
+  reader→note→cited PDF, quota rollback/retry, relink, and offline restarts at
+  `1024px` and `360px`. `playwright-viewport-smoke.mjs` passed across `360×780`
+  & `1024×768` with **0 overlaps & 0 errors** (re-run standalone after parallel
+  CPU contention caused a transient 4s timeout). Production HTTP probe verified
+  `/api/health` (`200`, headers, no `X-Powered-By`), `/api/does-not-exist`
+  (`404` JSON), malformed `POST /api/tts` (`400` JSON), `/` & `/sw.js` &
+  `/library` (`Cache-Control: no-cache`), and `/assets/*.js`
+  (`public, max-age=31536000, immutable`).
+- **Open items:** Restore `package-lock.json` from the repository checkout
+  before `npm ci` or release dry-runs; physical Android validation (**B4**,
+  **D3**, stylus, TalkBack/large text, SAF, storage pressure, process death)
+  remains open.
+
+### A10 pass #2, clinical relationship map, and workflow refinements
+
+- **Changed & created files:**
+  - Created `src/lib/clinicalRelationshipGraph.ts` (`723`), `src/lib/clinicalRelationshipGraph.test.ts` (`226`).
+  - Created `src/components/notes/ClinicalRelationshipMap.tsx` (`856`), `src/components/notes/StudyNoteAutocompleteMenus.tsx` (`154`), `src/components/notes/BookHighlightsShelf.tsx` (`175`), `src/components/reader/ReaderFloatingAids.tsx` (`157`).
+  - Modified `src/lib/viewSessionState.ts`, `src/components/StudyNoteCitationsAndBacklinks.tsx`, `src/components/StudyNotesWorkspace.tsx` (`3,504 → 3,404`), `src/components/NotebookView.tsx` (`1,347 → 1,331`), `src/components/PdfReaderView.tsx` (`4,008 → 3,993`), `scripts/playwright-viewport-smoke.mjs`.
+- **Verification:** `tsc --noEmit` (`lint_applet`) passed; `npm run build && npm run test:production` passed (`46 modules, 893,248 bytes / 281,612 gzip`, `ClinicalRelationshipMap` lazy chunk `35.48 kB / 9.10 kB gzip`, `156` SW precache entries); `clinicalRelationshipGraph.test.ts` **3/3**; `VADE_LARGE_BACKUP=1 npm test` **533/535** (only absent `package-lock.json` failures); Playwright viewport smoke (`360×780` & `1024×768`) passed with **0 overlaps & 0 errors**.
+
+### IndexedDB v9 schema optimization migration (completed)
+
+- **Changed & created files:**
+  - Modified `src/lib/workspaceDb.ts` (`VADE_DB_VERSION = 8 → 9`; added
+    `STORE_STUDY_NOTE_SUMMARIES`, `StudyNoteSummary`, `buildStudyNoteSummary`,
+    secondary/compound indexes across `cards`, `logs`, `page_text_index`,
+    `concept_facts`, `study_notes`, and `study_note_summaries`, and atomic
+    `oldVersion < 9` cursor backfill).
+  - Modified `src/lib/vadeStorage.ts` (re-exported summary store helpers,
+    dual-wrote `study_note_summaries` atomically in `noteSaves`,
+    `commitStudyVaultImport`, `saveStudyNotesBatch`, `deleteStudyNote`, and
+    `restoreWorkspaceSnapshot`; switched `deleteBookWithOptions` to
+    `cards.index('by_book')` and conditional cursor image check; exported
+    `getCardsForBook`, `getDueCards`, `getLogsForBook`,
+    `getAllStudyNoteSummaries`, `getStudyNoteSummariesForBook`,
+    `getStudyNotesByTag`).
+  - Modified `src/lib/pageIndexStorage.ts` (compound `by_book_page` fallback on
+    `getIndexedPageEntry`).
+  - Created `src/lib/workspaceDbMigration.test.ts` (full v8→v9 upgrade,
+    backfill, content omission, deduplicated `citedBookIds`, shared image
+    preservation on book delete, dual-write sync, and indexed query checks).
+- **Verification:** `compile_applet` and `lint_applet` (`tsc --noEmit`) passed;
+  `workspaceDbMigration.test.ts` + `workspaceDb.test.ts` +
+  `workspaceStartup.test.ts` passed **12/12**;
+  `NODE_ENV=production npm run build && npm run test:production` passed
+  (`46 modules, 668,000 bytes / 219,078 gzip`, `155` SW precache entries);
+  `VADE_LARGE_BACKUP=1 npm test` passed **534/536** (only absent
+  `package-lock.json` checks failed); `scripts/playwright-source-links.mjs`
+  passed reader→note→cited PDF, quota rollback/retry, relink, and offline
+  restarts at `1024px` & `360px`.
+- **Open items:** Restore `package-lock.json` before `npm ci` / release
+  dry-run; physical Android checks (**B4**, **D3**) remain open.
+
+

@@ -55,9 +55,27 @@ export async function getIndexedPageEntry(
   pageNumber: number
 ): Promise<IndexedPageTextEntry | undefined> {
   const id = `${bookId}::${pageNumber}`;
-  return txPromise<IndexedPageTextEntry | undefined>(STORE_PAGE_TEXT, 'readonly', (store) =>
-    store.get(id)
-  );
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PAGE_TEXT, 'readonly');
+    const store = tx.objectStore(STORE_PAGE_TEXT);
+    const req = store.get(id);
+    req.onsuccess = () => {
+      if (req.result) {
+        resolve(req.result as IndexedPageTextEntry);
+        return;
+      }
+      if (!store.indexNames.contains('by_book_page')) {
+        resolve(undefined);
+        return;
+      }
+      const idxReq = store.index('by_book_page').get([bookId, pageNumber]);
+      idxReq.onsuccess = () => resolve(idxReq.result as IndexedPageTextEntry | undefined);
+      idxReq.onerror = () => reject(idxReq.error);
+    };
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Indexed page entry lookup aborted'));
+  });
 }
 
 export async function getIndexedPagesForBook(bookId: string): Promise<IndexedPageTextEntry[]> {

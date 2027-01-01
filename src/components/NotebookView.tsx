@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { VadeSelect } from './VadeSelect';
 import { navigateChoices } from './SegmentedTabs';
 import {
@@ -12,6 +12,7 @@ import {
   FileText,
   Highlighter,
   Layers,
+  Network,
   NotebookPen,
   Search,
   SlidersHorizontal,
@@ -51,6 +52,13 @@ import { ensureDailyStudyLogNote } from '../lib/studyNotesVault';
 import { useBackHandler } from '../lib/backNavigation';
 import { MarkdownRichText } from './MarkdownRichText';
 import { StudyNotesWorkspace } from './StudyNotesWorkspace';
+import { BookHighlightsShelf } from './notes/BookHighlightsShelf';
+
+const ClinicalRelationshipMap = lazy(() =>
+  import('./notes/ClinicalRelationshipMap').then((m) => ({
+    default: m.ClinicalRelationshipMap,
+  }))
+);
 import {
   attachWindowScrollPreservation,
   getNotebookViewSession,
@@ -190,6 +198,8 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
   const [chapter,setChapter] = useState('');
   useEffect(() => setChapter(''), [selectedBookId]);
   const [isMobileNoteFocused, setIsMobileNoteFocused] = useState(false);
+  const [mapFocusNoteId, setMapFocusNoteId] = useState<string | null>(null);
+  const [mapSelectedNoteId, setMapSelectedNoteId] = useState<string | null>(null);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [cardCreatedId, setCardCreatedId] = useState<string | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
@@ -307,6 +317,16 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
     if (isShelfView) return '';
     return activeBookMeta?.title ?? entries[0]?.bookTitle ?? 'Selected Textbook';
   }, [isShelfView, activeBookMeta, entries]);
+
+  const activeBookColorCounts = useMemo(() => {
+    if (isShelfView) return null;
+    const counts: Partial<Record<HighlightColor, number>> = {};
+    for (const ann of annotations) {
+      if (ann.bookId !== selectedBookId) continue;
+      counts[ann.color] = (counts[ann.color] ?? 0) + 1;
+    }
+    return counts;
+  }, [isShelfView, annotations, selectedBookId]);
 
   // Topic section expansion per textbook (defaults to smart threshold; auto-expands during search)
   const effectiveExpandedTopicIds = useMemo(() => {
@@ -680,6 +700,15 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                 <span>{studyNotebooks.length}</span>{' '}
                 {studyNotebooks.length === 1 ? 'notebook' : 'notebooks'}
               </>
+            ) : mode === 'map' ? (
+              <>
+                <span>{studyNotes.length}</span>{' '}
+                {studyNotes.length === 1 ? 'note' : 'notes'} ·{' '}
+                <span>{books.length}</span>{' '}
+                {books.length === 1 ? 'textbook' : 'textbooks'} ·{' '}
+                <span>{annotations.length}</span>{' '}
+                {annotations.length === 1 ? 'highlight' : 'highlights'}
+              </>
             ) : isShelfView ? (
               <>
                 <span>{entries.length}</span>{' '}
@@ -701,12 +730,12 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {/* Two-way Notebook Workspace Mode Switch */}
+          {/* Three-way Notebook Workspace Mode Switch */}
           <div
             role="tablist"
             aria-label="Notebook workspace mode"
             onKeyDown={navigateChoices}
-            className="vade-segmented-track grid grid-cols-2 w-full sm:w-auto sm:inline-grid gap-1"
+            className="vade-segmented-track grid grid-cols-3 w-full sm:w-auto sm:inline-grid gap-1"
           >
             <button
               type="button"
@@ -715,7 +744,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               id="notebook-mode-notes" aria-controls="notebook-panel" tabIndex={mode === 'notes' ? 0 : -1}
               data-testid="notebook-mode-notes"
               onClick={() => setMode('notes')}
-              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
+              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 mode === 'notes'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
@@ -731,14 +760,30 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               id="notebook-mode-highlights" aria-controls="notebook-panel" tabIndex={mode === 'highlights' ? 0 : -1}
               data-testid="notebook-mode-highlights"
               onClick={() => setMode('highlights')}
-              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
+              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 mode === 'highlights'
                   ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Highlighter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Book Highlights</span>
+              <span>Highlights</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'map'}
+              id="notebook-mode-map" aria-controls="notebook-panel" tabIndex={mode === 'map' ? 0 : -1}
+              data-testid="notebook-mode-map"
+              onClick={() => setMode('map')}
+              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
+                mode === 'map'
+                  ? 'bg-white dark:bg-[#232C37] eink:bg-black eink-dark:bg-white text-[#14191F] dark:text-white eink:text-white eink-dark:text-black shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 eink:text-black eink-dark:text-white hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Network className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Map</span>
             </button>
           </div>
 
@@ -789,8 +834,11 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           speechPreferences={speechPreferences}
           onUpdateSpeechPreferences={onUpdateSpeechPreferences}
           onNoteSpeechDockActiveChange={onNoteSpeechDockActiveChange}
-          externalActiveNoteId={externalActiveNoteId}
-          onClearExternalActiveNoteId={onClearExternalActiveNoteId}
+          externalActiveNoteId={mapSelectedNoteId ?? externalActiveNoteId}
+          onClearExternalActiveNoteId={() => {
+            if (mapSelectedNoteId) setMapSelectedNoteId(null);
+            else onClearExternalActiveNoteId?.();
+          }}
           onMobileFullScreenChange={setIsMobileNoteFocused}
           onSaveNotebook={onSaveStudyNotebook}
           onDeleteNotebook={onDeleteStudyNotebook}
@@ -813,8 +861,36 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           onCreateFlashcardFromNote={onCreateFlashcardFromNote}
           onOpenLocation={onOpenLocation}
           onOpenLocationWithNoteContext={onOpenLocationFromNote}
+          onExploreNoteMap={(noteId) => {
+            setMapFocusNoteId(noteId);
+            setMode('map');
+          }}
           onNotify={onNotify}
         />
+      ) : mode === 'map' ? (
+        <Suspense
+          fallback={
+            <div className="mt-6 rounded-2xl border border-[var(--vade-border)] bg-[var(--vade-surface-card)] p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              Loading clinical relationship map…
+            </div>
+          }
+        >
+          <ClinicalRelationshipMap
+            notes={studyNotes}
+            books={books}
+            annotations={annotations}
+            cards={cards ?? []}
+            notebooks={studyNotebooks}
+            displayTheme={displayTheme}
+            initialFocusNoteId={mapFocusNoteId}
+            onClearInitialFocus={() => setMapFocusNoteId(null)}
+            onOpenNote={(noteId) => {
+              setMapSelectedNoteId(noteId);
+              setMode('notes');
+            }}
+            onOpenLocation={onOpenLocation}
+          />
+        </Suspense>
       ) : (
         <>
       {/* Drilled-In Textbook Header Bar */}
@@ -841,6 +917,39 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
                 {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
                 {bookGroupBy !== 'book' ? ` · ${groups.length} ${bookGroupBy === 'color' ? 'colors' : 'topics'}` : ''}
               </p>
+              {activeBookColorCounts && (
+                <div
+                  className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400"
+                  role="group"
+                  aria-label="Highlight semantic category breakdown"
+                  data-testid="book-semantic-breakdown"
+                >
+                  {COLOR_ORDER.filter((c) => (activeBookColorCounts[c] ?? 0) > 0).map((c) => {
+                    const active = selectedColor === c;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedColor(active ? 'all' : c)}
+                        className={`inline-flex items-center gap-1 min-h-[28px] transition-colors ${
+                          active
+                            ? 'font-semibold text-[var(--vade-accent-text)] underline underline-offset-2 eink:text-black eink-dark:text-white'
+                            : 'hover:text-[var(--vade-ink)]'
+                        }`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0 border border-black/20 eink:border-black eink-dark:border-white"
+                          style={{ backgroundColor: HIGHLIGHT_SEMANTIC_META[c].swatchHex }}
+                          aria-hidden="true"
+                        />
+                        <span>{HIGHLIGHT_SEMANTIC_META[c].shortLabel}</span>
+                        <span className="font-mono-num">{activeBookColorCounts[c]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1094,144 +1203,19 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           )}
         </div>
       ) : isShelfView ? (
-        /* TEXTBOOK SHELF OVERVIEW */
-        <div className="mt-5 space-y-5" data-testid="highlights-textbook-shelf">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-              {isSearchActive
-                ? `Matching textbooks (${shelfSummaries.length})`
-                : `Select a textbook to browse by topic (${shelfSummaries.length})`}
-            </p>
-            {isSearchActive && (
-              <button
-                type="button"
-                data-testid="toggle-shelf-matching-passages-btn"
-                onClick={() => setShowShelfMatchingPassages((v) => !v)}
-                className="vade-btn-secondary min-h-[36px] px-3 text-xs"
-              >
-                {showShelfMatchingPassages
-                  ? 'Hide matching passages'
-                  : `Show ${entries.length} matching ${entries.length === 1 ? 'passage' : 'passages'}`}
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {shelfSummaries.map((summary) => {
-              const metaParts: string[] = [];
-              if (summary.highlightCount > 0) {
-                metaParts.push(
-                  `${summary.highlightCount} ${summary.highlightCount === 1 ? 'highlight' : 'highlights'}`
-                );
-              }
-              if (summary.underlineCount > 0) {
-                metaParts.push(
-                  `${summary.underlineCount} ${summary.underlineCount === 1 ? 'underline' : 'underlines'}`
-                );
-              }
-              if (summary.withNoteCount > 0 || summary.stickyNoteCount > 0) {
-                const noteTotal = Math.max(summary.withNoteCount, summary.stickyNoteCount);
-                metaParts.push(`${noteTotal} ${noteTotal === 1 ? 'note' : 'notes'}`);
-              }
-              metaParts.push(
-                `${summary.topicCount} ${summary.topicCount === 1 ? 'topic' : 'topics'}`
-              );
-
-              return (
-                <button
-                  key={summary.bookId}
-                  type="button"
-                  data-testid={`highlight-shelf-card-${summary.bookId}`}
-                  onClick={() => openTextbookOnShelf(summary.bookId)}
-                  className="group text-start rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-h-[120px] hover:bg-[var(--vade-surface-hover)] hover:border-[var(--vade-accent-border)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vade-accent-ring)]"
-                >
-                  <div className="flex items-start justify-between gap-3 min-w-0">
-                    <div className="min-w-0 flex-1">
-                      <h2 className="font-display text-base sm:text-lg font-medium leading-snug text-[var(--vade-ink)] eink:text-black eink-dark:text-white line-clamp-2">
-                        {summary.bookTitle}
-                      </h2>
-                      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 leading-relaxed">
-                        {metaParts.join(' · ')}
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 font-mono-num text-xs font-semibold text-[var(--vade-accent-text)] shrink-0">
-                      <span>{summary.totalCount}</span>
-                      <ChevronRight
-                        className="w-4 h-4 text-slate-400 group-hover:text-[var(--vade-accent-text)] transition-colors"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </div>
-
-                  {/* Proportional semantic color distribution strip */}
-                  <div className="space-y-1.5">
-                    <div
-                      className="h-1.5 w-full rounded-full overflow-hidden flex bg-slate-100 dark:bg-[#1E252D] eink:bg-neutral-200 eink-dark:bg-neutral-800"
-                      aria-hidden="true"
-                    >
-                      {COLOR_ORDER.map((colorKey) => {
-                        const count = summary.colorCounts[colorKey] ?? 0;
-                        if (count === 0) return null;
-                        const pct = (count / Math.max(1, summary.totalCount)) * 100;
-                        return (
-                          <span
-                            key={colorKey}
-                            style={{
-                              width: `${pct}%`,
-                              backgroundColor: HIGHLIGHT_SEMANTIC_META[colorKey].swatchHex,
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                    <p className="font-mono-num text-[11px] text-slate-400 dark:text-slate-500 truncate">
-                      Starts p. {summary.firstPageNumber}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Cross-book matching passages escape hatch during active search */}
-          {isSearchActive && showShelfMatchingPassages && (
-            <div className="pt-2 space-y-4">
-              {visibleGroups.map((group) => (
-                <section key={group.id} className="space-y-2.5">
-                  <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-                    <div className="min-w-0">
-                      <h3 className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
-                        {group.title}
-                      </h3>
-                      {group.subtitle && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
-                          {group.subtitle}
-                        </p>
-                      )}
-                    </div>
-                    <span className="font-mono-num text-xs text-slate-500 shrink-0">
-                      {group.entries.length}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {group.entries.map((entry) => renderHighlightCard(entry))}
-                  </div>
-                </section>
-              ))}
-              {entries.length > visibleEntryLimit && (
-                <div className="flex justify-center pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleEntryLimit((limit) => limit + NOTEBOOK_PAGE_STEP)}
-                    className="vade-btn-secondary text-xs"
-                  >
-                    Show more ({entries.length - visibleEntryLimit} remaining)
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        <BookHighlightsShelf
+          shelfSummaries={shelfSummaries}
+          colorOrder={COLOR_ORDER}
+          isSearchActive={isSearchActive}
+          showShelfMatchingPassages={showShelfMatchingPassages}
+          onToggleShowMatchingPassages={() => setShowShelfMatchingPassages((v) => !v)}
+          totalEntriesCount={entries.length}
+          visibleEntryLimit={visibleEntryLimit}
+          onShowMore={() => setVisibleEntryLimit((limit) => limit + NOTEBOOK_PAGE_STEP)}
+          visibleGroups={visibleGroups}
+          onOpenTextbook={openTextbookOnShelf}
+          renderHighlightCard={renderHighlightCard}
+        />
       ) : (
         /* DRILLED-IN SINGLE TEXTBOOK VIEW (Collapsible Topic Sections + Compact Tap-to-Expand Cards) */
         <div className="mt-4 space-y-3.5" data-testid="highlights-book-topics">

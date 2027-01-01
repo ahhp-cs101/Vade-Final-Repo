@@ -28,8 +28,10 @@ import {
   withTimeout,
   type BookIndexingFailure,
 } from '../lib/jobResilience';
-import { intelligenceEngine } from '../lib/intelligenceClient';
 import type { IntelligenceEngineStatus } from '../lib/invertedSearchEngine';
+
+const loadIntelligenceEngine = () =>
+  import('../lib/intelligenceClient').then((m) => m.intelligenceEngine);
 import {
   startNativeForegroundIndexing,
   stopNativeForegroundIndexing,
@@ -112,17 +114,27 @@ export function useIndexingController({
 
   // Subscribe to off-thread Hybrid Search Engine status + Android foreground cancel action
   useEffect(() => {
-    const unsubscribe = intelligenceEngine.subscribeStatus((status) => {
-      setIntelligenceStatus(status);
-    });
+    let active = true;
+    let unsubscribe = () => {};
+    void loadIntelligenceEngine()
+      .then((engine) => {
+        if (!active) return;
+        unsubscribe = engine.subscribeStatus((status) => {
+          setIntelligenceStatus(status);
+        });
+        void engine.getStatus().then((status) => {
+          if (active) setIntelligenceStatus(status);
+        }).catch(() => {});
+      })
+      .catch(() => {});
     const unsubNativeCancel = subscribeNativeIndexingCancel(() => {
       if (indexingAbortRef.current) {
         indexingAbortRef.current.abort();
         setIndexingProgressLabel('Stopping indexing…');
       }
     });
-    void intelligenceEngine.getStatus().then(setIntelligenceStatus).catch(() => {});
     return () => {
+      active = false;
       unsubscribe();
       unsubNativeCancel();
     };
@@ -156,7 +168,9 @@ export function useIndexingController({
     if (loading || !indexedCountsBackfillSig) return;
     const compactBooks = buildCompactBooksWithVault();
     if (compactBooks.length === 0) return;
-    void intelligenceEngine.syncBackfill(compactBooks).catch(() => {});
+    void loadIntelligenceEngine()
+      .then((engine) => engine.syncBackfill(compactBooks))
+      .catch(() => {});
   }, [loading, booksBackfillSig, indexedCountsBackfillSig, buildCompactBooksWithVault]);
 
   const syncStudyVaultIndex = useCallback(
@@ -198,6 +212,7 @@ export function useIndexingController({
 
         await applyStudyVaultIndexEntries(plan);
 
+        const intelligenceEngine = await loadIntelligenceEngine();
         if (plan.needsFullRebuild) {
           await intelligenceEngine.removeBook(STUDY_VAULT_BOOK_ID).catch(() => {});
           const entriesToPush = options?.forceRebuild
@@ -424,8 +439,8 @@ export function useIndexingController({
         indexedPagesCountSnapRef.current = {};
         if (!unmountedRef.current) {
           await refreshStorageDiagnostics();
-          void intelligenceEngine
-            .syncBackfill(buildCompactBooksWithVault())
+          void loadIntelligenceEngine()
+            .then((engine) => engine.syncBackfill(buildCompactBooksWithVault()))
             .catch(() => {});
         }
 
@@ -527,7 +542,9 @@ export function useIndexingController({
           });
         } else {
           if (!isOcrMode && (options?.forceReindex || options?.upgradeLegacyOnly)) {
-            await intelligenceEngine.removeBook(book.id).catch(() => {});
+            await loadIntelligenceEngine()
+              .then((engine) => engine.removeBook(book.id))
+              .catch(() => {});
           }
           const { indexBookFullTextOffline } = await import('../lib/pdfReaderEngine');
           const res = await indexBookFullTextOffline(book.id, source, {
@@ -643,8 +660,8 @@ export function useIndexingController({
           8_000,
           'Storage diagnostics refresh timed out'
         ).catch(() => {});
-        void intelligenceEngine
-          .syncBackfill(buildCompactBooksWithVault())
+        void loadIntelligenceEngine()
+          .then((engine) => engine.syncBackfill(buildCompactBooksWithVault()))
           .catch(() => {});
       }
 
@@ -716,7 +733,9 @@ export function useIndexingController({
               continue;
             }
             if (options?.upgradeLegacyOnly) {
-              await intelligenceEngine.removeBook(book.id).catch(() => {});
+              await loadIntelligenceEngine()
+                .then((engine) => engine.removeBook(book.id))
+                .catch(() => {});
             }
             const { indexBookFullTextOffline } = await import('../lib/pdfReaderEngine');
             const res = await indexBookFullTextOffline(book.id, source, {
@@ -800,8 +819,8 @@ export function useIndexingController({
           8_000,
           'Storage diagnostics refresh timed out'
         ).catch(() => {});
-        void intelligenceEngine
-          .syncBackfill(buildCompactBooksWithVault())
+        void loadIntelligenceEngine()
+          .then((engine) => engine.syncBackfill(buildCompactBooksWithVault()))
           .catch(() => {});
       }
 
@@ -841,7 +860,9 @@ export function useIndexingController({
     }
     setAutoIndexQueue([]);
     await clearAllPageTextIndexes();
-    await intelligenceEngine.clearAll().catch(() => {});
+    await loadIntelligenceEngine()
+      .then((engine) => engine.clearAll())
+      .catch(() => {});
     sharedPageTextLruCache.clear();
     indexedPagesCountSnapRef.current = {};
     setIndexedPagesByBook({});

@@ -101,13 +101,12 @@ import { MarkupSheet } from './reader/MarkupSheet';
 import { useReaderPaper } from '../hooks/useReaderPaper';
 import { ReaderTopicDivider } from './reader/ReaderTopicDivider';
 import { ReaderFocusRuler } from './reader/ReaderFocusRuler';
-import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
+import { ReaderFloatingAids } from './reader/ReaderFloatingAids';
 import type { StudyNoteMediaMeta } from '../types/vade';
 import { distillChapterToStudyNote } from '../lib/chapterDistiller';
 import { ReaderTocPanel } from './reader/ReaderOverlays';
 import { ReaderModalHost } from './reader/ReaderModalHost';
 import { useReaderCapture, type CaptureActions } from '../hooks/useReaderCapture';
-import { ReaderScannedPageOcrBanner } from './reader/ReaderScannedPageOcrBanner';
 import { useReaderTouchAndWheelGestures } from '../hooks/useReaderTouchAndWheelGestures';
 import { useReaderKeyboardShortcuts } from '../hooks/useReaderKeyboardShortcuts';
 import { useReaderAnnotationPointerTools } from '../hooks/useReaderAnnotationPointerTools';
@@ -3856,76 +3855,62 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
         }}
       />
 
-      {/* Scanned PDF Page Notice with One-Tap Skip when Bionic Reading is Active (without Word Glow Dock) */}
-      {!loadError &&
-        pdfDoc &&
-        bionicHasScannedNoWords &&
-        !showOverflowMenu &&
-        !selectionDraft &&
-        !activeAnnotNoteId &&
-        !reflowSelectionActive && (
-          <ReaderScannedPageOcrBanner
-            onReviewOcr={() => setMarkup('ocr')}
-            pageNumber={pageNumber}
-            totalPages={totalPages}
-            nativeSafUri={book.nativeSafUri}
-            effectiveChromeVisible={effectiveChromeVisible}
-            isEinkDark={isEinkDark}
-            isEinkLight={isEinkLight}
-            nightPaper={nightPaper}
-            flashNotice={flashNotice}
-            onSkipToNextReadablePage={() => {
-              void handleSkipToNextReadablePage();
-            }}
-          />
-        )}
-
-      {/* Thumb-Zone Floating Word Glow Pacer & Smart Medical Voice Dock */}
-      {!loadError && pdfDoc && (
-        <ReaderWordPacerDock
-          config={wordPacer}
-          paperMode={paperMode}
-          isPlaying={pacerIsPlaying}
-          chromeVisible={effectiveChromeVisible}
-          activePage={pacerActivePage}
-          totalPages={totalPages}
-          activePageWordCount={pacerActivePageWords?.length ?? 0}
-          hasScannedNoWords={pacerHasScannedNoWords}
-          dockMode={effectiveSpeechPrefs.dockMode}
-          speechPrefs={effectiveSpeechPrefs}
-          speechStatus={speechStatus}
-          speechActiveSource={speechActiveSource}
-          onChangeDockMode={handleChangeDockMode}
-          onToggleSpeechPlay={handleToggleSpeechPlay}
-          onSpeechRewind={() => handleSpeechRewindSeconds(10)}
-          onSpeechStepPrevWord={() => handleSpeechStepWord(-1)}
-          onSpeechStepNextWord={() => handleSpeechStepWord(1)}
-          onSpeechStepPrevSentence={() => handleSpeechStepSentence(-1)}
-          onSpeechStepNextSentence={() => handleSpeechStepSentence(1)}
-          onSetSpeechRate={(nextRate) =>
-            updateSpeechPrefs((prev) => ({ ...prev, rate: clampSpeechRate(nextRate) }))
-          }
-          onOpenRuleComposer={() => handleOpenSpeechRuleComposer(selectionDraft?.text)}
-          onTogglePlay={handleTogglePacerPlay}
-          onStepPrev={() => stepPacer(-1)}
-          onStepNext={() => stepPacer(1)}
-          onStepPrevSentence={() => stepPacerSentence(-1)}
-          onStepNextSentence={() => stepPacerSentence(1)}
-          onAdjustWpm={(delta) =>
-            updateWordPacer((prev) => ({ ...prev, wpm: clampPacerWpm(prev.wpm + delta) }))
-          }
-          onCycleChunkSize={() =>
-            updateWordPacer((prev) => ({
-              ...prev,
-              chunkSize: prev.chunkSize === 1 ? 2 : prev.chunkSize === 2 ? 3 : 1,
-            }))
-          }
-          onSkipToNextReadablePage={() => {
-            void handleSkipToNextReadablePage();
-          }}
-          onClose={handleCloseWordPacer}
-        />
-      )}
+      <ReaderFloatingAids
+        loadError={loadError}
+        hasPdfDoc={Boolean(pdfDoc)}
+        bionicHasScannedNoWords={bionicHasScannedNoWords}
+        showOverflowMenu={showOverflowMenu}
+        hasSelectionDraft={Boolean(selectionDraft)}
+        hasActiveAnnotNote={Boolean(activeAnnotNoteId)}
+        reflowSelectionActive={reflowSelectionActive}
+        pageNumber={pageNumber}
+        totalPages={totalPages}
+        nativeSafUri={book.nativeSafUri}
+        effectiveChromeVisible={effectiveChromeVisible}
+        isEinkDark={isEinkDark}
+        isEinkLight={isEinkLight}
+        nightPaper={nightPaper}
+        paperMode={paperMode}
+        wordPacer={wordPacer}
+        pacerIsPlaying={pacerIsPlaying}
+        pacerActivePage={pacerActivePage}
+        activePageWordCount={pacerActivePageWords?.length ?? 0}
+        pacerHasScannedNoWords={pacerHasScannedNoWords}
+        effectiveSpeechPrefs={effectiveSpeechPrefs}
+        speechStatus={speechStatus}
+        speechActiveSource={speechActiveSource}
+        flashNotice={flashNotice}
+        onReviewOcr={() => setMarkup('ocr')}
+        onSkipToNextReadablePage={() => {
+          void handleSkipToNextReadablePage();
+        }}
+        onChangeDockMode={handleChangeDockMode}
+        onToggleSpeechPlay={handleToggleSpeechPlay}
+        onSpeechRewind={() => handleSpeechRewindSeconds(10)}
+        onSpeechStepPrevWord={() => handleSpeechStepWord(-1)}
+        onSpeechStepNextWord={() => handleSpeechStepWord(1)}
+        onSpeechStepPrevSentence={() => handleSpeechStepSentence(-1)}
+        onSpeechStepNextSentence={() => handleSpeechStepSentence(1)}
+        onSetSpeechRate={(nextRate) =>
+          updateSpeechPrefs((prev) => ({ ...prev, rate: clampSpeechRate(nextRate) }))
+        }
+        onOpenRuleComposer={() => handleOpenSpeechRuleComposer(selectionDraft?.text)}
+        onTogglePacerPlay={handleTogglePacerPlay}
+        onStepPacerPrev={() => stepPacer(-1)}
+        onStepPacerNext={() => stepPacer(1)}
+        onStepPacerPrevSentence={() => stepPacerSentence(-1)}
+        onStepPacerNextSentence={() => stepPacerSentence(1)}
+        onAdjustPacerWpm={(delta) =>
+          updateWordPacer((prev) => ({ ...prev, wpm: clampPacerWpm(prev.wpm + delta) }))
+        }
+        onCyclePacerChunkSize={() =>
+          updateWordPacer((prev) => ({
+            ...prev,
+            chunkSize: prev.chunkSize === 1 ? 2 : prev.chunkSize === 2 ? 3 : 1,
+          }))
+        }
+        onCloseWordPacer={handleCloseWordPacer}
+      />
       </div>
 
       <ReaderModalHost

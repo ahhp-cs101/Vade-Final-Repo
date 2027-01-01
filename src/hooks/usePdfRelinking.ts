@@ -13,7 +13,6 @@ import {
   type RelinkCandidateFile,
   type SavedTextbookFolder,
 } from '../lib/batchRelink';
-import { intelligenceEngine } from '../lib/intelligenceClient';
 import {
   deleteNativeImportedPdfFile,
   isNativeAndroid,
@@ -63,7 +62,9 @@ export function usePdfRelinking({
       setRelinkNonce((n) => n + 1);
       sharedPageTextLruCache.deleteBook(existing.id);
       await sharedPdfDocumentPool.release(existing.id);
-      await intelligenceEngine.removeBook(existing.id).catch(() => {});
+      await import('../lib/intelligenceClient')
+        .then((m) => m.intelligenceEngine.removeBook(existing.id))
+        .catch(() => {});
       const previous = existing.nativeSafUri;
       if (
         previous?.startsWith('file://') &&

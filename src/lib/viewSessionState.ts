@@ -9,7 +9,7 @@ export interface LibraryViewSessionState {
   scrollY: number;
 }
 
-export type NotebookWorkspaceMode = 'notes' | 'highlights';
+export type NotebookWorkspaceMode = 'notes' | 'highlights' | 'map';
 
 export interface NotebookViewSessionState {
   mode: NotebookWorkspaceMode;

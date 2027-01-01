@@ -53,6 +53,7 @@ async function createServer() {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
     next();
   });
 
@@ -145,8 +146,38 @@ async function createServer() {
             ? err.message
             : 'Neural speech generation failed.';
         console.error('[Vade] /api/tts error:', message);
-        res.status(statusCode).json({ error: message });
+        res.status(statusCode).json({
+          error: statusCode >= 500 ? 'Neural speech generation failed.' : message,
+        });
       }
+    }
+  );
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Not found.' });
+  });
+
+  app.use(
+    (
+      err: Error & { status?: number; type?: string },
+      req: Request,
+      res: Response,
+      next: express.NextFunction
+    ) => {
+      if (!req.path.startsWith('/api')) {
+        next(err);
+        return;
+      }
+      if (err?.type === 'entity.too.large') {
+        res.status(413).json({ error: 'Request payload is too large.' });
+        return;
+      }
+      if (err?.type === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Invalid JSON request body.' });
+        return;
+      }
+      console.error('[Vade] API error:', err?.message || err);
+      res.status(500).json({ error: 'Internal server error.' });
     }
   );
 
@@ -205,8 +236,29 @@ async function createServer() {
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const hashedAssetsDir = path.join(distDir, 'assets') + path.sep;
+    app.use(
+      express.static(distDir, {
+        dotfiles: 'ignore',
+        setHeaders(res, filePath) {
+          const base = path.basename(filePath);
+          if (
+            base === 'index.html' ||
+            base === 'sw.js' ||
+            base === 'manifest.webmanifest' ||
+            /^workbox-.*\.js$/.test(base)
+          ) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.startsWith(hashedAssetsDir)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          }
+        },
+      })
+    );
     app.get('*', (_req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

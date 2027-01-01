@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { PdfAnnotation, TextbookMeta } from '../types/vade';
-import { recordSyncTombstone } from '../lib/syncProvider';
+import { recordSyncTombstone } from '../lib/syncTombstones';
 import {
   deleteAnnotation,
   saveAnnotation,

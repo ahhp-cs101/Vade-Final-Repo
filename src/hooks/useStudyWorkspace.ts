@@ -47,7 +47,7 @@ import {
 import { applyStudyCardEdits } from '../lib/reviewArchiveFilter';
 import { getSettings } from '../lib/settings';
 import { applyBookDraftToMeta, type BookMetadataDraft } from '../lib/bookMetadata';
-import { recordSyncTombstone } from '../lib/syncProvider';
+import { recordSyncTombstone } from '../lib/syncTombstones';
 import {
   deleteCard,
   flushCoalescedBookSaves,

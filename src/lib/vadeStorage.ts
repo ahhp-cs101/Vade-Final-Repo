@@ -24,15 +24,17 @@ import { collectReferencedNoteMediaIds } from './noteMedia';
 import {
   openDb, txPromise, writeTransaction, STORE_BLOBS, STORE_BOOKS, STORE_ANNOTATIONS,
   STORE_CARDS, STORE_LOGS, STORE_CARD_IMAGES, STORE_PAGE_TEXT, STORE_CONCEPT_FACTS, STORE_OCR_REVIEW,
-  STORE_STUDY_NOTEBOOKS, STORE_STUDY_NOTE_FOLDERS, STORE_STUDY_NOTES,
-  STORE_NOTE_MEDIA, STORE_NOTE_MEDIA_META, STORE_INDEX_META,
+  STORE_STUDY_NOTEBOOKS, STORE_STUDY_NOTE_FOLDERS, STORE_STUDY_NOTES, STORE_STUDY_NOTE_SUMMARIES,
+  STORE_NOTE_MEDIA, STORE_NOTE_MEDIA_META, STORE_INDEX_META, buildStudyNoteSummary,
+  type StudyNoteSummary,
 } from './workspaceDb';
 import { getBookIndexStatsByBook, getAllIndexedPageCountsByBook } from './pageIndexStorage';
 
 export * from './pageIndexStorage';
 export {
   VADE_DB_NAME, VADE_DB_VERSION, STORE_PAGE_TEXT, STORE_INVERTED_POSTINGS,
-  STORE_INDEX_META, STORE_CONCEPT_FACTS,
+  STORE_INDEX_META, STORE_CONCEPT_FACTS, STORE_STUDY_NOTE_SUMMARIES,
+  buildStudyNoteSummary, type StudyNoteSummary,
 } from './workspaceDb';
 
 /**
@@ -104,7 +106,11 @@ const bookSaves = createAutosaveQueue<TextbookMeta>(async (book) => {
   await txPromise(STORE_BOOKS, 'readwrite', (store) => store.put(book));
 }, journal('book'));
 const noteSaves = createAutosaveQueue<StudyNote>(async (note) => {
-  await txPromise(STORE_STUDY_NOTES, 'readwrite', (store) => store.put(note));
+  const db = await openDb();
+  await writeTransaction(db, [STORE_STUDY_NOTES, STORE_STUDY_NOTE_SUMMARIES], (tx) => {
+    tx.objectStore(STORE_STUDY_NOTES).put(note);
+    tx.objectStore(STORE_STUDY_NOTE_SUMMARIES).put(buildStudyNoteSummary(note));
+  });
 }, journal('note'));
 
 export function subscribeToAutosaves(listener: () => void) {
@@ -151,13 +157,27 @@ export async function commitStudyVaultImport(plan: Pick<ObsidianImportPlan,
 >) {
   await noteSaves.flush();
   const db = await openDb();
-  const stores = [STORE_STUDY_NOTEBOOKS, STORE_STUDY_NOTE_FOLDERS, STORE_STUDY_NOTES,
-    STORE_NOTE_MEDIA_META, STORE_NOTE_MEDIA];
+  const stores = [
+    STORE_STUDY_NOTEBOOKS,
+    STORE_STUDY_NOTE_FOLDERS,
+    STORE_STUDY_NOTES,
+    STORE_STUDY_NOTE_SUMMARIES,
+    STORE_NOTE_MEDIA_META,
+    STORE_NOTE_MEDIA,
+  ];
   await writeTransaction(db, stores, (tx) => {
+    const noteStore = tx.objectStore(STORE_STUDY_NOTES);
+    const summaryStore = tx.objectStore(STORE_STUDY_NOTE_SUMMARIES);
     for (const notebook of plan.notebooksToCreate) tx.objectStore(STORE_STUDY_NOTEBOOKS).add(notebook);
     for (const folder of plan.foldersToCreate) tx.objectStore(STORE_STUDY_NOTE_FOLDERS).add(folder);
-    for (const note of plan.notesToCreate) tx.objectStore(STORE_STUDY_NOTES).add(note);
-    for (const note of plan.notesToUpdate) tx.objectStore(STORE_STUDY_NOTES).put(note);
+    for (const note of plan.notesToCreate) {
+      noteStore.add(note);
+      summaryStore.add(buildStudyNoteSummary(note));
+    }
+    for (const note of plan.notesToUpdate) {
+      noteStore.put(note);
+      summaryStore.put(buildStudyNoteSummary(note));
+    }
     for (const { meta, blob } of plan.mediaToSave ?? []) {
       tx.objectStore(STORE_NOTE_MEDIA_META).put(meta);
       tx.objectStore(STORE_NOTE_MEDIA).put(blob, meta.id);
@@ -236,30 +256,41 @@ export async function deleteBookWithOptions(
     if (options.deleteLinkedCards) {
       const cardStore = tx.objectStore(STORE_CARDS);
       const imgStore = tx.objectStore(STORE_CARD_IMAGES);
-      const getAllReq = cardStore.getAll();
-      getAllReq.onsuccess = () => {
-        const allCards = (getAllReq.result as StudyCard[]) ?? [];
-        const remainingCards = allCards.filter((c) => c.bookId !== bookId);
-        const stillReferencedImages = new Set(
-          remainingCards
-            .map((c) => c.imageBlobId)
-            .filter((id): id is string => Boolean(id))
-        );
+      const byBookReq = cardStore.index('by_book').getAll(IDBKeyRange.only(bookId));
+      byBookReq.onsuccess = () => {
+        const bookCards = (byBookReq.result as StudyCard[]) ?? [];
+        const deletedIdsSet = new Set<string>();
         const candidateImageIds = new Set<string>();
 
-        for (const card of allCards) {
-          if (card.bookId !== bookId) continue;
+        for (const card of bookCards) {
           cardStore.delete(card.id);
           deletedCardIds.push(card.id);
-          if (card.imageBlobId && !stillReferencedImages.has(card.imageBlobId)) {
+          deletedIdsSet.add(card.id);
+          if (card.imageBlobId) {
             candidateImageIds.add(card.imageBlobId);
           }
         }
 
-        for (const imgId of candidateImageIds) {
-          imgStore.delete(imgId);
-          deletedImageIds.push(imgId);
-        }
+        // Only scan remaining cards when at least one deleted card references an image blob.
+        if (candidateImageIds.size === 0) return;
+
+        const cursorReq = cardStore.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) {
+            for (const imgId of candidateImageIds) {
+              imgStore.delete(imgId);
+              deletedImageIds.push(imgId);
+            }
+            return;
+          }
+          const card = cursor.value as StudyCard;
+          if (!deletedIdsSet.has(card.id) && card.imageBlobId) {
+            candidateImageIds.delete(card.imageBlobId);
+            if (candidateImageIds.size === 0) return;
+          }
+          cursor.continue();
+        };
       };
     }
   });
@@ -413,6 +444,33 @@ export async function getAllCards(): Promise<StudyCard[]> {
   return list.sort((a, b) => a.dueAt - b.dueAt);
 }
 
+/** Indexed lookup of cards belonging to a single textbook (DB v9 `by_book` index). */
+export async function getCardsForBook(bookId: string): Promise<StudyCard[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_CARDS, 'readonly');
+    const req = tx.objectStore(STORE_CARDS).index('by_book').getAll(IDBKeyRange.only(bookId));
+    req.onsuccess = () => {
+      const list = (req.result as StudyCard[]) ?? [];
+      resolve(list.sort((a, b) => a.dueAt - b.dueAt));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Book card lookup aborted'));
+  });
+}
+
+/** Indexed lookup of cards due at or before `nowMs` (DB v9 `by_dueAt` index). */
+export async function getDueCards(nowMs = Date.now()): Promise<StudyCard[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_CARDS, 'readonly');
+    const req = tx.objectStore(STORE_CARDS).index('by_dueAt').getAll(IDBKeyRange.upperBound(nowMs));
+    req.onsuccess = () => resolve((req.result as StudyCard[]) ?? []);
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Due cards lookup aborted'));
+  });
+}
+
 export async function saveCard(card: StudyCard): Promise<void> {
   await txPromise(STORE_CARDS, 'readwrite', (store) => store.put(card));
 }
@@ -461,6 +519,21 @@ export async function getAllLogs(): Promise<ReadingSessionLog[]> {
   return list.sort((a, b) => b.completedAt - a.completedAt);
 }
 
+/** Indexed lookup of reading logs for a single textbook (DB v9 `by_book` index). */
+export async function getLogsForBook(bookId: string): Promise<ReadingSessionLog[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_LOGS, 'readonly');
+    const req = tx.objectStore(STORE_LOGS).index('by_book').getAll(IDBKeyRange.only(bookId));
+    req.onsuccess = () => {
+      const list = (req.result as ReadingSessionLog[]) ?? [];
+      resolve(list.sort((a, b) => b.completedAt - a.completedAt));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Book log lookup aborted'));
+  });
+}
+
 export async function saveLog(log: ReadingSessionLog): Promise<void> {
   await txPromise(STORE_LOGS, 'readwrite', (store) => store.put(log));
 }
@@ -503,6 +576,7 @@ export async function restoreWorkspaceSnapshot(snapshot: {
     STORE_STUDY_NOTEBOOKS,
     STORE_STUDY_NOTE_FOLDERS,
     STORE_STUDY_NOTES,
+    STORE_STUDY_NOTE_SUMMARIES,
     STORE_NOTE_MEDIA_META,
     STORE_NOTE_MEDIA,
   ];
@@ -552,9 +626,14 @@ export async function restoreWorkspaceSnapshot(snapshot: {
     }
 
     const noteStore = tx.objectStore(STORE_STUDY_NOTES);
-    if (authoritative) noteStore.clear();
+    const summaryStore = tx.objectStore(STORE_STUDY_NOTE_SUMMARIES);
+    if (authoritative) {
+      noteStore.clear();
+      summaryStore.clear();
+    }
     for (const note of snapshot.studyNotes ?? []) {
       noteStore.put(note);
+      summaryStore.put(buildStudyNoteSummary(note));
     }
 
     const imgStore = tx.objectStore(STORE_CARD_IMAGES);
@@ -686,6 +765,69 @@ export async function hasAnyStudyNotes(): Promise<boolean> {
   });
 }
 
+/**
+ * Lightweight hot-path listing omitting note bodies (`study_note_summaries`, DB v9).
+ * Falls back to deriving summaries from `study_notes` if summaries are empty while notes exist.
+ */
+export async function getAllStudyNoteSummaries(): Promise<StudyNoteSummary[]> {
+  const list = await txPromise<StudyNoteSummary[]>(STORE_STUDY_NOTE_SUMMARIES, 'readonly', (store) =>
+    store.getAll()
+  );
+  if (list.length === 0 && (await hasAnyStudyNotes())) {
+    const notes = await getAllStudyNotes();
+    return notes.map(buildStudyNoteSummary);
+  }
+  return list
+    .map((s) => ({
+      ...s,
+      tags: Array.isArray(s.tags) ? s.tags : [],
+      bookCitations: Array.isArray(s.bookCitations) ? s.bookCitations : [],
+      citedBookIds: Array.isArray(s.citedBookIds) ? s.citedBookIds : [],
+    }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** Indexed reverse lookup of note summaries citing a textbook (DB v9 `by_cited_book` index). */
+export async function getStudyNoteSummariesForBook(bookId: string): Promise<StudyNoteSummary[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTE_SUMMARIES, 'readonly');
+    const req = tx
+      .objectStore(STORE_STUDY_NOTE_SUMMARIES)
+      .index('by_cited_book')
+      .getAll(IDBKeyRange.only(bookId));
+    req.onsuccess = () => {
+      const list = (req.result as StudyNoteSummary[]) ?? [];
+      resolve(list.sort((a, b) => b.updatedAt - a.updatedAt));
+    };
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Note citation summary lookup aborted'));
+  });
+}
+
+/** Indexed lookup of full study notes carrying `tag` (DB v9 `by_tag` multiEntry index). */
+export async function getStudyNotesByTag(tag: string): Promise<StudyNote[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_STUDY_NOTES, 'readonly');
+    const req = tx.objectStore(STORE_STUDY_NOTES).index('by_tag').getAll(IDBKeyRange.only(tag));
+    req.onsuccess = () => {
+      const list = (req.result as StudyNote[]) ?? [];
+      resolve(
+        list
+          .map((note) => ({
+            ...note,
+            tags: Array.isArray(note.tags) ? note.tags : [],
+            bookCitations: Array.isArray(note.bookCitations) ? note.bookCitations : [],
+          }))
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+      );
+    };
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Tag note lookup aborted'));
+  });
+}
+
 export async function saveStudyNotesBatch(notes: StudyNote[]): Promise<void> {
   if (notes.length === 0) return;
   await noteSaves.flush();
@@ -693,10 +835,12 @@ export async function saveStudyNotesBatch(notes: StudyNote[]): Promise<void> {
   const CHUNK_SIZE = 75;
   for (let start = 0; start < notes.length; start += CHUNK_SIZE) {
     const chunk = notes.slice(start, start + CHUNK_SIZE);
-    await writeTransaction(db, STORE_STUDY_NOTES, (tx) => {
+    await writeTransaction(db, [STORE_STUDY_NOTES, STORE_STUDY_NOTE_SUMMARIES], (tx) => {
       const store = tx.objectStore(STORE_STUDY_NOTES);
+      const summaryStore = tx.objectStore(STORE_STUDY_NOTE_SUMMARIES);
       for (const note of chunk) {
         store.put(note);
+        summaryStore.put(buildStudyNoteSummary(note));
       }
     });
     if (start + CHUNK_SIZE < notes.length) {
@@ -711,7 +855,11 @@ export function scheduleCoalescedStudyNoteSave(note: StudyNote, delayMs = 450): 
 
 export async function deleteStudyNote(id: string): Promise<void> {
   cancelCoalescedStudyNoteSave(id);
-  await txPromise(STORE_STUDY_NOTES, 'readwrite', (store) => store.delete(id));
+  const db = await openDb();
+  await writeTransaction(db, [STORE_STUDY_NOTES, STORE_STUDY_NOTE_SUMMARIES], (tx) => {
+    tx.objectStore(STORE_STUDY_NOTES).delete(id);
+    tx.objectStore(STORE_STUDY_NOTE_SUMMARIES).delete(id);
+  });
 }
 
 export async function saveNoteMediaAsset(meta: StudyNoteMediaMeta, blob: Blob): Promise<void> {

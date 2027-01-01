@@ -3,9 +3,12 @@ import { VadeSelect } from './VadeSelect';
 import {
   ArrowUpRight,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Link2,
+  Network,
   Plus,
   Trash2,
   X,
@@ -23,6 +26,7 @@ import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
 import { useKeyboardViewport } from '../lib/keyboardViewport';
+import { copyTextWithFallback } from '../lib/clipboard';
 
 interface TextbookCitationPickerModalProps {
   open: boolean;
@@ -281,6 +285,7 @@ interface StudyNoteConnectionsPanelProps {
   onOpenCitePicker: () => void;
   onSelectOrCreateNoteByTitle: (title: string) => void;
   onOpenNoteById: (noteId: string) => void;
+  onExploreMap?: () => void;
 }
 
 export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps> = ({
@@ -295,8 +300,33 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
   onOpenCitePicker,
   onSelectOrCreateNoteByTitle,
   onOpenNoteById,
+  onExploreMap,
 }) => {
   const [backlinksExpanded, setBacklinksExpanded] = useState(true);
+  const [copiedCiteId, setCopiedCiteId] = useState<string | null>(null);
+  const copiedCiteTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedCiteTimerRef.current !== null) window.clearTimeout(copiedCiteTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyCitation = async (cite: NoteTextbookCitation, resolvedTitle: string) => {
+    const topicPart = cite.topicTitle ? ` (${cite.topicTitle})` : '';
+    const text = `> "${resolvedTitle}"${topicPart}, p. ${cite.pageNumber}`;
+    const ok = await copyTextWithFallback(text);
+    if (!ok) return;
+    setCopiedCiteId(cite.id);
+    if (copiedCiteTimerRef.current !== null) window.clearTimeout(copiedCiteTimerRef.current);
+    copiedCiteTimerRef.current = window.setTimeout(() => setCopiedCiteId(null), 1800);
+  };
+
+  const uncreatedOutgoingCount = useMemo(
+    () => outgoingLinks.filter((l) => !l.resolvedNote).length,
+    [outgoingLinks]
+  );
+
   const sources = useMemo(
     () => materialOnCitedPages(note.bookCitations, booksById, annotations, cards),
     [note.bookCitations, booksById, annotations, cards]
@@ -373,9 +403,22 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                   </button>
                   <button
                     type="button"
+                    aria-label={`Copy citation ${current?.title ?? cite.bookTitle} page ${cite.pageNumber}`}
+                    data-testid={`copy-citation-btn-${cite.id}`}
+                    onClick={() => void handleCopyCitation(cite, current?.title ?? cite.bookTitle)}
+                    className="vade-icon-btn !w-9 !h-9 text-slate-500 hover:text-[var(--vade-accent-text)] shrink-0"
+                  >
+                    {copiedCiteId === cite.id ? (
+                      <Check className="w-3.5 h-3.5 text-[var(--vade-accent-text)]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     aria-label={`Remove citation ${cite.bookTitle} page ${cite.pageNumber}`}
                     onClick={() => onRemoveCitation(cite.id)}
-                    className="vade-icon-btn !w-8 !h-8 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
+                    className="vade-icon-btn !w-9 !h-9 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -431,20 +474,20 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
 
       {/* Outgoing Links + Incoming Backlinks */}
       <section className="space-y-2">
-        <button
-          type="button"
-          onClick={() => setBacklinksExpanded((v) => !v)}
-          aria-expanded={backlinksExpanded}
-          className="w-full min-h-[40px] flex items-center justify-between gap-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
-        >
-          <span className="inline-flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setBacklinksExpanded((v) => !v)}
+            aria-expanded={backlinksExpanded}
+            className="flex-1 min-w-0 min-h-[40px] flex items-center gap-1.5 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white"
+          >
             {backlinksExpanded ? (
               <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             ) : (
               <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             )}
             <Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>
+            <span className="truncate">
               Backlinks{' '}
               <span className="font-mono-num text-slate-400 dark:text-slate-500">
                 ({backlinks.length})
@@ -453,11 +496,23 @@ export const StudyNoteConnectionsPanel: React.FC<StudyNoteConnectionsPanelProps>
                 <span className="font-normal text-slate-500 dark:text-slate-400">
                   {' '}
                   · {outgoingLinks.length} outgoing
+                  {uncreatedOutgoingCount > 0 ? ` · ${uncreatedOutgoingCount} uncreated` : ''}
                 </span>
               )}
             </span>
-          </span>
-        </button>
+          </button>
+          {onExploreMap && (
+            <button
+              type="button"
+              data-testid="note-explore-map-btn"
+              onClick={onExploreMap}
+              className="vade-btn-secondary min-h-[36px] px-3 text-xs shrink-0 whitespace-nowrap"
+            >
+              <Network className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Explore Map</span>
+            </button>
+          )}
+        </div>
 
         {backlinksExpanded && (
           <div className="space-y-3">

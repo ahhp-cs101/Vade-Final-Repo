@@ -44,9 +44,23 @@ import {
   type WordTimingWindow,
 } from './neuralAudioTiming';
 import { stripMarkdownForSpeech } from './markdownEngine';
+import {
+  IDLE_GLOBAL_SPEECH_SNAPSHOT,
+  getGlobalSpeechStateSnapshot,
+  publishGlobalSpeechState,
+  subscribeGlobalSpeechState,
+  type GlobalSpeechStateSnapshot,
+  type SpeechPlaybackStatus,
+} from './globalSpeechState';
+
+export {
+  getGlobalSpeechStateSnapshot,
+  subscribeGlobalSpeechState,
+  type GlobalSpeechStateSnapshot,
+  type SpeechPlaybackStatus,
+};
 
 export type SpeechEngineSource = 'device' | 'neural';
-export type SpeechPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused';
 
 export interface SpeechMediaContext {
   title: string;
@@ -289,60 +303,6 @@ export function estimateUtteranceDurationMs(
   const safeRate = Math.max(0.5, Math.min(2.5, rate));
   const safeScale = Math.max(0.6, Math.min(1.65, observedRateScale));
   return Math.max(420, Math.round((baseMs / safeRate) * safeScale));
-}
-
-export interface GlobalSpeechStateSnapshot {
-  active: boolean;
-  status: SpeechPlaybackStatus;
-  title: string;
-  subtitle: string;
-  pageNumber: number | null;
-  canSkipNext: boolean;
-  togglePause: () => void;
-  skipNext: () => void;
-  stop: () => void;
-}
-
-const noopTransport = () => {};
-
-const IDLE_GLOBAL_SPEECH_SNAPSHOT: GlobalSpeechStateSnapshot = {
-  active: false,
-  status: 'idle',
-  title: '',
-  subtitle: '',
-  pageNumber: null,
-  canSkipNext: false,
-  togglePause: noopTransport,
-  skipNext: noopTransport,
-  stop: noopTransport,
-};
-
-let globalSpeechSnapshot: GlobalSpeechStateSnapshot = IDLE_GLOBAL_SPEECH_SNAPSHOT;
-const globalSpeechListeners = new Set<(snap: GlobalSpeechStateSnapshot) => void>();
-
-function publishGlobalSpeechState(next: GlobalSpeechStateSnapshot): void {
-  globalSpeechSnapshot = next;
-  for (const listener of globalSpeechListeners) {
-    try {
-      listener(next);
-    } catch {
-      // Ignore listener errors
-    }
-  }
-}
-
-export function getGlobalSpeechStateSnapshot(): GlobalSpeechStateSnapshot {
-  return globalSpeechSnapshot;
-}
-
-export function subscribeGlobalSpeechState(
-  listener: (snap: GlobalSpeechStateSnapshot) => void
-): () => void {
-  globalSpeechListeners.add(listener);
-  listener(globalSpeechSnapshot);
-  return () => {
-    globalSpeechListeners.delete(listener);
-  };
 }
 
 export interface SpeechLookaheadCache {

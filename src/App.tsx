@@ -26,7 +26,6 @@ import type {
   SendToStudyNoteCommitParams,
   SendToStudyNotePayload,
 } from './components/SendToStudyNoteModal';
-import { ExploreView } from './components/ExploreView';
 import { ScopedErrorBoundary } from './components/ScopedErrorBoundary';
 import {
   ReaderViewportSkeleton,
@@ -56,8 +55,11 @@ import {
   getGlobalSpeechStateSnapshot,
   subscribeGlobalSpeechState,
   type GlobalSpeechStateSnapshot,
-} from './lib/hybridSpeechEngine';
+} from './lib/globalSpeechState';
 
+const ExploreView = lazy(() =>
+  import('./components/ExploreView').then((m) => ({ default: m.ExploreView }))
+);
 const LibraryView = lazy(() =>
   import('./components/LibraryView').then((m) => ({ default: m.LibraryView }))
 );
@@ -832,24 +834,26 @@ export default function App() {
             <div key={activeTab} className="vade-view-enter">
               {activeTab === 'today' ? (
                 <ScopedErrorBoundary scopeLabel="Explore" resetKey={activeTab}>
-                  <ExploreView
-                    onPlans={() => setPlansOpen(true)}
-                    books={workspace.books}
-                    dueCards={workspace.dueCards}
-                    allCards={workspace.cards}
-                    allAnnotations={workspace.allAnnotations}
-                    studyNotes={workspace.studyNotes}
-                    indexedPagesByBook={indexing.indexedPagesByBook}
-                    onOpenBook={workspace.handleOpenBook}
-                    onOpenStudyNote={handleOpenStudyNote}
-                    onOpenReview={handleOpenReviewTab}
-                    onOpenLibrary={handleOpenLibraryTab}
-                    onImportPdf={handleTriggerImport}
-                    onOpenSetup={workspace.reopenFirstRunSetup}
-                    onRequestLoadIndexedPages={handleRequestLoadIndexedPages}
-                    onToggleTopicComplete={handleToggleTopicComplete}
-                    onMarkTopicUnread={workspace.markTopicUnreadCore}
-                  />
+                  <Suspense fallback={<TabPanelSkeleton label="Loading explore…" />}>
+                    <ExploreView
+                      onPlans={() => setPlansOpen(true)}
+                      books={workspace.books}
+                      dueCards={workspace.dueCards}
+                      allCards={workspace.cards}
+                      allAnnotations={workspace.allAnnotations}
+                      studyNotes={workspace.studyNotes}
+                      indexedPagesByBook={indexing.indexedPagesByBook}
+                      onOpenBook={workspace.handleOpenBook}
+                      onOpenStudyNote={handleOpenStudyNote}
+                      onOpenReview={handleOpenReviewTab}
+                      onOpenLibrary={handleOpenLibraryTab}
+                      onImportPdf={handleTriggerImport}
+                      onOpenSetup={workspace.reopenFirstRunSetup}
+                      onRequestLoadIndexedPages={handleRequestLoadIndexedPages}
+                      onToggleTopicComplete={handleToggleTopicComplete}
+                      onMarkTopicUnread={workspace.markTopicUnreadCore}
+                    />
+                  </Suspense>
                 </ScopedErrorBoundary>
               ) : activeTab === 'library' ? (
                 <ScopedErrorBoundary

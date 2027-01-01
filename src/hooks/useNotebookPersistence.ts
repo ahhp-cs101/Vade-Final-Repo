@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { StudyNote, StudyNoteFolder, StudyNoteMediaMeta, StudyNotebook } from '../types/vade';
 import { getSettings } from '../lib/settings';
-import { recordSyncTombstone } from '../lib/syncProvider';
+import { recordSyncTombstone } from '../lib/syncTombstones';
 import {
   deleteStudyNote,
   deleteStudyNotebook,

@@ -609,7 +609,10 @@ async function runSmokeSuite() {
       await auditViewportGeometry(page, 'Notebook-List', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-03-notebook.png`);
       const notebookMode = page.getByRole('tablist', {name:'Notebook workspace mode'});
-      await checkChoice(page, notebookMode, 'End', page.getByTestId('notebook-mode-highlights'));
+      await checkChoice(page, notebookMode, 'End', page.getByTestId('notebook-mode-map'));
+      await page.getByTestId('clinical-relationship-map').waitFor({state:'visible', timeout:5000});
+      await auditViewportGeometry(page, 'Notebook-Map', vp);
+      await checkChoice(page, notebookMode, 'ArrowLeft', page.getByTestId('notebook-mode-highlights'));
       await checkChoice(page, notebookMode, 'Home', page.getByTestId('notebook-mode-notes'));
 
       const seededNoteBtn = page.getByTestId('study-note-list-item-note_smoke_1');

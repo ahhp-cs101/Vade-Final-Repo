@@ -43,7 +43,7 @@ import {
 import { sharedPdfDocumentPool } from '../lib/pdfDocumentPool';
 import { readPortableStudy, restoreStudy } from '../lib/portableStudy';
 import { computeBookDeleteImpact } from '../lib/storageHygiene';
-import { recordSyncTombstones } from '../lib/syncProvider';
+import { recordSyncTombstones } from '../lib/syncTombstones';
 import { sharedPageTextLruCache } from '../lib/searchIndexEngine';
 import {
   buildRestoredIndexEntries,
@@ -53,11 +53,9 @@ import {
 } from '../lib/searchIndexBackup';
 import { blobToDataUrl, dataUrlToBlob } from '../lib/cardImageCodec';
 import { clearNoteMediaUrlCache } from '../lib/noteMediaCache';
-import {
-  mergeVadeBackup,
-  streamSerializeVadeBackupToSink,
-  type RestoreMode,
-  type VadeBackupPayload,
+import type {
+  RestoreMode,
+  VadeBackupPayload,
 } from '../lib/backupRestore';
 import {
   getAllDurableOcrCorrections,
@@ -74,7 +72,6 @@ import {
   type RelinkCandidateFile,
   type SavedTextbookFolder,
 } from '../lib/batchRelink';
-import { intelligenceEngine } from '../lib/intelligenceClient';
 import {
   checkNativeSafUriAccessible,
   consumePendingExternalPdfFromNative,
@@ -370,8 +367,14 @@ export function useRelinkAndRestore({
           await saveImportedBook(newBook, file);
           if (analyzed.sampledIndexEntries.length > 0) {
             await savePageTextEntries(analyzed.sampledIndexEntries).catch(() => {});
-            void intelligenceEngine
-              .indexPagesBatch(newBook.id, newBook.title, analyzed.sampledIndexEntries)
+            void import('../lib/intelligenceClient')
+              .then((m) =>
+                m.intelligenceEngine.indexPagesBatch(
+                  newBook.id,
+                  newBook.title,
+                  analyzed.sampledIndexEntries
+                )
+              )
               .catch(() => {});
           }
           setBooks((prev) => [newBook, ...prev]);
@@ -481,8 +484,14 @@ export function useRelinkAndRestore({
       await saveImportedBook(newBook);
       if (analyzed.sampledIndexEntries.length > 0) {
         await savePageTextEntries(analyzed.sampledIndexEntries).catch(() => {});
-        void intelligenceEngine
-          .indexPagesBatch(newBook.id, newBook.title, analyzed.sampledIndexEntries)
+        void import('../lib/intelligenceClient')
+          .then((m) =>
+            m.intelligenceEngine.indexPagesBatch(
+              newBook.id,
+              newBook.title,
+              analyzed.sampledIndexEntries
+            )
+          )
           .catch(() => {});
       }
       setBooks((prev) => [newBook, ...prev]);
@@ -623,7 +632,9 @@ export function useRelinkAndRestore({
           !booksRef.current.some((book) => book.id !== bookId && book.nativeSafUri === targetBook.nativeSafUri)) {
         void deleteNativeImportedPdfFile(targetBook.nativeSafUri);
       }
-      await intelligenceEngine.removeBook(bookId).catch(() => {});
+      await import('../lib/intelligenceClient')
+        .then((m) => m.intelligenceEngine.removeBook(bookId))
+        .catch(() => {});
       sharedPageTextLruCache.deleteBook(bookId);
       setBooks((prev) => prev.filter((b) => b.id !== bookId));
       setAllAnnotations((prev) => prev.filter((a) => a.bookId !== bookId));
@@ -940,6 +951,7 @@ export function useRelinkAndRestore({
       const hasNoteMedia = Object.keys(noteMediaBlobMap).length > 0;
       const fileName = buildAutoBackupFileName(now);
 
+      const { streamSerializeVadeBackupToSink } = await import('../lib/backupRestore');
       const speechPrefs = loadSpeechPreferences();
       const notesForBackup = notesLoaded ? studyNotesRef.current : await ensureNotesLoaded();
       const ocrCorrections = await getAllDurableOcrCorrections();
@@ -1208,7 +1220,9 @@ export function useRelinkAndRestore({
 
       for (const clearBookId of bookIdsToClearFirst) {
         await deletePageTextIndexForBook(clearBookId);
-        await intelligenceEngine.removeBook(clearBookId).catch(() => {});
+        await import('../lib/intelligenceClient')
+          .then((m) => m.intelligenceEngine.removeBook(clearBookId))
+          .catch(() => {});
       }
 
       if (entriesToSave.length > 0) {
@@ -1219,8 +1233,12 @@ export function useRelinkAndRestore({
       resetIndexedPagesSnapshot(mode === 'overwrite' || pagesAdded > 0);
       await refreshStorageDiagnostics();
       if (pagesAdded > 0 || bookIdsToClearFirst.length > 0) {
-        void intelligenceEngine
-          .syncBackfill(booksRef.current.map((b) => ({ id: b.id, title: b.title })))
+        void import('../lib/intelligenceClient')
+          .then((m) =>
+            m.intelligenceEngine.syncBackfill(
+              booksRef.current.map((b) => ({ id: b.id, title: b.title }))
+            )
+          )
           .catch(() => {});
       }
       return {
@@ -1239,6 +1257,7 @@ export function useRelinkAndRestore({
       const currentNotes = mode === 'merge' && !notesLoaded
         ? await ensureNotesLoaded()
         : studyNotesRef.current;
+      const { mergeVadeBackup } = await import('../lib/backupRestore');
       const merged = mergeVadeBackup(
         {
           books: booksRef.current,
@@ -1398,7 +1417,9 @@ export function useRelinkAndRestore({
       }
 
       if (mode === 'replace') {
-        await intelligenceEngine.clearAll().catch(() => {});
+        await import('../lib/intelligenceClient')
+          .then((m) => m.intelligenceEngine.clearAll())
+          .catch(() => {});
       }
       if (mode === 'replace' || restoredCorrectionsCount > 0) {
         resetIndexedPagesSnapshot(true);
@@ -1417,7 +1438,9 @@ export function useRelinkAndRestore({
           );
           for (const clearBookId of restored.bookIdsToClearFirst) {
             await deletePageTextIndexForBook(clearBookId);
-            await intelligenceEngine.removeBook(clearBookId).catch(() => {});
+            await import('../lib/intelligenceClient')
+              .then((m) => m.intelligenceEngine.removeBook(clearBookId))
+              .catch(() => {});
           }
           if (restored.entriesToSave.length > 0) {
             await savePageTextEntriesChunked(restored.entriesToSave, 200);
@@ -1435,8 +1458,12 @@ export function useRelinkAndRestore({
 
       await refreshStorageDiagnostics();
       if (restoredIndexPagesCount > 0 || restoredCorrectionsCount > 0 || mode === 'replace') {
-        void intelligenceEngine
-          .syncBackfill(booksRef.current.map((b) => ({ id: b.id, title: b.title })))
+        void import('../lib/intelligenceClient')
+          .then((m) =>
+            m.intelligenceEngine.syncBackfill(
+              booksRef.current.map((b) => ({ id: b.id, title: b.title }))
+            )
+          )
           .catch(() => {});
       }
       return {
