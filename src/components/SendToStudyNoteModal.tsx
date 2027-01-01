@@ -207,13 +207,16 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
       style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center vade-dialog-backdrop p-0 sm:p-4 vade-backdrop-in"
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-lg vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="vade-dialog-surface w-full sm:max-w-lg vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
+        </div>
+        <div className="vade-dialog-header py-4">
           <div className="flex items-center gap-2 min-w-0">
             <NotebookPen
               className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
@@ -221,7 +224,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
             />
             <h2
               id="send-to-note-title"
-              className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
+              className="font-display text-base font-medium text-[var(--vade-ink)] truncate"
             >
               Send to Study Note
             </h2>
@@ -237,7 +240,7 @@ export const SendToStudyNoteModal: React.FC<SendToStudyNoteModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto overscroll-contain">
+        <div data-vade-scroll-container="true" className="vade-dialog-body p-5 space-y-4">
           {/* Source Summary */}
           <div className="rounded-xl border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/75 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black px-3.5 py-2.5 space-y-2">
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">

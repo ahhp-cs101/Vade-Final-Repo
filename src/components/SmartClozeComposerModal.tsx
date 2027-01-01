@@ -364,26 +364,26 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
         if (e.target === e.currentTarget) onClose();
       }}
       style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-3 overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center vade-dialog-backdrop sm:p-3 vade-backdrop-in"
     >
       <div
         ref={dialogRef}
-        className={`w-full ${
+        className={`vade-dialog-surface w-full ${
           isCompactLandscape ? 'sm:max-w-4xl' : 'sm:max-w-xl'
-        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t sm:border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in`}
+        } vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in`}
       >
         {/* Grab handle on mobile portrait */}
         {!isCompactLandscape && (
-          <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
-            <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0" aria-hidden="true">
+            <span className="vade-sheet-handle" />
           </div>
         )}
 
         {/* Header */}
         <div
-          className={`px-4 sm:px-5 ${
+          className={`vade-dialog-header px-4 sm:px-5 ${
             isCompactLandscape ? 'py-2' : 'pt-2.5 sm:pt-4 pb-3'
-          } border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0`}
+          }`}
         >
           <div className="min-w-0 flex items-baseline gap-2">
             <h2 className="font-display text-base sm:text-lg font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
@@ -407,7 +407,7 @@ export const SmartClozeComposerModal: React.FC<SmartClozeComposerModalProps> = (
         {/* Body: Side-by-Side Two Columns in Compact Landscape, Single Stack Otherwise */}
         <div
           data-vade-scroll-container="true"
-          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${
+          className={`vade-dialog-body ${
             isCompactLandscape ? 'px-4 py-3' : 'px-4 sm:px-5 py-4 space-y-4'
           }`}
         >

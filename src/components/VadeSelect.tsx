@@ -204,7 +204,7 @@ export function VadeSelect({
         createPortal(
           isMobile ? (
             <div
-              className="fixed inset-0 z-[450] flex items-end justify-center bg-black/45"
+              className="fixed inset-0 z-[450] flex items-end justify-center vade-dialog-backdrop vade-backdrop-in"
               onClick={(event) => {
                 if (event.target === event.currentTarget) {
                   setOpen(false);
@@ -217,9 +217,12 @@ export function VadeSelect({
                 ref={modalFocusRef}
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="vade-sheet-up w-full rounded-t-[1.25rem] border border-[var(--vade-border)] bg-[var(--vade-surface-card)] text-[var(--vade-ink)] shadow-2xl overflow-hidden flex flex-col max-h-[75dvh] pb-safe"
+                className="vade-sheet-up vade-dialog-surface w-full rounded-t-3xl overflow-hidden flex flex-col vade-vv-sheet-max-h pb-safe"
               >
-                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--vade-border-subtle)] shrink-0">
+                <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+                  <span className="vade-sheet-handle" />
+                </div>
+                <div className="vade-dialog-header px-4 py-2.5">
                   <span id={titleId} className="text-sm font-semibold truncate">
                     {accessibleLabel}
                   </span>
@@ -230,7 +233,7 @@ export function VadeSelect({
                       setOpen(false);
                       triggerRef.current?.focus();
                     }}
-                    className="vade-icon-btn !min-w-[36px] !min-h-[36px]"
+                    className="vade-icon-btn"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
                   </button>

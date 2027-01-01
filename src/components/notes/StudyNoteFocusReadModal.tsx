@@ -1,4 +1,6 @@
 import { modalFocusRef } from '../../lib/focusManagement';
+import { useScrollLock } from '../../lib/scrollLock';
+import { useBackHandler } from '../../lib/backNavigation';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -537,6 +539,19 @@ export const StudyNoteTemplatesModal: React.FC<StudyNoteTemplatesModalProps> = (
   onClose,
   onSelectTemplate,
 }) => {
+  useScrollLock(open);
+  useBackHandler(
+    () => {
+      if (open) {
+        onClose();
+        return true;
+      }
+      return false;
+    },
+    open,
+    { dismissOnEscape: true }
+  );
+
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
@@ -551,19 +566,22 @@ export const StudyNoteTemplatesModal: React.FC<StudyNoteTemplatesModalProps> = (
         if (e.target === e.currentTarget) onClose();
       }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] overscroll-none"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center vade-dialog-backdrop vade-backdrop-in px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md vade-vv-modal-max-h sm:max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
+        className="vade-dialog-surface vade-sheet-up sm:vade-modal-in w-full sm:max-w-md vade-vv-modal-max-h sm:max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe"
       >
-        <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
+        </div>
+        <div className="vade-dialog-header px-4 py-3">
+          <div className="flex items-center gap-2 min-w-0">
             <LayoutTemplate
               className="w-4 h-4 text-[var(--vade-accent-text)] shrink-0"
               aria-hidden="true"
             />
-            <h3 className="font-display text-sm sm:text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-[var(--vade-ink)] truncate">
               Clinical Templates
             </h3>
           </div>
@@ -576,7 +594,7 @@ export const StudyNoteTemplatesModal: React.FC<StudyNoteTemplatesModalProps> = (
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-3 divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30 overflow-y-auto overscroll-contain">
+        <div data-vade-scroll-container="true" className="vade-dialog-body p-3 divide-y divide-[var(--vade-border-subtle)] eink:divide-black/30 eink-dark:divide-white/30">
           {CLINICAL_NOTE_TEMPLATES.map((tpl) => (
             <button
               key={tpl.id}

@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import type { SyncConflictItem } from '../lib/syncProvider';
 import { useBackHandler } from '../lib/backNavigation';
 import { useDialogFocus } from '../lib/focusManagement';
+import { useScrollLock } from '../lib/scrollLock';
 
 interface SyncConflictPickerModalProps {
   open: boolean;
@@ -66,12 +67,13 @@ export const SyncConflictPickerModal: React.FC<SyncConflictPickerModalProps> = (
     { dismissOnEscape: true }
   );
   useDialogFocus(open, { containerRef });
+  useScrollLock(open);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[80] bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[80] vade-dialog-backdrop vade-backdrop-in flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -81,13 +83,16 @@ export const SyncConflictPickerModal: React.FC<SyncConflictPickerModalProps> = (
         aria-labelledby="sync-conflict-picker-title"
         data-testid="sync-conflict-picker-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-2xl max-h-[86vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl overflow-hidden"
+        className="vade-dialog-surface vade-sheet-up sm:vade-modal-in w-full sm:max-w-2xl vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe"
       >
-        <div className="px-5 py-3.5 border-b border-[var(--vade-border)] flex items-center justify-between gap-3 shrink-0">
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
+        </div>
+        <div className="vade-dialog-header">
           <div className="min-w-0">
             <h3
               id="sync-conflict-picker-title"
-              className="font-display text-base font-semibold text-[var(--vade-ink)]"
+              className="font-display text-base font-semibold text-[var(--vade-ink)] truncate"
             >
               Resolve Sync Conflicts ({conflicts.length})
             </h3>
@@ -105,7 +110,7 @@ export const SyncConflictPickerModal: React.FC<SyncConflictPickerModalProps> = (
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto overscroll-contain space-y-3 flex-1">
+        <div data-vade-scroll-container="true" className="vade-dialog-body p-4 space-y-3">
           {conflicts.map((c) => {
             const key = conflictKey(c);
             const selected = choices[key] ?? c.resolution;
@@ -132,8 +137,8 @@ export const SyncConflictPickerModal: React.FC<SyncConflictPickerModalProps> = (
                     onClick={() => setChoices((prev) => ({ ...prev, [key]: 'local' }))}
                     className={`rounded-lg border p-2.5 text-start transition-colors space-y-1 ${
                       selected === 'local'
-                        ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)]'
-                        : 'border-[var(--vade-border)] bg-[var(--vade-surface-card)] hover:bg-[var(--vade-surface-hover)]'
+                        ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white'
+                        : 'border-[var(--vade-border)] bg-[var(--vade-surface-card)] hover:bg-[var(--vade-surface-hover)] eink:border-black eink-dark:border-white'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 text-[11px] font-semibold">
@@ -159,8 +164,8 @@ export const SyncConflictPickerModal: React.FC<SyncConflictPickerModalProps> = (
                     onClick={() => setChoices((prev) => ({ ...prev, [key]: 'remote' }))}
                     className={`rounded-lg border p-2.5 text-start transition-colors space-y-1 ${
                       selected === 'remote'
-                        ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)]'
-                        : 'border-[var(--vade-border)] bg-[var(--vade-surface-card)] hover:bg-[var(--vade-surface-hover)]'
+                        ? 'border-[var(--vade-accent)] bg-[var(--vade-accent-soft)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white'
+                        : 'border-[var(--vade-border)] bg-[var(--vade-surface-card)] hover:bg-[var(--vade-surface-hover)] eink:border-black eink-dark:border-white'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 text-[11px] font-semibold">
@@ -184,7 +189,7 @@ export const SyncConflictPickerModal: React.FC<SyncConflictPickerModalProps> = (
           })}
         </div>
 
-        <div className="px-5 py-3 border-t border-[var(--vade-border)] flex items-center justify-end gap-2 shrink-0">
+        <div className="vade-dialog-footer">
           <button type="button" onClick={onClose} className="vade-btn-secondary text-xs">
             Cancel
           </button>

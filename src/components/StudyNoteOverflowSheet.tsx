@@ -107,7 +107,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/45 backdrop-blur-xs eink:backdrop-blur-none eink-dark:backdrop-blur-none vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center vade-dialog-backdrop vade-backdrop-in"
       onClick={onClose}
       role="dialog"
       ref={modalFocusRef}
@@ -117,23 +117,20 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:max-w-md rounded-t-3xl md:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t border-x md:border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white vade-vv-sheet-max-h overflow-y-auto overscroll-contain pb-safe-sheet md:pb-5 vade-sheet-up md:vade-modal-in shadow-2xl"
+        className="vade-dialog-surface w-full md:max-w-md rounded-t-3xl md:rounded-2xl vade-vv-sheet-max-h flex flex-col overflow-hidden vade-sheet-up md:vade-modal-in"
       >
         {/* Mobile Drag Handle */}
-        <div className="md:hidden pt-3 pb-1 flex justify-center">
-          <span
-            aria-hidden="true"
-            className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white"
-          />
+        <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
         </div>
 
         {/* Sheet Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-2 md:pt-4 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
+        <div className="vade-dialog-header px-4 sm:px-5 pt-2 md:pt-4 pb-3">
           <div className="min-w-0">
-            <h2 className="font-display text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
+            <h2 className="font-display text-base font-semibold text-[var(--vade-ink)] truncate">
               {note.title || 'Untitled Note'}
             </h2>
-            <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
+            <p className="text-[11px] font-mono-num text-[var(--vade-ink-muted)]">
               {countStudyNoteWords(note.content)} words · {note.bookCitations.length} citations
             </p>
           </div>
@@ -147,7 +144,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-5">
+        <div data-vade-scroll-container="true" className="vade-dialog-body p-4 sm:p-5 pb-safe-sheet md:pb-5 space-y-5">
           {/* Placement: Notebook & Folder */}
           <div className="space-y-2.5">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 px-1">
@@ -401,7 +398,7 @@ export const StudyNoteOverflowSheet: React.FC<StudyNoteOverflowSheetProps> = ({
                       onDeleteNote();
                       onClose();
                     }}
-                    className="relative min-h-[36px] px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold whitespace-nowrap touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
+                    className="vade-btn-danger text-xs"
                   >
                     Delete
                   </button>

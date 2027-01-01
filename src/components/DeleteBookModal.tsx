@@ -58,13 +58,13 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center vade-dialog-backdrop p-0 sm:p-4 vade-backdrop-in"
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="vade-dialog-surface w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-start justify-between gap-3 shrink-0">
+        <div className="vade-dialog-header items-start py-4">
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="mt-0.5 w-8 h-8 rounded-xl bg-rose-500/12 text-rose-700 dark:text-rose-400 eink:bg-white eink:border eink:border-black eink:text-black eink-dark:bg-black eink-dark:border eink-dark:border-white eink-dark:text-white flex items-center justify-center shrink-0">
               <AlertTriangle className="w-4 h-4" aria-hidden="true" />
@@ -94,7 +94,7 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
 
         <div
           data-vade-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4"
+          className="vade-dialog-body p-5 space-y-4"
         >
           {/* Impact Summary */}
           <div className="rounded-xl bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border-subtle)] eink:border eink:border-black eink-dark:border eink-dark:border-white p-3.5 text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white space-y-1 break-words">
@@ -169,33 +169,34 @@ export const DeleteBookModal: React.FC<DeleteBookModalProps> = ({
             </p>
           )}
 
-          {/* Actions */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onClose}
-              className="vade-btn-ghost text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              data-testid="confirm-delete-book-btn"
-              onClick={() => void handleConfirm()}
-              className="relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 inline-flex items-center gap-1.5 min-h-[36px] px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 eink:bg-black eink-dark:bg-white text-white eink-dark:text-black text-xs font-semibold transition-colors disabled:opacity-60"
-            >
-              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {busy
-                  ? 'Removing…'
-                  : deleteLinkedCards && impact.linkedCardCount > 0
-                  ? 'Delete Book & Cards'
-                  : 'Remove Textbook'}
-              </span>
-            </button>
-          </div>
+        </div>
+
+        {/* Pinned Actions Footer */}
+        <div className="vade-dialog-footer">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="vade-btn-ghost text-xs"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            data-testid="confirm-delete-book-btn"
+            onClick={() => void handleConfirm()}
+            className="vade-btn-danger text-xs"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {busy
+                ? 'Removing…'
+                : deleteLinkedCards && impact.linkedCardCount > 0
+                ? 'Delete Book & Cards'
+                : 'Remove Textbook'}
+            </span>
+          </button>
         </div>
       </div>
     </div>

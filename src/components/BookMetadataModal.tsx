@@ -160,20 +160,20 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
         if (e.target === e.currentTarget && !saving && !exportStatus) onClose();
       }}
       style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center vade-dialog-backdrop p-0 sm:p-4 vade-backdrop-in"
     >
       <form
         ref={dialogRef}
         onSubmit={(e) => void handleSubmit(e)}
-        className="w-full sm:max-w-xl vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-sheet-up sm:vade-modal-in"
+        className="vade-dialog-surface w-full sm:max-w-xl vade-vv-modal-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
         {/* Mobile sheet drag handle */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white" />
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
         </div>
 
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-start justify-between gap-3 shrink-0">
+        <div className="vade-dialog-header items-start px-5 sm:px-6 py-4">
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="mt-0.5 w-8 h-8 rounded-xl bg-[var(--vade-accent-soft)] eink:bg-white eink:border eink:border-black eink-dark:bg-black eink-dark:border eink-dark:border-white text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white flex items-center justify-center shrink-0">
               <BookMarked className="w-4 h-4" aria-hidden="true" />
@@ -212,7 +212,7 @@ export const BookMetadataModal: React.FC<BookMetadataModalProps> = ({
         {/* Scrollable Form Body */}
         <div
           data-vade-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4 space-y-4"
+          className="vade-dialog-body px-5 sm:px-6 py-4 space-y-4"
         >
           {showSourceComparison && (
             <div

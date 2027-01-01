@@ -76,15 +76,15 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
       aria-describedby="vade-job-alert-summary"
       data-testid="job-alert-modal"
       data-severity={alert.severity}
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px] eink:bg-black/35 eink-dark:bg-black/80 overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 vade-dialog-backdrop vade-backdrop-in"
       onClick={onDismiss}
     >
       <div
         ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl vade-modal-in"
+        className="vade-dialog-surface w-full max-w-md vade-vv-modal-max-h flex flex-col overflow-hidden rounded-2xl pb-safe vade-modal-in"
       >
-        <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 border-b border-slate-100 dark:border-[#232B35] eink:border-black/25 eink-dark:border-white/30">
+        <div className="vade-dialog-header items-start pt-5 pb-3">
           <div className="flex items-start gap-3 min-w-0">
             <div
               className={`shrink-0 mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl border ${
@@ -128,7 +128,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
 
         <div
           data-vade-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-3 min-w-0"
+          className="vade-dialog-body px-5 py-4 space-y-3 min-w-0"
         >
           <p
             id="vade-job-alert-summary"
@@ -166,7 +166,7 @@ export const JobAlertModal: React.FC<JobAlertModalProps> = ({
           )}
         </div>
 
- <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--vade-border-subtle)] eink:border-black/25 eink-dark:border-white/30 bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black">
+        <div className="vade-dialog-footer bg-[var(--vade-surface-subtle)] eink:bg-white eink-dark:bg-black">
           {effectiveRetry && alert.retryLabel && (
             <button
               type="button"

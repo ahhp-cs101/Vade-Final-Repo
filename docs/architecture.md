@@ -9,6 +9,55 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 
 ## Current checkpoint
 
+- **A10 cleanups complete (extracted 6 focused modules from PDF engine, reflow engine, markdown renderer, notebook workspace, and PDF reader).**
+  No version, dependency, schema (`VADE_DB_VERSION = 8`), or native Android changes.
+  - Changed & created files:
+    - `src/lib/pdfReaderEngine.ts` (`3,545 → 3,267`) → `src/lib/pdfPageLinksAndAnnotations.ts` (`287`, re-exported `readEmbeddedPdfAnnotations` & `readPageInternalLinks`).
+    - `src/lib/pdfReflowEngine.ts` (`2,844 → 2,042`) → `src/lib/pdfReflowVisualRegions.ts` (`823`, re-exported `extractShadedBoxesFromVectors`, `classifyAndMergeVisualRegions`, `detectEquationRegionsFromSpans`).
+    - `src/components/MarkdownRichText.tsx` (`1,983 → 1,666`) → `src/components/MarkdownCalloutPrimitives.tsx` (`262`) & `src/lib/markdownRichTextTokens.ts` (`124`).
+    - `src/components/StudyNotesWorkspace.tsx` (`3,604 → 3,491`) → `src/components/notes/StudyNotesFolderBrowser.tsx` (`157`).
+    - `src/components/PdfReaderView.tsx` (`4,147 → 4,005`) → `src/components/reader/ReaderHorizontalSurface.tsx` (`402`, all canvas/text/selection/scroll refs kept owned by `PdfReaderView`).
+    - Added focused unit tests in `src/lib/a10Extractions.test.ts` (6/6 passed via `node:test`).
+  - Checks passed: `compile_applet`, `tsc --noEmit` (`lint_applet`), `node --import tsx --test src/lib/a10Extractions.test.ts` (**6/6 passed**), `npm test` (**522/523 passed**, only pre-existing `package-lock.json` absence in `src/lib/v23Features.test.ts:110` failed unrelatedly), and Playwright viewport smoke across `360×780` & `1024×768` (**0 overlaps & 0 errors**).
+  - Remaining roadmap items: **Phase F** (clinical concepts cross-book linking), deferred Android hardware checks (**B4**, **D3**, **C/A**), optional unapproved schema migrations, and minor Phase E mobile Backup tab label polish.
+- **Phase E complete (design system consolidation: shared CSS primitives, semantic theme tokens, and standardized modal/sheet/drawer shells).**
+  No version, dependency, schema (`VADE_DB_VERSION = 8`), or native Android changes.
+  - Changed files: `src/index.css`, `src/components/WorkspaceSheet.tsx`,
+    `src/components/VadeSelect.tsx`, `src/components/SyncConflictPickerModal.tsx`,
+    `src/components/DeleteBookModal.tsx`, `src/components/StudyVaultDrawerSheet.tsx`,
+    `src/components/StudyNoteOverflowSheet.tsx`, `src/components/HighlightPickerModal.tsx`,
+    `src/components/ObsidianImportModal.tsx`, `src/components/SendToStudyNoteModal.tsx`,
+    `src/components/StudyNoteCitationsAndBacklinks.tsx`, `src/components/JobAlertModal.tsx`,
+    `src/components/BookMetadataModal.tsx`, `src/components/SmartClozeComposerModal.tsx`,
+    `src/components/BackupRestoreModal.tsx`, `src/components/GlobalSearchModal.tsx`,
+    `src/components/CitationPeekPopover.tsx`, `src/components/noteEditor/CalloutPickerPopover.tsx`,
+    `src/components/noteEditor/NoteAppearancePopover.tsx`,
+    `src/components/noteEditor/TableBuilderPopover.tsx`,
+    `src/components/notes/StudyNoteFocusReadModal.tsx`,
+    `src/components/noteEditor/UnifiedMarkdownEditor.tsx`,
+    `src/components/LibraryView.tsx`, `src/components/TocEditorModal.tsx`,
+    `src/components/BookAbbreviationsModal.tsx`, `src/components/BookEnrichmentModal.tsx`,
+    `src/components/reader/ReaderCrossLookupDrawer.tsx`,
+    `src/components/reader/ReaderToolsSheet.tsx`,
+    `src/components/reader/ReaderBookmarksDrawer.tsx`.
+  - Preserved behavior: `data-shape="square"` corner preference (`@layer vadeCorners`),
+    all 4 display themes (`light`, `dark`, `eink`, `eink-dark`), lazy loading,
+    DOM identifiers / `data-testid` attributes, accessibility, and native fallbacks.
+  - Checks passed: `compile_applet`, `tsc --noEmit` (`lint_applet`),
+    Playwright viewport smoke (`scripts/playwright-viewport-smoke.mjs` via
+    `/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell`)
+    across `360×780` & `1024×768` (**0 overlaps & 0 errors**), and visual
+    inspection of 5 captured screenshots (temporary `.phase-e-shots/` removed).
+  - Unit tests (`npm test`): **516/517 passed, 1 failed** — pre-existing
+    environment failure in `src/lib/v23Features.test.ts:110` (`ENOENT` on absent
+    `package-lock.json` in `/app/applet`), unrelated to Phase E and left
+    untouched. No `.git` repo is present in `/app/applet`, so `git diff --check`
+    was unavailable.
+  - Minor visual polish noted (non-blocking): on `360px` mobile width inside
+    `BackupRestoreModal.tsx`, the `"Search Index & Storage"` tab label wraps to
+    two lines beside `"Backup & Restore"`.
+  - Remaining / deferred items: **B4** & **D3** physical Android hardware
+    validation, and **Phase F** (clinical concepts cross-book linking).
 - **Phase A (A1–A10) complete.** Baseline `d7154c6` (7.1.1). The local
   working tree or cumulative `vade-b2.patch` is required; the baseline
   alone lacks these changes. No version, dependency, schema or native changes.
@@ -529,3 +578,77 @@ empty library with a large one. Keep instrumentation free of titles, paths,
 document contents and credentials. Establish a baseline before selecting a
 storage change. No migration, schema change or mandatory network service
 is implied by this audit.
+
+### E — Design system consolidation
+
+- **Shared primitives (`src/index.css`):** Migrated `.vade-btn-secondary`,
+  `.vade-btn-ghost`, `.vade-icon-btn`, and `.vade-segmented-track` to semantic
+  `--vade-*` CSS variables while keeping explicit `html.eink` / `html.eink-dark`
+  overrides. Added `.vade-btn-danger` with 4-theme support, 44px touch expansion
+  halo, and `data-density="compact"|"spacious"` integration. Added unified modal
+  and sheet layout primitives inside `@layer components`: `.vade-dialog-backdrop`,
+  `.vade-dialog-surface`, `.vade-dialog-header`, `.vade-dialog-body`,
+  `.vade-dialog-footer`, and `.vade-sheet-handle`. Kept `@layer vadeCorners`
+  (`--ui-corner: 10px` and `data-shape="square"`) intact.
+- **Standardized modals, sheets, drawers, and popovers:** Adopted the shared
+  `vade-dialog-*` and `vade-sheet-handle` classes across all 28 dialog/sheet/
+  drawer/popover components listed in the Current checkpoint. Restored the 44px
+  modal close-button hitbox in `VadeSelect.tsx` (removed `!min-w-[36px]
+  !min-h-[36px]`). Pinned headers/drag handles outside inner
+  `data-vade-scroll-container="true"` scroll bodies in
+  `StudyVaultDrawerSheet.tsx` and `StudyNoteOverflowSheet.tsx`, and moved
+  `DeleteBookModal.tsx` actions into a pinned `.vade-dialog-footer` using
+  `.vade-btn-danger`. Added missing `useScrollLock`, `useBackHandler`,
+  `data-vade-scroll-container="true"`, `vade-vv-*-max-h`, and `pb-safe` across
+  `SyncConflictPickerModal.tsx`, `CitationPeekPopover.tsx`,
+  `CalloutPickerPopover.tsx`, `NoteAppearancePopover.tsx`,
+  `TableBuilderPopover.tsx`, `StudyNoteFocusReadModal.tsx`,
+  `UnifiedMarkdownEditor.tsx`, `JobAlertModal.tsx`, `BookMetadataModal.tsx`,
+  `SmartClozeComposerModal.tsx`, and the reader drawers.
+- **Verification:** `compile_applet` succeeded; `tsc --noEmit` (`lint_applet`)
+  passed with 0 errors; `npm test` passed **516/517** (only pre-existing
+  `src/lib/v23Features.test.ts:110` failed due to absent `package-lock.json`);
+  Playwright viewport smoke passed at `360×780` & `1024×768` with 0 overlaps
+  and 0 errors; 5 screenshots were visually inspected and cleaned up.
+- **Follow-ups:** Optional label polish on `BackupRestoreModal.tsx` mobile
+  (`360px`) segmented tab `"Search Index & Storage"` wrapping to 2 lines;
+  hardware checks for **B4** & **D3** remain deferred; **Phase F** is next.
+
+### A10 cleanups — First structural split pass
+
+- **PDF engine (`src/lib/pdfReaderEngine.ts` `3,545 → 3,267`):** Extracted
+  `mapRgbToHighlightColor`, `readEmbeddedPdfAnnotations`, and
+  `readPageInternalLinks` into `src/lib/pdfPageLinksAndAnnotations.ts` (`287`),
+  re-exporting both public functions from `pdfReaderEngine.ts` so all callers
+  remain unchanged.
+- **Reflow engine (`src/lib/pdfReflowEngine.ts` `2,844 → 2,042`):** Extracted
+  `findCaptionNearRect`, `extractShadedBoxesFromVectors`,
+  `classifyAndMergeVisualRegions`, and `detectEquationRegionsFromSpans` into
+  `src/lib/pdfReflowVisualRegions.ts` (`823`), re-exporting all three public
+  functions from `pdfReflowEngine.ts`.
+- **Markdown renderer (`src/components/MarkdownRichText.tsx` `1,983 → 1,666`):**
+  Extracted `getCalloutStyle`, `ObsidianCalloutShell`, and
+  `ObsidianFrontmatterCard` into `src/components/MarkdownCalloutPrimitives.tsx`
+  (`262`) and extracted `getExtendedTaskGlyph`, `appendTrackedWordToken`,
+  `collectInlineFootnotesFromBlocks`, `collectWordTokensFromText`, and
+  `WordTrackerState` into `src/lib/markdownRichTextTokens.ts` (`124`).
+- **Notebook workspace (`src/components/StudyNotesWorkspace.tsx` `3,604 → 3,491`):**
+  Extracted the hierarchical folder breadcrumb and mobile subfolder list into
+  `src/components/notes/StudyNotesFolderBrowser.tsx` (`157`) with zero hook or
+  Back-handler changes.
+- **PDF reader (`src/components/PdfReaderView.tsx` `4,147 → 4,005`):**
+  Extracted the horizontal single-page + spread surface into
+  `src/components/reader/ReaderHorizontalSurface.tsx` (`402`), keeping all
+  canvas, text-layer, selection-overlay, drag-overlay, and scroll-restoration
+  refs owned by `PdfReaderView`.
+- **Tests & verification:** Added `src/lib/a10Extractions.test.ts` (`6/6` pass
+  via `node --import tsx --test`). `compile_applet`, `tsc --noEmit`
+  (`lint_applet`), and Playwright viewport smoke across `360×780` & `1024×768`
+  passed with **0 overlaps & 0 errors**. Full `npm test` passed **522/523**;
+  only pre-existing `v23Features.test.ts:110` (`package-lock.json` absent)
+  failed unrelatedly.
+- **Remaining optional A10 splits:** Further splitting `ReaderReflowView` /
+  `ReaderVerticalScrollView` windowing, `useStudyWorkspace` /
+  `useRelinkAndRestore` / `BackupRestoreModal` WebDAV logic, and remaining
+  sections of `PdfReaderView` / `StudyNotesWorkspace` can be scheduled
+  independently if desired.

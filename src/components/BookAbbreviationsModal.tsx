@@ -375,23 +375,23 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
           ? { paddingBottom: `${bottomInset}px` }
           : undefined
       }
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center vade-dialog-backdrop p-0 sm:p-4 vade-backdrop-in"
     >
       <div
         ref={modalRef}
-        className="w-full sm:max-w-xl max-h-[90dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t sm:border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="vade-dialog-surface w-full sm:max-w-xl vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
         {!isCompactLandscape && (
           <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
-            <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
+            <span className="vade-sheet-handle" />
           </div>
         )}
 
         {/* Header */}
         <div
-          className={`${
+          className={`vade-dialog-header ${
             isCompactLandscape ? 'px-4 py-2.5' : 'px-5 py-3.5'
-          } border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0`}
+          }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <AudioLines

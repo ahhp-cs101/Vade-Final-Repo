@@ -1051,18 +1051,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             aria-labelledby="book-actions-sheet-title"
             data-testid="book-actions-sheet"
             onClick={closeSheet}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center vade-dialog-backdrop p-0 sm:p-4 vade-backdrop-in"
           >
             <div
               ref={actionSheetRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-md max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+              className="vade-dialog-surface w-full sm:max-w-md vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
             >
               <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
-                <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
+                <span className="vade-sheet-handle" />
               </div>
 
-              <div className="px-5 py-3.5 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
+              <div className="vade-dialog-header py-3.5">
                 <div className="min-w-0">
                   <h2
                     id="book-actions-sheet-title"
@@ -1281,18 +1281,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             aria-modal="true"
             aria-labelledby="inspector-title"
             onClick={() => setInspectingBookId(null)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs overscroll-none p-0 sm:p-4 vade-backdrop-in"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center vade-dialog-backdrop p-0 sm:p-4 vade-backdrop-in"
           >
             <div
               ref={inspectorRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-2xl max-h-[88dvh] vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+              className="vade-dialog-surface w-full sm:max-w-2xl vade-vv-sheet-max-h sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
             >
               <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
-                <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
+                <span className="vade-sheet-handle" />
               </div>
 
-              <div className="px-4 sm:px-6 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3 shrink-0">
+              <div className="vade-dialog-header px-4 sm:px-6 py-4">
                 <div className="min-w-0">
                   <h2
                     id="inspector-title"

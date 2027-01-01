@@ -223,11 +223,11 @@ export const ReaderCrossLookupDrawer: React.FC<ReaderCrossLookupDrawerProps> = (
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-black/45 flex justify-end overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-50 vade-dialog-backdrop flex justify-end vade-backdrop-in"
     >
       <div
         ref={drawerRef}
-        className="w-full max-w-md h-full rounded-s-2xl bg-white dark:bg-[#11161C] eink:bg-white eink-dark:bg-black border-s border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white shadow-2xl flex flex-col overflow-hidden vade-drawer-right"
+        className="w-full max-w-md h-full rounded-s-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-s border-[var(--vade-border)] eink:border-l-[1.5px] eink:border-black eink-dark:border-l-[1.5px] eink-dark:border-white shadow-2xl flex flex-col overflow-hidden pb-safe vade-drawer-right"
       >
         {/* Header */}
         <div className="pt-safe border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white shrink-0">

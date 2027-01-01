@@ -1,5 +1,4 @@
-import { ReaderPassageMarker } from './reader/ReaderPassageMarker';
-import { ReaderCaptureOverlay } from './reader/ReaderCaptureOverlay';
+import { ReaderHorizontalSurface } from './reader/ReaderHorizontalSurface';
 import { ReaderGestureFeedback } from './reader/ReaderGestureFeedback';
 import { useReaderLayoutControls } from '../hooks/useReaderLayoutControls';
 import { useReaderPdfExport } from '../hooks/useReaderPdfExport';
@@ -92,14 +91,9 @@ import { terminateReflowWorker } from '../lib/reflowWorkerClient';
 import type { OpenReaderTab } from '../lib/pdfDocumentPool';
 import { HIGHLIGHT_STYLES, type ReaderTool } from './reader/highlightPalette';
 import { ReaderTopBar } from './reader/ReaderTopBar';
-import { ReaderAnnotationLayer } from './reader/ReaderAnnotationLayer';
-import {
-  ReaderSelectionOverlay,
-  type ReaderSelectionOverlayHandle,
-} from './reader/ReaderSelectionOverlay';
+import type { ReaderSelectionOverlayHandle } from './reader/ReaderSelectionOverlay';
 import { ReaderSelectionActionBar } from './reader/ReaderSelectionActionBar';
 import { useReaderAnnotationHistory } from '../hooks/useReaderAnnotationHistory';
-import { ReaderSpreadSecondaryPage } from './reader/ReaderSpreadSecondaryPage';
 import { ReaderBottomDock } from './reader/ReaderBottomDock';
 import { useWorkspaceOptions } from '../lib/workspaceOptions';
 import { readerSettings, useSettings } from '../lib/settings';
@@ -107,8 +101,6 @@ import { MarkupSheet } from './reader/MarkupSheet';
 import { useReaderPaper } from '../hooks/useReaderPaper';
 import { ReaderTopicDivider } from './reader/ReaderTopicDivider';
 import { ReaderFocusRuler } from './reader/ReaderFocusRuler';
-import { ReaderPdfBionicOverlay } from './reader/ReaderPdfBionicOverlay';
-import { ReaderPdfWordGlowOverlay } from './reader/ReaderPdfWordGlowOverlay';
 import { ReaderWordPacerDock } from './reader/ReaderWordPacerDock';
 import type { StudyNoteMediaMeta } from '../types/vade';
 import { distillChapterToStudyNote } from '../lib/chapterDistiller';
@@ -3203,219 +3195,85 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
                   />
                 );
               })()}
-              <div
-                ref={pageFlipContainerRef}
-                className={
-                  spreadPair.isSpreadActive && spreadPair.rightPage !== null
-                    ? 'mx-auto flex items-start justify-center gap-3 w-fit'
-                    : 'w-fit mx-auto'
-                }
-              >
-            <div
-              ref={pageContainerRef}
-              data-testid="pdf-page-surface"
-              data-auto-crop={autoCropMargins ? 'on' : 'off'}
-              data-column-snap={columnSnap}
-              data-prerender-cache-hit={lastRenderCacheHit ? 'true' : 'false'}
-              data-prerender-cached-pages={cachedPagesList.join(',')}
-              data-native-custom-selection={nativeAndroid ? 'true' : 'false'}
-              onMouseUp={nativeAndroid ? undefined : handleTextSelectionCheck}
-              onTouchEnd={nativeAndroid ? undefined : handleTextSelectionCheck}
-              onContextMenu={(e) => {
-                if (nativeAndroid || selectionOverlayRef.current?.isActive()) {
-                  e.preventDefault();
-                }
-              }}
-              onPointerDown={handlePageSurfacePointerDown}
-              onPointerMove={handlePageSurfacePointerMove}
-              onPointerUp={handlePageSurfacePointerUp}
-              onPointerCancel={handlePageSurfacePointerUp}
-              className={`relative isolate ${
-                spreadPair.isSpreadActive && spreadPair.rightPage !== null ? 'shrink-0' : 'mx-auto'
-              } rounded-sm ${nativeAndroid ? 'select-none' : 'select-text'} ${
-                isSelectionDragging || isActiveAnnotationStroke ? 'touch-none' : ''
-              } ${
-                isEinkDark
-                  ? 'box-content bg-black border border-white'
-                  : isEinkLight
-                  ? 'box-content bg-white border border-black'
-                  : nightPaper
-                  ? 'bg-[#1C1F22] shadow-md'
-                  : 'bg-white shadow-md'
-              }`}
-              style={
-                displayPageViewport
-                  ? {
-                      width: `${displayPageViewport.width}px`,
-                      height: `${displayPageViewport.height}px`,
-                    }
-                  : { minHeight: '72dvh', width: 'min(92vw, 680px)' }
-              }
-            >
-            <canvas
-              ref={canvasRef}
-              className={`block w-full h-full ${
-                isEinkDark
-                  ? 'vade-pdf-eink-dark-paper'
-                  : isEinkLight
-                  ? 'vade-pdf-eink-paper'
-                  : nightPaper
-                  ? 'vade-pdf-night-paper'
-                  : ''
-              }`}
-            />
-
-            {/* Selectable transparent PDF text layer (disabled DOM user-select on native Android in favor of custom word-snap handles) */}
-            <div
-              ref={textLayerRef}
-              className={`vade-pdf-text-layer ${
-                nativeAndroid ? 'vade-pdf-text-layer--native-custom' : ''
-              } ${tool !== 'read' ? 'pointer-events-none' : ''}`}
-            />
-
-            {/* Bionic Reading Overlay (Darkened Stems + Softened Endings) on Horizontal Flip Primary Page */}
-            {displayPageViewport &&
-              bionicReading.enabled &&
-              primaryPageWords.length > 0 && (
-                <ReaderPdfBionicOverlay
-                  pageViewport={displayPageViewport}
-                  pdfCanvasRef={canvasRef}
-                  words={primaryPageWords}
-                  bionicConfig={bionicReading}
-                  paperMode={paperMode}
-                  bitmapRevision={bitmapVersion}
-                  pacerEnabled={wordPacer.enabled}
-                  pacerCursorStore={pacerCursorStore}
-                  pageNumber={primaryDisplayPage}
-                  pacerChunkSize={effectiveWordPacerChunkSize}
-                />
-              )}
-
-            <ReaderPassageMarker
-              headingMarkerFrac={headingMarkerFrac}
-              markerDismissed={markerDismissed}
-              displayPageViewport={displayPageViewport}
-              activeLinkLanding={activeLinkLanding}
-              pageNumber={pageNumber}
-              initialPage={initialPage}
-              targetYFraction={targetYFraction}
-              targetPassageLabel={targetPassageLabel}
-              setMarkerDismissed={setMarkerDismissed}
-            />
-
-            {/* Isolated Memoized SVG Highlights, Search Matches, Underlines, Pen Ink, Note Dots & PDF Links */}
-            {displayPageViewport && (
-              <ReaderAnnotationLayer
-                pageViewport={displayPageViewport}
-                annotations={visiblePageAnnots}
-                searchMatches={pageDocSearchMatches}
+              <ReaderHorizontalSurface
+                pageFlipContainerRef={pageFlipContainerRef}
+                pageContainerRef={pageContainerRef}
+                canvasRef={canvasRef}
+                textLayerRef={textLayerRef}
+                selectionOverlayRef={selectionOverlayRef}
+                liveInkPathRef={liveInkPathRef}
+                dragOverlayRef={dragOverlayRef}
+                pdfDoc={pdfDoc}
+                book={book}
+                activeTopicId={activeTopicId}
+                primaryDisplayPage={primaryDisplayPage}
+                spreadPair={spreadPair}
+                displayPageViewport={displayPageViewport}
+                autoCropMargins={autoCropMargins}
+                columnSnap={columnSnap}
+                lastRenderCacheHit={lastRenderCacheHit}
+                cachedPagesList={cachedPagesList}
+                nativeAndroid={nativeAndroid}
+                isSelectionDragging={isSelectionDragging}
+                isActiveAnnotationStroke={isActiveAnnotationStroke}
+                isEinkReader={isEinkReader}
+                isEinkDark={isEinkDark}
+                isEinkLight={isEinkLight}
+                nightPaper={nightPaper}
+                paperMode={paperMode}
+                tool={tool}
+                bionicReading={bionicReading}
+                primaryPageWords={primaryPageWords}
+                bitmapVersion={bitmapVersion}
+                pacerEnabled={wordPacer.enabled}
+                pacerCursorStore={pacerCursorStore}
+                effectiveWordPacerChunkSize={effectiveWordPacerChunkSize}
+                wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
+                sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
+                headingMarkerFrac={headingMarkerFrac}
+                markerDismissed={markerDismissed}
+                activeLinkLanding={activeLinkLanding}
+                pageNumber={pageNumber}
+                initialPage={initialPage}
+                targetYFraction={targetYFraction}
+                targetPassageLabel={targetPassageLabel}
+                setMarkerDismissed={setMarkerDismissed}
+                visiblePageAnnots={visiblePageAnnots}
+                allAnnotations={annotations}
+                pageDocSearchMatches={pageDocSearchMatches}
+                secondaryDocSearchMatches={secondaryDocSearchMatches}
                 activeSearchMatchId={activeDocSearchMatch?.id ?? null}
                 pageLinks={pageLinks}
                 liveInkStroke={liveInkStroke}
-                liveInkPathRef={liveInkPathRef}
                 highlightColor={highlightColor}
                 penStrokeWidth={penStrokeWidth}
-                tool={tool}
-                isEinkReader={isEinkReader}
-                isDarkEink={isEinkDark}
-                nightPaper={nightPaper}
-                onSelectAnnotation={handleToggleSelectAnnotationById}
+                containerWidth={containerWidth}
+                zoom={zoom}
+                activeSelectionPage={selectionDraft?.pageNumber ?? null}
+                selectionClearNonce={selectionClearNonce}
+                palmRejection={palmRejection}
+                dragBox={dragBox}
+                getPageSpatialIndex={getPageSpatialIndex}
+                onTextSelectionCheck={handleTextSelectionCheck}
+                onPageSurfacePointerDown={handlePageSurfacePointerDown}
+                onPageSurfacePointerMove={handlePageSurfacePointerMove}
+                onPageSurfacePointerUp={handlePageSurfacePointerUp}
+                onToggleSelectAnnotationById={handleToggleSelectAnnotationById}
                 onActivatePdfLink={handleActivatePdfLink}
-              />
-            )}
-
-            {/* Word-by-Word Glow Pacer Overlay on Horizontal Page Flip Primary Page */}
-            {displayPageViewport &&
-              wordPacer.enabled &&
-              primaryPageWords.length > 0 && (
-                <ReaderPdfWordGlowOverlay
-                  pageViewport={displayPageViewport}
-                  words={primaryPageWords}
-                  pacerCursorStore={pacerCursorStore}
-                  pageNumber={primaryDisplayPage}
-                  enabled={wordPacer.enabled}
-                  chunkSize={effectiveWordPacerChunkSize}
-                  highlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
-                  sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
-                  paperMode={paperMode}
-                />
-              )}
-
-            {/* 60fps Imperative Direct-DOM Selection Handles + 1-Swipe Highlight/Underline + 1.65x Canvas Loupe */}
-            {displayPageViewport && (
-              <ReaderSelectionOverlay
-                ref={selectionOverlayRef}
-                pageViewport={displayPageViewport}
-                pageContainerRef={pageContainerRef}
-                pdfCanvasRef={canvasRef}
-                getSpatialIndex={getPageSpatialIndex}
-                highlightColor={highlightColor}
-                isEinkReader={isEinkReader}
-                isDarkEink={isEinkDark}
-                nightPaper={nightPaper}
-                onSelectionCommit={(draft) =>
+                onPrimarySelectionCommit={(draft) =>
                   setSelectionDraft(draft ? { ...draft, pageNumber: primaryDisplayPage } : null)
                 }
+                onExternalPageSelectionCommit={handleExternalPageSelectionCommit}
                 onSwipeAnnotationCommit={handleSwipeAnnotationCommit}
-                onDraggingChange={handleSelectionDraggingChange}
+                onSelectionDraggingChange={handleSelectionDraggingChange}
+                onOverlayPointerDown={handleOverlayPointerDown}
+                onOverlayPointerMove={handleOverlayPointerMove}
+                onOverlayPointerUp={handleOverlayPointerUp}
+                onFocusSpreadPage={handleFocusSpreadPage}
+                onSecondaryEmbeddedAnnotsChange={setSecondaryEmbeddedAnnots}
+                onPacerPageWordsChange={handlePacerPageWordsChange}
+                onPacerSelectWord={handlePacerSelectWord}
               />
-            )}
-
-            <ReaderCaptureOverlay
-              tool={tool}
-              dragOverlayRef={dragOverlayRef}
-              handleOverlayPointerDown={handleOverlayPointerDown}
-              handleOverlayPointerMove={handleOverlayPointerMove}
-              handleOverlayPointerUp={handleOverlayPointerUp}
-              palmRejection={palmRejection}
-              isActiveAnnotationStroke={isActiveAnnotationStroke}
-              dragBox={dragBox}
-              isEinkDark={isEinkDark}
-              isEinkLight={isEinkLight}
-            />
-          </div>
-
-          {/* Optional Companion Right-Hand Page in 2-Page Landscape Spread Mode */}
-          {pdfDoc && spreadPair.isSpreadActive && spreadPair.rightPage !== null && (
-            <ReaderSpreadSecondaryPage
-              pdfDoc={pdfDoc}
-              bookId={book.id}
-              bookTitle={book.title}
-              topicTitle={
-                findTopicForPage(book.topics, spreadPair.rightPage, activeTopicId)?.title
-              }
-              pageNumber={spreadPair.rightPage}
-              targetWidth={Math.max(260, Math.min(Math.floor((containerWidth - 40) / 2), 680))}
-              zoom={zoom}
-              annotations={annotations}
-              searchMatches={secondaryDocSearchMatches}
-              activeSearchMatchId={activeDocSearchMatch?.id ?? null}
-              highlightColor={highlightColor}
-              penStrokeWidth={penStrokeWidth}
-              tool={tool}
-              activeSelectionPage={selectionDraft?.pageNumber ?? null}
-              selectionClearNonce={selectionClearNonce}
-              isEinkReader={isEinkReader}
-              isDarkEink={isEinkDark}
-              nightPaper={nightPaper}
-              bionicReading={bionicReading}
-              pacerEnabled={wordPacer.enabled}
-              pacerChunkSize={effectiveWordPacerChunkSize}
-              wordHighlightStyle={effectiveSpeechPrefs.wordHighlightStyle}
-              sentenceTrack={effectiveSpeechPrefs.sentenceTrack}
-              pacerCursorStore={pacerCursorStore}
-              onSelectAnnotation={handleToggleSelectAnnotationById}
-              onActivatePdfLink={handleActivatePdfLink}
-              onFocusPage={handleFocusSpreadPage}
-              onEmbeddedAnnotsChange={setSecondaryEmbeddedAnnots}
-              onPacerPageWordsChange={handlePacerPageWordsChange}
-              onPacerSelectWord={handlePacerSelectWord}
-              onSelectionCommit={handleExternalPageSelectionCommit}
-              onSwipeAnnotationCommit={handleSwipeAnnotationCommit}
-              onSelectionDraggingChange={handleSelectionDraggingChange}
-            />
-          )}
-            </div>
             </>
           )}
         </div>

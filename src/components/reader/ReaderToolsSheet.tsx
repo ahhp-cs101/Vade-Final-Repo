@@ -229,11 +229,13 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
         data-vade-scroll-container="true"
         className={`fixed z-50 inset-x-0 bottom-0 sm:inset-x-auto ${
           isLeftHanded ? 'sm:left-4' : 'sm:right-4'
-        } sm:bottom-[calc(66px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] w-full sm:w-[372px] max-h-[82dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t sm:border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl pb-safe vade-sheet-up sm:vade-popover-in`}
+        } sm:bottom-[calc(66px+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] w-full sm:w-[372px] vade-vv-sheet-max-h sm:max-h-[82dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl vade-dialog-surface pb-safe vade-sheet-up sm:vade-popover-in`}
       >
         {/* Mobile Sheet Grab Handle & Header */}
         <div className="sticky top-0 z-10 bg-[var(--vade-surface-bar)] eink:bg-white eink-dark:bg-black backdrop-blur-md px-4 pt-2.5 pb-2 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white/40">
-          <div className="sm:hidden mx-auto mb-2 w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 eink:bg-black eink-dark:bg-white" />
+          <div className="sm:hidden flex justify-center mb-2" aria-hidden="true">
+            <span className="vade-sheet-handle" />
+          </div>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 eink:text-black eink-dark:text-white">
               Reader Tools

@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { Palette, RotateCcw, X } from 'lucide-react';
 import type { NoteAppearanceSettings } from '../../types/vade';
 import { useKeyboardViewport } from '../../lib/keyboardViewport';
+import { useScrollLock } from '../../lib/scrollLock';
+import { useBackHandler } from '../../lib/backNavigation';
 import {
   DEFAULT_NOTE_APPEARANCE,
   NOTE_ACCENT_TONES,
@@ -45,6 +47,19 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, onClose]);
 
+  useScrollLock(open);
+  useBackHandler(
+    () => {
+      if (open) {
+        onClose();
+        return true;
+      }
+      return false;
+    },
+    open,
+    { dismissOnEscape: true }
+  );
+
   const { bottomInset } = useKeyboardViewport();
 
   if (!open || typeof document === 'undefined') return null;
@@ -66,19 +81,22 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
       }}
       onPointerDown={(e) => e.stopPropagation()}
       style={bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] overscroll-none"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center vade-dialog-backdrop vade-backdrop-in px-0 sm:px-4 pt-[calc(0.5rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md vade-vv-modal-max-h sm:max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe"
+        className="vade-dialog-surface vade-sheet-up sm:vade-modal-in w-full sm:max-w-md vade-vv-modal-max-h sm:max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe"
       >
-        <div className="px-4 py-3 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-2 shrink-0">
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
+        </div>
+        <div className="vade-dialog-header px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
             <Palette
               className="w-4 h-4 text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white shrink-0"
               aria-hidden="true"
             />
-            <h3 className="font-display text-sm sm:text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-[var(--vade-ink)] truncate">
               Note Typography &amp; Card Style
             </h3>
           </div>
@@ -92,7 +110,7 @@ export const NoteAppearancePopover: React.FC<NoteAppearancePopoverProps> = ({
           </button>
         </div>
 
-        <div className="p-4 space-y-4 overflow-y-auto overscroll-contain">
+        <div data-vade-scroll-container="true" className="vade-dialog-body p-4 space-y-4">
           {/* Typeface Pairing */}
           <div className="space-y-1.5">
             <span className="block text-[11px] font-medium text-[var(--vade-ink-muted)] eink:text-black eink-dark:text-white">

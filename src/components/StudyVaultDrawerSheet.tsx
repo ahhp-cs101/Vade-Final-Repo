@@ -119,7 +119,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
 
   const sheetNode = (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-xs eink:backdrop-blur-none eink-dark:backdrop-blur-none lg:hidden vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-end justify-center vade-dialog-backdrop lg:hidden vade-backdrop-in"
       onClick={onClose}
       role="dialog"
       ref={modalFocusRef}
@@ -129,21 +129,18 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full rounded-t-3xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border-t border-x border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white vade-vv-sheet-max-h overflow-y-auto overscroll-contain pb-safe-sheet vade-sheet-up shadow-2xl"
+        className="vade-dialog-surface w-full rounded-t-3xl vade-vv-sheet-max-h flex flex-col overflow-hidden vade-sheet-up"
       >
-        <div className="pt-3 pb-1 flex justify-center">
-          <span
-            aria-hidden="true"
-            className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 eink:bg-black eink-dark:bg-white"
-          />
+        <div className="pt-2.5 pb-1 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-4 pt-1 pb-3 border-b border-[var(--vade-border-subtle)] eink:border-black eink-dark:border-white">
+        <div className="vade-dialog-header px-4 pt-1 pb-3">
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-base font-semibold text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
+            <h2 className="font-display text-base font-semibold text-[var(--vade-ink)] truncate">
               Vault &amp; Organization
             </h2>
-            <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+            <p className="text-[11px] font-mono-num text-[var(--vade-ink-muted)] truncate">
               {notebooks.length} notebooks · {folders.length} folders · {tagStats.length} tags
             </p>
           </div>
@@ -157,7 +154,7 @@ export const StudyVaultDrawerSheet: React.FC<StudyVaultDrawerSheetProps> = ({
           </button>
         </div>
 
-        <div className="p-4 space-y-5">
+        <div data-vade-scroll-container="true" className="vade-dialog-body p-4 pb-safe-sheet space-y-5">
           {/* Notebooks */}
           <section className="space-y-2">
             <div className="flex items-center justify-between">

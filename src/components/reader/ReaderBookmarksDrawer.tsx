@@ -259,7 +259,7 @@ export const ReaderBookmarksDrawer: React.FC<ReaderBookmarksDrawerProps> = React
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs overscroll-none vade-backdrop-in"
+        className="fixed inset-0 z-50 flex justify-end vade-dialog-backdrop vade-backdrop-in"
       >
         <div
           ref={drawerRef}

@@ -6,6 +6,7 @@ import { getIndexedPageEntry } from '../lib/vadeStorage';
 import { findTopicForPage } from '../lib/topicEngine';
 import { HIGHLIGHT_SEMANTIC_META } from '../lib/clinicalNotebook';
 import { useBackHandler } from '../lib/backNavigation';
+import { useScrollLock } from '../lib/scrollLock';
 import { SourcePreview } from './SourcePreview';
 
 export interface CitationPeekTarget {
@@ -44,6 +45,7 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
     Boolean(target),
     { dismissOnEscape: true }
   );
+  useScrollLock(Boolean(target));
 
   const book = useMemo(
     () => (target ? books.find((b) => b.id === target.bookId) ?? null : null),
@@ -108,23 +110,26 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45 backdrop-blur-xs vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 vade-dialog-backdrop vade-backdrop-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[82dvh] rounded-t-2xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white shadow-2xl flex flex-col overflow-hidden vade-sheet-up"
+        className="vade-dialog-surface vade-sheet-up sm:vade-modal-in w-full sm:max-w-lg vade-vv-sheet-max-h sm:max-h-[82dvh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden pb-safe"
       >
-        <div className="px-4 py-3.5 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-start justify-between gap-3">
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
+        </div>
+        <div className="vade-dialog-header items-start px-4 py-3.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-xs font-mono-num font-semibold text-[var(--vade-accent-text)] eink:text-black eink-dark:text-white">
               <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Citation Peek · p. {target.pageNumber}</span>
             </div>
-            <h3 className="mt-0.5 font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate">
+            <h3 className="mt-0.5 font-display text-base font-medium text-[var(--vade-ink)] truncate">
               {book?.title ?? 'Textbook Reference'}
             </h3>
             {topic && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300 truncate">
+              <p className="text-xs text-[var(--vade-ink-muted)] truncate">
                 {topic.title}
               </p>
             )}
@@ -140,7 +145,7 @@ export const CitationPeekPopover: React.FC<CitationPeekPopoverProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-4">
+        <div data-vade-scroll-container="true" className="vade-dialog-body px-4 py-3.5 space-y-4">
           {pageAnnotations.length > 0 && (
             <div className="space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">

@@ -127,13 +127,16 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
         if (e.target === e.currentTarget) onClose();
       }}
       style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset}px` } : undefined}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4 overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center vade-dialog-backdrop p-0 sm:p-4 vade-backdrop-in"
     >
       <div
         ref={dialogRef}
-        className="w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
+        className="vade-dialog-surface w-full sm:max-w-md vade-vv-sheet-max-h flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden pb-safe vade-sheet-up sm:vade-modal-in"
       >
-        <div className="px-5 py-4 border-b border-[var(--vade-border)] eink:border-black eink-dark:border-white flex items-center justify-between gap-3">
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+          <span className="vade-sheet-handle" />
+        </div>
+        <div className="vade-dialog-header py-4">
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen
               className="w-4 h-4 text-[var(--vade-accent-muted)] eink:text-black eink-dark:text-white shrink-0"
@@ -141,7 +144,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
             />
             <h2
               id="cite-book-modal-title"
-              className="font-display text-base font-medium text-[var(--vade-ink)] eink:text-black eink-dark:text-white truncate"
+              className="font-display text-base font-medium text-[var(--vade-ink)] truncate"
             >
               Cite Textbook Page
             </h2>
@@ -156,7 +159,7 @@ export const TextbookCitationPickerModal: React.FC<TextbookCitationPickerModalPr
           </button>
         </div>
 
-        <form onSubmit={handleConfirm} className="p-5 space-y-4 overflow-y-auto overscroll-contain">
+        <form data-vade-scroll-container="true" onSubmit={handleConfirm} className="vade-dialog-body p-5 space-y-4">
           {books.length === 0 ? (
             <p className="text-xs text-slate-600 dark:text-slate-300 eink:text-black eink-dark:text-white leading-relaxed">
               Import a textbook PDF in the Library tab first to link page citations directly from your study notes.

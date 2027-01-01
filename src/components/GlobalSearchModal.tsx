@@ -548,11 +548,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
       style={isKeyboardOpen && bottomInset > 0 ? { paddingBottom: `${bottomInset + 8}px` } : undefined}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-xs px-3 sm:px-4 pt-[calc(0.75rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] sm:pt-[calc(3rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] pb-[calc(1.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] overscroll-none vade-backdrop-in"
+      className="fixed inset-0 z-50 flex items-start justify-center vade-dialog-backdrop px-3 sm:px-4 pt-[calc(0.75rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] sm:pt-[calc(3rem+max(0px,env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] pb-[calc(1.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] vade-backdrop-in"
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-2xl vade-vv-modal-max-h flex flex-col rounded-2xl bg-[var(--vade-surface-card)] eink:bg-white eink-dark:bg-black border border-[var(--vade-border)] eink:border-2 eink:border-black eink-dark:border-2 eink-dark:border-white shadow-2xl overflow-hidden vade-modal-in"
+        className="vade-dialog-surface w-full max-w-2xl vade-vv-modal-max-h flex flex-col rounded-2xl overflow-hidden vade-modal-in"
       >
         {/* Search Input Header */}
         {inspect && inspectedBook && <WorkspaceSheet title="Check sources" onClose={()=>setInspect(undefined)}>
