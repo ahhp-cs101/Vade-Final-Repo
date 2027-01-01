@@ -147,6 +147,37 @@ try {
   await openBackup(page);
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('restore-backup-pick-btn').click()]);
   await picker.setFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer });
+  // Fail late in the actual IndexedDB transaction, after books and cards
+  // have been queued. The same preview must remain usable for a retry.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'study_notes' && this.transaction.objectStoreNames.contains('books')) {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException('Synthetic storage pressure', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+  });
+  await page.getByTestId('confirm-restore-backup-btn').click();
+  await page.getByText(/Restore rolled back/).waitFor();
+  const counts = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('vade_offline_library_v1');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const names = ['books', 'annotations', 'cards', 'study_notes'];
+    const tx = db.transaction(names);
+    const queries = names.map(name => tx.objectStore(name).count());
+    db.close();
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    return queries.map(query => query.result);
+  });
+  assert.deepEqual(counts, [0, 0, 0, 0]);
   await page.getByTestId('confirm-restore-backup-btn').click();
   await page.getByText(/Workspace restored cleanly/).waitFor();
   await page.reload();
@@ -157,7 +188,7 @@ try {
     await input.setFiles({ name, mimeType: 'application/pdf', buffer: pdf });
     await page.getByText(`Relinked "Same title" to ${name}.`, { exact: true }).first().waitFor();
   }
-  console.log('Restore to a fresh profile and both PDF relinks passed.');
+  console.log('Simulated quota rollback, retry in a fresh profile and both PDF relinks passed.');
   for (const viewport of [{ width: 1024, height: 768 }, { width: 360, height: 780 }]) {
     await launch('restored', true, viewport);
     assert.equal(await page.evaluate(() => navigator.onLine), false);

@@ -117,6 +117,16 @@ async function auditViewportGeometry(page, label, viewport) {
   return report;
 }
 
+async function checkChoice(page, group, key, expected) {
+  const selected = group.locator('[aria-selected=true], [aria-checked=true]');
+  await selected.focus();
+  await page.keyboard.press(key);
+  await expected.waitFor({state:'visible', timeout:4000});
+  assert.ok(await expected.evaluate(el => el === document.activeElement && el.tabIndex === 0 &&
+    el.matches('[aria-selected=true], [aria-checked=true]')), `Selection and focus after ${key}`);
+  assert.equal(await group.locator('button[tabindex="0"]').count(), 1);
+}
+
 async function checkDialogLayout(page, surface, vp, screenshotDir, name) {
   const original = await page.evaluate(() => document.documentElement.style.fontSize);
   try {
@@ -374,6 +384,9 @@ async function runSmokeSuite() {
       await page.getByRole('heading', { name: 'Set Up Vade' }).waitFor({ timeout: 10_000 });
       await auditViewportGeometry(page, 'FirstRunSetup', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-00-setup.png`);
+      const themes = page.getByRole('radiogroup', {name:'Display theme'});
+      await checkChoice(page, themes, 'End', page.getByTestId('setup-theme-eink-dark'));
+      await checkChoice(page, themes, 'Home', page.getByTestId('setup-theme-light'));
 
       // Skip setup & reload with seeded realistic book + highlight + card + study note
       await page.evaluate(async (base64) => {
@@ -533,6 +546,10 @@ async function runSmokeSuite() {
       await page.waitForSelector('nav button:visible', { timeout: 10_000 });
       await auditViewportGeometry(page, 'WorkspaceExplore', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-01-explore.png`);
+      const scope = page.getByTestId('explore-scope-switcher');
+      assert.ok(await page.getByTestId('explore-scope-multi').isDisabled());
+      await checkChoice(page, scope, 'ArrowRight', page.getByTestId('explore-scope-single'));
+      await checkChoice(page, scope, 'ArrowRight', page.getByTestId('explore-scope-all'));
       await page.getByTestId('study-plans').click();
       await page.getByRole('button', { name:'New study plan' }).click();
       await page.getByLabel('Plan name').fill('Reading test');
@@ -591,6 +608,9 @@ async function runSmokeSuite() {
       await page.waitForTimeout(350);
       await auditViewportGeometry(page, 'Notebook-List', vp);
       await maybeShot(page, screenshotDir, `${vp.name}-03-notebook.png`);
+      const notebookMode = page.getByRole('tablist', {name:'Notebook workspace mode'});
+      await checkChoice(page, notebookMode, 'End', page.getByTestId('notebook-mode-highlights'));
+      await checkChoice(page, notebookMode, 'Home', page.getByTestId('notebook-mode-notes'));
 
       const seededNoteBtn = page.getByTestId('study-note-list-item-note_smoke_1');
       if (await seededNoteBtn.count()) {
@@ -696,6 +716,9 @@ async function runSmokeSuite() {
         }
       }
       await maybeShot(page, screenshotDir, `${vp.name}-06-review.png`);
+      const reviewMode = page.getByRole('tablist', {name:'Review view mode'});
+      await checkChoice(page, reviewMode, 'ArrowRight', page.locator('#review-archive'));
+      await checkChoice(page, reviewMode, 'ArrowLeft', page.locator('#review-queue'));
       await page.locator('nav button:visible').filter({ hasText: 'Explore' }).first().click();
       await page.getByTestId('study-plans').waitFor();
 

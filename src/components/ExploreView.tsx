@@ -1,5 +1,6 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { VadeSelect } from './VadeSelect';
+import { navigateChoices } from './SegmentedTabs';
 import {
   BookMarked,
   BookOpen,
@@ -72,7 +73,7 @@ const STATUS_TABS: { id: ExploreTopicStatusFilter; label: string }[] = [
 
 const SCOPE_OPTIONS: { id: ExploreScopeMode; label: string }[] = [
   { id: 'all', label: 'All Library' },
-  { id: 'multi', label: 'Multiple Books' },
+  { id: 'multi', label: 'Multi-book' },
   { id: 'single', label: 'One Book' },
 ];
 
@@ -255,6 +256,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [scopeMode, setScopeMode] = useState<ExploreScopeMode>(
     () => getExploreViewSession().scopeMode
   );
+  useEffect(() => {
+    if (scopeMode === 'multi' && books.length === 1) setScopeMode('all');
+  }, [books.length, scopeMode]);
   const [singleBookId, setSingleBookId] = useState<string | null>(
     () => getExploreViewSession().singleBookId
   );
@@ -517,7 +521,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   return (
     <div className="mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-5 pb-[calc(6.5rem+max(0.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] md:pb-12">
       {/* Mobile / Tablet Quick Resume + Due Flashcards Strip */}
-      <div className="vade-resume-strip lg:hidden mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="vade-resume-strip lg:hidden mb-3 sm:mb-5 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
         {continueReadingTarget && (
           <button
             type="button"
@@ -633,6 +637,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             <div
               role="radiogroup"
               aria-label="Random topic selection mode"
+              onKeyDown={navigateChoices}
               data-testid="explore-scope-switcher"
               className="vade-segmented-track grid grid-cols-3 gap-1"
             >
@@ -645,6 +650,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    tabIndex={active ? 0 : -1}
                     disabled={disabled}
                     data-testid={`explore-scope-${opt.id}`}
                     onClick={() => handleSelectScopeMode(opt.id)}
@@ -796,7 +802,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
-                  role="tablist"
+                  role="radiogroup"
+                  onKeyDown={navigateChoices}
                   aria-label="Topic reading status"
                   className="flex items-center gap-1.5 overflow-x-auto py-1"
                 >
@@ -807,8 +814,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       <button
                         key={tab.id}
                         type="button"
-                        role="tab"
-                        aria-selected={active}
+                        role="radio"
+                        aria-checked={active}
+                        tabIndex={active ? 0 : -1}
                         data-testid={`explore-status-${tab.id}`}
                         onClick={() => {
                           setStatusFilter(tab.id);

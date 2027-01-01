@@ -5,11 +5,11 @@
  * are unavailable/crash.
  */
 
-import {
+import type {
   buildReflowBlocksFromPositionedPage,
   classifyAndMergeVisualRegions,
   extractShadedBoxesFromVectors,
-  type ReflowBlock,
+  ReflowBlock,
 } from './pdfReflowEngine';
 import type {
   ReflowWorkerMethod,
@@ -138,7 +138,8 @@ function runInWorker<T>(
   });
 }
 
-function analyzeVisualLayoutSync(input: VisualLayoutInput): VisualLayoutResult {
+async function analyzeVisualLayoutFallback(input: VisualLayoutInput): Promise<VisualLayoutResult> {
+  const { extractShadedBoxesFromVectors, classifyAndMergeVisualRegions } = await import('./pdfReflowEngine');
   const shadedBoxes = extractShadedBoxesFromVectors({
     page: input.page,
     vectorPrimitives: input.vectorPrimitives,
@@ -160,10 +161,10 @@ export async function analyzeVisualLayoutOffThread(
     try {
       return await runInWorker<VisualLayoutResult>('analyzeVisualLayout', input);
     } catch {
-      return analyzeVisualLayoutSync(input);
+      // Use the same local fallback as WebViews without Workers.
     }
   }
-  return analyzeVisualLayoutSync(input);
+  return analyzeVisualLayoutFallback(input);
 }
 
 export async function buildReflowBlocksOffThread(
@@ -179,8 +180,9 @@ export async function buildReflowBlocksOffThread(
         options,
       });
     } catch {
-      return buildReflowBlocksFromPositionedPage(positioned, figures, options);
+      // Load the main-thread engine only when the worker cannot serve this request.
     }
   }
+  const { buildReflowBlocksFromPositionedPage } = await import('./pdfReflowEngine');
   return buildReflowBlocksFromPositionedPage(positioned, figures, options);
 }

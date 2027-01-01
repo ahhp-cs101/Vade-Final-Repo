@@ -14,7 +14,7 @@ import {
   type RestoreMode,
   type VadeBackupPayload,
 } from '../lib/backupRestore';
-import { attachmentReport, previewRestore } from '../lib/restorePreview';
+import { attachmentReport, previewRestore, restoreSummary } from '../lib/restorePreview';
 import { getAllDurableOcrCorrections, type DurableOcrCorrection } from '../lib/ocrCorrections';
 import { isProtected, unlockBackup } from '../lib/protectedBackup';
 import { type SyncMergeSummary } from '../lib/syncProvider';
@@ -25,6 +25,7 @@ import {
 } from '../lib/nativeSafBridge';
 
 export interface RestoreBackupResult {
+  indexRestoreFailed?: boolean;
   studyRestoreFailed?: boolean;
   missingPdfCount: number;
   autoRelinkedCount: number;
@@ -192,11 +193,7 @@ export function useBackupRestore({
       const res = await onRestoreBackup(payload, restoreMode);
       setLastSyncSummary(null);
       setLastSyncMergedPayload(null);
-      const notes: string[] = [
-        res.studyRestoreFailed
-          ? 'Workspace restored, but study plans and annotation settings could not be saved. Free local storage and retry.'
-          : 'Workspace restored cleanly.',
-      ];
+      const notes = [restoreSummary(res)];
       if (res.restoredCorrectionsCount && res.restoredCorrectionsCount > 0) {
         notes.push(
           `Restored ${res.restoredCorrectionsCount} OCR fix${res.restoredCorrectionsCount === 1 ? '' : 'es'}.`,
@@ -213,7 +210,8 @@ export function useBackupRestore({
       if (res.missingPdfCount > 0) {
         notes.push(`${res.missingPdfCount} textbook(s) need local PDF relinking.`);
       }
-      setSuccessMsg(notes.join(' '));
+      if (res.indexRestoreFailed || res.studyRestoreFailed) setErrorMsg(notes.join(' '));
+      else setSuccessMsg(notes.join(' '));
       setCurrentOcrCorrections([]);
       setPendingPayload(null);
       setPendingFileName('');

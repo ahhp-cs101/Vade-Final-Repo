@@ -1,4 +1,5 @@
 import { useNoteEditing } from '../hooks/useNoteEditing';
+import { navigateChoices } from './SegmentedTabs';
 import { useNoteNavigation } from '../hooks/useNoteNavigation';
 import { useNotePlayback } from '../hooks/useNotePlayback';
 import { getSettings } from '../lib/settings';
@@ -1889,7 +1890,8 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
             </div>
 
             <div
-              role="tablist"
+              role="radiogroup"
+              onKeyDown={navigateChoices}
               aria-label="Filter notes by notebook"
               className="flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain vade-no-scrollbar py-1"
             >
@@ -1905,8 +1907,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <button
                     key={scope.id}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
+                    role="radio"
+                    aria-checked={active}
+                    tabIndex={active ? 0 : -1}
                     onClick={() => {
                       setActiveNotebookId(scope.id);
                       setActiveFolderId('all');
@@ -1931,8 +1934,9 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <button
                     key={nb.id}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
+                    role="radio"
+                    aria-checked={active}
+                    tabIndex={active ? 0 : -1}
                     onClick={() => {
                       setActiveNotebookId(nb.id);
                       setActiveFolderId('all');
@@ -2482,6 +2486,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                   <div
                     role="tablist"
                     aria-label="Note view mode"
+                    onKeyDown={navigateChoices}
                     className={`${
                       isMobileNoteOpen
                         ? 'order-4 sm:order-3 w-full sm:w-auto grid sm:inline-grid'
@@ -2492,6 +2497,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       type="button"
                       role="tab"
                       aria-selected={effectiveNoteMode === 'read'}
+                      tabIndex={effectiveNoteMode === 'read' ? 0 : -1}
                       data-testid="study-note-mode-read-btn"
                       onClick={handleDoneEditing}
                       className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden ${
@@ -2507,6 +2513,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       type="button"
                       role="tab"
                       aria-selected={effectiveNoteMode === 'split'}
+                      tabIndex={effectiveNoteMode === 'split' ? 0 : -1}
                       data-testid="study-note-mode-split-btn"
                       onClick={() => handleEnterEditMode('split')}
                       className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden ${
@@ -2522,6 +2529,7 @@ export const StudyNotesWorkspace: React.FC<StudyNotesWorkspaceProps> = ({
                       type="button"
                       role="tab"
                       aria-selected={effectiveNoteMode === 'edit'}
+                      tabIndex={effectiveNoteMode === 'edit' ? 0 : -1}
                       data-testid="study-note-mode-edit-btn"
                       onClick={() => handleEnterEditMode('edit')}
                       className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2 lg:px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap overflow-hidden ${

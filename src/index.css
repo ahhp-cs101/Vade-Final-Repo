@@ -1656,6 +1656,28 @@ html[data-density="spacious"] :is(.vade-card,.vade-field,.vade-choice,.vade-btn-
   line-height: 1.5;
   color: var(--vade-ink-muted);
 }
+/* Scale interface labels without changing document, canvas or PDF text layers. */
+:is(main, [aria-modal=true], [data-testid="first-run-setup-view"]) :is(button, label, p, kbd, .font-mono-num):is(.text-\[10px\], .text-\[11px\]) {
+  font-size: var(--vade-ui-meta);
+}
+:is(main, [aria-modal=true]) :is(p, label, .font-mono-num).text-slate-400,
+:is(main, [aria-modal=true]) input.placeholder\:text-slate-400::placeholder {
+  color: var(--vade-ink-muted);
+}
+.vade-md3-bottomnav .vade-md3-nav-btn {
+  font-size: clamp(12px, .75rem, 3.6vw);
+}
+.vade-md3-bottomnav .vade-nav-pill svg { max-width: 24px; max-height: 24px; }
+.vade-segmented-track :is([role=tab],[role=radio],[aria-pressed]) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: var(--vade-ui-meta);
+}
+:is([role=radiogroup],[role=tablist]) button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
 .vade-tabs {
   display: grid;
   grid-auto-flow: column;

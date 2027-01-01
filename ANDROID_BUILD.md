@@ -31,7 +31,7 @@ Android automatic backup and device transfer are disabled. Keep independent copi
 
 ## Option A: GitHub Actions
 
-Pull requests and pushes to `main` or `master` run a clean npm install, TypeScript checks, unit tests, a production web build, Capacitor sync, Chromium smoke tests, Android unit tests and an unsigned release build. The `unsigned-apk` artifact is for validation. Manual runs with a blank `release_tag` and `sign_only` unchecked also stop here.
+Pull requests and pushes to `main` or `master` run a clean install, TypeScript, large-backup tests, a production web build, Capacitor sync, startup size and offline asset checks, Chromium layout and offline restore tests, Android unit tests and an unsigned release build. The `unsigned-apk` artifact is for validation. Manual runs with a blank `release_tag` and `sign_only` unchecked also stop here. The signing job compares the downloaded APK with the SHA-256 digest recorded after package validation before it loads signing secrets.
 
 ### Download a signed APK without publishing
 
@@ -45,13 +45,13 @@ After configuring the four signing secrets below, go to **Actions → Build & Re
 
 ### Publish a version
 
-1. Choose an unused release version. Set `package.json` and Android `versionName` to that version and update `package-lock.json`. Add a matching `## v<version>` section to `CHANGELOG.md` for custom notes. Otherwise GitHub generates the notes. Merge the tested commit into the default branch.
+1. Choose an unused release version. Set `package.json` and Android `versionName` to that version and update `package-lock.json`. Add a matching `## v<version> — Title` section to `CHANGELOG.md`. The release dry run in `npm test` verifies these files without creating a tag. Merge the tested commit into the default branch.
 2. Choose **one** trigger:
    - **Manual:** Select **Actions → Build & Release Vade Android APK → Run workflow**, choose the default branch and enter the version prefixed with `v` in `release_tag`.
    - **Tag:** Push a matching `v<version>` tag on a commit already in the default branch.
 3. Review the commit and approve the `android-release` deployment. CI verifies the app ID, version name, version code, alignment and signature before publishing `Vade-v<version>.apk` on **Releases**. Existing release assets are never overwritten.
 
-Local builds default to `vadeVersionCode` in `android/gradle.properties` (currently `200`). CI adds `GITHUB_RUN_NUMBER` to that base, so run 60 produces `260` and a rerun keeps the same code. The workflow checks the packaged code and version name before signing and reports both in the Actions summary. Keep the workflow run history when migrating the project, or raise the base above the highest shipped code. Use a new version name for a new release if the old tag already points to another commit.
+Local builds default to `vadeVersionCode` in `android/gradle.properties` (currently `202`). CI adds `GITHUB_RUN_NUMBER` to that base, so run 60 produces `262` and a rerun keeps the same code. The workflow checks the packaged code and version name before signing and reports both in the Actions summary. Keep the workflow run history when migrating the project, or raise the base above the highest shipped code. Use a new version name for a new release if the old tag already points to another commit.
 
 ---
 

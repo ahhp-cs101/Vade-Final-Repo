@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { navigateChoices } from '../SegmentedTabs';
 import {
   ArrowLeft,
   BookOpen,
@@ -313,6 +314,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
             <div
               role="tablist"
               aria-label="Open textbook volumes"
+              onKeyDown={navigateChoices}
               className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar h-full"
             >
               {openTabs.map((tab) => {
@@ -330,6 +332,7 @@ export const ReaderTopBar: React.FC<ReaderTopBarProps> = React.memo(
                       type="button"
                       role="tab"
                       aria-selected={isActive}
+                      tabIndex={isActive ? 0 : -1}
                       data-testid={`reader-tab-${tab.bookId}`}
                       onClick={() => {
                         if (!isActive) onSwitchTab?.(tab.bookId);

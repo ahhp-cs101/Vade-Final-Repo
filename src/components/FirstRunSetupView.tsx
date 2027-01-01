@@ -51,6 +51,8 @@ import {
   type VadeIndexBackupPayload,
 } from '../lib/searchIndexBackup';
 import { formatFileSize } from '../lib/topicEngine';
+import { restoreSummary } from '../lib/restorePreview';
+import { navigateChoices } from './SegmentedTabs';
 import {
   isNativeAndroid,
   isUserCancelledSafError,
@@ -385,7 +387,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
     setFeedback(null);
     try {
       const res = await onRestoreBackup(pendingBackupPayload, restoreMode);
-      const parts: string[] = ['Workspace backup restored cleanly.'];
+      const parts = [restoreSummary(res)];
       if (res.restoredIndexPagesCount && res.restoredIndexPagesCount > 0) {
         parts.push(
           `Restored ${res.restoredIndexPagesCount.toLocaleString()} indexed search pp.`
@@ -399,7 +401,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
           `Link your textbooks folder above to relink ${res.missingPdfCount} local PDF${res.missingPdfCount === 1 ? '' : 's'}.`
         );
       }
-      setFeedback({ tone: 'success', message: parts.join(' ') });
+      setFeedback({ tone: res.indexRestoreFailed || res.studyRestoreFailed ? 'info' : 'success', message: parts.join(' ') });
       setPendingBackupPayload(null);
       setPendingBackupFileName('');
     } catch (err) {
@@ -628,6 +630,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
           <div
             role="radiogroup"
             aria-label="Display theme"
+            onKeyDown={navigateChoices}
             className="vade-segmented-track grid grid-cols-4 gap-1 shrink-0"
           >
             {THEME_OPTIONS.map(({ id, label, Icon }) => {
@@ -638,6 +641,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={active ? 0 : -1}
                   aria-label={label}
                   title={label}
                   data-testid={`setup-theme-${id}`}
@@ -664,6 +668,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
             <div
               role="radiogroup"
               aria-label="Material Design 3 color theme"
+              onKeyDown={navigateChoices}
               className="flex items-center gap-1.5"
             >
               {MD3_COLOR_PRESETS.map((preset) => {
@@ -679,6 +684,7 @@ export const FirstRunSetupView: React.FC<FirstRunSetupViewProps> = ({
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    tabIndex={active ? 0 : -1}
                     onClick={() => onChangeMd3ColorPreset(preset.id)}
                     style={
                       active

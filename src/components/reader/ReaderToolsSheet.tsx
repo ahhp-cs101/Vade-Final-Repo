@@ -1,4 +1,5 @@
 import React from 'react';
+import { navigateChoices } from '../SegmentedTabs';
 import {
   AlignLeft,
   ArrowLeftRight,
@@ -261,7 +262,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
 
             {/* 3-Way Mode Segmented Control */}
             <div
-              role="radiogroup"
+              role="group"
               aria-label="Reading layout mode"
               data-testid="reader-layout-mode-switcher"
               className="vade-segmented-track grid grid-cols-3 gap-1"
@@ -278,8 +279,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                   <button
                     key={id}
                     type="button"
-                    role="radio"
-                    aria-checked={active}
+                    aria-pressed={active}
                     data-testid={`layout-mode-${id}`}
                     onClick={() => onSelectReadingMode(id)}
                     className={`min-h-[34px] px-3 py-1.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
@@ -513,6 +513,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                   <div
                     role="radiogroup"
                     aria-label="Focus ruler height in lines"
+                    onKeyDown={navigateChoices}
                     className="inline-flex items-center gap-1"
                   >
                     {([1, 2, 3] as RulerLineCount[]).map((n) => {
@@ -523,6 +524,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          tabIndex={active ? 0 : -1}
                           data-testid={`tools-ruler-lines-${n}`}
                           onClick={() => onChangeRulerLines(n)}
                           className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[40px] px-3 py-1 rounded-lg border text-[11px] font-mono-num font-medium transition-colors ${
@@ -546,6 +548,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                   <div
                     role="radiogroup"
                     aria-label="Focus ruler dimming strength"
+                    onKeyDown={navigateChoices}
                     className="inline-flex items-center gap-1"
                   >
                     {(['soft', 'medium', 'deep'] as RulerDimLevel[]).map((level) => {
@@ -556,6 +559,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          tabIndex={active ? 0 : -1}
                           data-testid={`tools-ruler-dim-${level}`}
                           onClick={() => onChangeRulerDimLevel(level)}
                           className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap ${
@@ -618,6 +622,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                   <div
                     role="radiogroup"
                     aria-label="Bionic fixation strength"
+                    onKeyDown={navigateChoices}
                     className="inline-flex items-center gap-1"
                   >
                     {(['subtle', 'balanced', 'strong'] as BionicStrength[]).map((strength) => {
@@ -628,6 +633,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          tabIndex={active ? 0 : -1}
                           data-testid={`tools-bionic-strength-${strength}`}
                           onClick={() => onChangeBionicStrength(strength)}
                           className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap ${
@@ -724,6 +730,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                   <div
                     role="radiogroup"
                     aria-label="Words highlighted per pacer step"
+                    onKeyDown={navigateChoices}
                     className="inline-flex items-center gap-1"
                   >
                     {([1, 2, 3] as PacerChunkSize[]).map((size) => {
@@ -734,6 +741,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          tabIndex={active ? 0 : -1}
                           data-testid={`tools-pacer-chunk-${size}`}
                           onClick={() => onChangePacerChunkSize(size)}
                           className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] min-w-[44px] px-2.5 py-1 rounded-lg border text-[11px] font-mono-num font-medium transition-colors whitespace-nowrap ${
@@ -776,6 +784,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                     <div
                       role="radiogroup"
                       aria-label="Follow and Listen word highlight style"
+                      onKeyDown={navigateChoices}
                       className="grid grid-cols-3 gap-1"
                     >
                       {(
@@ -792,6 +801,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                             type="button"
                             role="radio"
                             aria-checked={active}
+                            tabIndex={active ? 0 : -1}
                             data-testid={`tools-pacer-style-${opt.id}`}
                             onClick={() => onChangeWordHighlightStyle(opt.id)}
                             className={`relative before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap ${
@@ -841,7 +851,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
             </h3>
 
             <div
-              role="radiogroup"
+              role="group"
               aria-label="Reader paper display mode"
               data-testid="reader-paper-mode-switcher"
               className="grid grid-cols-2 gap-1.5"
@@ -879,8 +889,7 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                   <button
                     key={id}
                     type="button"
-                    role="radio"
-                    aria-checked={active}
+                    aria-pressed={active}
                     data-testid={`paper-mode-${id}`}
                     onClick={() => onSelectPaperMode(id)}
                     className={`min-h-[40px] px-3 py-2 rounded-lg border flex items-center justify-between gap-2 text-xs font-medium transition-colors ${
@@ -889,9 +898,9 @@ export const ReaderToolsSheet: React.FC<ReaderToolsSheetProps> = ({
                         : 'border-[var(--vade-border)] eink:border-black eink-dark:border-white text-slate-700 dark:text-slate-200 eink:text-black eink-dark:text-white hover:bg-[var(--vade-surface-hover)]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2 truncate">
+                    <span className="inline-flex min-w-0 items-center gap-2">
                       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{label}</span>
+                      <span className="[overflow-wrap:anywhere]">{label}</span>
                     </span>
                     <span
                       aria-hidden="true"

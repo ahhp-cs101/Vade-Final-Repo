@@ -270,7 +270,7 @@ export default defineConfig(() => {
             if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
               return 'react-vendor';
             }
-            if (id.includes('/node_modules/lucide-react/') || id.includes('/node_modules/motion/')) {
+            if (id.includes('/node_modules/lucide-react/')) {
               return 'ui-vendor';
             }
             return undefined;

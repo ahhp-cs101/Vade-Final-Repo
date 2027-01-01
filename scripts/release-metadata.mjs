@@ -44,6 +44,10 @@ export function signingPlan(options) {
 
 if (import.meta.main) {
   const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+  if (lock.version !== version || lock.packages?.['']?.version !== version) {
+    throw new Error('Update package-lock.json to match the release version.');
+  }
   const gradle = readFileSync('android/app/build.gradle', 'utf8');
   const code = androidVersionCode(readFileSync('android/gradle.properties', 'utf8'), process.env.GITHUB_RUN_NUMBER);
   const { tag, signingVersion } = signingPlan({

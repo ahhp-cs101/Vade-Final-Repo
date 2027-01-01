@@ -1,5 +1,6 @@
 import { modalFocusRef } from '../../lib/focusManagement';
 import { VadeSelect } from '../VadeSelect';
+import { navigateChoices } from '../SegmentedTabs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
@@ -543,6 +544,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
             {activeNote && (
               <div
                 role="tablist"
+                onKeyDown={navigateChoices}
                 aria-label="Drawer note view mode"
                 className="vade-segmented-track w-full sm:w-auto grid sm:inline-grid grid-cols-3 gap-0.5 shrink-0"
               >
@@ -550,6 +552,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                   type="button"
                   role="tab"
                   aria-selected={mode === 'read'}
+                  tabIndex={mode === 'read' ? 0 : -1}
                   data-testid="drawer-mode-read"
                   onClick={() => {
                     onSaveNoteImmediate(activeNote);
@@ -568,6 +571,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                   type="button"
                   role="tab"
                   aria-selected={mode === 'split'}
+                  tabIndex={mode === 'split' ? 0 : -1}
                   data-testid="drawer-mode-split"
                   onClick={() => setMode('split')}
                   className={`w-full min-h-[34px] sm:min-h-[32px] min-w-0 px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap overflow-hidden transition-colors ${
@@ -583,6 +587,7 @@ export const ReaderStudyNoteDrawer: React.FC<ReaderStudyNoteDrawerProps> = React
                   type="button"
                   role="tab"
                   aria-selected={mode === 'edit'}
+                  tabIndex={mode === 'edit' ? 0 : -1}
                   data-testid="drawer-mode-edit"
                   onClick={() => {
                     setMode('edit');

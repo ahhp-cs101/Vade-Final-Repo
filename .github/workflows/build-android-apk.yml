@@ -29,6 +29,7 @@ jobs:
       tag: ${{ steps.metadata.outputs.tag }}
       signing_version: ${{ steps.metadata.outputs.signing_version }}
       version_code: ${{ steps.metadata.outputs.version_code }}
+      apk_sha256: ${{ steps.verify.outputs.apk_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,12 +60,14 @@ jobs:
       - name: Type-check, test and build the web app for Android
         run: |
           npm run lint
-          npm test
+          VADE_LARGE_BACKUP=1 npm test
           npm run android:sync
-      - name: Run Playwright viewport smoke suite
+          npm run test:production
+      - name: Test layouts, backup restore and offline navigation
         run: |
           ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
           npm run test:ui
+          npm run test:links
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -107,6 +110,7 @@ jobs:
           VERSION_CODE: ${{ steps.metadata.outputs.version_code }}
         run: ./gradlew :app:assembleRelease -PversionCode="$VERSION_CODE" --no-daemon
       - name: Verify APK metadata, alignment, biometric permission and offline OCR
+        id: verify
         env:
           VERSION_CODE: ${{ steps.metadata.outputs.version_code }}
           VERSION_NAME: ${{ steps.metadata.outputs.version_name }}
@@ -118,10 +122,11 @@ jobs:
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.vade.clinicalreader' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" "$RUNNER_TEMP/badging"
           "$tools/aapt" dump permissions "$apk" | grep -F "name='android.permission.USE_BIOMETRIC'"
-          for asset in worker.min.js core.wasm.js eng.traineddata; do
-            test -s "dist/ocr/$asset"
-            unzip -p "$apk" "assets/public/ocr/$asset" | cmp - "dist/ocr/$asset"
+          for asset in ocr/worker.min.js ocr/core.wasm.js ocr/eng.traineddata pdf.worker.min.mjs mupdf-wasm.wasm sql-wasm.wasm; do
+            test -s "dist/$asset"
+            unzip -p "$apk" "assets/public/$asset" | cmp - "dist/$asset"
           done
+          echo "apk_sha256=$(sha256sum "$apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "Verified Vade **$VERSION_NAME** · Android versionCode **$VERSION_CODE**" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -154,6 +159,12 @@ jobs:
         with:
           name: unsigned-apk
           path: unsigned
+      - name: Check the downloaded APK against the validated build
+        env:
+          EXPECTED: ${{ needs.validate.outputs.apk_sha256 }}
+        run: |
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  unsigned/app-release-unsigned.apk\n' "$EXPECTED" | sha256sum --check -
       - name: Prepare signing tools
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'

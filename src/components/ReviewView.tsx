@@ -1,5 +1,6 @@
 import { useSettings } from '../lib/settings';
 import { VadeSelect } from './VadeSelect';
+import { navigateChoices } from './SegmentedTabs';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -665,12 +666,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           <div
             role="tablist"
             aria-label="Review view mode"
+            onKeyDown={navigateChoices}
             className="vade-segmented-track inline-flex items-center gap-1 max-w-full"
           >
             <button
               type="button"
               role="tab"
               aria-selected={subMode === 'queue'}
+              id="review-queue" aria-controls="review-panel" tabIndex={subMode === 'queue' ? 0 : -1}
               onClick={() => setSubMode('queue')}
               className={`relative min-h-[34px] px-3.5 py-1.5 vade-fluid-btn font-medium rounded-lg transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 subMode === 'queue'
@@ -684,6 +687,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               type="button"
               role="tab"
               aria-selected={subMode === 'archive'}
+              id="review-archive" aria-controls="review-panel" tabIndex={subMode === 'archive' ? 0 : -1}
               onClick={() => setSubMode('archive')}
               className={`relative min-h-[34px] px-3.5 py-1.5 vade-fluid-btn font-medium rounded-lg transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 subMode === 'archive'
@@ -870,6 +874,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         </form>
       )}
 
+      <div id="review-panel" role="tabpanel" aria-labelledby={`review-${subMode}`} tabIndex={0}>
       {subMode === 'queue' ? (
         <div className="mt-4 sm:mt-6">
           {activeCard ? (
@@ -1353,7 +1358,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
             {cards.length > 0 && (
               <div
-                role="tablist"
+                role="radiogroup"
+                onKeyDown={navigateChoices}
                 aria-label="Filter archive flashcards"
                 className="flex items-center gap-1.5 overflow-x-auto vade-no-scrollbar py-0.5"
               >
@@ -1370,8 +1376,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     <button
                       key={scope.id}
                       type="button"
-                      role="tab"
-                      aria-selected={active}
+                      role="radio"
+                      aria-checked={active}
+                      tabIndex={active ? 0 : -1}
                       data-testid={`review-archive-scope-${scope.id}`}
                       onClick={() => {
                         setArchiveScope(scope.id);
@@ -1585,6 +1592,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };

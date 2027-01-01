@@ -1,7 +1,7 @@
 {
   "name": "vade-clinical-reader",
   "private": true,
-  "version": "7.1.1",
+  "version": "7.2.0",
   "packageManager": "npm@10.9.7",
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "test": "tsx --test src/lib/*.test.ts",
     "test:ui": "node scripts/playwright-viewport-smoke.mjs",
     "test:links": "node scripts/playwright-source-links.mjs",
+    "test:production": "node scripts/check-production.mjs",
     "bench:startup": "node scripts/benchmark-startup.mjs",
     "bench:pdf": "node scripts/benchmark-pdf.mjs",
     "android:sync": "npm run build && cap sync android",
@@ -34,7 +35,6 @@
     "fflate": "^0.8.4",
     "lucide-react": "^0.546.0",
     "mathjax-full": "^3.2.1",
-    "motion": "^12.23.24",
     "mupdf": "^1.28.6",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
@@ -51,7 +51,6 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.0",
     "fake-indexeddb": "6.2.4",
     "jsdom": "^31.3.0",

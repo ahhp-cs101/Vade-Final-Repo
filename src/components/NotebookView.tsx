@@ -1,5 +1,6 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { VadeSelect } from './VadeSelect';
+import { navigateChoices } from './SegmentedTabs';
 import {
   ArrowLeft,
   BookOpen,
@@ -704,12 +705,14 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
           <div
             role="tablist"
             aria-label="Notebook workspace mode"
+            onKeyDown={navigateChoices}
             className="vade-segmented-track grid grid-cols-2 w-full sm:w-auto sm:inline-grid gap-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'notes'}
+              id="notebook-mode-notes" aria-controls="notebook-panel" tabIndex={mode === 'notes' ? 0 : -1}
               data-testid="notebook-mode-notes"
               onClick={() => setMode('notes')}
               className={`relative inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
@@ -725,6 +728,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
               type="button"
               role="tab"
               aria-selected={mode === 'highlights'}
+              id="notebook-mode-highlights" aria-controls="notebook-panel" tabIndex={mode === 'highlights' ? 0 : -1}
               data-testid="notebook-mode-highlights"
               onClick={() => setMode('highlights')}
               className={`relative inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
@@ -770,6 +774,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
         </div>
       </div>
 
+      <div id="notebook-panel" role="tabpanel" aria-labelledby={`notebook-mode-${mode}`} tabIndex={0}>
       {mode === 'notes' ? (
         <StudyNotesWorkspace
           books={books}
@@ -1336,6 +1341,7 @@ export const NotebookView: React.FC<NotebookViewProps> = ({
       </div>
         </>
       )}
+      </div>
     </div>
   );
 };

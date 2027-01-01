@@ -507,50 +507,52 @@ export async function restoreWorkspaceSnapshot(snapshot: {
     STORE_NOTE_MEDIA,
   ];
   const replacing = snapshot.mode === 'replace';
+  // Merge snapshots can be partial (deferred reads or another writer).
+  // Only replacement and sync carry an authoritative set of record IDs.
+  const authoritative = snapshot.mode !== 'merge';
   const corrections = snapshot.ocrCorrections ?? [];
   if (replacing || corrections.length) storeNames.push(STORE_PAGE_TEXT, STORE_OCR_REVIEW);
   if (replacing) storeNames.push(STORE_INDEX_META);
   let restored: IndexedPageTextEntry[] = [];
   await writeTransaction(db, storeNames, (tx) => {
     const bookStore = tx.objectStore(STORE_BOOKS);
-    bookStore.clear();
+    if (authoritative) bookStore.clear();
     for (const book of snapshot.books) {
       bookStore.put(book);
     }
 
     const annStore = tx.objectStore(STORE_ANNOTATIONS);
-    annStore.clear();
+    if (authoritative) annStore.clear();
     for (const ann of snapshot.annotations) {
       annStore.put(ann);
     }
 
     const cardStore = tx.objectStore(STORE_CARDS);
-    cardStore.clear();
+    if (authoritative) cardStore.clear();
     for (const card of snapshot.cards) {
       cardStore.put(card);
     }
 
     const logStore = tx.objectStore(STORE_LOGS);
-    logStore.clear();
+    if (authoritative) logStore.clear();
     for (const log of snapshot.logs) {
       logStore.put(log);
     }
 
     const notebookStore = tx.objectStore(STORE_STUDY_NOTEBOOKS);
-    notebookStore.clear();
+    if (authoritative) notebookStore.clear();
     for (const nb of snapshot.studyNotebooks ?? []) {
       notebookStore.put(nb);
     }
 
     const folderStore = tx.objectStore(STORE_STUDY_NOTE_FOLDERS);
-    folderStore.clear();
+    if (authoritative) folderStore.clear();
     for (const folder of snapshot.studyNoteFolders ?? []) {
       folderStore.put(folder);
     }
 
     const noteStore = tx.objectStore(STORE_STUDY_NOTES);
-    // Merge is additive. Only replacement and sync can intentionally remove local notes.
-    if (snapshot.mode !== 'merge') noteStore.clear();
+    if (authoritative) noteStore.clear();
     for (const note of snapshot.studyNotes ?? []) {
       noteStore.put(note);
     }

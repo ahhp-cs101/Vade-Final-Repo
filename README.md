@@ -21,7 +21,7 @@ Zero cloud LLMs, zero API keys, and zero external accounts are required. Every s
 - **Explore → Study plans** schedules unfinished topics across books and selected weekdays. Missed work is redistributed when the plan opens, the day changes, or reading progress changes. The heatmap links to individual topics. Finish estimates use up to 28 days of recent completed-topic reading dates. By default, weak topics have at least four card reviews and a lapse-to-review ratio of at least 25%. Adjust both thresholds in Settings → Study planning.
 - **Settings → Interface & layout** controls density, AMOLED dark surfaces, the floating shortcut, and reader toolbar order. Study mode starts the reader with its bars hidden; use **Bars** to exit. Battery saver skips adjacent-page rendering and warm bitmap reuse in single-page mode.
 - **Reader → Annotations & OCR** opens the page preview. Circle handwriting or select annotations from the list to move, resize, recolor, or describe them. Moving a highlight preserves its original excerpt. Search descriptions in the notebook and filter by date, color, type, and chapter. Annotations embedded with older versions lack stable IDs and can appear twice if edited and embedded again.
-- **Reader → Annotations & OCR** offers offline English OCR. Automatic rotation, deskew and column ordering are estimates; override rotation and verify order, numbers and units. **Replace indexed page text** saves your correction independently of sending it to a note. The PDF stays unchanged. Include search text in your backup or export the index separately before clearing it.
+- **Reader → Annotations & OCR** offers offline English OCR. Automatic rotation, deskew and column ordering are estimates; override rotation and verify order, numbers and units. **Replace indexed page text** saves your correction independently of sending it to a note. The PDF stays unchanged. Workspace backups include approved corrections and rollback text even when you omit the optional search index.
 - **Search** recognizes English questions using similarity to example phrasing plus keyword rules. Try “Who should not receive aspirin?” Inspect the interpreted category and use quoted text to search literally.
 - **Check sources** previews the original PDF at a saved annotation or matching text. Text boundaries are approximate; pages without a usable match appear in full. The preview identifies the matched phrase, page, edition and index origin when available. New reader citations record file metadata and capture date. Metadata changes prompt a recheck; matching metadata cannot prove file identity.
 - **Possible disagreements** compares retrieved excerpts from different books for opposite wording or different quantities with matching units. It can miss conflicts or flag different clinical contexts. Verify the population, indication, date, units and full passages before drawing conclusions.
@@ -56,6 +56,7 @@ Use **Ctrl/Cmd + K** inside Settings to search, **Down** to focus the first matc
 - On first launch, Vade upgrades the offline database to version 8. This adds OCR review storage and repairs missing stores and indexes, including note stores that an earlier search worker could omit. Close older Vade tabs before upgrading. If storage is unavailable, use **Retry opening library** after closing other tabs or freeing space. Clearing site or app data can erase unsynced work and local PDFs.
 - **Library → Book actions → OCR quality report** compares embedded text with OCR without changing the index. Resume skips completed pages and retries failures. Clear comparisons to run a fresh check. A match means normalized text agrees; both sources can contain errors. Check medications, doses and negations against the PDF before approving changes. To undo one edit, load the previous revision and approve it. Reports and the previous revision stay local and are removed when the book is relinked or its index is cleared.
 - Compressed workspace backups support up to 768 MiB of expanded JSON and 256 MiB on disk. Plain JSON, standalone search index archives and WebDAV snapshots retain the 256 MiB limit. If a combined export is too large, omit the search text and rebuild the index from the PDFs. Keep your previous backup until you verify the new one.
+- In **Backup & Restore**, use **Backup** for manual or scheduled archives, **Sync** for WebDAV and **Storage** for PDF relinking and index maintenance. After a rollback, free space and retry the same preview. If the workspace restored but search indexing was interrupted, rebuild the index in Storage. Keep the original archive until you have checked the restored notes, attachments and PDFs.
 - Export checks the workspace records and warns about missing attachment references. Select the saved file in **Verify / Restore Backup** to check its format and compare added, changed, and removed records. Cancel after verification to leave the workspace unchanged. This check does not authenticate the archive or confirm the contents of every media file.
 - Android automatic backup and device transfer are disabled for app data. Export before reinstalling, and keep separate copies of your textbooks. Imported backups cannot grant file access. Use the Android picker to relink missing files.
 
@@ -104,13 +105,15 @@ npm run lint
 
 # Build production web bundle
 npm run build
+npm run test:production
 
 # Install the matching Chromium headless shell and test the built app
 ./node_modules/.bin/playwright-core install --only-shell chromium
 npm run test:ui
+npm run test:links
 ```
 
-On Linux CI runners, add `--with-deps` to the browser install command if system libraries are missing.
+On Linux CI runners, add `--with-deps` to the browser install command if system libraries are missing. For release verification run `VADE_LARGE_BACKUP=1 npm test`. The production check measures initial JS and verifies offline assets. `test:links` exercises a failed restore, retry, PDF relinking and offline restart in disposable Chromium profiles.
 
 The Chromium suite uses isolated 360×780 and 1024×768 browser contexts. It simulates denied storage access and recovery, seeds the database created by the app, and checks the workspace and PDF annotation export. To save screenshots, run `npm run test:ui -- --screenshots /tmp/vade-smoke`.
 

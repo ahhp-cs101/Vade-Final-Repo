@@ -1,6 +1,3 @@
-import { isOnDeviceOcrAvailable } from './ocrEngine';
-import { detectOcrRuntimeSupport } from './scannedPageOcr';
-
 export const OCR_INDEXING_PREF_KEY = 'vade_ocr_indexing_enabled_v1';
 
 /** Minimum extracted character count below which a PDF page is considered image-only. */
@@ -28,13 +25,6 @@ export function saveOcrIndexingEnabled(enabled: boolean): boolean {
     // Ignore storage quota/privacy failures
   }
   return enabled;
-}
-
-/**
- * True when either the native Capacitor OCR bridge or browser TextDetector API is available.
- */
-export function isAnyOcrRuntimeAvailable(): boolean {
-  return isOnDeviceOcrAvailable() || detectOcrRuntimeSupport() !== 'unavailable';
 }
 
 /**

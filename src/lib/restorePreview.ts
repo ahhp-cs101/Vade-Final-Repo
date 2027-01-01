@@ -1,5 +1,12 @@
 import { mergeVadeBackup, type RestoreMode, type VadeWorkspaceSnapshot } from './backupRestore';
 
+export function restoreSummary(result: { studyRestoreFailed?: boolean; indexRestoreFailed?: boolean }) {
+  const warnings: string[] = [];
+  if (result.studyRestoreFailed) warnings.push('Some study preferences could not be saved. Check available storage.');
+  if (result.indexRestoreFailed) warnings.push('Search index import was interrupted. Free space and rebuild the index in Storage.');
+  return warnings.length ? `Workspace restored. ${warnings.join(' ')}` : 'Workspace restored cleanly.';
+}
+
 const fields = {
   books: 'Books', annotations: 'Annotations', cards: 'Cards', logs: 'Sessions',
   studyNotes: 'Notes', studyNotebooks: 'Notebooks', studyNoteFolders: 'Folders', noteMediaMeta: 'Media',

@@ -1405,6 +1405,7 @@ export function useRelinkAndRestore({
       }
 
       let restoredIndexPagesCount = 0;
+      let indexRestoreFailed = false;
       if (mode !== 'sync' && payload.searchIndex && payload.searchIndex.length > 0) {
         try {
           const existingNumsByBook = await getIndexedPageNumbersByBook();
@@ -1425,7 +1426,10 @@ export function useRelinkAndRestore({
             restoredIndexPagesCount = restored.pagesAdded;
           }
         } catch {
-          // Non-fatal: workspace metadata already restored cleanly
+          // The workspace committed before this optional, chunked import.
+          indexRestoreFailed = true;
+          sharedPageTextLruCache.clear();
+          resetIndexedPagesSnapshot(true);
         }
       }
 
@@ -1438,6 +1442,7 @@ export function useRelinkAndRestore({
       return {
         missingPdfCount: missingIds.size,
         studyRestoreFailed,
+        indexRestoreFailed,
         autoRelinkedCount,
         restoredIndexPagesCount,
         restoredCorrectionsCount,

@@ -22,10 +22,11 @@ import { useDialogFocus } from '../lib/focusManagement';
 import { useScrollLock } from '../lib/scrollLock';
 import { PROSE_IME_PROPS, useKeyboardViewport } from '../lib/keyboardViewport';
 import {
-  isAnyOcrRuntimeAvailable,
   loadOcrIndexingEnabled,
   saveOcrIndexingEnabled,
 } from '../lib/ocrPreferences';
+import { isOnDeviceOcrAvailable } from '../lib/ocrEngine';
+import { detectOcrRuntimeSupport } from '../lib/scannedPageOcr';
 
 interface BookAbbreviationsModalProps {
   open: boolean;
@@ -78,7 +79,9 @@ export const BookAbbreviationsModal: React.FC<BookAbbreviationsModalProps> = ({
   const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [ocrEnabled, setOcrEnabled] = useState<boolean>(() => loadOcrIndexingEnabled());
   const [formError, setFormError] = useState('');
-  const ocrSupported = useMemo(() => isAnyOcrRuntimeAvailable(), []);
+  const ocrSupported = useMemo(
+    () => isOnDeviceOcrAvailable() || detectOcrRuntimeSupport() !== 'unavailable', []
+  );
 
   useScrollLock(open && Boolean(book));
   useDialogFocus(open && Boolean(book), { containerRef: modalRef });

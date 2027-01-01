@@ -1,5 +1,14 @@
 # Vade Changelog
 
+## v7.2.0 — Offline study links, safer recovery and accessible controls
+
+- Follow citations from cross-book lookup to notes and back to the exact PDF page. Check file and edition warnings before relying on a citation.
+- Workspace backups include approved OCR corrections and their rollback text even when search text is omitted. Keep independent copies of PDFs and relink them after restoring to a new device.
+- Merge preserves records absent from the incoming snapshot. A failed workspace write rolls back changes to notes, attachments and corrections. If the optional index import is interrupted, Storage can rebuild it.
+- Backup, Sync and Storage have separate tabs. Textbook removal shows the full title and defaults to keeping linked flashcards.
+- Use arrow keys in setup, Explore, Notebook, Review and reader lookup. Scalable controls and short-window scrolling improve access at larger text sizes.
+- Deferred note loading and PDF layout work reduce startup costs. The local database remains at version 8.
+
 ## v7.1.1 — Unified menus, consistent design, and streamlined Settings
 
 - Replaced all remaining native browser dropdowns and disclosure triangles with custom Vade select menus and disclosure panels matching Light, Dark, and E-Ink themes.
