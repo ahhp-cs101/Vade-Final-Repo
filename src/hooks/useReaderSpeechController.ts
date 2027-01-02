@@ -18,12 +18,14 @@ import {
 } from '../lib/speechPreferences';
 import {
   buildPageSpeechChunks,
+  planAndroidNarration,
   type SpeechSentenceChunk,
 } from '../lib/clinicalSpeechNormalizer';
 import {
   openAndroidTtsSettings,
   speakClinicalPassage,
   startHybridSpeechSession,
+  usesMultiTts,
   stopAllActiveVadeSpeech,
   type SpeechEngineSource,
   type SpeechPlaybackStatus,
@@ -105,6 +107,11 @@ export function useReaderSpeechController({
   const speechSessionChunkIdxRef = useRef<number>(0);
   const speechSessionPageRef = useRef<number>(pageNumberRef.current);
   const speechRunNonceRef = useRef<number>(0);
+  const preparedPage = useRef<{
+    bookId: string; page: number; words: readonly PacerWordTokenLike[];
+    settings: SpeechPreferences; abbreviations?: BookAbbreviationEntry[];
+    chunks: SpeechSentenceChunk[];
+  } | null>(null);
   const selectionSpeechSessionRef = useRef<SpeechSessionHandle | null>(null);
   const speechFallbackNotifiedRef = useRef<boolean>(false);
   const selectionSpeechNonceRef = useRef<number>(0);
@@ -154,6 +161,7 @@ export function useReaderSpeechController({
 
   useEffect(() => {
     return () => {
+      preparedPage.current = null;
       speechRunNonceRef.current += 1;
       selectionSpeechNonceRef.current += 1;
       stopAllActiveVadeSpeech();
@@ -181,16 +189,30 @@ export function useReaderSpeechController({
       let scanPg = Math.max(1, Math.min(maxPages, requestedPage));
       const prefs = speechPrefsRef.current;
       let chunks: SpeechSentenceChunk[] = [];
-      const pageChunks = async (page: number, settings: SpeechPreferences) =>
-        buildPageSpeechChunks(page, await extractReadableWordsForPage(page), {
+      const pageChunks = async (page: number, settings: SpeechPreferences, ahead = false) => {
+        const words = await extractReadableWordsForPage(page);
+        if (speechRunNonceRef.current !== runNonce) return [];
+        const abbreviations = bookAbbreviationsRef.current;
+        const prepared = preparedPage.current;
+        preparedPage.current = null;
+        // Reuse only the exact tokens and settings, including OCR edits and view changes.
+        if (prepared && prepared.bookId === bookId && prepared.page === page &&
+            prepared.words === words && prepared.settings === settings &&
+            prepared.abbreviations === abbreviations) {
+          return prepared.chunks;
+        }
+        const result = buildPageSpeechChunks(page, words, {
           voiceProvider: settings.voiceProvider,
           expandClinicalNotation: settings.expandClinicalNotation,
           cleanNarration: settings.cleanNarration,
           naturalPauses: settings.naturalPauses,
           tableFigureMode: settings.tableFigureMode,
           customRules: settings.customPronunciations,
-          bookAbbreviations: bookAbbreviationsRef.current,
+          bookAbbreviations: abbreviations,
         });
+        if (ahead) preparedPage.current = { bookId, page, words, settings, abbreviations, chunks: result };
+        return result;
+      };
 
       // Resolve readable body words, auto-skipping scanned image pages when auto-advance is on
       while (scanPg >= 1 && scanPg <= maxPages) {
@@ -245,8 +267,10 @@ export function useReaderSpeechController({
       const session = startHybridSpeechSession({
         chunks,
         nextPageLead: scanPg < maxPages ? async () => {
-          const upcoming = await pageChunks(scanPg + 1, speechPrefsRef.current);
-          return speechRunNonceRef.current === runNonce ? upcoming[0] : undefined;
+          const settings = speechPrefsRef.current;
+          const upcoming = await pageChunks(scanPg + 1, settings, true);
+          if (speechRunNonceRef.current !== runNonce) return;
+          return usesMultiTts(settings) ? planAndroidNarration(upcoming, { ...settings, multiTts:true })[0] : upcoming[0];
         } : undefined,
         startChunkIndex: startChunkIdx,
         prefs,
@@ -276,6 +300,7 @@ export function useReaderSpeechController({
             if (
               speechPrefsRef.current.autoAdvancePages &&
               speechPrefsRef.current.voiceProvider !== 'kokoro' &&
+              !usesMultiTts(speechPrefsRef.current) &&
               scanPg < maxPages &&
               chunks.length > 0 &&
               chunk.chunkIndex >= Math.max(0, chunks.length - 2)
@@ -333,6 +358,7 @@ export function useReaderSpeechController({
     },
     [
       activeTopicId,
+      bookId,
       bookAbbreviationsRef,
       bookTitle,
       bookTitleRef,

@@ -9,6 +9,144 @@ For agents that do not discover `AGENTS.md`, use this prompt:
 
 ## Current checkpoint
 
+- **Imported PDF narration on PKG110 (Vade Test only).** `android/app/build.gradle`,
+  `ImportedPdfNarrationTest.java`, `scripts/imported-pdf-narration.ts`,
+  `scripts/test-imported-narration.mjs`, `ANDROID_BUILD.md`: explicit read-only
+  sampling, aggregate metrics, optional local Kokoro WAV generation and deletion.
+  Three linked books, 109 pages (106 readable); baseline 22,039 original
+  and 22,161 text-reflow words. Four number-only headings per reflow plan;
+  five original MultiTTS clips over 300 characters. `clinicalSpeechNormalizer.ts`,
+  `hybridSpeechEngine.ts`, `androidNarration.test.ts`: join section numbers,
+  remove leading pause punctuation and split expanded prose only when
+  normalization agrees. `MultiTtsSpeedTest.java`: synthetic heading option.
+  TypeScript, 565 app tests, 39 JVM tests, Vite, asset checks, sync and
+  isolated build and Chromium (360×780 and 1024×768) passed.
+  In-place Vade Test install and repeat comparison passed after an initial
+  background timeout. Per engine: number-only reflow clips 4→1; >300
+  character clips across both views Kokoro 4→1, MultiTTS 7→1. No missing
+  or non-monotonic word mappings. One table and one ambiguous numeric
+  heading remain. Kokoro generated five distinct local WAVs (2.58–4.98 s
+  render); two took longer than their adjusted duration. Synthetic MultiTTS
+  section: default and 0–7 passed, 8 timed out then passed alone (530 ms).
+  Next: sustained playback and audible checks. No audible judgment, OCR
+  or complete visual reflow coverage. `/tmp/opencode/Vade-Test-PDF-Narration.apk`,
+  `/tmp/opencode/vade-pdf-narration.patch` (base `c55e271`).
+
+- **List narration installed in Vade Test on PKG110.** `MarkdownRichText.tsx`
+  retains a unique block per note item, including tasks and nested items.
+  `markdownEngine.ts` and `hybridSpeechEngine.ts` retain item boundaries
+  for passage and flashcard speech. `bionicReading.ts` and
+  `clinicalSpeechNormalizer.ts` detect original PDF bullets before filtering
+  punctuation, keep line-start ordinals with their text, and preserve
+  reflow list blocks and Word Glow indices. Both Android engines get
+  item-ending punctuation and separate clips even in Steady. Lecturer
+  targets 480 ms between items at 1× with up to 120 ms WAV silence credit.
+  `androidNarration.test.ts`, `scripts/playwright-viewport-smoke.mjs` and
+  `ANDROID_BUILD.md`: 563 app tests, 39 JVM tests, TypeScript, Vite, asset
+  checks (673,944 raw / 219,193 gzip), Capacitor sync, isolated builds and
+  in-place install passed. Chromium passed at 360×780 and 1024×768 with
+  no overlaps or errors; the tablet run checked separate note utterances
+  for bullets and a checkbox across all three table narration modes.
+  Next: listen to real lists; unmarked lines and image-only PDF bullets
+  may not identify item boundaries. Avoid seeding the phone's library.
+  `/tmp/opencode/Vade-Test-List-Narration.apk` and cumulative
+  `/tmp/opencode/vade-list-narration.patch` (base `c55e271`).
+
+- **MultiTTS phrasing follow-up, installed in Vade Test on PKG110.**
+  `clinicalSpeechNormalizer.ts`, `hybridSpeechEngine.ts`, `useOfflineSpeechLead.ts`,
+  `useReaderSpeechController.ts`, `useNotePlayback.ts`, `WorkspacePreferencesDrawer.tsx`:
+  leave normal clauses intact, group related prose (175 character opening
+  target, 280 thereafter), retain punctuation around asides, avoid extra
+  pauses before contrasts, keep ordinary sentences at the listener's rate,
+  slow dense material 3–5%. Match previews, idle preparation, page handoff
+  and seek offsets to the grouped text. Kokoro keeps its shorter clips.
+  `NativeTtsPlugin.java`, `MultiTtsRecoveryTest.java`, `MultiTtsSpeedTest.java`,
+  `androidNarration.test.ts`, `ANDROID_BUILD.md`: extend the empty-file
+  retry to 280 characters (4.2 s above 180). TypeScript, 561 application
+  tests, 39 JVM tests, Vite, asset checks (673,841 raw / 219,066 gzip),
+  Chromium, Capacitor and isolated Android builds passed. Rapid paragraph
+  voice switching timed out on index 7 twice (four sentences) and index 5
+  once (three). Individual four-sentence runs passed for 0–7 (480–688 ms
+  preparation); 8 timed out alone, then passed on rerun (1,962 ms).
+  Switching is not required for a stall. Next: listen with Test Voice and
+  actual textbook passages, check sustained single-voice delivery and
+  investigate external MultiTTS stalls. No claim of listener preference.
+  APK `/tmp/opencode/Vade-Test-MultiTTS-Flow.apk`; cumulative handoff
+  `/tmp/opencode/vade-multitts-flow.patch` (base `c55e271`).
+
+- **Adaptive Lecturer build installed in Vade Test (PKG110).**
+  `offlineNarration.ts`, `hybridSpeechEngine.ts`, `neuralAudioTiming.ts`,
+  `useReaderSpeechController.ts`: bounded per-voice render estimates,
+  5–17.6 s target at playback rate (up to seven upcoming WAVs, four if
+  duration unavailable), account for recorded silence in breath pauses,
+  calibrate Word Glow from energy and clinical weights. Reuse prepared
+  page chunks only for identical tokens/settings; prioritize unfinished
+  sentences without moving words between pages. `clinicalSpeechNormalizer.ts`,
+  `bionicReading.ts`, `MarkdownRichText.tsx`, `pdfReflowEngine.ts`,
+  `WorkspacePreferencesDrawer.tsx`: definition, warning and list cadence,
+  expanded lab/dose grammar, editable pronunciation examples, structured
+  note and reflow table labels, figure cues. `NativeTtsPlugin.java`:
+  one retry after 3.5 s for a lone short MultiTTS request with no audio;
+  keep existing fallback. Earlier stalls varied by voice (5 and 8).
+  `offlineNarration.test.ts`, `androidNarration.test.ts`, `MultiTtsRecoveryTest.java`,
+  `playwright-viewport-smoke.mjs`, `ANDROID_BUILD.md`: 560 app and 39 JVM
+  tests, TypeScript, Vite, asset checks (673,841 raw / 219,067 gzip),
+  Chromium phone/tablet including spoken note tables, Capacitor sync,
+  isolated builds and in-place install passed. Final synthetic device run:
+  default plus nine MultiTTS voices (8–35 ms explicit cached retrieval),
+  five Kokoro PDF voices, muted Kokoro four clips (5,713 ms preparation,
+  164 ms primed start, 73/73/89 ms callback-to-start). These are native
+  measurements, not full reader timing. Next: listen at multiple speeds,
+  check real page handoff, clinical pronunciations, offline engine behavior,
+  sustained buffering and thermal limits. No guaranteed gapless playback
+  or exact timestamps. Preserve personal library; avoid device fixture seeding.
+  Latest `/tmp/opencode/Vade-Test-Lecturer.apk` and cumulative
+  `/tmp/opencode/vade-lecturer.patch` (base `c55e271`). No release or push.
+
+- **MultiTTS latency follow-up, installed in Vade Test on PKG110.**
+  `useOfflineSpeechLead.ts` replaces `useKokoroLead.ts`; `PdfReaderView.tsx`,
+  `useNotePlayback.ts`, `useReaderSpeechController.ts`, `clinicalSpeechNormalizer.ts`,
+  `hybridSpeechEngine.ts`, `nativeTtsBridge.ts` and `NativeTtsPlugin.java`
+  extend short openings, four-clip lookahead and next-page preparation
+  to `org.nobody.multitts` in Auto/WAV-Ahead. Cache up to 6 MiB of WAV
+  bytes in RAM by engine generation, voice, locale, pitch and text, cleared
+  after 60 s without new entries or on resume. `speechPreferences.ts` and
+  `WorkspacePreferencesDrawer.tsx`: opt in to pre-Play preparation because
+  the engine is external. Keep normal synthesis speed: requesting 1.5×
+  yielded 3,625 vs 4,251 ms audio with only 21 ms warm synthesis savings.
+  `androidNarration.test.ts`, `MultiTtsSpeedTest.java`, `ANDROID_BUILD.md`:
+  TypeScript, 554 app tests, 36 JVM tests, production build (673,841 raw /
+  219,065 gzip), offline checks, sync and isolated APK builds passed.
+  Final native synthetic run verified the default plus nine reported
+  offline English voices, 6–28 ms cached retrieval for explicit voices,
+  77 ms default. Voice index 8 intermittently timed out before passing
+  on rerun. File synthesis falls back to queued speech after 8 s. Next:
+  investigate that external voice, check offline availability, audible
+  pacing and end-to-end PDF/note playback. Do not seed the personal library.
+  `/tmp/opencode/Vade-Test-MultiTTS.apk` and cumulative
+  `/tmp/opencode/vade-multitts.patch` (base `c55e271`) include both engines.
+
+- **Opening clip preparation, installed in Vade Test on PKG110.** Base
+  `34a814a` already includes the latency work below. `useKokoroLead.ts`,
+  `PdfReaderView.tsx` and `useNotePlayback.ts` use available tokens after
+  350 ms in the visible idle speech dock, for cursors in the opening chunk
+  only (128-token scan, 180 spoken characters maximum). `hybridSpeechEngine.ts`,
+  `nativeTtsBridge.ts` and `KokoroEngine.java` prepare this and the next
+  page lead in memory without playback or temporary WAVs. Superseded queued
+  preparations are skipped; running preparation finishes across a session
+  stop so Play can reuse it. A different request can wait for that work.
+  `androidNarration.test.ts`, `KokoroSpeedTest.java`, `ANDROID_BUILD.md`:
+  TypeScript, 553 app tests, 36 JVM tests, Vite, asset checks (673,782 raw /
+  219,031 gzip), Capacitor sync and both isolated APK builds passed. All
+  five synthetic PDF voices passed. Muted native four-clip runs with
+  weights loaded: 3,123 ms startup without priming; 3,000 ms preparation
+  plus 74 ms startup with priming, then 72/61/78 ms callback-to-start.
+  Immediate Play and note auto-start may have no time to prime. Next:
+  measure end-to-end PDF/note playback and page handoff with synthetic
+  fixtures in a clean profile; check audible quality and sustained rates.
+  Keep the personal library out of fixture tests. Artifacts below include
+  this follow-up; cumulative patch base `c55e271`.
+
 - **Kokoro latency follow-up, installed in Vade Test (PKG110).** In
   `KokoroEngine.java`, `NativeTtsPlugin.java`, `nativeTtsBridge.ts` and
   both reader hooks, prepare weights when opening a reader with Kokoro

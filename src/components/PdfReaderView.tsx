@@ -130,6 +130,7 @@ import {
   type WordHighlightStyle,
 } from '../lib/speechPreferences';
 import { useReaderSpeechController } from '../hooks/useReaderSpeechController';
+import { useOfflineSpeechLead } from '../hooks/useOfflineSpeechLead';
 import { extractPdfPageReflowContent } from '../lib/pdfReaderEngine';
 import {
   annotatePdfWordsWithTableRegions,
@@ -1432,6 +1433,9 @@ export const PdfReaderView: React.FC<PdfReaderViewProps> = ({
     void pacerWordsVersion;
     return pacerPageWordsRef.current.get(pacerActivePage);
   }, [pacerActivePage, pacerWordsVersion]);
+
+  useOfflineSpeechLead(wordPacer.enabled && speechStatus === 'idle', pacerActivePage,
+    pacerActivePageWords, pacerCursorStore, effectiveSpeechPrefs, book.abbreviations);
 
   const pacerHasScannedNoWords =
     wordPacer.enabled &&

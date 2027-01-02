@@ -37,6 +37,7 @@ export interface SpeechPreferences {
   voiceProvider: SpeechVoiceProvider;
   kokoroSpeaker: number;
   kokoroFast: boolean;
+  multiTtsPrime: boolean;
   /** Studio neural voice persona when voiceProvider is 'neural'. */
   neuralVoice: NeuralTtsVoice;
   rate: number;
@@ -115,6 +116,7 @@ export const DEFAULT_SPEECH_PREFERENCES: SpeechPreferences = {
   voiceProvider: 'device',
   kokoroSpeaker: 16,
   kokoroFast: true,
+  multiTtsPrime: false,
   neuralVoice: 'Kore',
   rate: 1.0,
   pitch: 1.0,
@@ -272,6 +274,7 @@ export function sanitizeSpeechPreferences(raw: unknown): SpeechPreferences {
     voiceProvider,
     kokoroSpeaker: KOKORO_SPEAKERS.find(s => s.id === obj.kokoroSpeaker)?.id ?? DEFAULT_SPEECH_PREFERENCES.kokoroSpeaker,
     kokoroFast: obj.kokoroFast !== false,
+    multiTtsPrime: obj.multiTtsPrime === true,
     neuralVoice,
     rate:
       typeof obj.rate === 'number'

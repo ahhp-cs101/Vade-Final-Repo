@@ -721,6 +721,21 @@ function renderListItems(
     const canToggleTask =
       isTask && typeof callbacks?.onToggleTaskLine === 'function' && typeof item.lineIndex === 'number';
     const glyph = getExtendedTaskGlyph(item.taskMark, item.checked);
+    const tracker = callbacks?.wordTracker;
+    const previousMeta = tracker?.activeMeta;
+    if (tracker?.enabled) {
+      tracker.activeMeta = { blockKind: 'list-item', blockId: key };
+      tracker.lastEndedWithLetterOrHyphen = false;
+    }
+    let content: React.ReactNode;
+    try {
+      content = renderInlineNodes(item.children, clozeMode, key, callbacks);
+    } finally {
+      if (tracker?.enabled) {
+        tracker.activeMeta = previousMeta;
+        tracker.lastEndedWithLetterOrHyphen = false;
+      }
+    }
 
     const checkboxVisual = (
       <span
@@ -765,7 +780,7 @@ function renderListItems(
             )}
             <div className="min-w-0 flex-1">
               <span className={item.checked || isCancelled ? 'line-through opacity-70' : ''}>
-                {renderInlineNodes(item.children, clozeMode, key, callbacks)}
+                {content}
               </span>
               {item.subItems && item.subItems.length > 0 && (
                 <ul className="mt-1 ml-4 list-disc space-y-0.5">
@@ -776,7 +791,7 @@ function renderListItems(
           </>
         ) : (
           <>
-            <span>{renderInlineNodes(item.children, clozeMode, key, callbacks)}</span>
+            <span>{content}</span>
             {item.subItems && item.subItems.length > 0 && (
               <ul
                 className={`mt-1 ml-4 space-y-0.5 ${
@@ -1133,14 +1148,25 @@ function renderBlock(
           visualLabel: headerPreview || undefined,
         };
         try {
+          const labels: string[] = [];
           renderedHeaders = block.headers.map((hdr, colIdx) => {
             tracker.lastEndedWithLetterOrHyphen = false;
-            return renderInlineNodes(hdr, clozeMode, `${key}-h-${colIdx}`, callbacks);
+            const start = tracker.words.length;
+            const rendered = renderInlineNodes(hdr, clozeMode, `${key}-h-${colIdx}`, callbacks);
+            // Use visible pacer words so hidden cloze answers stay hidden.
+            labels.push(tracker.words.slice(start).map(w => w.text).join(' '));
+            if (tracker.words[start]) tracker.words[start].tableCell = { row: -1 };
+            return rendered;
           });
           renderedRows = block.rows.map((row, rIdx) =>
             row.map((cell, cIdx) => {
               tracker.lastEndedWithLetterOrHyphen = false;
-              return renderInlineNodes(cell, clozeMode, `${key}-r-${rIdx}-c-${cIdx}`, callbacks);
+              const start = tracker.words.length;
+              const rendered = renderInlineNodes(cell, clozeMode, `${key}-r-${rIdx}-c-${cIdx}`, callbacks);
+              if (tracker.words[start]) tracker.words[start].tableCell = {
+                row: rIdx, label: row.length === labels.length ? labels[cIdx] : undefined,
+              };
+              return rendered;
             })
           );
           tracker.lastEndedWithLetterOrHyphen = false;

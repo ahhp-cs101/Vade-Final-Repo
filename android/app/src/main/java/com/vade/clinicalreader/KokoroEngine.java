@@ -25,6 +25,7 @@ final class KokoroEngine {
 
     private final ScheduledThreadPoolExecutor worker = new ScheduledThreadPoolExecutor(1);
     private final AtomicInteger generation = new AtomicInteger();
+    private final AtomicInteger preparation = new AtomicInteger();
     private final KokoroPack pack;
     private final File wavDir;
     private volatile boolean busy;
@@ -142,6 +143,8 @@ final class KokoroEngine {
         String text = call.getString("text", "").trim();
         int speaker = call.getInt("speaker", -1);
         float speed = call.getDouble("speed", 1.0).floatValue();
+        boolean cacheOnly = call.getBoolean("cacheOnly", false);
+        int ticket = preparation.incrementAndGet();
         if (busy || !pack.installed()) {
             fail(call, "Download the Kokoro voices in Read aloud & speech before listening.");
             return;
@@ -154,7 +157,8 @@ final class KokoroEngine {
         worker.execute(() -> {
             File output = null;
             try {
-                if (generation.get() != token || !pack.installed()) throw new IOException();
+                if (generation.get() != token || !pack.installed() ||
+                    (cacheOnly && preparation.get() != ticket)) throw new IOException();
                 if (unload != null) unload.cancel(false);
                 OfflineTts tts = model(speaker);
                 ClipKey key = new ClipKey(speaker, speed, text);
@@ -167,12 +171,20 @@ final class KokoroEngine {
                             @Override @androidx.annotation.Keep
                             public Integer invoke(float[] samples) {
                                 lengths.put(samples.length);
-                                return generation.get() == token ? 1 : 0;
+                                // Play stops the old session first. Finish an already
+                                // running warm-up so Play can reuse the complete clip.
+                                return cacheOnly || generation.get() == token ? 1 : 0;
                             }
                         });
-                    if (generation.get() != token || audio.getSamples().length == 0) throw new IOException();
+                    if ((!cacheOnly && generation.get() != token) || audio.getSamples().length == 0) throw new IOException();
                     clip = new Clip(audio, lengths);
                     clips.put(key, clip);
+                }
+                if (cacheOnly) {
+                    JSObject result = new JSObject();
+                    result.put("ok", true);
+                    call.resolve(result);
+                    return;
                 }
                 wavDir.mkdirs();
                 output = File.createTempFile("kokoro-", ".wav", wavDir);

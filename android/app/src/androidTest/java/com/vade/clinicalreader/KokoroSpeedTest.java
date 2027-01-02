@@ -39,6 +39,25 @@ public class KokoroSpeedTest {
                 "The time needed for recovery varies between people."
             };
             ArrayBlockingQueue<JSObject> clips = new ArrayBlockingQueue<>(sentences.length);
+            StringBuilder report = new StringBuilder();
+            boolean prime = InstrumentationRegistry.getArguments().containsKey("prime");
+            if (prime) {
+                JSObject data = new JSObject();
+                data.put("text", sentences[0]);
+                data.put("speaker", 16);
+                data.put("speed", 1.5);
+                data.put("cacheOnly", true);
+                long start = SystemClock.elapsedRealtime();
+                engine.synthesize(new PluginCall(null, "NativeTts", "test", "kokoroSynthesize", data) {
+                    @Override public void resolve(JSObject result) { clips.offer(result); }
+                });
+                JSObject cached = clips.poll(45, TimeUnit.SECONDS);
+                assertNotNull(cached);
+                assertTrue(cached.optBoolean("ok"));
+                assertFalse(cached.has("filePath"));
+                report.append("\npreparationMs=").append(SystemClock.elapsedRealtime() - start);
+                engine.stop();
+            }
             long previousEnd = SystemClock.elapsedRealtime();
             for (String text : sentences) {
                 JSObject data = new JSObject();
@@ -49,7 +68,6 @@ public class KokoroSpeedTest {
                     @Override public void resolve(JSObject result) { clips.offer(result); }
                 });
             }
-            StringBuilder report = new StringBuilder();
             for (int i = 0; i < sentences.length; i++) {
                 JSObject clip = clips.poll(45, TimeUnit.SECONDS);
                 assertNotNull(clip);
@@ -67,7 +85,7 @@ public class KokoroSpeedTest {
                     long started = SystemClock.elapsedRealtime();
                     Long end = done.poll(30, TimeUnit.SECONDS);
                     assertNotNull(end);
-                    report.append(i == 0 ? "\nwarmStartMs=" : "\ntransitionMs=")
+                    report.append(i == 0 ? (prime ? "\nprimedStartMs=" : "\nwarmStartMs=") : "\ntransitionMs=")
                         .append(started - previousEnd).append(" playbackMs=").append(end - started);
                     previousEnd = end;
                 } finally {

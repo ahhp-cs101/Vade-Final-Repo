@@ -76,8 +76,82 @@ adb shell am instrument -w -e class 'com.vade.clinicalreader.KokoroSpeedTest#con
 
 This uses muted MediaPlayer playback and native Kokoro synthesis with
 synthetic sentences. It measures callback-to-start intervals, not audible
-silence. Use `#compareThreads` to measure the raw model; add `-e rates true`
+silence. Add `-e prime true` before `-e class` to prepare the first clip
+in memory, simulate a session stop and report preparation and subsequent
+startup separately. Both runs exclude model loading and reader processing.
+Use `#compareThreads` to measure the raw model; add `-e rates true`
 for a rate comparison on three threads.
+
+### MultiTTS (optional Android engine)
+
+Use Android device speech with MultiTTS (`org.nobody.multitts`) as the
+system engine, and Auto or WAV-Ahead. Vade adjusts the buffer to measured
+render time and listening speed, with up to seven upcoming clips, and
+prepares the next page when auto-advance is enabled. To send
+the opening passage to MultiTTS before playback, enable **Prepare MultiTTS
+before Play** under Offline Android Audio Mode. This is off by default.
+Choose offline voices in MultiTTS; Vade cannot verify the external app's
+network behavior. Stream mode bypasses these file optimizations.
+
+With the isolated APK and instrumentation installed, the following checks
+the default and each English voice reported as offline. It sends synthetic
+text to MultiTTS, checks voice IDs, and times preparation and cached WAV
+retrieval without playing sound. Voice `-1` is the default.
+
+```
+adb shell am instrument -w -e class com.vade.clinicalreader.MultiTtsSpeedTest com.vade.clinicalreader.devicetest.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+For connected prose add `-e paragraph true` before `-e class` (three
+sentences), optionally with `-e longSample true` (four sentences).
+Use `-e voiceIndex 0` to test the first voice independently. Rapid
+switches between voices have intermittently timed out even when the
+same voice worked on its own. The test checks WAV generation and duration;
+use **Test Voice** to judge rhythm and intonation.
+
+MultiTTS groups ordinary prose within the same paragraph, targeting
+175 characters at the opening and 280 thereafter. Keep **Multi-sentence
+paragraph flow** on for connected speech. Lecturer keeps ordinary prose
+at the chosen rate and uses a smaller slowdown for clinical material.
+Steady disables Vade's contextual slowdowns and additional pauses.
+
+### Opt-in imported PDF check
+
+With the user's permission, an unlocked Vade Test installation and the
+Android build environment configured, run:
+
+```sh
+node scripts/test-imported-narration.mjs --imported --local-audio
+```
+
+This installs the instrumentation APK only. It bundles current workspace
+speech code for a read-only sample of up to six imported books, using
+the installed app's WebView and PDF worker. It compares original text
+and text-only reflow plans for both engines and reports counts and timing.
+`--local-audio` requires the Kokoro pack, generates sample WAVs on the
+phone and deletes them. Omit it for planning only. No imported text is
+sent to MultiTTS. Use `-e section true` with `MultiTtsSpeedTest` for a
+synthetic section heading. Do not run the seeding smoke suite on a
+populated installation. This sample does not exercise OCR, visual reflow
+graphics, audible playback or highlighting against a real-time clock.
+
+### Lecturer listening checks
+
+For both Kokoro and MultiTTS, check an unpunctuated list in a note and
+PDF. Try numbered items, checkboxes, nested bullets, and a wrapped dose.
+Lecturer targets a 480 ms item break at 1×, accounting for up to 120 ms
+of existing WAV padding. Steady keeps separate utterances with terminal
+punctuation but adds no timed pause. PDF detection needs list structure
+or extractable markers; image-only bullets may require reflow or OCR.
+
+In Vade Test, compare **Lecturer** and **Steady** at the same voice and
+speed. Use synthetic material in a clean profile. Include a question, a
+definition, a warning, a table with labelled cells and a sentence split
+between two PDF pages. Check the exact spoken values and Word Glow for
+`0.05mcg/kg/min`, `q4–6h`, `HbA1c=6.5%` and `PaO₂/FiO₂`. Repeat at 1×,
+1.25×, 1.5× and 2×. Per-voice timing estimates live only in memory.
+Benchmark intervals exclude audible output latency. The reader can run
+out of prepared audio when synthesis stays slower than playback.
 
 ## Option A: GitHub Actions
 

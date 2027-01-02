@@ -189,7 +189,8 @@ export function refineWordTimingWindowsWithEnvelope(
   envelope: ReadonlyArray<number>,
   silenceThreshold = 0.06
 ): WordTimingWindow[] {
-  if (baseWindows.length === 0 || envelope.length < 8) {
+  if (baseWindows.length === 0 || envelope.length < 8 ||
+      !envelope.some(x => x >= silenceThreshold) || envelope.some(x => !Number.isFinite(x))) {
     return baseWindows.map((w) => ({ ...w }));
   }
 
@@ -208,6 +209,7 @@ export function refineWordTimingWindowsWithEnvelope(
 
   // Map raw boundaries into the active vocal span, then nudge gently toward nearby low-energy valleys
   const boundaries: number[] = [startFloor];
+  const minSpan = Math.min(.005, span / (baseWindows.length * 2));
   for (let i = 0; i < baseWindows.length - 1; i++) {
     const rawRatio = startFloor + baseWindows[i].endRatio * span;
     const centerIdx = Math.round(rawRatio * (envelope.length - 1));
@@ -229,7 +231,8 @@ export function refineWordTimingWindowsWithEnvelope(
       }
     }
 
-    const snapped = Math.max(prevBound + 0.005, Math.min(endCeil - 0.005, bestIdx / (envelope.length - 1)));
+    const latest = endCeil - minSpan * (baseWindows.length - i - 1);
+    const snapped = Math.max(prevBound + minSpan, Math.min(latest, bestIdx / (envelope.length - 1)));
     boundaries.push(snapped);
   }
   boundaries.push(endCeil);

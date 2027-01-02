@@ -327,11 +327,16 @@ export type SpeechWordBlockKind =
 
 export interface PacerWordTokenLike {
   text: string;
+  /** Original PDF layout, when available. */
+  lineIndex?: number;
+  x1?: number;
   isBodyContent?: boolean;
   blockId?: string;
   blockKind?: SpeechWordBlockKind;
   calloutGroupId?: string;
   visualLabel?: string;
+  /** Only on the first word of a structured table cell. */
+  tableCell?: { row: number; label?: string };
   /** True when this token touches the next token without whitespace (e.g. split styled/annotated sub-word spans). */
   joinedWithNext?: boolean;
 }

@@ -72,6 +72,7 @@ public class NativeTtsPlugin extends Plugin {
     private volatile String lastErrorReason = null;
     private String requestedEnginePackage = null;
     private String activeVoiceId = null;
+    private boolean explicitVoice;
     private String activeLocaleTag = null;
 
     private static final long MIN_SILENCE_MS = 20L;
@@ -138,12 +139,24 @@ public class NativeTtsPlugin extends Plugin {
     private String activeWavUtteranceId = null;
     private volatile boolean wavProgressRunning = false;
 
+    // Never share clips between voices, even when two voices have the same locale.
+    private record MultiKey(int generation, String voice, String locale, float pitch, String text) {}
+    private final android.util.LruCache<MultiKey, byte[]> multiClips =
+        new android.util.LruCache<>(6 * 1024 * 1024) {
+            @Override protected int sizeOf(MultiKey key, byte[] value) { return value.length; }
+        };
+    private final Runnable expireMultiClips = multiClips::evictAll;
+
     private static final class PendingSynthRequest {
         final PluginCall call;
         final File outputFile;
-        PendingSynthRequest(PluginCall call, File outputFile) {
+        final MultiKey key;
+        final boolean cacheOnly;
+        PendingSynthRequest(PluginCall call, File outputFile, MultiKey key, boolean cacheOnly) {
             this.call = call;
             this.outputFile = outputFile;
+            this.key = key;
+            this.cacheOnly = cacheOnly;
         }
     }
 
@@ -195,6 +208,8 @@ public class NativeTtsPlugin extends Plugin {
     @Override
     protected void handleOnResume() {
         super.handleOnResume();
+        // MultiTTS can change its voice mapping outside Vade.
+        multiClips.evictAll();
         // If TTS previously needed setup, re-probe when user returns from Android TTS Settings
         boolean shouldReprobe;
         synchronized (ttsLock) {
@@ -245,12 +260,14 @@ public class NativeTtsPlugin extends Plugin {
             oldTtsToShutdown = tts;
             tts = null;
             initGeneration += 1;
+            multiClips.evictAll();
             myGeneration = initGeneration;
             ttsInitialized = false;
             ttsAvailable = false;
             needsTtsSetup = false;
             lastErrorReason = null;
             activeVoiceId = null;
+            explicitVoice = false;
             activeLocaleTag = null;
             lastAppliedRate = -1f;
             lastAppliedPitch = -1f;
@@ -469,7 +486,8 @@ public class NativeTtsPlugin extends Plugin {
     private void resolveSynthRequestAsync(PendingSynthRequest req, boolean ok, String error) {
         audioExecutor.execute(() -> {
             JSObject ret = new JSObject();
-            if (!ok || req.outputFile == null || !req.outputFile.exists() || req.outputFile.length() < 44) {
+            if (!ok || req.outputFile == null || !req.outputFile.exists() || req.outputFile.length() <= 44) {
+                if (req.outputFile != null) req.outputFile.delete();
                 ret.put("ok", false);
                 ret.put("error", error != null ? error : "empty_wav");
                 try {
@@ -479,8 +497,27 @@ public class NativeTtsPlugin extends Plugin {
                 }
                 return;
             }
+            boolean stored = false;
+            if (req.key != null && req.outputFile.length() <= multiClips.maxSize()) {
+                try (var input = new java.io.DataInputStream(new FileInputStream(req.outputFile))) {
+                    byte[] bytes = new byte[(int) req.outputFile.length()];
+                    input.readFully(bytes);
+                    multiClips.put(req.key, bytes);
+                    mainHandler.removeCallbacks(expireMultiClips);
+                    mainHandler.postDelayed(expireMultiClips, 60_000);
+                    stored = true;
+                } catch (java.io.IOException ignored) {
+                    // The original WAV can still play if caching fails.
+                }
+            }
+            if (req.cacheOnly) {
+                req.outputFile.delete();
+                ret.put("ok", stored);
+                req.call.resolve(ret);
+                return;
+            }
             try {
-                req.call.resolve(wavResult(req.outputFile, 140));
+                req.call.resolve(wavResult(req.outputFile, req.key == null ? 140 : 600));
             } catch (Throwable ignored) {
                 // Ignore stale call
             }
@@ -619,7 +656,7 @@ public class NativeTtsPlugin extends Plugin {
         // Fast-path: if already on an English voice/locale when English is explicitly requested,
         // avoid redundant setVoice/setLanguage reloads that stall Android TTS engines.
         if (isExplicitEnglish && activeLocaleTag != null && activeLocaleTag.toLowerCase(Locale.US).startsWith("en")) {
-            if (cleanVoiceId == null || cleanVoiceId.equals(activeVoiceId)) {
+            if (cleanVoiceId == null ? !explicitVoice : cleanVoiceId.equals(activeVoiceId)) {
                 return true;
             }
         }
@@ -639,6 +676,7 @@ public class NativeTtsPlugin extends Plugin {
                                 int res = instance.setVoice(v);
                                 if (res == TextToSpeech.SUCCESS) {
                                     activeVoiceId = v.getName();
+                                    explicitVoice = true;
                                     activeLocaleTag = vLoc != null ? vLoc.toLanguageTag() : null;
                                     return true;
                                 }
@@ -652,6 +690,7 @@ public class NativeTtsPlugin extends Plugin {
         }
 
         // 2. Prefer the local English variant.
+        explicitVoice = false;
         List<Locale> candidates = new ArrayList<>();
         Locale deviceDefault = Locale.getDefault();
         if (deviceDefault != null && "en".equalsIgnoreCase(deviceDefault.getLanguage())) {
@@ -1208,8 +1247,35 @@ public class NativeTtsPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    // MultiTTS occasionally accepts a request but leaves just the WAV
+    // header. Restart only that job. The separate MediaPlayer keeps playing.
+    private void retryEmptyMultiTts(String id, TextToSpeech engine) {
+        synchronized (ttsLock) {
+            PendingSynthRequest req = pendingSynths.get(id);
+            if (req == null || req.key == null || engine != tts || pendingSynths.size() != 1 ||
+                req.outputFile.length() > 44 || !java.util.Objects.equals(req.key.voice(), activeVoiceId)) return;
+            pendingSynths.remove(id);
+            String retryId = id + "_retry";
+            File file = new File(req.outputFile.getParentFile(), req.outputFile.getName() + ".retry.wav");
+            PendingSynthRequest retry = new PendingSynthRequest(req.call, file, req.key, req.cacheOnly);
+            try {
+                engine.stop();
+                req.outputFile.delete();
+                Bundle params = new Bundle();
+                params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, retryId);
+                pendingSynths.put(retryId, retry);
+                if (engine.synthesizeToFile(req.key.text(), params, file, retryId) == TextToSpeech.SUCCESS) return;
+            } catch (RuntimeException ignored) {
+                // Let the reader fall back to queued speech.
+            }
+            pendingSynths.remove(retryId);
+            resolveSynthRequestAsync(retry, false, "retry_failed");
+        }
+    }
+
     @PluginMethod
     public void synthesizeToFile(PluginCall call) {
+        boolean cacheOnly = call.getBoolean("cacheOnly", false);
         String utteranceId = call.getString("utteranceId", "vade_syn_" + System.currentTimeMillis());
         String text = call.getString("text", "");
         Double rawPitch = call.getDouble("pitch", 1.0);
@@ -1244,10 +1310,45 @@ public class NativeTtsPlugin extends Plugin {
                 return;
             }
             localTts = tts;
+            boolean multi = call.getBoolean("multiTts", false) && "org.nobody.multitts".equals(
+                requestedEnginePackage != null ? requestedEnginePackage : localTts.getDefaultEngine());
+            if (cacheOnly && !multi) {
+                JSObject result = new JSObject();
+                result.put("ok", false);
+                call.resolve(result);
+                return;
+            }
             configureLanguageAndVoiceLocked(localTts, voiceId, langHint);
+            MultiKey key = multi ? new MultiKey(initGeneration, activeVoiceId, activeLocaleTag, pitch, text) : null;
+            byte[] cached = key == null ? null : multiClips.get(key);
+            if (cached != null) {
+                audioExecutor.execute(() -> {
+                    JSObject result = new JSObject();
+                    result.put("ok", true);
+                    if (!cacheOnly) {
+                        try (var output = new FileOutputStream(outFile)) {
+                            output.write(cached);
+                            result = wavResult(outFile, 600);
+                        } catch (java.io.IOException failed) {
+                            outFile.delete();
+                            result.put("ok", false);
+                        }
+                    }
+                    result.put("cacheHit", true);
+                    call.resolve(result);
+                });
+                return;
+            }
             shouldSetRate = lastAppliedRate < 0f || Math.abs(1.0f - lastAppliedRate) > 0.005f;
             shouldSetPitch = lastAppliedPitch < 0f || Math.abs(pitch - lastAppliedPitch) > 0.005f;
-            pendingSynths.put(utteranceId, new PendingSynthRequest(call, outFile));
+            pendingSynths.put(utteranceId, new PendingSynthRequest(call, outFile, key, cacheOnly));
+            if (cacheOnly) {
+                mainHandler.postDelayed(() -> {
+                    PendingSynthRequest stalled = takePendingSynth(utteranceId);
+                    if (stalled == null) stalled = takePendingSynth(utteranceId + "_retry");
+                    if (stalled != null) resolveSynthRequestAsync(stalled, false, "timeout");
+                }, 8000);
+            }
         }
 
         try {
@@ -1264,6 +1365,11 @@ public class NativeTtsPlugin extends Plugin {
             Bundle params = new Bundle();
             params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
             int res = localTts.synthesizeToFile(text, params, outFile, utteranceId);
+            if (res == TextToSpeech.SUCCESS && call.getBoolean("multiTts", false) && text.length() <= 280) {
+                mainHandler.postDelayed(() -> {
+                    if (!audioExecutor.isShutdown()) audioExecutor.execute(() -> retryEmptyMultiTts(utteranceId, localTts));
+                }, text.length() <= 180 ? 3500 : 4200);
+            }
             if (res != TextToSpeech.SUCCESS) {
                 takePendingSynth(utteranceId);
                 JSObject ret = new JSObject();
@@ -1583,6 +1689,9 @@ public class NativeTtsPlugin extends Plugin {
         TextToSpeech localTts;
         synchronized (ttsLock) {
             pendingRequests.clear();
+            for (PendingSynthRequest pending : pendingSynths.values()) {
+                resolveSynthRequestAsync(pending, false, "stopped");
+            }
             pendingSynths.clear();
             localTts = tts;
         }

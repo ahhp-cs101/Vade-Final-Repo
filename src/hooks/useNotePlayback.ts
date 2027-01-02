@@ -16,6 +16,7 @@ import {
 import { createPacerCursorStore } from '../lib/pacerCursorStore';
 import { buildPageSpeechChunks, type SpeechSentenceChunk } from '../lib/clinicalSpeechNormalizer';
 import { prepareKokoro } from '../lib/nativeTtsBridge';
+import { useOfflineSpeechLead } from './useOfflineSpeechLead';
 import {
   openAndroidTtsSettings,
   startHybridSpeechSession,
@@ -115,6 +116,9 @@ export function useNotePlayback({
     effectiveNoteMode === 'read' &&
     noteDockOpen &&
     (isMobileNoteOpen || isDesktopSplit);
+
+  useOfflineSpeechLead(isNoteDockActive && noteSpeechStatus === 'idle', 1,
+    noteWordsRef.current, pacerCursorStore, localSpeechPrefs);
 
   useEffect(() => {
     onNoteSpeechDockActiveChange?.(isNoteDockActive);

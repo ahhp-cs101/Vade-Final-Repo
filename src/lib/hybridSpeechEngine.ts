@@ -9,8 +9,10 @@
  */
 
 import type { BookAbbreviationEntry } from '../types/vade';
+import { timingForVoice } from './offlineNarration';
 import {
   estimateContextPacingMultiplier,
+  multiTtsPacing,
   formatSpokenTextForOfflineLecturer,
   planAndroidNarration,
   isSentenceTerminalToken,
@@ -63,7 +65,7 @@ import {
   resolveWordIndexFromTimingWindows,
   type WordTimingWindow,
 } from './neuralAudioTiming';
-import { stripMarkdownForSpeech } from './markdownEngine';
+import { markdownSpeechParts } from './markdownEngine';
 import {
   IDLE_GLOBAL_SPEECH_SNAPSHOT,
   getGlobalSpeechStateSnapshot,
@@ -361,7 +363,7 @@ export function buildDeviceFallbackTimingWindows(
 // Sherpa reports sample counts per generated segment. Anchor sentences only
 // when those splits match the reader; abbreviations can change segmentation.
 export function kokoroTimingWindows(
-  chunk: SpeechSentenceChunk, samples: number[] = [], envelope: number[] = []
+  chunk: SpeechSentenceChunk, samples: number[] = [], envelope: number[] = [], silenceThreshold = .06
 ): WordTimingWindow[] {
   const ends: number[] = [];
   const words = chunk.wordTexts ?? [];
@@ -380,7 +382,7 @@ export function kokoroTimingWindows(
     const weights = match ? chunk.wordWeights.slice(ends[i-1] ?? 0, ends[i]) : chunk.wordWeights;
     // The reader's normalized weights include spoken units, numbers and custom pronunciations.
     const windows = refineWordTimingWindowsWithEnvelope(buildWordTimingWindows(weights),
-      envelope.slice(Math.round(start * envelope.length), Math.round(end * envelope.length)));
+      envelope.slice(Math.round(start * envelope.length), Math.round(end * envelope.length)), silenceThreshold);
     return windows.map(w => ({
       wordIndex: w.wordIndex,
       startRatio: start + w.startRatio * (end - start),
@@ -621,12 +623,64 @@ export function setActiveSpeechSleepTimer(mode: SleepTimerMode): void {
   emitSleepTimerState();
 }
 
+// MediaPlayer supports a minimum speed of 0.5. Leave room for contextual pacing.
+function synthesisSpeed(prefs: SpeechPreferences) {
+  return prefs.voiceProvider === 'kokoro' && prefs.kokoroFast
+    ? Math.min(1.5, 2 * clampSpeechRate(prefs.rate * (prefs.contextPacing ? 0.88 : 1)))
+    : 1;
+}
+
+const MULTI_TTS = 'org.nobody.multitts';
+let readerEngine: string | null = null;
+export function usesMultiTts(prefs: SpeechPreferences, engine = readerEngine) {
+  return prefs.voiceProvider === 'device' && prefs.offlineSynthesisMode !== 'stream' &&
+    (prefs.androidEnginePackage ?? engine) === MULTI_TTS;
+}
+
+export async function discoverReaderEngine() {
+  const caps = await nativeTtsGetCapabilities();
+  readerEngine = caps?.enginePackage ?? caps?.defaultEnginePackage ?? null;
+  return caps?.available && readerEngine === MULTI_TTS;
+}
+
+let primeId = 0;
+function primeMultiTts(text: string, prefs: SpeechPreferences) {
+  return nativeTtsSynthesizeToFile({
+    text, utteranceId: `vade_prime_${Date.now()}_${++primeId}`, lang: 'en',
+    pitch: prefs.pitch, voiceId: prefs.voiceId, multiTts: true, cacheOnly: true,
+  });
+}
+
+/** Prime the opening sentence without starting playback. */
+export function prepareOfflineLead(chunk: SpeechSentenceChunk, prefs: SpeechPreferences,
+  bookAbbreviations: readonly BookAbbreviationEntry[] = []) {
+  if (!isAndroidNativeTtsSupported() || activeGlobalOwnerId) return;
+  const multi = usesMultiTts(prefs) && prefs.multiTtsPrime;
+  if (!multi && prefs.voiceProvider !== 'kokoro') return;
+  const base = chunk.blockKind === 'table' || chunk.blockKind === 'figure' ? chunk.spokenText :
+    createSpeechNormalizationCache(() => ({
+      expandClinicalNotation: prefs.expandClinicalNotation, cleanNarration: prefs.cleanNarration,
+      customRules: prefs.customPronunciations, bookAbbreviations,
+    })).getOrNormalize(chunk);
+  const text = formatSpokenTextForOfflineLecturer(base, {
+    multiTts: multi,
+    sectionNumber: chunk.sectionNumber,
+    endsListItem: chunk.endsListItem,
+    isHeading: chunk.isHeading, naturalPauses: prefs.naturalPauses, blockKind: chunk.blockKind,
+  });
+  if (text && text.length <= 180) {
+    if (multi) void primeMultiTts(text, prefs);
+    else void synthesizeKokoro(text, prefs.kokoroSpeaker, synthesisSpeed(prefs), true);
+  }
+}
+
 /**
  * Starts a managed multi-chunk on-device speech playback session with word-index tracking,
  * live rate/pitch/voice/engine switching, and OS media session integration.
  */
 export function startHybridSpeechSession(params: {
   chunks: ReadonlyArray<SpeechSentenceChunk>;
+  singleParagraphPreview?: boolean;
   nextPageLead?: () => Promise<SpeechSentenceChunk | undefined>;
   startChunkIndex?: number;
   prefs: SpeechPreferences;
@@ -645,9 +699,18 @@ export function startHybridSpeechSession(params: {
     subtitle: 'Read Aloud',
   };
   const rawChunks = params.chunks;
-  const planChunks = () => isAndroidNativeTtsSupported() && currentPrefs.voiceProvider !== 'neural'
-    ? planAndroidNarration(rawChunks, currentPrefs)
-    : rawChunks;
+  let resolvedAndroidEnginePkg: string | null = params.prefs.androidEnginePackage ?? null;
+  const multiTtsDelivery = () => currentPrefs.voiceProvider === 'device' &&
+    (currentPrefs.androidEnginePackage ?? resolvedAndroidEnginePkg) === MULTI_TTS;
+  const planChunks = () => {
+    if (!isAndroidNativeTtsSupported() || currentPrefs.voiceProvider === 'neural') return rawChunks;
+    const multiTts = multiTtsDelivery();
+    // Preview sentences have one timing unit each. Group them just like
+    // reader prose while preserving masked clozes and paragraph boundaries.
+    const input = multiTts && params.singleParagraphPreview
+      ? rawChunks.map(c => ({ ...c, wordTexts: [c.displayText] })) : rawChunks;
+    return planAndroidNarration(input, { ...currentPrefs, multiTts });
+  };
   let chunks = planChunks();
   const callbacks = params.callbacks ?? {};
 
@@ -685,12 +748,6 @@ export function startHybridSpeechSession(params: {
   } | null = null;
   let wavModeUnsupported = false;
   const usingKokoro = () => currentPrefs.voiceProvider === 'kokoro';
-  // MediaPlayer supports a minimum speed of 0.5. Leave room for the
-  // slowest contextual multiplier (0.88) without changing the user's pace.
-  const synthesisSpeed = (prefs: SpeechPreferences) =>
-    prefs.voiceProvider === 'kokoro' && prefs.kokoroFast
-      ? Math.min(1.5, 2 * clampSpeechRate(prefs.rate * (prefs.contextPacing ? 0.88 : 1)))
-      : 1;
   let lastSavedPosAt = 0;
   let lastMediaPosSyncAt = 0;
   let isDucked = false;
@@ -705,7 +762,6 @@ export function startHybridSpeechSession(params: {
   let observedDeviceRateScale = 1.0;
   let notationDirty = false;
   let sessionForceDevice = false;
-  let resolvedAndroidEnginePkg: string | null = params.prefs.androidEnginePackage ?? null;
   let neuralFallbackNotice: string | undefined = undefined;
   const roomTone = createRoomToneController();
   const getActiveFallbackNotice = () => neuralFallbackNotice;
@@ -746,7 +802,8 @@ export function startHybridSpeechSession(params: {
   };
 
   const getChunkEffectiveRate = (chunk: SpeechSentenceChunk): number => {
-    const mult = estimateContextPacingMultiplier(chunk, currentPrefs.contextPacing);
+    const mult = multiTtsDelivery() && currentPrefs.contextPacing
+      ? multiTtsPacing(chunk) : estimateContextPacingMultiplier(chunk, currentPrefs.contextPacing);
     return clampSpeechRate(currentPrefs.rate * mult);
   };
 
@@ -772,10 +829,21 @@ export function startHybridSpeechSession(params: {
   // engine must not block the streaming fallback indefinitely.
   let engineReady: Promise<void> | undefined;
   const discoverEngine = () => engineReady ??= new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 1800);
+    let expired = false;
+    const timer = setTimeout(() => { expired = true; resolve(); }, 1800);
     void nativeTtsGetCapabilities().then(caps => {
-      if (!destroyed && !currentPrefs.androidEnginePackage) {
+      if (!expired && !destroyed && !currentPrefs.androidEnginePackage) {
         resolvedAndroidEnginePkg = caps?.enginePackage ?? caps?.defaultEnginePackage ?? null;
+        readerEngine = resolvedAndroidEnginePkg;
+        if (multiTtsDelivery()) {
+          const word = pendingSliceWordIdx ?? chunks[currentIdx]?.startWordIndex;
+          chunks = planChunks();
+          const idx = chunks.findIndex(c => c.endWordIndex >= word);
+          if (idx >= 0) {
+            currentIdx = idx;
+            pendingSliceWordIdx = word > chunks[idx].startWordIndex ? word : null;
+          }
+        }
       }
     }).finally(() => {
       clearTimeout(timer);
@@ -1007,6 +1075,9 @@ export function startHybridSpeechSession(params: {
   const getAndroidSpokenText = (chunk: SpeechSentenceChunk): string => {
     const base = getChunkSpokenText(chunk);
     return formatSpokenTextForOfflineLecturer(base, {
+      multiTts: multiTtsDelivery(),
+      sectionNumber: chunk.sectionNumber,
+      endsListItem: chunk.endsListItem,
       isHeading: chunk.isHeading,
       naturalPauses: currentPrefs.naturalPauses,
       blockKind: chunk.blockKind,
@@ -2191,14 +2262,12 @@ export function startHybridSpeechSession(params: {
     });
   };
 
-  const waitNaturalBreathPause = (pauseMs: number | undefined, generation: number): Promise<void> => {
+  const waitNaturalBreathPause = (pauseMs: number | undefined, generation: number, creditMs = 0): Promise<void> => {
     if (!currentPrefs.naturalPauses || !pauseMs || pauseMs <= 0) {
       return Promise.resolve();
     }
-    const scaledMs = Math.min(
-      520,
-      Math.max(90, Math.round(pauseMs / Math.max(0.75, Math.min(1.5, currentPrefs.rate))))
-    );
+    const scaledMs = scaleNaturalPauseMs(pauseMs) - creditMs;
+    if (scaledMs <= 0) return Promise.resolve();
     return new Promise((resolve) => {
       let timerId: number | null = null;
       const done = () => {
@@ -2225,6 +2294,12 @@ export function startHybridSpeechSession(params: {
 
   const runAndroidWavAheadLoop = async (myGeneration: number): Promise<boolean> => {
     const kokoro = usingKokoro();
+    const multiTts = usesMultiTts(currentPrefs, resolvedAndroidEnginePkg);
+    const timing = kokoro || multiTts ? timingForVoice(JSON.stringify([
+      kokoro ? 'kokoro' : 'multitts', kokoro ? currentPrefs.kokoroSpeaker : currentPrefs.voiceId,
+      synthesisSpeed(currentPrefs), currentPrefs.rate,
+    ])) : undefined;
+    const playbackRate = (chunk: SpeechSentenceChunk) => getChunkEffectiveRate(chunk) / synthesisSpeed(currentPrefs);
     type SynthCacheEntry = {
       ok: boolean;
       segmentSamples?: number[];
@@ -2268,7 +2343,9 @@ export function startHybridSpeechSession(params: {
         synthCache.set(idx, empty);
         return empty;
       }
+      const startedAt = Date.now();
       const synthesis = kokoro ? synthesizeKokoro(text, currentPrefs.kokoroSpeaker, synthesisSpeed(currentPrefs)) : nativeTtsSynthesizeToFile({
+        multiTts,
         utteranceId: `vade_wav_${myGeneration}_${idx}_${Date.now()}`,
         text,
         pitch: getChunkPitch(effectiveChunk, true),
@@ -2287,13 +2364,15 @@ export function startHybridSpeechSession(params: {
         const timer = setTimeout(() => {
           expired = true;
           resolve({ ok: false });
-        }, kokoro ? 90_000 : 30_000);
+        }, kokoro ? 90_000 : multiTts ? 8000 : 30_000);
         void synthesis.then(result => {
           clearTimeout(timer);
           if (expired || destroyed || myGeneration !== loopGeneration) {
             if (result.filePath) void nativeTtsClearWavCache(result.filePath);
           } else if (result.ok) {
             ready.add(idx);
+            timing?.observe(Date.now() - startedAt, result.durationMs ?? 0,
+              playbackRate(effectiveChunk), result.envelope ?? []);
           }
           resolve(result);
         });
@@ -2330,24 +2409,27 @@ export function startHybridSpeechSession(params: {
         return false;
       }
 
-      // Keep the serial Kokoro worker busy through short sentences. Bound
-      // speculation by both clip count and text length; never enqueue a
-      // whole page. Android system engines still get one request at a time.
+      // Issue one synthesis at a time, limiting both clip count and text.
       const fillAhead = async () => {
         let chars = 0;
-        for (let next = idx + 1; next <= idx + (kokoro ? 4 : 1); next++) {
+        let bufferedMs = 0;
+        const limit = timing ? (synth.durationMs ? 7 : 4) : 1;
+        for (let next = idx + 1; next <= chunks.length; next++) {
           if (destroyed || paused || myGeneration !== loopGeneration || currentIdx !== idx) break;
-          if (chars >= 340) break;
+          const atLimit = next > idx + limit || chars >= 520 || (timing && bufferedMs >= timing.targetMs);
+          // Once the final clip is ready, prioritize the next page if this
+          // page ends mid-sentence. Keep each page's highlight indices local.
+          if (atLimit && (next < chunks.length ||
+              /[.!?؟]["')\]]*$/.test(chunks[chunks.length - 1].spokenText))) break;
           if (next >= chunks.length) {
-            if (kokoro && !preparingPage && params.nextPageLead && currentPrefs.autoAdvancePages) {
+            if ((kokoro || multiTts) && !preparingPage && params.nextPageLead && currentPrefs.autoAdvancePages) {
               preparingPage = true;
               const lead = await params.nextPageLead().catch(() => undefined);
               if (lead && !destroyed && !paused && myGeneration === loopGeneration &&
                   currentIdx < chunks.length && currentPrefs.autoAdvancePages) {
-                // Retain only the native, content-keyed PCM cache across page sessions.
-                const clip = await synthesizeKokoro(getAndroidSpokenText(lead),
-                  currentPrefs.kokoroSpeaker, synthesisSpeed(currentPrefs));
-                if (clip.filePath) void nativeTtsClearWavCache(clip.filePath);
+                if (multiTts) await primeMultiTts(getAndroidSpokenText(lead), currentPrefs);
+                else await synthesizeKokoro(getAndroidSpokenText(lead),
+                  currentPrefs.kokoroSpeaker, synthesisSpeed(currentPrefs), true);
               }
             }
             break;
@@ -2356,18 +2438,20 @@ export function startHybridSpeechSession(params: {
           chars += upcoming.spokenText.length;
           const result = await requestSynth(next, upcoming);
           if (!result.ok) break;
+          bufferedMs += (result.durationMs ?? 0) / playbackRate(upcoming);
         }
       };
       void fillAhead();
 
       maybePlayCueEarcon(effectiveChunk);
-      const baseWindows = buildDeviceFallbackTimingWindows(effectiveChunk);
+      const baseWindows = multiTts ? buildWordTimingWindows(effectiveChunk.wordWeights)
+        : buildDeviceFallbackTimingWindows(effectiveChunk);
       const refinedWindows = kokoro
-        ? kokoroTimingWindows(effectiveChunk, synth.segmentSamples, synth.envelope)
+        ? kokoroTimingWindows(effectiveChunk, synth.segmentSamples, synth.envelope, timing?.silenceThreshold)
         : baseWindows.length > 0 && Array.isArray(synth.envelope) && synth.envelope.length >= 8
-          ? refineWordTimingWindowsWithEnvelope(baseWindows, synth.envelope)
+          ? refineWordTimingWindowsWithEnvelope(baseWindows, synth.envelope, timing?.silenceThreshold)
           : baseWindows;
-      const effectiveRate = getChunkEffectiveRate(effectiveChunk) / synthesisSpeed(currentPrefs);
+      const effectiveRate = playbackRate(effectiveChunk);
       const uttId = `vade_play_${myGeneration}_${idx}_${Date.now()}`;
 
       activeWavState = {
@@ -2461,7 +2545,9 @@ export function startHybridSpeechSession(params: {
       }
 
       if (currentIdx + 1 < chunks.length) {
-        await waitNaturalBreathPause(effectiveChunk.pauseAfterMs, myGeneration);
+        const credit = timing?.pauseCreditMs(synth.envelope ?? [], synth.durationMs ?? 0, effectiveRate) ?? 0;
+        await waitNaturalBreathPause(effectiveChunk.pauseAfterMs, myGeneration,
+          effectiveChunk.endsListItem ? Math.min(credit, 120) : credit);
         if (destroyed || paused || myGeneration !== loopGeneration) {
           return true;
         }
@@ -2894,7 +2980,7 @@ export function startHybridSpeechSession(params: {
     }
 
     currentPrefs = nextPrefs;
-    if (deliveryChanged || naturalPausesChanged || providerChanged) {
+    if (deliveryChanged || naturalPausesChanged || providerChanged || engineChanged) {
       const word = lastWordIdx ?? chunks[currentIdx]?.startWordIndex;
       chunks = planChunks();
       if (word !== undefined) {
@@ -3103,12 +3189,18 @@ export function speakClinicalPassage(params: {
   onSpeechUnavailable?: (info: SpeechUnavailableInfo) => void;
   onComplete?: () => void;
 }): SpeechSessionHandle {
-  const speechReadyText = stripMarkdownForSpeech(params.text);
-  const rawSentences = splitTextIntoSpeechSegments(speechReadyText);
+  const parts = markdownSpeechParts(params.text);
+  const rawSentences = parts.flatMap((part, index) => {
+    const segments = splitTextIntoSpeechSegments(part.text);
+    return segments.map((text, i) => ({
+      text, blockId: part.listItem ? `item-${index}` : undefined,
+      endsListItem: part.listItem && i === segments.length - 1,
+    }));
+  });
 
   const chunks: SpeechSentenceChunk[] = [];
   for (let i = 0; i < rawSentences.length; i++) {
-    const raw = rawSentences[i];
+    const { text: raw, blockId, endsListItem } = rawSentences[i];
     const spoken = normalizeClinicalTextForSpeech(raw, {
       expandClinicalNotation: params.prefs.expandClinicalNotation,
       customRules: params.prefs.customPronunciations,
@@ -3126,6 +3218,8 @@ export function speakClinicalPassage(params: {
       chunkIndex: chunks.length,
       pageNumber: params.pageNumber ?? 1,
       displayText: maskedRaw,
+      ...(blockId ? { blockId, blockKind: 'list-item' as const, endsListItem,
+        pauseAfterMs: endsListItem && params.prefs.naturalPauses ? 480 : undefined } : {}),
       spokenText: spoken,
       startWordIndex: chunks.length,
       endWordIndex: chunks.length,
@@ -3149,6 +3243,7 @@ export function speakClinicalPassage(params: {
 
   return startHybridSpeechSession({
     chunks,
+    singleParagraphPreview: parts.length === 1 && !parts[0].listItem,
     prefs: params.prefs,
     bookAbbreviations: params.bookAbbreviations,
     mediaContext: params.mediaContext,

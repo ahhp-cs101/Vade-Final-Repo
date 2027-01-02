@@ -715,7 +715,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                   })}
                 </div>
                 <p className="text-xs text-[var(--vade-ink-muted)]">
-                  Choose a style, then tap Test Voice. Lecturer pauses after questions and slows down for contrasts and doses.
+                  Choose a style, then tap Test Voice. Lecturer pauses after questions and slows down for doses and warnings.
                   Steady turns off natural pauses and context pacing. Both use the same voice.
                 </p>
                 {previewMode && <p role="status" className="text-xs">Voice preview: {previewMode}</p>}
@@ -1213,7 +1213,7 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                   {
                     key: 'naturalPauses' as const,
                     label: 'Natural section & heading cadence',
-                    sub: 'Adds pauses at headings and paragraphs, and on Android after questions and before contrasts',
+                    sub: 'Adds pauses at headings and paragraphs, and on Android after questions',
                   },
                   {
                     key: 'multiSentenceGrouping' as const,
@@ -1351,8 +1351,22 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
                   })}
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 eink:text-neutral-700 eink-dark:text-neutral-300">
-                  WAV-Ahead pre-renders clips for exact waveform Word Glow sync, mid-sentence scrubbing, and instant speed changes. Auto enables it for MultiTTS and neural offline packs.
+                  WAV-Ahead prepares clips for Word Glow, scrubbing and speed changes. Auto enables it for MultiTTS and neural offline packs.
                 </p>
+                {activeSpeechPrefs.offlineSynthesisMode !== 'stream' && (
+                  <label className="flex items-start gap-2 py-2 text-xs">
+                    <input type="checkbox" checked={activeSpeechPrefs.multiTtsPrime}
+                      onChange={event => {
+                        const multiTtsPrime = event.currentTarget.checked;
+                        updateSpeechPrefs(prev => ({ ...prev, multiTtsPrime }));
+                      }} />
+                    <span>Prepare MultiTTS before Play
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        Sends the opening passage to MultiTTS while Follow &amp; Listen is open. Choose an offline voice in MultiTTS for private reading.
+                      </span>
+                    </span>
+                  </label>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -1476,6 +1490,23 @@ export const WorkspacePreferencesDrawer: React.FC<WorkspacePreferencesDrawerProp
               </div>
 
               <div className="rounded-[var(--vade-radius-card)] border border-[var(--vade-border)] eink:border-[1.5px] eink:border-black eink-dark:border-[1.5px] eink-dark:border-white bg-slate-50/70 dark:bg-[#0E1217] eink:bg-white eink-dark:bg-black p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span>Try a pronunciation, then preview before saving:</span>
+                  {[
+                    ['metoprolol', 'meh toe pro lol'],
+                    ['clopidogrel', 'kloh pid oh grel'],
+                    ['ileum', 'ill ee um'],
+                    ['duodenum', 'doo oh dee num'],
+                  ].map(([term, spoken]) => (
+                    <button key={term} type="button" className="vade-btn-secondary !min-h-[32px] !px-2"
+                      onClick={() => {
+                        setNewRulePattern(term);
+                        setNewRuleSpoken(spoken);
+                        setNewRuleMatchCase(false);
+                        setRuleError('');
+                      }}>{term}</button>
+                  ))}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"

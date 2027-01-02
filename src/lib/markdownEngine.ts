@@ -1804,9 +1804,13 @@ export function hasMarkdownSyntax(text: string): boolean {
  * citations, formatting, tables, MathJax) into clean spoken prose while preserving `{{c1::...}}`.
  */
 export function stripMarkdownForSpeech(rawText: string): string {
-  if (!rawText) return '';
-  const doc = parseMarkdownDocument(rawText, { parseCloze: false });
-  if (doc.blocks.length === 0) return '';
+  return markdownSpeechParts(rawText).map(part => part.text).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export function markdownSpeechParts(rawText: string): { text: string; listItem?: boolean }[] {
+  if (!rawText) return [];
+  const doc = parseMarkdownDocument(rawText.replace(/^([ \t]*)[•●▪▸◦❖■◆‣\uF0B7][ \t]*/gm, '$1- '), { parseCloze: false });
+  if (doc.blocks.length === 0) return [];
 
   const flattenInline = (nodes: InlineNode[]): string =>
     nodes
@@ -1856,8 +1860,9 @@ export function stripMarkdownForSpeech(rawText: string): string {
       })
       .join('');
 
-  const flattenBlocks = (blkList: MarkdownBlock[]): string[] => {
-    const parts: string[] = [];
+  type Part = string | {text: string; listItem: true};
+  const flattenBlocks = (blkList: MarkdownBlock[]): Part[] => {
+    const parts: Part[] = [];
     for (const blk of blkList) {
       if (blk.type === 'heading' || blk.type === 'paragraph') {
         const s = flattenInline(blk.children).replace(/\s+/g, ' ').trim();
@@ -1877,16 +1882,12 @@ export function stripMarkdownForSpeech(rawText: string): string {
         }
         parts.push(...flattenBlocks(blk.blocks));
       } else if (blk.type === 'list') {
-        for (const item of blk.items) {
+        const addItem = (item: MarkdownListItem) => {
           const s = flattenInline(item.children).replace(/\s+/g, ' ').trim();
-          if (s) parts.push(s.endsWith('.') ? s : `${s}.`);
-          if (item.subItems) {
-            for (const sub of item.subItems) {
-              const ss = flattenInline(sub.children).replace(/\s+/g, ' ').trim();
-              if (ss) parts.push(ss.endsWith('.') ? ss : `${ss}.`);
-            }
-          }
-        }
+          if (s) parts.push({text: /[.!?؟:]$/.test(s) ? s : `${s.replace(/[,;]$/, '')}.`, listItem:true});
+          item.subItems?.forEach(addItem);
+        };
+        blk.items.forEach(addItem);
       } else if (blk.type === 'table') {
         const headerTexts = blk.headers.map((h) => flattenInline(h).replace(/\s+/g, ' ').trim());
         if (blk.rows.length === 0) {
@@ -1914,7 +1915,7 @@ export function stripMarkdownForSpeech(rawText: string): string {
     return parts;
   };
 
-  return flattenBlocks(doc.blocks).join(' ').replace(/\s+/g, ' ').trim();
+  return flattenBlocks(doc.blocks).map(part => typeof part === 'string' ? {text:part} : part);
 }
 
 /**

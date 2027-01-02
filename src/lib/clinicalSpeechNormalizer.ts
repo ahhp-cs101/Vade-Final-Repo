@@ -63,6 +63,8 @@ export interface SpeechSentenceChunk {
   isVisualSummary?: boolean;
   /** Natural breath pause (ms) after this chunk completes before the next chunk begins. */
   pauseAfterMs?: number;
+  endsListItem?: boolean;
+  sectionNumber?: boolean;
 }
 
 interface UnitSpec {
@@ -86,6 +88,11 @@ const UNIT_SPECS: Record<string, UnitSpec> = {
   kg: { singular: 'kilogram', plural: 'kilograms' },
   meq: { singular: 'milliequivalent', plural: 'milliequivalents' },
   mmol: { singular: 'millimole', plural: 'millimoles' },
+  nmol: { singular: 'nanomole', plural: 'nanomoles' },
+  pmol: { singular: 'picomole', plural: 'picomoles' },
+  miu: { singular: 'milli-international unit', plural: 'milli-international units', strictContext: true },
+  'µiu': { singular: 'micro-international unit', plural: 'micro-international units', strictContext: true },
+  'μiu': { singular: 'micro-international unit', plural: 'micro-international units', strictContext: true },
   umol: { singular: 'micromole', plural: 'micromoles' },
   'μmol': { singular: 'micromole', plural: 'micromoles' },
   'µmol': { singular: 'micromole', plural: 'micromoles' },
@@ -151,6 +158,7 @@ const UNIT_ALTERNATION = Object.keys(UNIT_SPECS)
 
 const UNIT_START_BOUNDARY = '(?<![A-Za-z0-9_μµ²³])';
 const UNIT_END_BOUNDARY = '(?![A-Za-z0-9_μµ²³])';
+const ATTACHED_COMPOUND_UNIT = new RegExp(`(\\d)(?=(?:${UNIT_ALTERNATION})/)`, 'gi');
 
 const HYPHENATED_UNIT_MODIFIER_RE = new RegExp(
   `\\b(\\d+(?:,\\d{3})*(?:\\.\\d+)?)-(?:${UNIT_ALTERNATION})${UNIT_END_BOUNDARY}`,
@@ -236,6 +244,8 @@ function isSingularQuantity(qtyText: string | undefined): boolean {
 }
 
 function lookupUnit(rawUnit: string): UnitSpec | undefined {
+  // Case matters: an uppercase M must never be read as milli.
+  if (rawUnit.toLowerCase() === 'miu' && rawUnit !== 'mIU') return undefined;
   return UNIT_SPECS[rawUnit.toLowerCase()];
 }
 
@@ -316,6 +326,18 @@ const CASE_SENSITIVE_LEXICON: Readonly<Record<string, string>> = {
   BMI: 'B M I',
   BSA: 'body surface area',
   GFR: 'G F R',
+  eGFR: 'estimated G F R',
+  CrCl: 'creatinine clearance',
+  HbA1c: 'hemoglobin A 1 C',
+  HbA1C: 'hemoglobin A 1 C',
+  LVEF: 'left ventricular ejection fraction',
+  RVOT: 'right ventricular outflow tract',
+  LVOT: 'left ventricular outflow tract',
+  SVC: 'superior vena cava',
+  IVC: 'inferior vena cava',
+  LMWH: 'low molecular weight heparin',
+  UFH: 'unfractionated heparin',
+  D5W: '5 percent dextrose in water',
   INR: 'I N R',
   PTT: 'P T T',
   aPTT: 'a P T T',
@@ -570,6 +592,20 @@ export function normalizeClinicalTextForSpeech(
   }
 
   // Tier 3: Structural Clinical Grammar & Templates
+  text = text
+    .replace(/\b(SpO|SaO|PaO|FiO|PaCO|EtCO|ETCO|CO|O|H)₂/g, (_, gas) => gas + '2')
+    .replace(/\bHCO₃⁻?/g, 'bicarbonate')
+    .replace(/\b(Na|K)⁺/g, '$1+')
+    .replace(/\b(Ca|Mg)²[⁺+]/g, (_, ion) => ion + '2+')
+    .replace(/\bCl⁻/g, 'chloride')
+    .replace(/\bcm\s*H2O\b/gi, 'cmH2O')
+    .replace(ATTACHED_COMPOUND_UNIT, '$1 ')
+    .replace(/\bq\s*(\d+)\s*[-–]\s*(\d+)\s*(hrs?|h|mins?)\b/gi,
+      (_, a, b, unit) => `every ${a} to ${b} ${/^h/i.test(unit) ? 'hours' : 'minutes'}`)
+    .replace(/(?<=\d)\s*÷\s*(?=\d)/g, ' divided by ')
+    .replace(/(?<=\d)\s*−\s*(?=\d)/g, ' minus ')
+    .replace(/(^|[\s(=:])−(?=\d)/g, '$1minus ')
+    .replace(/(?<=[A-Za-z0-9)])(?=[<>≥≤≠=])/g, ' ');
   // 3a. Blood gas / ratio / common clinical slash pairs (handle before unit chains & BP slash)
   text = text
     .replace(/\bPaO2\s*\/\s*FiO2\b/gi, 'P a O 2 to F i O 2 ratio')
@@ -617,7 +653,7 @@ export function normalizeClinicalTextForSpeech(
     .replace(/\s*(?:→|->)\s*/g, ' to ')
     .replace(/>\s*(?=[-\d.]|[A-Za-z\uE000])/g, 'greater than ')
     .replace(/<\s*(?=[-\d.]|[A-Za-z\uE000])/g, 'less than ')
-    .replace(/(?<=\s|\w|\uE001)=(?=\s|[-\d.])/g, ' equals ')
+    .replace(/(?<=\s|\w|\uE001)=(?=\s|[-\d.A-Za-z(])/g, ' equals ')
     .replace(/±/g, ' plus or minus ')
     .replace(/[≈~](?=\s*\d)/g, 'approximately ')
     .replace(/↑\s*/g, 'increased ')
@@ -791,6 +827,10 @@ export function normalizeClinicalTextForSpeech(
   );
 
   // Exact clinical acronyms & routes
+  text = text
+    .replace(/\bPE(?=\s*:\s*(?:[Gg]eneral|[Ee]xam|[Aa]lert|[Vv]itals?|[Hh]eart|[Ll]ungs?|[Aa]bdomen)\b)/g, 'physical examination')
+    .replace(/\bOR(?=\s*(?:=|of\s+\d|\d+(?:\.\d+)?\s*[,;(]|equals\s+\d))/g, 'odds ratio')
+    .replace(/\b([A-Z]{2,}) OR (?=[A-Z]{2,}\b)/g, '$1 or ');
   text = text.replace(/\b[A-Za-z0-9+]+\b/g, (tok) => {
     const replacement = CASE_SENSITIVE_LEXICON[tok];
     if (replacement) return replacement;
@@ -1114,6 +1154,8 @@ function computeChunkWordWeights(
 }
 
 interface BodyTokenEntry {
+  sectionNumber?: boolean;
+  tableCell?: PacerWordTokenLike['tableCell'];
   wordIndex: number;
   text: string;
   blockId?: string;
@@ -1168,6 +1210,8 @@ function computePauseAfterChunkMs(
   naturalPauses: boolean
 ): number {
   if (!naturalPauses) return 0;
+  if (next && current.endsListItem) return 480;
+  if (next?.blockKind === 'list-item' && current.blockKind !== 'list-item') return 360;
   if (current.blockKind === 'heading') return 420;
   if (current.blockKind === 'table') return 360;
   if (!next) {
@@ -1181,9 +1225,6 @@ function computePauseAfterChunkMs(
     return 320;
   }
   if (current.blockId && next.blockId && current.blockId !== next.blockId) {
-    if (current.blockKind === 'list-item' && next.blockKind === 'list-item') {
-      return 190;
-    }
     return 290;
   }
   return 0;
@@ -1203,16 +1244,36 @@ export function buildPageSpeechChunks(
 
   const bodyEntries: BodyTokenEntry[] = [];
   const safeStart = Math.max(0, startFromWordIndex);
+  let list: { id: string; left?: number } | undefined;
   for (let i = safeStart; i < tokens.length; i++) {
     const tok = tokens[i];
-    if (isPacerBodyWord(tok)) {
+    let text = tok.text.trim();
+    // Original PDF words have geometry but no semantic blocks. Inspect bullet
+    // glyphs before the body-word filter discards standalone punctuation.
+    const lineStart = tok.lineIndex !== undefined && tok.lineIndex !== tokens[i - 1]?.lineIndex;
+    const plain = !tok.blockKind || tok.blockKind === 'paragraph';
+    const bullet = tok.isBodyContent !== false &&
+      /^[•●▪▸◦❖■◆‣\uF0B7\uF0A7\uF0D8]/.test(text);
+    const marker = plain && tok.isBodyContent !== false &&
+      ((lineStart && /^(?:[-–—*]|\(\d{1,3}\)|\d{1,3}[.)]|\([a-zA-Z]\)|[a-zA-Z][.)])$/.test(text) &&
+        tokens[i + 1]?.lineIndex === tok.lineIndex) ||
+       (/^\d{1,2}\)$/.test(text) && (i === 0 || list || /[:;]$/.test(tokens[i - 1].text))));
+    if ((bullet && plain) || marker) {
+      list = { id: `pdf-list-${pageNumber}-${i}`, left: tok.x1 };
+    } else if (!plain || (lineStart && list?.left !== undefined && tok.x1 !== undefined &&
+        tok.x1 <= list.left + 1)) {
+      list = undefined;
+    }
+    if (bullet && (plain || tok.blockKind === 'list-item')) text = text.slice(1).trim();
+    if (text && isPacerBodyWord(tok)) {
       bodyEntries.push({
         wordIndex: i,
-        text: tok.text.trim(),
-        blockId: tok.blockId,
-        blockKind: tok.blockKind,
+        text,
+        blockId: list?.id ?? tok.blockId,
+        blockKind: list ? 'list-item' : tok.blockKind,
         calloutGroupId: tok.calloutGroupId,
         visualLabel: tok.visualLabel,
+        tableCell: tok.tableCell,
         joinedWithNext: tok.joinedWithNext,
       });
     }
@@ -1221,6 +1282,22 @@ export function buildPageSpeechChunks(
 
   const tableFigureMode: SpeechTableFigureMode = options.tableFigureMode ?? 'read';
   const naturalPauses = options.naturalPauses === true;
+  // Some PDFs place the section number in its own heading run. Attach it
+  // before sentence detection, keeping both source indices for seeking.
+  for (let i = 0; i + 1 < bodyEntries.length; i++) {
+    const number = bodyEntries[i];
+    const title = bodyEntries[i + 1];
+    if (number.blockKind !== 'heading' || !number.blockId ||
+        bodyEntries[i - 1]?.blockId === number.blockId || number.blockId === title.blockId ||
+        number.calloutGroupId !== title.calloutGroupId || !/^\d{1,3}[.)]?$/.test(number.text) ||
+        !/^\p{L}/u.test(title.text)) continue;
+    if (title.blockKind !== 'heading' &&
+        !(title.blockKind === 'paragraph' && /[.)]$/.test(number.text))) continue;
+    number.blockId = title.blockId;
+    number.blockKind = title.blockKind;
+    number.joinedWithNext = false;
+    number.sectionNumber = true;
+  }
   const chunks: SpeechSentenceChunk[] = [];
   let bucket: BodyTokenEntry[] = [];
   let bucketChars = 0;
@@ -1232,14 +1309,60 @@ export function buildPageSpeechChunks(
     const wordJoinFlags = bucket.map((b) => Boolean(b.joinedWithNext));
     const hasJoinFlags = wordJoinFlags.some(Boolean);
     const rawJoined = joinSpeechWordTokens(bucket).joined;
-    const spokenText = normalizeClinicalTextForSpeech(rawJoined, options);
+    let spokenText = normalizeClinicalTextForSpeech(rawJoined, options);
+    // Abbreviation expansion can push a short source passage beyond the
+    // MultiTTS retry limit. Only split when the spoken content is identical.
+    if (spokenText.length > 280 && head.blockKind !== 'table' && head.blockKind !== 'figure') {
+      const cuts = bucket.flatMap((word, i) => {
+        if (!i || i === bucket.length - 1 || word.joinedWithNext ||
+            isHyphenatedLineWrapPair(word.text, bucket[i + 1].text) ||
+            !/[\p{L},;:،؛]$/u.test(word.text)) return [];
+        const distance = Math.abs((i + 1) / bucket.length - 0.5);
+        if (distance > 0.32) return [];
+        return [{ at: i + 1, score: distance - (/[,;:،؛]$/.test(word.text) ? 0.35 : 0) }];
+      }).sort((a, b) => a.score - b.score);
+      for (const { at } of cuts.slice(0, 4)) {
+        const left = bucket.slice(0, at);
+        const right = bucket.slice(at);
+        const normalize = (part: BodyTokenEntry[]) =>
+          normalizeClinicalTextForSpeech(joinSpeechWordTokens(part).joined, options);
+        if (`${normalize(left)} ${normalize(right)}` !== spokenText) continue;
+        bucket = left;
+        flushBucket();
+        bucket = right;
+        flushBucket();
+        return;
+      }
+    }
+    const wordWeights = computeChunkWordWeights(bucket, options);
+    if (head.blockKind === 'table' && bucket.some(t => t.tableCell)) {
+      const cells: string[] = [];
+      for (let start = 0; start < bucket.length;) {
+        let end = start + 1;
+        while (end < bucket.length && !bucket[end].tableCell) end++;
+        const value = normalizeClinicalTextForSpeech(joinSpeechWordTokens(bucket.slice(start, end)).joined, options);
+        const label = normalizeClinicalTextForSpeech(bucket[start].tableCell?.label ?? '', options);
+        if (value) {
+          const prefix = label && label.length <= 60 && label !== value ? `${label}: ` : '';
+          cells.push(prefix + value);
+          wordWeights[start].weight += prefix.length;
+          wordWeights[start].charWeight = (wordWeights[start].charWeight ?? 0) + prefix.length;
+        }
+        start = end;
+      }
+      spokenText = cells.join('; ');
+    }
+    if (head.blockKind === 'figure' && spokenText && !/^(?:fig(?:ure)?s?\.?|illustration)\b/i.test(spokenText) &&
+        (!chunks.length || chunks[chunks.length - 1].blockId !== head.blockId ||
+          chunks[chunks.length - 1].blockKind !== 'figure')) {
+      spokenText = `Figure: ${spokenText}`;
+      wordWeights[0].weight += 8;
+    }
     if (!spokenText) {
       bucket = [];
       bucketChars = 0;
       return;
     }
-
-    const wordWeights = computeChunkWordWeights(bucket, options);
 
     chunks.push({
       chunkIndex: chunks.length,
@@ -1255,6 +1378,7 @@ export function buildPageSpeechChunks(
       ...(head.blockKind ? { blockKind: head.blockKind } : undefined),
       ...(head.calloutGroupId ? { calloutGroupId: head.calloutGroupId } : undefined),
       ...(head.blockKind === 'heading' ? { isHeading: true } : undefined),
+      ...(head.sectionNumber ? { sectionNumber: true } : undefined),
     });
 
     bucket = [];
@@ -1319,12 +1443,17 @@ export function buildPageSpeechChunks(
     const prevEntry = idx > 0 ? bodyEntries[idx - 1] : undefined;
     const nextEntry = idx + 1 < bodyEntries.length ? bodyEntries[idx + 1] : undefined;
 
+    if (entry.tableCell && bucket.length) {
+      const row = bucket.find(t => t.tableCell)?.tableCell?.row;
+      if (entry.tableCell.row !== row || bucketChars >= 180) flushBucket();
+    }
+
     // Never merge tokens from different structural blocks (heading vs paragraph vs callout vs bullet)
     if (
       bucket.length > 0 &&
       ((bucket[0].blockId && entry.blockId && bucket[0].blockId !== entry.blockId) ||
         (bucket[0].blockKind !== entry.blockKind &&
-          [bucket[0].blockKind,entry.blockKind].some(kind=>kind==='table'||kind==='figure')))
+          [bucket[0].blockKind,entry.blockKind].some(kind=>kind==='table'||kind==='figure'||kind==='list-item')))
     ) {
       flushBucket();
     }
@@ -1332,10 +1461,14 @@ export function buildPageSpeechChunks(
     bucket.push(entry);
     bucketChars += entry.text.length + 1;
 
-    const hitSentenceEnd = isSentenceTerminalToken(entry.text, prevEntry?.text, nextEntry?.text);
+    const ordinal = bucket.length === 1 && (
+      (entry.blockKind === 'list-item' && /^(?:\d{1,3}|[a-zA-Z])\.$/.test(entry.text)) ||
+      entry.sectionNumber);
+    const hitSentenceEnd = !ordinal && isSentenceTerminalToken(entry.text, prevEntry?.text, nextEntry?.text);
     const hitSoftMax =
       bucket.length >= MAX_WORDS_PER_TTS_CHUNK || bucketChars >= MAX_CHARS_PER_TTS_CHUNK;
-    const kokoroClause = options.voiceProvider === 'kokoro' &&
+    // MultiTTS needs the rest of the sentence to carry intonation across a comma.
+    const openingClause = options.voiceProvider === 'kokoro' &&
       bucketChars >= (chunks.length === 0 ? 42 : 88) && /[a-z][,;]/i.test(entry.text.slice(-2));
     const isSoftBreak =
       hitSoftMax && (/[,;:،؛—–]$/.test(entry.text) || bucket.length >= MAX_WORDS_PER_TTS_CHUNK + 10);
@@ -1349,7 +1482,7 @@ export function buildPageSpeechChunks(
     if (
       hitBlockEnd ||
       (!splitsWrappedWord &&
-        (hitSentenceEnd || kokoroClause || isSoftBreak || bucketChars >= MAX_CHARS_PER_TTS_CHUNK + 60))
+        (hitSentenceEnd || openingClause || isSoftBreak || bucketChars >= MAX_CHARS_PER_TTS_CHUNK + 60))
     ) {
       flushBucket();
     }
@@ -1358,8 +1491,12 @@ export function buildPageSpeechChunks(
   }
   flushBucket();
 
-  if (naturalPauses) {
-    for (let i = 0; i < chunks.length; i++) {
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    if (chunk.blockKind === 'list-item') {
+      chunk.endsListItem = chunks[i + 1]?.blockKind !== 'list-item' || chunk.blockId !== chunks[i + 1]?.blockId;
+    }
+    if (naturalPauses) {
       const pauseMs = computePauseAfterChunkMs(chunks[i], chunks[i + 1], true);
       if (pauseMs > 0) {
         chunks[i].pauseAfterMs = pauseMs;
@@ -1484,6 +1621,7 @@ export function sliceSpeechChunkFromWord(
     ...(chunk.blockKind ? { blockKind: chunk.blockKind } : undefined),
     ...(chunk.calloutGroupId ? { calloutGroupId: chunk.calloutGroupId } : undefined),
     ...(chunk.isHeading ? { isHeading: chunk.isHeading } : undefined),
+    endsListItem: chunk.endsListItem,
     ...(typeof chunk.pauseAfterMs === 'number' ? { pauseAfterMs: chunk.pauseAfterMs } : undefined),
   };
 }
@@ -1502,11 +1640,28 @@ export function formatSpokenTextForOfflineLecturer(
     isHeading?: boolean;
     naturalPauses?: boolean;
     blockKind?: SpeechWordBlockKind;
+    multiTts?: boolean;
+    endsListItem?: boolean;
+    sectionNumber?: boolean;
   }
 ): string {
-  const cleaned = spokenText.replace(/\s+/g, ' ').trim();
+  let cleaned = spokenText.replace(/\s+/g, ' ').trim();
   if (!cleaned) return '';
+  if (options?.sectionNumber) cleaned = cleaned.replace(/^(\d{1,3})[.)]?\s+/, '$1, ');
+  if (options?.blockKind === 'list-item') {
+    cleaned = cleaned.replace(/^(\d{1,3}|[a-zA-Z])[.)]\s+/, '$1, ');
+    if (options.endsListItem !== false && !/[.!?؟:]$/.test(cleaned)) {
+      cleaned = cleaned.replace(/[,;،؛]$/, '') + '.';
+    }
+  }
   if (options?.naturalPauses === false) return cleaned;
+  if (options?.multiTts) {
+    // Preserve the author's phrasing. Injecting extra commas mid-clause makes
+    // some voices restart their pitch contour or read an aside as a list.
+    const text = cleaned.replace(/(^|[.!?]\s+)(However|Therefore|For example|In summary)\s+(?!(?:many|much|long|small|large)\b)(?=[a-z])/g, '$1$2, ');
+    return (options.isHeading || options.blockKind === 'heading') && !/[.!?؟:;]$/.test(text)
+      ? `${text}.` : text;
+  }
 
   let out = cleaned
     // Normalize em-dashes / spaced double-hyphens into a smooth comma pause
@@ -1522,6 +1677,7 @@ export function formatSpokenTextForOfflineLecturer(
     // Soften robotic stacked parentheses into a calm aside pause
     .replace(/\s*\(\s*/g, ', ')
     .replace(/\s*\)\s*/g, ', ')
+    .replace(/^[,;:]\s*/, '')
     .replace(/,\s*([.;:!?])/g, '$1')
     .replace(/,\s*,+/g, ',')
     .replace(/\s*,\s*$/g, '')
@@ -1644,7 +1800,8 @@ export function splitUtteranceAtNaturalBoundaries(
 export function groupAdjacentSpeechChunks(
   chunks: ReadonlyArray<SpeechSentenceChunk>,
   maxChars = 600,
-  contextPacing = false
+  contextPacing = false,
+  multiTts = false
 ): SpeechSentenceChunk[] {
   if (chunks.length <= 1) return chunks.map((c) => ({ ...c }));
   const safeMax = Math.max(90, maxChars);
@@ -1655,7 +1812,10 @@ export function groupAdjacentSpeechChunks(
     const canMerge =
       prev !== undefined &&
       !prev.pauseAfterMs &&
-      (!contextPacing || estimateContextPacingMultiplier(prev) === estimateContextPacingMultiplier(chunk)) &&
+      !prev.endsListItem &&
+      (!contextPacing || (multiTts
+        ? multiTtsPacing(prev) === 1 && multiTtsPacing(chunk) === 1
+        : estimateContextPacingMultiplier(prev) === estimateContextPacingMultiplier(chunk))) &&
       prev.pageNumber === chunk.pageNumber &&
       !prev.isHeading &&
       !chunk.isHeading &&
@@ -1668,7 +1828,8 @@ export function groupAdjacentSpeechChunks(
       prev.blockKind === chunk.blockKind &&
       ((prev.blockId && chunk.blockId && prev.blockId === chunk.blockId) ||
         (!prev.blockId && !chunk.blockId)) &&
-      prev.spokenText.length + 1 + chunk.spokenText.length <= safeMax &&
+      prev.spokenText.length + 1 + chunk.spokenText.length <=
+        (multiTts && grouped.length === 1 ? Math.min(175, safeMax) : safeMax) &&
       Array.isArray(prev.wordTexts) &&
       Array.isArray(chunk.wordTexts) &&
       prev.wordTexts.length === prev.wordWeights.length &&
@@ -1696,6 +1857,7 @@ export function groupAdjacentSpeechChunks(
         wordTexts: [...prevTexts, ...curTexts],
         ...(mergedJoinFlags ? { wordJoinFlags: mergedJoinFlags } : undefined),
         pauseAfterMs: chunk.pauseAfterMs,
+        endsListItem: chunk.endsListItem,
       };
     } else {
       grouped.push({ ...chunk });
@@ -1720,11 +1882,12 @@ export function estimateContextPacingMultiplier(
   const text = chunk.spokenText || '';
   if (!text) return 1.0;
   if (/^(?:warning|caution|clinical pearl|key point|remember|important)\s*[:.!—]/i.test(text)) return 0.88;
+  if (/^(?:do not|never administer|contraindications?|avoid giving|immediately stop)\b/i.test(text)) return 0.88;
   if (/[?؟]$/.test(text)) return 0.93;
   const digitMatches = text.match(/\d+(?:\.\d+)?/g)?.length ?? 0;
   const unitMatches =
     text.match(
-      /\b(?:milligrams?|micrograms?|grams?|kilograms?|units?|milliliters?|liters?|percent|mmHg|per minute|per hour|intravenous|subcutaneous)\b/gi
+      /\b(?:(?:nano|pico|milli|micro|kilo)?grams?|(?:nano|pico|milli|micro)?moles?|units?|(?:milli|micro|deci)?liters?|milliequivalents?|percent|mmHg|millimeters of mercury|per minute|per hour|intravenous|subcutaneous)\b/gi
     )?.length ?? 0;
   if (digitMatches >= 3 || (digitMatches >= 2 && unitMatches >= 1)) {
     return 0.88;
@@ -1732,20 +1895,44 @@ export function estimateContextPacingMultiplier(
   if (digitMatches >= 1 && unitMatches >= 1) {
     return 0.93;
   }
+  if (/\b(?:is defined as|refers to|is termed|is known as|is characterized by)\b/i.test(text) ||
+      /^definition\s*:/i.test(text)) return 0.92;
+  if (chunk.blockKind === 'list-item') return 0.96;
   if (/^(?:however|in contrast|in other words|therefore|in summary|most importantly)\b/i.test(text)) return 0.94;
   return 1.0;
+}
+
+/** Let MultiTTS voice the punctuation at its native tempo. Reserve mild
+ * playback stretching for headings and clinically dense material. */
+export function multiTtsPacing(chunk: SpeechSentenceChunk): number {
+  const pace = estimateContextPacingMultiplier(chunk);
+  if (pace === .88 || chunk.isHeading) return .95;
+  if (pace === .93 && !/[?؟]$/.test(chunk.spokenText)) return .97;
+  return 1;
 }
 
 /** Plan sentence boundaries before grouping so a warning or dose keeps its own tempo. */
 export function planAndroidNarration(
   input: readonly SpeechSentenceChunk[],
-  options: { naturalPauses: boolean; contextPacing: boolean; multiSentenceGrouping: boolean; voiceProvider?: string }
+  options: { naturalPauses: boolean; contextPacing: boolean; multiSentenceGrouping: boolean; voiceProvider?: string; multiTts?: boolean }
 ): SpeechSentenceChunk[] {
   const planned = input.map((chunk, i) => {
     const next = input[i + 1];
     if (!options.naturalPauses || !next) return chunk;
-    let pause = chunk.pauseAfterMs ?? 0;
+    let pause = chunk.pauseAfterMs ?? computePauseAfterChunkMs(chunk, next, true);
+    if (options.multiTts) {
+      // A sentence already has the engine's own cadence. Avoid a second
+      // mechanical breath merely because the next sentence starts "However".
+      if (/[?؟]$/.test(chunk.spokenText)) pause = Math.max(pause, 280);
+      if (options.contextPacing && /^(?:warning|caution|do not|contraindications?|never administer)\b/i.test(chunk.spokenText))
+        pause = Math.max(pause, 320);
+      return pause ? { ...chunk, pauseAfterMs: pause } : chunk;
+    }
     if (/[?؟]$/.test(chunk.spokenText)) pause = Math.max(pause, 440);
+    else if (options.contextPacing && /^(?:warning|caution|do not|contraindications?|never administer)\b/i.test(chunk.spokenText))
+      pause = Math.max(pause, 410);
+    else if (options.contextPacing && estimateContextPacingMultiplier(chunk) === 0.92)
+      pause = Math.max(pause, 310);
     else if (/^(?:however|in contrast|in other words|therefore|in summary|most importantly|warning|caution|clinical pearl|key point)\b/i.test(next.spokenText)) {
       pause = Math.max(pause, 260);
     } else if (options.contextPacing && /[.!]$/.test(chunk.spokenText) &&
@@ -1754,16 +1941,18 @@ export function planAndroidNarration(
     }
     return pause ? { ...chunk, pauseAfterMs: pause } : chunk;
   });
-  // Kokoro renders an entire request before playback. Start with one sentence
+  // WAV synthesis renders an entire request before playback. Start with one sentence
   // so the listener can hear it while the next paragraph is being generated.
   const local = options.voiceProvider === 'kokoro';
   const groups = !options.multiSentenceGrouping ? planned :
+    options.multiTts ? groupAdjacentSpeechChunks(planned, 280, options.contextPacing, true) :
     local && planned.length > 1
       ? [planned[0], ...groupAdjacentSpeechChunks(planned.slice(1), 105, options.contextPacing)]
           .map((c, chunkIndex) => ({ ...c, chunkIndex }))
       : groupAdjacentSpeechChunks(planned, 420, options.contextPacing);
   return groups.map((chunk, i) => {
     if (!options.naturalPauses) return { ...chunk, pauseAfterMs: undefined };
+    if (options.multiTts) return chunk;
     // Give a long run of prose a breath at a complete sentence, never at a
     // length-based cut inside a sentence.
     if (groups[i + 1] && !chunk.pauseAfterMs && chunk.spokenText.length >= 180 &&

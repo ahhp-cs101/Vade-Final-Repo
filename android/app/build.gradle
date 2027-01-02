@@ -56,6 +56,7 @@ android {
     }
     if (project.hasProperty('vadeDeviceTest')) {
         sourceSets.debug.res.srcDir 'src/deviceTest/res'
+        sourceSets.androidTest.assets.srcDir 'build/generated/narrationProbe'
     }
     testOptions {
         unitTests {

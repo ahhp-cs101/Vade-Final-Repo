@@ -87,7 +87,7 @@ export interface KokoroStatus {
 interface NativeTtsPluginInterface {
   kokoroPrepare(options: { speaker: number }): Promise<void>;
   kokoroPack(options: { action: 'status' | 'install' | 'cancel' | 'remove' }): Promise<KokoroStatus>;
-  kokoroSynthesize(options: { text: string; speaker: number; speed: number }): Promise<NativeTtsSynthesizeResult>;
+  kokoroSynthesize(options: { text: string; speaker: number; speed: number; cacheOnly: boolean }): Promise<NativeTtsSynthesizeResult>;
   isAvailable(): Promise<{
     available: boolean;
     needsTtsSetup?: boolean;
@@ -116,6 +116,8 @@ interface NativeTtsPluginInterface {
   }): Promise<{ started: boolean }>;
   stop(): Promise<void>;
   synthesizeToFile(options: {
+    multiTts?: boolean;
+    cacheOnly?: boolean;
     utteranceId: string;
     text: string;
     pitch?: number;
@@ -170,9 +172,9 @@ export function prepareKokoro(speaker: number) {
   if (isAndroidNativeTtsSupported()) void NativeTtsPlugin.kokoroPrepare({ speaker }).catch(() => {});
 }
 
-export async function synthesizeKokoro(text: string, speaker: number, speed: number): Promise<NativeTtsSynthesizeResult> {
+export async function synthesizeKokoro(text: string, speaker: number, speed: number, cacheOnly = false): Promise<NativeTtsSynthesizeResult> {
   try {
-    return await NativeTtsPlugin.kokoroSynthesize({ text, speaker, speed });
+    return await NativeTtsPlugin.kokoroSynthesize({ text, speaker, speed, cacheOnly });
   } catch {
     return { ok: false, error: 'Kokoro is unavailable in this build.' };
   }
@@ -354,6 +356,8 @@ export async function nativeStopMediaSession(): Promise<void> {
 }
 
 export async function nativeTtsSynthesizeToFile(options: {
+  multiTts?: boolean;
+  cacheOnly?: boolean;
   utteranceId: string;
   text: string;
   pitch?: number;
@@ -362,13 +366,9 @@ export async function nativeTtsSynthesizeToFile(options: {
 }): Promise<NativeTtsSynthesizeResult> {
   if (!isAndroidNativeTtsSupported()) return { ok: false, error: 'not_android' };
   try {
-    const payload: {
-      utteranceId: string;
-      text: string;
-      pitch?: number;
-      voiceId?: string;
-      lang?: string;
-    } = {
+    const payload: Parameters<NativeTtsPluginInterface['synthesizeToFile']>[0] = {
+      multiTts: options.multiTts,
+      cacheOnly: options.cacheOnly,
       utteranceId: options.utteranceId,
       text: options.text,
       pitch: options.pitch,

@@ -1874,6 +1874,7 @@ export function extractReflowPageWordTokens(
   blockKind?: ReflowBlock['kind'];
   calloutGroupId?: string;
   visualLabel?: string;
+  tableCell?: { row: number; label?: string };
   joinedWithNext?: boolean;
 }> {
   const words: Array<{
@@ -1882,6 +1883,7 @@ export function extractReflowPageWordTokens(
     blockKind?: ReflowBlock['kind'];
     calloutGroupId?: string;
     visualLabel?: string;
+    tableCell?: { row: number; label?: string };
     joinedWithNext?: boolean;
   }> = [];
   const pushRuns = (
@@ -1950,21 +1952,29 @@ export function extractReflowPageWordTokens(
             block.tableData.headerRows && block.tableData.headerRows.length > 0
               ? block.tableData.headerRows
               : [block.tableData.headers];
-          for (const hRow of hdrRows) {
+          for (const [i, hRow] of hdrRows.entries()) {
             for (const hCell of hRow) {
+              const start = words.length;
               pushRuns(
                 hCell.runs.length > 0 ? hCell.runs : [{ text: hCell.text }],
                 meta
               );
+              if (words[start]) words[start].tableCell = { row: i - hdrRows.length };
             }
           }
         }
-        for (const row of block.tableData.rows) {
-          for (const cell of row) {
+        const { hasHeaderRow, headerRows, headers } = block.tableData;
+        for (const [i, row] of block.tableData.rows.entries()) {
+          const labelled = hasHeaderRow && (headerRows?.length ?? 0) <= 1 && headers.length === row.length;
+          for (const [column, cell] of row.entries()) {
+            const start = words.length;
             pushRuns(
               cell.runs.length > 0 ? cell.runs : [{ text: cell.text }],
               meta
             );
+            if (words[start]) words[start].tableCell = {
+              row: i, label: labelled ? headers[column].text : undefined,
+            };
           }
         }
       } else {

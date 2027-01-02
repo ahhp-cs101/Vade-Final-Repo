@@ -492,7 +492,7 @@ async function runSmokeSuite() {
                 },
               ],
               content:
-                '# Airway Reversal\n\nUse sugammadex 16 mg/kg when immediate rescue is required ([Miller p. 12](vade://book/book_smoke_miller/page/12?topic=topic_airway_smoke)).\n\n| Drug | Monitoring |\n| --- | --- |\n| Propofol | Oxygen saturation |\n\nAfter the table.',
+                '# Airway Reversal\n\nUse sugammadex 16 mg/kg when immediate rescue is required ([Miller p. 12](vade://book/book_smoke_miller/page/12?topic=topic_airway_smoke)).\n\n- Check **breathing**\n- Check pulse\n- [ ] Record findings\n\n| Drug | Monitoring |\n| --- | --- |\n| Propofol | Oxygen saturation |\n\nAfter the table.',
               createdAt: now - 3000,
               updatedAt: now - 3000,
             });
@@ -535,7 +535,12 @@ async function runSmokeSuite() {
           await speechPage.getByRole('button',{name:'Open Follow & Listen bar and read aloud'}).first().click({timeout:5000});
           await speechPage.waitForFunction(()=>window.spoken.some(t=>/After the table/i.test(t)),undefined,{timeout:10000});
           const spoken=await speechPage.evaluate(()=>window.spoken.join(' '));
+          const utterances=await speechPage.evaluate(()=>window.spoken);
+          for(const item of ['Check breathing','Check pulse','Record findings']) {
+            assert.ok(utterances.some(text=>text.replace(/\.$/,'')===item),`${mode}: ${JSON.stringify(utterances)}`);
+          }
           assert.equal(/Propofol/i.test(spoken),mode==='read',`${mode}: ${spoken}`);
+          if(mode==='read') assert.match(spoken,/Drug: Propofol;\s*Monitoring: Oxygen saturation/i);
           assert.equal(/Monitoring/i.test(spoken),mode!=='skip',`${mode}: ${spoken}`);
           assert.equal(/Table: Drug, Monitoring\. Continuing below\./i.test(spoken),mode==='summary',`${mode}: ${spoken}`);
           assert.doesNotMatch(spoken,/tap to inspect/i);
