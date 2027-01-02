@@ -508,7 +508,7 @@ test('table mode keeps surrounding prose, isolates cells and preserves the summa
   assert.equal(summary.length,3);
   assert.match(summary[1].spokenText,/Drug, Dose/i);
   assert.match(summary[1].spokenText,/\. Continuing below\./);
-  assert.doesNotMatch(summary[1].spokenText,/tap to inspect/i);
+  assert.match(summary[1].spokenText,/tap to inspect/i);
   assert.doesNotMatch(summary[1].spokenText,/Propofol/i);
   assert.equal(sliceSpeechChunkFromWord(summary[1],3)?.spokenText,summary[1].spokenText);
 });
